@@ -108,6 +108,8 @@ fax-backup의 OCR 워커 배포와 `fax_ingest` 스키마 설치를 먼저 완�
 
 운영 `ai-runtime`은 k3s의 `green-house-ai-runtime` Deployment로 실행한다. backend는 `http://green-house-ai-runtime:8091`, runtime의 조회 도구·진행 알림은 `http://green-house-backend:8080`을 사용한다. Service는 ClusterIP이며 Ingress·NodePort로 공개하지 않는다. 개발 PC 주소나 host의 별도 Node 프로세스에 의존하지 않는다.
 
+운영 클러스터에서는 `workload-tier=secondary` taint가 걸린 sub-pc를 선호하도록 toleration과 선호 node affinity를 둔다. Codex 저장소가 `nfs-csi` PVC라 sub-pc를 쓸 수 없으면 mini-pc에서 실행된다. 노드 구성과 taint는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다.
+
 `ai-runtime` 컨테이너의 리소스 한도는 CPU 1코어, 메모리 2 GiB다. Node.js 프로세스와 Codex 실행기가 이 한도를 공유한다.
 
 설정은 기존 `k8s/base/configmap.yaml`에서 관리한다. `AI_PROVIDER=codex`, 양쪽 실행 시간은 600초, 요청당 도구 한도는 300회, 기본 경매장 거래처 ID는 3이다. runtime은 공유 ConfigMap 전체와 DB Secret을 읽지 않고 필요한 키만 주입받는다. backend는 `green-house-ai-secret`의 `AI_RUNTIME_SECRET`만 읽는다. OpenAI 실행기로 전환하면 `AI_PROVIDER=openai`로 바꾸고 같은 Secret에 `OPENAI_API_KEY`를 추가한다. API 키는 runtime에만 주입하며 모델은 선택적으로 `AI_OPENAI_MODEL`을 설정한다.
