@@ -303,40 +303,9 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 ### NFS 동적 볼륨
 
-새 PVC에 `storageClassName: nfs-csi`를 지정하면 CSI 드라이버가 PVC별 디렉터리를 만든다. `k8s/storage/nfs-storageclass.yaml`은 클러스터 단위로 별도 적용한다. 기본 StorageClass는 `local-path`로 유지한다. 기존 PVC를 옮길 때는 새 PVC를 생성하고 데이터를 복사한 뒤 워크로드가 참조하는 claim을 전환한다.
+클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
 
-`mini-pc`의 `/srv/storage`를 동적 PVC 전용 NFSv4 루트로 공유한다. StorageClass의 `share: /`는 이 공유 루트를 가리킨다. 아래 export는 현재 단일 노드 IP에서 CSI의 디렉터리 생성과 kubelet의 `fsGroup` 권한 적용을 허용한다. 노드 IP가 바뀌면 export 허용 주소와 매니페스트의 `server`를 확인한다.
-
-```text
-/srv/storage 192.168.0.16(rw,fsid=0,sync,no_subtree_check,no_root_squash)
-```
-
-NFS 공유를 준비한 뒤 [공식 Helm 설치 절차](https://github.com/kubernetes-csi/csi-driver-nfs/blob/v4.13.6/charts/README.md)에 따라 드라이버와 StorageClass를 적용한다.
-
-```bash
-helm repo add csi-driver-nfs https://kubernetes-csi.github.io/csi-driver-nfs
-helm repo update csi-driver-nfs
-helm upgrade --install csi-driver-nfs csi-driver-nfs/csi-driver-nfs \
-  --namespace kube-system --version 4.13.6 --wait
-kubectl apply -f k8s/storage/nfs-storageclass.yaml
-```
-
-새 PVC가 `Bound`가 되고, 이 PVC를 쓰는 Pod에서 업무 UID와 `fsGroup`으로 파일을 쓰고 읽을 수 있는지 확인한다. PVC 이름을 다시 사용하면 새 PV 이름을 포함한 별도 디렉터리가 만들어진다. `Retain` 정책으로 PVC 삭제 후에도 PV와 데이터가 보존된다. PVC 요청 용량은 NFS 디렉터리의 쓰기 한도를 설정하지 않는다.
-
-`nfs-server`가 `active`여도 PVC 생성 중 마운트가 시간 초과되면 `systemctl status nfs-mountd`를 확인한다. `mini-pc`에서는 `v4clients watcher: Too many open files`로 mountd가 종료됐다. 당시 사용자별 inotify 인스턴스 한도는 `128`이었다. 이 한도를 `1024`로 올리고 mountd를 재시작한 뒤 테스트 PVC가 바인딩됐고, Pod에서 전표 사진 서비스 UID/GID `10001:10001`로 파일 생성·이름 변경·읽기를 확인했다.
-
-장애 재발 방지를 위해 `mini-pc`의 `/etc/sysctl.d/90-greenhouse-nfs.conf`에 아래 값을 저장했다. 현재 커널 값과 두 NFS 서비스의 `active` 상태를 확인했다. 재부팅 검증은 보류했으며 다음 계획 재부팅 후 값과 서비스 상태를 확인한다.
-
-```ini
-fs.inotify.max_user_instances = 1024
-```
-
-```bash
-sysctl fs.inotify.max_user_instances
-systemctl is-active nfs-mountd nfs-server
-```
-
-2026-11-27 운영 전표 사진, Codex, 엔팩스 상태 및 백업을 `nfs-csi`로 전환했다. 이관 시 원본을 읽기 전용으로 연결하고 파일의 SHA-256, 소유권, 모드와 심볼릭 링크를 대조했다. 운영 검증 후 기존 PV/PVC 네 쌍을 `Retain` 정책으로 제거했다. 호스트에 남긴 원본 파일이 필요하면 기존 경로를 별도 볼륨으로 다시 등록하거나 파일을 복사한다. [`nfs-migration`](../k8s/storage/nfs-migration/)에 사용한 PVC 선언과 전환 패치를 둔다.
+이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 엔팩스 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
 
 호스트 백업은 PV 경로에 대응하는 `/srv/storage/<namespace>/<pvc>-<pv>`를 직접 읽는다. 운영 백업 환경 파일에 이 사진 볼륨 경로를 지정한다. 전환 후 사진 서비스 UID/GID로 생성한 `640` 검증 파일을 기존 `sjw` 백업 계정으로 읽을 수 있음을 확인했다. 백업 계정에는 상위 디렉터리 탐색과 원본 파일 읽기 권한이 필요하다.
 
