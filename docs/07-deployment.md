@@ -122,10 +122,11 @@ sudo kubectl -n green-house create secret generic green-house-ai-secret \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 최초 적용 전에 세 Deployment의 이미지를 실제 발행된 tag로 지정한다. `scripts/deploy/deploy.sh <tag>`는 운영에서 AI runtime도 함께 갱신하며 데모 namespace에서는 갱신하지 않는다. 서로 다른 tag를 쓰면 `AI_RUNTIME_TAG`로 별도 지정한다. 설정 변경은 base 적용 후 backend와 runtime을 재시작해야 반영된다.
+`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 최초 적용은 `apply-manifests.sh --allow-new` 직후 `deploy.sh <tag>`로 세 Deployment의 이미지를 지정한다. `scripts/deploy/deploy.sh <tag>`는 운영에서 AI runtime도 함께 갱신하며 데모 namespace에서는 갱신하지 않는다. 서로 다른 tag를 쓰면 `AI_RUNTIME_TAG`로 별도 지정한다. 설정 변경은 base 적용 후 backend와 runtime을 재시작해야 반영된다.
 
 ```bash
-kubectl apply -k k8s/base
+./scripts/deploy/apply-manifests.sh k8s/base --allow-new
+./scripts/deploy/deploy.sh sha-xxxx
 kubectl -n green-house rollout status deployment/green-house-ai-runtime
 kubectl -n green-house exec -it deployment/green-house-ai-runtime -- \
   ./node_modules/.bin/codex -c 'cli_auth_credentials_store="file"' login --device-auth
@@ -203,7 +204,6 @@ PostgreSQL
 
 - `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
-- backend/frontend 이미지 태그 변경
 - Traefik TLS secret 이름 확인
 - 운영 환경에서 Swagger/OpenAPI 비활성화 확인
 
@@ -215,9 +215,47 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-태그는 branch, git tag, `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+태그는 branch, git tag(`vYYYY.MM.DD`), `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. 운영 배포에는 릴리스 tag를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
 
 AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
+
+### 매니페스트 적용과 이미지 배포
+
+`k8s/base` Deployment의 이미지 tag는 `set-by-deploy-script` placeholder다. 실행 이미지는 `scripts/deploy/deploy.sh <tag>`로만 바꾼다. 매니페스트·설정 적용에는 `kubectl apply -k` 대신 다음 스크립트를 사용한다.
+
+```bash
+./scripts/deploy/apply-manifests.sh k8s/base
+```
+
+스크립트는 렌더링 결과에 클러스터에서 실행 중인 container 이미지를 patch하고 `kubectl diff`를 보여준 뒤 확인을 받아 적용한다. `deploy.sh`와 같은 operation lock을 사용한다. 클러스터에 없는 Deployment가 있으면 중단한다. 최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh <tag>`를 실행한다. 설정과 이미지가 함께 바뀌는 릴리스는 `apply-manifests.sh` → `deploy.sh <tag>` 순서로 진행한다. ConfigMap만 바뀌면 Pod template이 같으므로 대상 Deployment를 `kubectl rollout restart`한다.
+
+### 버전과 릴리스
+
+시스템 버전은 backend·frontend·ai-runtime 공통 CalVer `vYYYY.MM.DD`다. 날짜는 main에 태그를 다는 날의 농장 업무일(한국시간)이며 월·일은 두 자리로 맞춘다. 같은 날 추가 릴리스는 `vYYYY.MM.DD.1`, `.2` 순으로 붙인다. 하이픈 suffix는 pre-release로 정렬되므로 사용하지 않는다. git 태그가 유일한 버전 기준이며 `package.json`·`build.gradle.kts`의 version은 올리지 않는다. Flyway migration 버전과 `ORCHID_LEDGER_WRITER_VERSION`은 별도 도메인 버전이다.
+
+릴리스 절차:
+
+1. `develop` → `main` PR을 머지한다.
+2. `main`의 머지 commit에 annotated tag를 push한다.
+
+   ```bash
+   git switch main && git pull --ff-only
+   version=v2026.12.13
+   git tag -a "$version" -m "$version"
+   git push origin "$version"
+   ```
+
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행했는지 확인한다.
+
+   ```bash
+   gh run list --workflow "Publish GHCR Images" -L 1
+   gh release create "$version" --verify-tag --generate-notes
+   ```
+
+4. 운영 PC 저장소를 같은 tag로 맞춘다. 매니페스트가 바뀌었으면 `apply-manifests.sh`를 먼저 실행하고 `deploy.sh "$version"`으로 배포한다. 호스트 예약 작업 파일이 바뀌었으면 [호스트 예약 작업 배포](#호스트-예약-작업-배포)를 따른다.
+5. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
+
+push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 `deploy.sh <이전 tag>`로 하되 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
 ### dev PC K3s 배포
 
@@ -629,8 +667,9 @@ current revision, Work 42건·Lineage 16건 연결, 그룹 272 전후 상태를 
 
 ```bash
 kubectl -n "${NAMESPACE}" scale deployment/"${DEPLOYMENT}" --replicas=0
-# V27 포함 RELEASE_IMAGE로 manifest를 갱신한다.
-kubectl apply -k k8s/base
+# replicas 0에서 V27 포함 RELEASE_IMAGE를 먼저 지정하면 적용 시 새 이미지만 기동한다.
+kubectl -n "${NAMESPACE}" set image deployment/"${DEPLOYMENT}" backend="${RELEASE_IMAGE}"
+./scripts/deploy/apply-manifests.sh k8s/base
 kubectl -n "${NAMESPACE}" rollout status deployment/"${DEPLOYMENT}" --timeout=300s
 ```
 

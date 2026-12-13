@@ -37,7 +37,7 @@ spec:
       containers:
         - name: ai-runtime
           # Set the published release tag before applying.
-          image: ghcr.io/styughjvbn/green-house-ai-runtime:sha-80ffe20
+          image: ghcr.io/sjw-space/green-house-ai-runtime:set-by-deploy-script
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
