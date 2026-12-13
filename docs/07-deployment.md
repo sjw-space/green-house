@@ -215,7 +215,9 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-태그는 branch, git tag, `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+태그는 branch, git tag(`vYYYY.MM.DD`), `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. 운영 배포에는 릴리스 tag를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+
+AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
 
 ### 매니페스트 적용과 이미지 배포
 
@@ -227,7 +229,33 @@ ghcr.io/<owner>/<repo>-ai-runtime
 
 스크립트는 렌더링 결과에 클러스터에서 실행 중인 container 이미지를 patch하고 `kubectl diff`를 보여준 뒤 확인을 받아 적용한다. `deploy.sh`와 같은 operation lock을 사용한다. 클러스터에 없는 Deployment가 있으면 중단한다. 최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh <tag>`를 실행한다. 설정과 이미지가 함께 바뀌는 릴리스는 `apply-manifests.sh` → `deploy.sh <tag>` 순서로 진행한다. ConfigMap만 바뀌면 Pod template이 같으므로 대상 Deployment를 `kubectl rollout restart`한다.
 
-AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
+### 버전과 릴리스
+
+시스템 버전은 backend·frontend·ai-runtime 공통 CalVer `vYYYY.MM.DD`다. 날짜는 main에 태그를 다는 날의 농장 업무일(한국시간)이며 월·일은 두 자리로 맞춘다. 같은 날 추가 릴리스는 `vYYYY.MM.DD.1`, `.2` 순으로 붙인다. 하이픈 suffix는 pre-release로 정렬되므로 사용하지 않는다. git 태그가 유일한 버전 기준이며 `package.json`·`build.gradle.kts`의 version은 올리지 않는다. Flyway migration 버전과 `ORCHID_LEDGER_WRITER_VERSION`은 별도 도메인 버전이다.
+
+릴리스 절차:
+
+1. `develop` → `main` PR을 머지한다.
+2. `main`의 머지 commit에 annotated tag를 push한다.
+
+   ```bash
+   git switch main && git pull --ff-only
+   version=v2026.12.13
+   git tag -a "$version" -m "$version"
+   git push origin "$version"
+   ```
+
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행했는지 확인한다.
+
+   ```bash
+   gh run list --workflow "Publish GHCR Images" -L 1
+   gh release create "$version" --verify-tag --generate-notes
+   ```
+
+4. 운영 PC 저장소를 같은 tag로 맞춘다. 매니페스트가 바뀌었으면 `apply-manifests.sh`를 먼저 실행하고 `deploy.sh "$version"`으로 배포한다. 호스트 예약 작업 파일이 바뀌었으면 [호스트 예약 작업 배포](#호스트-예약-작업-배포)를 따른다.
+5. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
+
+push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 `deploy.sh <이전 tag>`로 하되 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
 ### dev PC K3s 배포
 
