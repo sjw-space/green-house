@@ -107,12 +107,12 @@ patches:
       - op: remove
         path: /spec/template/spec/imagePullSecrets
 images:
-  - name: ghcr.io/styughjvbn/green-house-backend
+  - name: ghcr.io/sjw-space/green-house-backend
     newName: 127.0.0.1:5055/green-house/backend
     newTag: dev
-  - name: ghcr.io/styughjvbn/green-house-frontend
+  - name: ghcr.io/sjw-space/green-house-frontend
     newName: 127.0.0.1:5055/green-house/frontend
     newTag: dev
-  - name: ghcr.io/styughjvbn/green-house-ai-runtime
+  - name: ghcr.io/sjw-space/green-house-ai-runtime
     newName: 127.0.0.1:5055/green-house/ai-runtime
     newTag: dev
