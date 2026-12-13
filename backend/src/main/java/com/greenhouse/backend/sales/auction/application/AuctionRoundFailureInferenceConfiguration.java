@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.auction.application;
 
+import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -20,7 +21,9 @@ class AuctionRoundFailureInferenceConfiguration {
 
   @Bean
   AuctionRoundFailureInferenceJob auctionRoundFailureInferenceJob(
-      AuctionRoundFailureInferenceService inference, AuctionMatchingRulesService rules) {
-    return new AuctionRoundFailureInferenceJob(inference, rules);
+      AuctionRoundFailureInferenceService inference,
+      AuctionMatchingRulesService rules,
+      ScheduledTaskMetrics metrics) {
+    return new AuctionRoundFailureInferenceJob(inference, rules, metrics);
   }
 }

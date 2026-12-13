@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerInfo;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
@@ -14,6 +15,7 @@ import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuction
 import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuctionSource.Unavailable;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation.Source;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,6 +32,8 @@ class AtAuctionCollectionJobTest {
   private final AtOrchidAuctionSource source = mock(AtOrchidAuctionSource.class);
   private final BusinessPartnerQueryApi partners = mock(BusinessPartnerQueryApi.class);
   private final AtAuctionObservationService writer = mock(AtAuctionObservationService.class);
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final ScheduledTaskMetrics metrics = new ScheduledTaskMetrics(registry, clock);
 
   @Test
   void collectsSevenKoreanDatesAndUsesRealtimeForTodayWhenStatisticsFail() {
@@ -48,7 +52,8 @@ class AtAuctionCollectionJobTest {
             partners,
             writer,
             clock,
-            Map.of(Market.GOYANG, 1L, Market.BUSAN, 2L, Market.YANGJAE, 3L))
+            Map.of(Market.GOYANG, 1L, Market.BUSAN, 2L, Market.YANGJAE, 3L),
+            metrics)
         .collect();
 
     verify(writer)
@@ -71,6 +76,37 @@ class AtAuctionCollectionJobTest {
     verify(source).dailyQuantities(Market.BUSAN, start, today);
     verify(source).hasRealtimeSale(Market.BUSAN, today);
     verifyNoMoreInteractions(source);
+    // BUSAN statistics failed and YANGJAE is not an active auction house.
+    assertThat(runs("partial_failure")).isEqualTo(1);
+    assertThat(runs("success")).isZero();
+  }
+
+  @Test
+  void recordsSuccessAndItsTimeWhenEveryCallSucceeds() {
+    var today = LocalDate.of(2026, 12, 3);
+    when(partners.getInfo(1L)).thenReturn(partner(1L, true));
+    when(source.dailyQuantities(Market.GOYANG, today.minusDays(6), today))
+        .thenReturn(Map.of(today, 10L));
+
+    new AtAuctionCollectionJob(source, partners, writer, clock, Map.of(Market.GOYANG, 1L), metrics)
+        .collect();
+
+    assertThat(runs("success")).isEqualTo(1);
+    assertThat(
+            registry
+                .get("greenhouse.scheduled.task.last.success.timestamp")
+                .tag("task", AtAuctionCollectionJob.METRIC_TASK)
+                .gauge()
+                .value())
+        .isEqualTo(now.getEpochSecond());
+  }
+
+  private double runs(String outcome) {
+    return registry
+        .get("greenhouse.scheduled.task.runs")
+        .tags("task", AtAuctionCollectionJob.METRIC_TASK, "outcome", outcome)
+        .counter()
+        .count();
   }
 
   @Test
@@ -82,6 +118,7 @@ class AtAuctionCollectionJobTest {
             .withBean(BusinessPartnerQueryApi.class, () -> partners)
             .withBean(AtAuctionObservationService.class, () -> writer)
             .withBean(Clock.class, () -> clock)
+            .withBean(ScheduledTaskMetrics.class, () -> metrics)
             .withPropertyValues("sales.auction.at.partner-ids.goyang=1");
     runner.run(context -> assertThat(context).doesNotHaveBean(AtAuctionCollectionJob.class));
     runner

@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.auction.application;
 
+import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuctionSource;
 import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuctionSource.Market;
@@ -34,8 +35,10 @@ class AtAuctionCollectionConfiguration {
       BusinessPartnerQueryApi partners,
       AtAuctionObservationService observations,
       Clock clock,
-      Settings settings) {
-    return new AtAuctionCollectionJob(source, partners, observations, clock, settings.partnerIds());
+      Settings settings,
+      ScheduledTaskMetrics metrics) {
+    return new AtAuctionCollectionJob(
+        source, partners, observations, clock, settings.partnerIds(), metrics);
   }
 
   @ConfigurationProperties("sales.auction.at")
