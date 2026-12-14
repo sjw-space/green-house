@@ -8217,6 +8217,9 @@ components:
           type: string
         memo:
           type: string
+        placedQuantity:
+          type: integer
+          format: int32
         pottingDate:
           type: string
           format: date

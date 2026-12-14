@@ -4093,6 +4093,8 @@ export interface components {
             inboundDate?: string;
             inboundType?: string;
             memo?: string;
+            /** Format: int32 */
+            placedQuantity?: number;
             /** Format: date */
             pottingDate?: string;
             /** Format: date */
