@@ -4,6 +4,8 @@ import { Scissors } from "lucide-react";
 import {
   DetailActionButton,
   DetailCard,
+  DetailField,
+  DetailFields,
   DetailHeader,
 } from "@/shared/ui/DetailCard";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
@@ -54,13 +56,18 @@ export function InboundDetailCard({
   return (
     <DetailCard>
       <DetailHeader
-        eyebrow="입고 상세"
-        eyebrowAside={
-          <StatusBadge tone={inboundStatusTone(record.status)} size="compact">
+        meta={[
+          `입고 #${record.id}`,
+          INBOUND_TYPE_LABELS[record.inboundType],
+          record.inboundDate,
+          record.genus,
+        ]}
+        title={record.varietyName}
+        status={
+          <StatusBadge tone={inboundStatusTone(record.status)}>
             {INBOUND_STATUS_LABELS[record.status]}
           </StatusBadge>
         }
-        title={record.varietyName}
         actions={
           <>
             {record.editable ? (
@@ -121,7 +128,7 @@ function InboundEditForm({
 }) {
   return (
     <form
-      className="grid gap-3 p-4 md:grid-cols-2"
+      className="grid gap-3 px-3 py-2 md:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         void onSubmit();
@@ -220,36 +227,30 @@ function InboundEditForm({
 
 function InboundDetailView({ record }: { record: InboundRecord }) {
   return (
-    <dl className="space-y-1 p-4">
-      <DetailRow label="입고일" value={record.inboundDate} />
-      <DetailRow
-        label="입고 유형"
-        value={INBOUND_TYPE_LABELS[record.inboundType]}
-      />
-      <DetailRow label="속" value={record.genus} />
-      <DetailRow label="품종명" value={record.varietyName} />
-      <DetailRow
-        label="상태"
-        value={
-          <StatusBadge tone={inboundStatusTone(record.status)}>
-            {INBOUND_STATUS_LABELS[record.status]}
-          </StatusBadge>
-        }
-      />
-      <DetailRow label="예상 수량" value={record.estimatedQuantity} />
-      <DetailRow label="임시 위치" value={record.tempLocation} />
-      <DetailRow label="포트 예정일" value={record.pottingDueDate} />
-      {record.inboundType === "FLASK_SEEDLING" ? (
-        <DetailRow label="포트 작업일" value={record.pottingDate} />
-      ) : null}
-      <DetailRow label="작업자" value={record.worker} />
-      <DetailRow label="메모" value={record.memo} />
+    <div>
+      <DetailFields>
+        <DetailField
+          label="예상 수량"
+          value={
+            record.estimatedQuantity == null
+              ? null
+              : `${record.estimatedQuantity.toLocaleString()}분`
+          }
+        />
+        <DetailField label="임시 위치" value={record.tempLocation} />
+        <DetailField label="포트 예정일" value={record.pottingDueDate} />
+        {record.inboundType === "FLASK_SEEDLING" ? (
+          <DetailField label="포트 작업일" value={record.pottingDate} />
+        ) : null}
+        <DetailField label="작업자" value={record.worker} />
+        <DetailField label="메모" value={record.memo} span="full" />
+      </DetailFields>
       {record.createdOrchidGroups.length ? (
-        <div className="mt-4 border-t border-[#e2e8e3] pt-4">
-          <dt className="mb-2 text-xs font-semibold text-muted-foreground">
+        <section className="border-t border-border-subtle px-3 py-2">
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
             배치된 난 묶음
-          </dt>
-          <dd className="space-y-2">
+          </h3>
+          <div className="space-y-2">
             {record.createdOrchidGroups.map((group) => (
               <div
                 className="rounded-md border border-[#d7ddd8] bg-background p-3 text-sm"
@@ -273,10 +274,10 @@ function InboundDetailView({ record }: { record: InboundRecord }) {
                 </p>
               </div>
             ))}
-          </dd>
-        </div>
+          </div>
+        </section>
       ) : null}
-    </dl>
+    </div>
   );
 }
 

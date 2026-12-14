@@ -368,7 +368,7 @@ function ReceiptPanel({
         >
           <DetailCard>
             <DetailHeader title="새 수납 기록" />
-            <div className="p-4">{receiptForm}</div>
+            <div className="px-3 py-2">{receiptForm}</div>
           </DetailCard>
           <DataTable
             title={

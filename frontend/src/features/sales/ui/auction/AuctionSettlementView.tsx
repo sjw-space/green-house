@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useEffect, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -12,8 +13,10 @@ import { DataTable } from "@/shared/ui/DataTable";
 import {
   DetailCard,
   DetailEmpty,
+  DetailField,
+  DetailFields,
   DetailHeader,
-  DetailSummary,
+  DetailStats,
 } from "@/shared/ui/DetailCard";
 import { TabError, TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
@@ -176,31 +179,55 @@ export function AuctionSettlementView({ actions }: { actions?: ReactNode }) {
         {selected ? (
           <DetailCard>
             <DetailHeader
-              eyebrow="경매 대금"
+              meta={["경매 대금", `#${selected.id}`]}
               title={selected.auctionHouseName}
+              status={
+                selected.reviewRequired ? (
+                  <StatusBadge tone="orange">입금 검토 필요</StatusBadge>
+                ) : null
+              }
               summary={
-                <DetailSummary
+                <DetailStats
                   items={[
                     {
-                      label: "제공 낙찰액",
-                      value: money(selected.reportedGrossAmount),
+                      label: "잔액",
+                      value: money(selected.remainingAmount),
+                      emphasis: "primary",
+                    },
+                    {
+                      label: "입금액",
+                      value: money(selected.paidAmount),
+                      ratio:
+                        selected.receivableAmount == null
+                          ? undefined
+                          : {
+                              value: selected.paidAmount,
+                              total: selected.receivableAmount,
+                            },
                     },
                     {
                       label: "받을 금액",
                       value: money(selected.receivableAmount),
                     },
-                    { label: "입금액", value: money(selected.paidAmount) },
-                    { label: "잔액", value: money(selected.remainingAmount) },
+                    {
+                      label: "제공 낙찰액",
+                      value: money(selected.reportedGrossAmount),
+                    },
                   ]}
                 />
               }
             />
-            <div className="space-y-2 px-4 py-3 text-sm">
-              {null}
-              <p>{selected.sourceReference ?? "대금 자료 확인 대기"}</p>
-              <p>
-                연결된 경매 결과 {selected.resultIds.length.toLocaleString()}건
-              </p>
+            <DetailFields>
+              <DetailField
+                label="대금 자료"
+                value={selected.sourceReference ?? "대금 자료 확인 대기"}
+              />
+              <DetailField
+                label="연결된 경매 결과"
+                value={`${selected.resultIds.length.toLocaleString()}건`}
+              />
+            </DetailFields>
+            <div className="space-y-1 px-3 text-sm empty:hidden">
               {selected.reviewRequired ? (
                 <p role="status">
                   입금 연결 검토가 필요합니다. 검토 전에는 새 입금을 확인할 수
@@ -211,7 +238,7 @@ export function AuctionSettlementView({ actions }: { actions?: ReactNode }) {
                 <p>대금 자료와 경매 결과 연결 확인을 기다립니다.</p>
               ) : null}
             </div>
-            <div className="px-4 py-3">
+            <div className="px-3 py-2">
               <DataTable
                 columns={detailColumns}
                 data={selected.resultDetails}
