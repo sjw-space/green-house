@@ -10,8 +10,11 @@ import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import {
   DetailActionButton,
   DetailCard,
+  DetailField,
+  DetailFields,
+  DetailFooterMeta,
   DetailHeader,
-  DetailSummary,
+  DetailStats,
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
@@ -121,7 +124,7 @@ export function VarietyView({
   return (
     <TabStack>
       <TabSplit
-        columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(25rem,1fr)]"
+        columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(25rem,1.5fr)]"
         gap="gap-3"
       >
         <DataTable
@@ -158,8 +161,52 @@ export function VarietyView({
         {selected ? (
           <DetailCard>
             <DetailHeader
-              eyebrow="품종 상세"
-              title={selected.name}
+              meta={[selected.code, selected.genus, selected.potSize]}
+              title={
+                <span className="inline-flex items-center gap-2">
+                  {selected.color ? (
+                    <span
+                      role="img"
+                      aria-label={`품종 색상 ${selected.color}`}
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      style={{ backgroundColor: selected.color }}
+                    />
+                  ) : null}
+                  {selected.name}
+                </span>
+              }
+              status={
+                <StatusBadge
+                  shape="pill"
+                  tone={selected.status === "ACTIVE" ? "green" : "gray"}
+                >
+                  {selected.status === "ACTIVE" ? "활성" : "비활성"}
+                </StatusBadge>
+              }
+              primaryAction={
+                <DetailActionButton
+                  icon={Pencil}
+                  onClick={() => {
+                    if (editing) {
+                      setEditing(false);
+                      return;
+                    }
+
+                    setForm({
+                      genus: selected.genus,
+                      name: selected.name,
+                      alias: selected.alias,
+                      defaultPotSize: selected.potSize,
+                      color: selected.color,
+                      description: selected.description,
+                      memo: selected.memo,
+                    });
+                    setEditing(true);
+                  }}
+                >
+                  {editing ? "취소" : "수정"}
+                </DetailActionButton>
+              }
               actions={
                 <>
                   <DetailActionButton
@@ -210,65 +257,46 @@ export function VarietyView({
                       비활성화
                     </DetailActionButton>
                   ) : null}
-                  <DetailActionButton
-                    icon={Pencil}
-                    onClick={() => {
-                      if (editing) {
-                        setEditing(false);
-                        return;
-                      }
-
-                      setForm({
-                        genus: selected.genus,
-                        name: selected.name,
-                        alias: selected.alias,
-                        defaultPotSize: selected.potSize,
-                        color: selected.color,
-                        description: selected.description,
-                        memo: selected.memo,
-                      });
-                      setEditing(true);
-                    }}
-                  >
-                    {editing ? "취소" : "수정"}
-                  </DetailActionButton>
                 </>
               }
               summary={
-                <DetailSummary
+                <DetailStats
                   items={[
                     {
-                      label: "보유 묶음 수",
-                      value: `${connectedGroupCountLabel ?? 0}개`,
+                      label: "판매 가능",
+                      value: selected.saleableQuantity.toLocaleString(),
+                      unit: "분",
+                      sub: `/ 보유 ${selected.totalQuantity.toLocaleString()}분`,
+                      emphasis: "primary",
+                      ratio: {
+                        value: selected.saleableQuantity,
+                        total: selected.totalQuantity,
+                      },
                     },
                     {
-                      label: "총 보유 수량",
-                      value: `${selected.totalQuantity}분`,
+                      label: "난 묶음",
+                      value: (connectedGroupCountLabel ?? 0).toLocaleString(),
+                      unit: "개",
                     },
                     {
-                      label: "판매 가능 수량",
-                      value: `${selected.saleableQuantity}분`,
-                    },
-                    {
-                      label: "최근 작업일",
-                      value: selected.recentWorkDate ?? "-",
+                      label: "최근 작업",
+                      value: selected.recentWorkDate
+                        ? formatShortDate(selected.recentWorkDate)
+                        : "-",
                     },
                   ]}
                 />
               }
             />
             {actionError?.id === selected.id ? (
-              <InlineError className="mx-4 mt-3">
+              <InlineError className="mx-3 mt-2">
                 {actionError.message}
               </InlineError>
             ) : null}
-            <div className="grid gap-4 p-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-              <div className="flex aspect-square items-center justify-center rounded-md border border-[#d9e0d9] bg-secondary text-primary">
-                <span className="text-5xl">✿</span>
-              </div>
+            <div>
               {editing ? (
                 <form
-                  className="grid gap-3"
+                  className="grid gap-3 px-3 py-2"
                   onSubmit={(event) => {
                     event.preventDefault();
                     setActionError(null);
@@ -365,48 +393,21 @@ export function VarietyView({
                     <Button type="submit">저장</Button>
                   </div>
                 </form>
-              ) : (
-                <dl className="space-y-1">
-                  <DetailRow label="품종코드" value={selected.code} />
-                  <DetailRow label="속" value={selected.genus} />
-                  <DetailRow label="품종명" value={selected.name} />
-                  <DetailRow label="별칭" value={selected.alias || "-"} />
-                  <DetailRow label="기본 화분 크기" value={selected.potSize} />
-                  <DetailRow
-                    label="품종 색상"
-                    value={
-                      selected.color ? (
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            aria-label={`품종 색상 ${selected.color}`}
-                            className="h-4 w-4 rounded border border-black/15"
-                            style={{ backgroundColor: selected.color }}
-                          />
-                          {selected.color}
-                        </span>
-                      ) : (
-                        "미지정"
-                      )
-                    }
+              ) : selected.alias?.trim() ||
+                selected.description?.trim() ||
+                selected.memo?.trim() ? (
+                <DetailFields>
+                  <DetailField label="별칭" value={selected.alias} />
+                  <DetailField
+                    label="특징/설명"
+                    value={selected.description}
+                    span="full"
                   />
-                  <DetailRow label="특징/설명" value={selected.description} />
-                  <DetailRow
-                    label="상태"
-                    value={
-                      <StatusBadge
-                        tone={selected.status === "ACTIVE" ? "green" : "gray"}
-                      >
-                        {selected.status === "ACTIVE" ? "활성" : "비활성"}
-                      </StatusBadge>
-                    }
-                  />
-                  <DetailRow label="메모" value={selected.memo} />
-                  <DetailRow label="등록일" value={selected.registeredAt} />
-                  <DetailRow label="수정일" value={selected.updatedAt} />
-                </dl>
-              )}
+                  <DetailField label="메모" value={selected.memo} span="full" />
+                </DetailFields>
+              ) : null}
             </div>
-            <div className="border-t border-border px-4 py-3">
+            <div className="border-t border-border px-3 py-2">
               <h3 className="text-xs font-bold">
                 연결된 난 묶음{" "}
                 <span className="text-primary">
@@ -467,6 +468,12 @@ export function VarietyView({
                 </table>
               </div>
             </div>
+            <DetailFooterMeta
+              items={[
+                `등록 ${formatShortDate(selected.registeredAt)}`,
+                `수정 ${formatShortDate(selected.updatedAt)}`,
+              ]}
+            />
           </DetailCard>
         ) : null}
       </TabSplit>
