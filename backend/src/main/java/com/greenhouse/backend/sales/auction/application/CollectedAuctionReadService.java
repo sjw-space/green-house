@@ -158,5 +158,6 @@ public class CollectedAuctionReadService {
       List<String> checks,
       Long resultId,
       LocalDate shipmentDate,
-      String quality) {}
+      @Schema(deprecated = true, description = "경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.")
+          String quality) {}
 }

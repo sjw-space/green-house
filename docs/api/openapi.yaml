@@ -8575,6 +8575,8 @@ components:
           format: int64
         quality:
           type: string
+          deprecated: true
+          description: 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
           maxLength: 100
           minLength: 0
         quantity:
@@ -8748,6 +8750,8 @@ components:
           type: string
         quality:
           type: string
+          deprecated: true
+          description: 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
         quantity:
           type: integer
           format: int64
@@ -12933,6 +12937,8 @@ components:
           format: int32
         quality:
           type: string
+          deprecated: true
+          description: 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
         quantity:
           type: integer
           format: int64
