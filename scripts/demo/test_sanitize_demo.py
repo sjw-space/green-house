@@ -21,6 +21,7 @@ from sanitize_demo import (
     json_scaling_fits,
     INT_MAX,
     choose_scaling_factors,
+    sanitize_matching_rules_json,
 )
 
 
@@ -276,6 +277,89 @@ class JsonSanitizationTest(unittest.TestCase):
             hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest(),
             "ccb14952650006f1bb2d72dbe84f7db570d163b55f0c257048587f1885444167",
         )
+
+
+class MatchingRulesSanitizationTest(unittest.TestCase):
+    def test_production_names_are_tokenized_consistently(self) -> None:
+        rules = {
+            "version": 1,
+            "maxRounds": 6,
+            "varietyAliases": {"온시알로하": "알로하", "기타": "혼합"},
+            "printedNamesAllowMemo": ["알로하", "혼합"],
+            "markets": [{"market": "음성", "inheritMemo": True, "gradeOrder": ["QUALITY"]}],
+        }
+
+        result = sanitize_matching_rules_json(rules, "k", {"알로하"})
+
+        text = json.dumps(result, ensure_ascii=False)
+        self.assertNotIn("알로하", text)
+        alias_target = result["varietyAliases"][next(iter(result["varietyAliases"]))]
+        self.assertIn(alias_target, result["printedNamesAllowMemo"])
+        self.assertEqual(result["varietyAliases"]["기타"], "혼합")
+        self.assertEqual(result["markets"], rules["markets"])
+        self.assertEqual(result["maxRounds"], 6)
+
+
+class OriginalValueValidationTest(unittest.TestCase):
+    def test_generic_business_terms_are_not_original_values(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str]]:
+                if "FROM orchid_group_mutation_entries" in self.query:
+                    return [("혼합",), ("개인품종",)]
+                if "FROM business_partners" in self.query and "memo" in self.query:
+                    return [("혼합",), ("혼합 개인메모",)]
+                return []
+
+        values = collect_original_sensitive_values(Cursor())
+        self.assertNotIn("혼합", values)
+        self.assertIn("개인품종", values)
+        self.assertIn("혼합 개인메모", values)
+
+    def test_specification_vocabulary_is_not_original_value(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str]]:
+                if "FROM orchid_groups" in self.query and "memo" in self.query:
+                    return [("1대",), ("실생",), ("개인메모",)]
+                if "FROM sales_slip_items" in self.query and "spec" in self.query:
+                    return [("1대",), ("실생 2송이",)]
+                return []
+
+        values = collect_original_sensitive_values(Cursor())
+        self.assertNotIn("1대", values)
+        self.assertNotIn("실생", values)
+        self.assertIn("개인메모", values)
+
+    def test_validation_reports_every_remaining_location(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str, ...]]:
+                if "FROM information_schema.columns" in self.query:
+                    return [("auction_result_lines", "auction_grade"), ("orchid_groups", "memo")]
+                if "FROM auction_result_lines" in self.query:
+                    return [("개인등급",)]
+                if "FROM orchid_groups" in self.query:
+                    return [("개인메모 포함",)]
+                return []
+
+        with self.assertRaises(SanitizationError) as raised:
+            assert_original_values_removed(Cursor(), {"개인등급", "개인메모"})
+        message = str(raised.exception)
+        self.assertIn("auction_result_lines.auction_grade: '개인등급'", message)
+        self.assertIn("orchid_groups.memo: '개인메모'", message)
 
 
 class PipelineContractTest(unittest.TestCase):
