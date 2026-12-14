@@ -315,7 +315,7 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
 
-이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 엔팩스 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
+이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 팩스 원본 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
 
 호스트 백업은 PV 경로에 대응하는 `/srv/storage/<namespace>/<pvc>-<pv>`를 직접 읽는다. 운영 백업 환경 파일에 이 사진 볼륨 경로를 지정한다. 전환 후 사진 서비스 UID/GID로 생성한 `640` 검증 파일을 기존 `sjw` 백업 계정으로 읽을 수 있음을 확인했다. 백업 계정에는 상위 디렉터리 탐색과 원본 파일 읽기 권한이 필요하다.
 
