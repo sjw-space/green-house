@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.Identity;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
@@ -15,6 +16,7 @@ import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepos
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -82,9 +84,22 @@ class AuctionRoundFailureInferenceJobTest {
     when(service.pendingRounds(4)).thenReturn(List.of(failing, next));
     when(service.infer(failing)).thenThrow(new IllegalStateException("lock timeout"));
 
-    new AuctionRoundFailureInferenceJob(service, rules).infer();
+    var registry = new SimpleMeterRegistry();
+    new AuctionRoundFailureInferenceJob(service, rules, new ScheduledTaskMetrics(registry, clock))
+        .infer();
 
     verify(service).infer(next);
+    assertThat(
+            registry
+                .get("greenhouse.scheduled.task.runs")
+                .tags(
+                    "task",
+                    AuctionRoundFailureInferenceJob.METRIC_TASK,
+                    "outcome",
+                    "partial_failure")
+                .counter()
+                .count())
+        .isEqualTo(1);
   }
 
   @Test
@@ -96,7 +111,10 @@ class AuctionRoundFailureInferenceJobTest {
                 AuctionRoundFailureInferenceService.class,
                 () -> mock(AuctionRoundFailureInferenceService.class))
             .withBean(
-                AuctionMatchingRulesService.class, () -> mock(AuctionMatchingRulesService.class));
+                AuctionMatchingRulesService.class, () -> mock(AuctionMatchingRulesService.class))
+            .withBean(
+                ScheduledTaskMetrics.class,
+                () -> new ScheduledTaskMetrics(new SimpleMeterRegistry(), clock));
     runner.run(
         context -> assertThat(context).doesNotHaveBean(AuctionRoundFailureInferenceJob.class));
     runner

@@ -96,6 +96,14 @@ springdoc:
   default-produces-media-type: application/json
   default-consumes-media-type: application/json
 
+# /actuator/prometheus is scraped inside the cluster. Ingress routes only /api, /api-docs and
+# /swagger-ui to the backend, so actuator endpoints stay off the public host.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
 logging:
   pattern:
     console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] requestId=%X{requestId:-} %logger{36} - %msg%n"

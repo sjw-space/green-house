@@ -17,6 +17,11 @@ spec:
       labels:
         app.kubernetes.io/name: green-house
         app.kubernetes.io/component: backend
+      annotations:
+        # Scraped by observability/alloy-metrics (sjw-space/home-infra).
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
     spec:
       securityContext:
         runAsUser: 10001

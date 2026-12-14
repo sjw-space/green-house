@@ -333,6 +333,17 @@ sudo ln -sfnT "releases/$release" /opt/green-house/current
 
 `deploy/systemd/green-house-{backup,demo-refresh}.{service,timer}`를 `/etc/systemd/system/`에 설치하고 `sudo systemctl daemon-reload`를 실행한다. 운영 백업을 전환할 때 기존 `sjw` crontab을 보관하고 백업 항목을 제거한 뒤 `sudo systemctl enable --now green-house-backup.timer`를 실행한다. 데모 타이머도 `sudo systemctl enable --now green-house-demo-refresh.timer`로 활성화한다. `systemctl list-timers 'green-house-*'`와 `journalctl -u <서비스명>`으로 확인한다.
 
+### 모니터링 지표
+
+backend는 `/actuator/prometheus`(port 8080)로 JVM·HikariCP·HTTP 요청 지표와 예약 작업 실행 결과를 노출한다. backend Pod template의 `prometheus.io/*` annotation을 보고 클러스터 안의 `observability/alloy-metrics`가 수집해 sub-pc Prometheus로 보낸다. 수집 설정·알림 규칙·대시보드는 `sjw-space/home-infra`의 `monitoring/`이 소유한다.
+
+| 지표 | 의미 |
+|---|---|
+| `greenhouse_scheduled_task_runs_total{task, outcome}` | 예약 작업 실행 횟수. `outcome`은 `success`·`partial_failure`·`failure` |
+| `greenhouse_scheduled_task_last_success_timestamp_seconds{task}` | 기동 후 마지막 전체 성공 시각. 없으면 0 |
+
+`task`는 `fax-result-import`(팩스 결과 가져오기, 30초), `at-auction-collection`(aT 실적 수집), `auction-round-failure-inference`(유찰 추정)이다. 비활성 작업은 지표를 만들지 않는다. Ingress에 `/actuator` 경로를 추가하지 않는다.
+
 ## 5. 백업
 
 운영 백업은 `green-house-backup.timer`에서 매일 03:00(Asia/Seoul)에 실행한다. 운영 DB 덤프·manifest·완료 기록의 경로는 `/etc/green-house/backup.env`의 `LOCAL_BACKUP_DIR=/var/opt/green-house/backups/local`이다. 데모 갱신은 `/etc/green-house/demo-refresh.env`의 `DEMO_SANITIZED_DUMP_DIR=/var/opt/green-house/backups/demo-sanitized`를 사용한다.
