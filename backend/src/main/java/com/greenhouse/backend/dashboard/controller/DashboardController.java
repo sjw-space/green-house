@@ -2,6 +2,7 @@ package com.greenhouse.backend.dashboard.controller;
 
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.dashboard.application.DashboardQueryService;
+import com.greenhouse.backend.dashboard.dto.DashboardOverviewResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardSummaryResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,5 +19,10 @@ public class DashboardController {
   @GetMapping("/summary")
   public ApiResponse<DashboardSummaryResponse> getSummary() {
     return ApiResponse.ok(dashboardQueryService.getSummary());
+  }
+
+  @GetMapping("/overview")
+  public ApiResponse<DashboardOverviewResponse> getOverview() {
+    return ApiResponse.ok(dashboardQueryService.getOverview());
   }
 }

@@ -130,6 +130,33 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         totalAmount == null ? 0 : totalAmount);
   }
 
+  @Override
+  public AuctionBacklogRow summarizeBacklog() {
+    Integer waitingQuantity =
+        queryFactory
+            .select(auctionShipmentLot.waitingQuantity.sum())
+            .from(auctionShipmentLot)
+            .fetchOne();
+    Long reviewRequiredCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(
+                reviewRequired(
+                    AuctionLotStatus.reviewStatuses(), AuctionInspectionStatus.reviewStatuses()))
+            .fetchOne();
+    Long returnPendingCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(auctionShipmentLot.currentStatus.in(AuctionLotStatus.returnStatuses()))
+            .fetchOne();
+    return new AuctionBacklogRow(
+        waitingQuantity == null ? 0 : waitingQuantity,
+        reviewRequiredCount == null ? 0 : reviewRequiredCount,
+        returnPendingCount == null ? 0 : returnPendingCount);
+  }
+
   private BooleanBuilder conditions(AuctionLotSearchCriteria criteria) {
     return new BooleanBuilder()
         .and(shipmentDateGoe(criteria.from()))

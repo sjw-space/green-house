@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class WorkOperationMetricsReader implements WorkOperationMetricsApi {
+
+  private static final List<WorkOperationStatus> OPEN_STATUSES =
+      List.of(
+          WorkOperationStatus.PLANNED, WorkOperationStatus.IN_PROGRESS, WorkOperationStatus.PAUSED);
+
+  private static final List<WorkOperationStatus> DISCARDED_STATUSES =
+      List.of(WorkOperationStatus.CANCELED, WorkOperationStatus.VOIDED);
 
   private final JPAQueryFactory queryFactory;
 
@@ -97,6 +105,57 @@ public class WorkOperationMetricsReader implements WorkOperationMetricsApi {
             .fetch();
     return new Summary(
         totalCount, movementCount, statusCount, latestWorkDate, typeCounts, recentRecords);
+  }
+
+  @Override
+  public Board getBoard(int recentLimit) {
+    if (recentLimit < 1 || recentLimit > 20) {
+      throw new IllegalArgumentException("recentLimit must be between 1 and 20.");
+    }
+    var count = workOperation.id.count();
+    var statusCounts =
+        queryFactory
+            .select(workOperation.status, count)
+            .from(workOperation)
+            .where(workOperation.status.in(OPEN_STATUSES))
+            .groupBy(workOperation.status)
+            .fetch();
+    long inProgressCount = 0;
+    long plannedCount = 0;
+    for (var row : statusCounts) {
+      if (row.get(workOperation.status) == WorkOperationStatus.PLANNED) {
+        plannedCount += row.get(count);
+      } else {
+        inProgressCount += row.get(count);
+      }
+    }
+    var latestCompletedWorkDate =
+        queryFactory
+            .select(workOperation.plannedStartDate.max())
+            .from(workOperation)
+            .where(completedWorkOperations())
+            .fetchOne();
+    var recentRecords =
+        queryFactory
+            .select(
+                Projections.constructor(
+                    RecentRecord.class,
+                    workOperation.id,
+                    workOperation.plannedStartDate,
+                    workType.name,
+                    workType.template,
+                    workOperation.title,
+                    workOperation.sourceScopeType,
+                    workOperation.worker,
+                    workOperation.memo,
+                    workOperation.status))
+            .from(workOperation)
+            .join(workOperation.workType, workType)
+            .where(workOperation.status.notIn(DISCARDED_STATUSES))
+            .orderBy(workOperation.plannedStartDate.desc(), workOperation.id.desc())
+            .limit(recentLimit)
+            .fetch();
+    return new Board(inProgressCount, plannedCount, latestCompletedWorkDate, recentRecords);
   }
 
   @Override

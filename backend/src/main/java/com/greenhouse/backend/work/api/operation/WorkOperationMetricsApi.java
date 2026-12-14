@@ -12,6 +12,22 @@ public interface WorkOperationMetricsApi {
 
   Map<Long, LocalDate> getLatestWorkDates(Collection<Long> orchidGroupIds);
 
+  /**
+   * Open operation counts and the latest operations that were not canceled or voided, newest
+   * planned start first. {@code recentLimit} must be between 1 and 20.
+   */
+  Board getBoard(int recentLimit);
+
+  public record Board(
+      long inProgressCount,
+      long plannedCount,
+      LocalDate latestCompletedWorkDate,
+      List<RecentRecord> recentRecords) {
+    public Board {
+      recentRecords = List.copyOf(recentRecords);
+    }
+  }
+
   public record Summary(
       long totalCount,
       long movementCount,

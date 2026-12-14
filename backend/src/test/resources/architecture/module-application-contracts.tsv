@@ -599,3 +599,44 @@ TYPE	com.greenhouse.backend.farm.api.variety.VarietySearchApi
 TYPE	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option
 TYPE	com.greenhouse.backend.sales.api.document.SalesType
 TYPE	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option
+
+# Dashboard overview reads value-only farm, sales, auction and work metrics.
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.abnormalGroupCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.firstPhysicalBedId()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.houseId()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.houseName()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.houseNumber()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.orchidGroupCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts.warningGroupCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.bedZoneCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.houseCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.houses()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.orchidGroupCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.physicalBedCount()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.statusCounts()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview.totalQuantity()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$StatusCounts.abnormal()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$StatusCounts.normal()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi$StatusCounts.warning()
+METHOD	com.greenhouse.backend.farm.api.status.FarmMetricsApi.getOverview()
+METHOD	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi$Backlog.returnPendingLotCount()
+METHOD	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi$Backlog.reviewRequiredLotCount()
+METHOD	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi$Backlog.waitingQuantity()
+METHOD	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi.getBacklog()
+METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi$Outstanding.amount()
+METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi$Outstanding.slipCount()
+METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.countCompletedSlips(java.time.LocalDate, java.time.LocalDate)
+METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.countDraftSlips()
+METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.outstanding()
+METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.inProgressCount()
+METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.latestCompletedWorkDate()
+METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.plannedCount()
+METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.recentRecords()
+METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi.getBoard(int)
+TYPE	com.greenhouse.backend.farm.api.status.FarmMetricsApi$HouseCounts
+TYPE	com.greenhouse.backend.farm.api.status.FarmMetricsApi$Overview
+TYPE	com.greenhouse.backend.farm.api.status.FarmMetricsApi$StatusCounts
+TYPE	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi
+TYPE	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi$Backlog
+TYPE	com.greenhouse.backend.sales.api.document.SalesMetricsApi$Outstanding
+TYPE	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board
