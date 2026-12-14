@@ -76,7 +76,7 @@ export function InventoryInboundPage() {
         <TabError message={inbound.error} />
 
         <TabSplit
-          columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,0.95fr)]"
+          columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,1.5fr)]"
           gap="gap-3"
         >
           <InboundList

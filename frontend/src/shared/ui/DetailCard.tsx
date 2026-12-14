@@ -101,7 +101,7 @@ export function DetailEmpty({ children }: { children: ReactNode }) {
   );
 }
 
-type DetailStatItem = {
+export type DetailStatItem = {
   label: string;
   value: ReactNode;
   unit?: ReactNode;

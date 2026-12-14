@@ -68,6 +68,7 @@ type InboundRecordResponse = {
   editable: boolean;
   availableActions: InboundRecord["availableActions"];
   createdOrchidGroups: InboundRecord["createdOrchidGroups"];
+  placedQuantity: number;
   worker: string | null;
   memo: string | null;
   createdAt: string;
@@ -419,6 +420,7 @@ function toInboundRecord(item: InboundRecordResponse): InboundRecord {
     editable: item.editable,
     availableActions: item.availableActions,
     createdOrchidGroups: item.createdOrchidGroups,
+    placedQuantity: item.placedQuantity,
     worker: item.worker,
     memo: item.memo,
     createdAt: item.createdAt,
