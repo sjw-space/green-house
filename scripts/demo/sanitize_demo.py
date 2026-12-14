@@ -576,6 +576,43 @@ def catalog_without_original_varieties(
     return filtered
 
 
+def sanitize_matching_rules_json(value: Any, key: str, originals: set[str]) -> Any:
+    """Replace rule strings that contain production names (varieties, genera, partners).
+
+    The demo keeps only matching rules version 1, which names real varieties. Equal strings
+    get the same token, so aliases still point at each other inside the rules.
+    """
+    if isinstance(value, dict):
+        return {
+            sanitize_matching_rules_json(name, key, originals): sanitize_matching_rules_json(
+                item, key, originals
+            )
+            for name, item in value.items()
+        }
+    if isinstance(value, list):
+        return [sanitize_matching_rules_json(item, key, originals) for item in value]
+    if isinstance(value, str) and any(original in value for original in originals):
+        return token(key, "matching-rule", value, "데모규칙-")
+    return value
+
+
+def sanitize_matching_rules(cursor: Any, key: str, originals: set[str]) -> None:
+    rows = fetch_all(cursor, "SELECT version, rules::text FROM auction_matching_rules ORDER BY version")
+    cursor.executemany(
+        "UPDATE auction_matching_rules SET rules=%s::jsonb WHERE version=%s",
+        [
+            (
+                json.dumps(
+                    sanitize_matching_rules_json(json.loads(rules), key, originals),
+                    ensure_ascii=False,
+                ),
+                version,
+            )
+            for version, rules in rows
+        ],
+    )
+
+
 def clear_sensitive_data(cursor: Any) -> None:
     statements = (
         # Only the isolated copy is modified. Neither production files nor
@@ -1376,6 +1413,7 @@ def run() -> None:
             originals = collect_original_sensitive_values(cursor)
             catalog = catalog_without_original_varieties(cursor, catalog, originals)
             clear_sensitive_data(cursor)
+            sanitize_matching_rules(cursor, key, originals)
             anonymize_actors(cursor, key)
             anonymize_partners(cursor, key)
             shift_dates(cursor, date_shift)

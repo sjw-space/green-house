@@ -21,6 +21,7 @@ from sanitize_demo import (
     json_scaling_fits,
     INT_MAX,
     choose_scaling_factors,
+    sanitize_matching_rules_json,
 )
 
 
@@ -276,6 +277,27 @@ class JsonSanitizationTest(unittest.TestCase):
             hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest(),
             "ccb14952650006f1bb2d72dbe84f7db570d163b55f0c257048587f1885444167",
         )
+
+
+class MatchingRulesSanitizationTest(unittest.TestCase):
+    def test_production_names_are_tokenized_consistently(self) -> None:
+        rules = {
+            "version": 1,
+            "maxRounds": 6,
+            "varietyAliases": {"온시알로하": "알로하", "기타": "혼합"},
+            "printedNamesAllowMemo": ["알로하", "혼합"],
+            "markets": [{"market": "음성", "inheritMemo": True, "gradeOrder": ["QUALITY"]}],
+        }
+
+        result = sanitize_matching_rules_json(rules, "k", {"알로하"})
+
+        text = json.dumps(result, ensure_ascii=False)
+        self.assertNotIn("알로하", text)
+        alias_target = result["varietyAliases"][next(iter(result["varietyAliases"]))]
+        self.assertIn(alias_target, result["printedNamesAllowMemo"])
+        self.assertEqual(result["varietyAliases"]["기타"], "혼합")
+        self.assertEqual(result["markets"], rules["markets"])
+        self.assertEqual(result["maxRounds"], 6)
 
 
 class PipelineContractTest(unittest.TestCase):
