@@ -165,27 +165,11 @@ Next.js의 `NODE_ENV=development`일 때만 `dev`로 보정하며 그 외에는 
 PR 검증과 중복되는 실행을 줄인다. 같은 PR 또는 같은 push 대상 ref에 새 검증이 시작되면
 이전 실행을 취소하며, 서로 다른 PR과 `main` push 검증은 별도 그룹으로 유지한다.
 
-초기 운영 후보:
-
-- 농장 내부 미니 PC
-- 개인 서버
-- 소형 클라우드 VM
-
-권장 구성:
-
-```text
-Nginx
- ├─ frontend
- └─ backend
-
-PostgreSQL
-```
-
-외부 접속이 필요하면 HTTPS를 적용한다. 내부망 전용으로 쓸 경우에도 DB 백업은 반드시 분리 보관한다.
+운영은 미니 PC 2대(mini-pc, sub-pc)로 구성한 k3s 클러스터에서 실행한다. 노드, 스토리지, 모니터링, Argo CD는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다. 외부 접속은 Traefik에서 HTTPS로 받고, DB와 전표 사진 백업은 클러스터와 분리된 Google Drive에 보관한다.
 
 ### mini-pc k3s 배포
 
-mini-pc k3s 운영 환경은 `k8s/base/`를 사용한다. 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
+운영은 `k8s/base/`를 기반으로 한 `k8s/overlays/prod/`를 Argo CD로 배포한다([매니페스트 적용과 이미지 배포](#매니페스트-적용과-이미지-배포)). 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
 
 ```text
 Traefik Ingress
@@ -315,7 +299,7 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
 
-이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 엔팩스 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
+이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 팩스 원본 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
 
 호스트 백업은 PV 경로에 대응하는 `/srv/storage/<namespace>/<pvc>-<pv>`를 직접 읽는다. 운영 백업 환경 파일에 이 사진 볼륨 경로를 지정한다. 전환 후 사진 서비스 UID/GID로 생성한 `640` 검증 파일을 기존 `sjw` 백업 계정으로 읽을 수 있음을 확인했다. 백업 계정에는 상위 디렉터리 탐색과 원본 파일 읽기 권한이 필요하다.
 
