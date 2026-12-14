@@ -28,6 +28,18 @@ jobs:
           GREENHOUSE_BACKUP_POSTGRES_TEST: '1'
         run: python3 -m unittest discover -s scripts -p 'test_backup_with_photos.py' -v
 
+  deploy-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test production deploy PR preparation
+        run: python3 -m unittest discover -s scripts/deploy -p 'test_prepare_deploy_pr.py' -v
+      - name: Render production overlay
+        run: kubectl kustomize k8s/overlays/prod > /dev/null
+
   ai-runtime:
     runs-on: ubuntu-latest
     defaults:

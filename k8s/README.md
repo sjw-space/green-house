@@ -27,6 +27,8 @@ k8s/
     ingress.yaml
     kustomization.yaml
   overlays/
+    prod/
+      kustomization.yaml
     demo/
       kustomization.yaml
       configmap-patch.yaml
@@ -37,7 +39,7 @@ k8s/
 
 ## 적용 전 수정
 
-- `base/secret.yaml`: 운영 DB 비밀번호와 운영 로그인 비밀번호 변경
+- `base/secret.yaml`: 템플릿이다. 운영 Secret은 실제 값으로 직접 생성하며 prod overlay·Argo CD는 다루지 않는다
 - `base/postgres-host-service.yaml`: mini-pc host PostgreSQL IP 확인
 - `base/configmap.yaml`: `ACTIVE`로 전환한 DB와 coverage 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION` 확인 (기본 2.0.0, Legacy 모드 제거)
 - `base/ingress.yaml`: TLS secret 이름이 기존 Traefik 설정과 다르면 변경
@@ -58,29 +60,28 @@ base에서 AI runtime Deployment·ClusterIP Service·Codex 인증용 PVC를 함�
 
 기존 `base/configmap.yaml`에서 실행기·600초 제한·도구 300회·기본 경매장 ID 3을 관리한다. 공유 키는 `green-house-ai-secret`의 `AI_RUNTIME_SECRET`으로 사전 생성한다. backend는 이 키만, runtime은 필요 시 같은 Secret의 `OPENAI_API_KEY`도 읽는다. frontend에는 인증키를 전달하지 않는다. base의 DB·로그인 Secret 템플릿은 실제 값으로 설정한 뒤 적용한다.
 
-`ai-runtime/Dockerfile`로 발행한 이미지는 `scripts/deploy/deploy.sh`로 지정한다. Codex 로그인과 설정은 `/var/lib/greenhouse-codex`의 PVC에 보존한다. 최초 Secret·로그인·재배포 절차는 `docs/07-deployment.md`의 `운영 AI 설정`을 따른다. 데모 overlay에서는 runtime Deployment·Service·PVC·AI 설정·인증키 참조를 모두 제거한다.
+`ai-runtime/Dockerfile`로 발행한 이미지는 prod overlay에서 backend·frontend와 같은 tag로 지정한다. Codex 로그인과 설정은 `/var/lib/greenhouse-codex`의 PVC에 보존한다. 최초 Secret·로그인·재배포 절차는 `docs/07-deployment.md`의 `운영 AI 설정`을 따른다. 데모 overlay에서는 runtime Deployment·Service·PVC·AI 설정·인증키 참조를 모두 제거한다.
 
 ## 적용
 
-`base/` 자체가 운영 배포용이다. 사진과 Codex 설정은 `nfs-csi` PVC를 사용한다.
-부트스트랩 시 [NFS CSI와 StorageClass](../docs/07-deployment.md#nfs-동적-볼륨)를 먼저 준비한다.
-데모는 기존 이름의 기본 StorageClass 사진 PVC를 사용한다. 이관이 끝난 운영 클러스터에서는
-기존 PV/PVC를 `Retain` 정책으로 제거했다. 운영 적용에는 `--prune`을 사용하지 않는다.
-[사진 저장소와 Drive 백업](../docs/features/production-photo-backup.md)을 따른다.
-
-ConfigMap의 환경 변수 변경은 실행 중인 Pod에 반영되지 않는다. 난 묶음 Engine cutover처럼
-writer mode를 바꾸는 배포는 `docs/07-deployment.md`의 운영 primary cutover runbook에 따라
-backend를 먼저 0개로 내리고, 검증된 이미지 SHA와 ConfigMap을 함께 적용해 새 Pod를
-기동한다.
-
-Deployment 이미지 tag는 `set-by-deploy-script` placeholder다. `kubectl apply -k`를 직접 쓰지 않고
-실행 중 이미지를 유지하는 스크립트로 적용한다. 이미지 교체는 `scripts/deploy/deploy.sh <tag>`만 사용한다.
-최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh`를 실행한다. 상세는
+운영은 `overlays/prod/`를 Argo CD가 수동 Sync한다. 이미지 tag는 릴리스 workflow가 여는 배포 PR로만
+바꾸고, `deploy.sh`·`apply-manifests.sh`는 Argo CD가 관리하는 Deployment를 거부한다. prod overlay는
+`green-house-secret` 템플릿과 host PostgreSQL `Endpoints`를 렌더링하지 않는다. Argo CD 설치와 등록은
+[`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/argocd/`, 릴리스 절차는
 [매니페스트 적용과 이미지 배포](../docs/07-deployment.md#매니페스트-적용과-이미지-배포)를 따른다.
 
-```bash
-./scripts/deploy/apply-manifests.sh k8s/base
-```
+사진과 Codex 설정은 `nfs-csi` PVC를 사용한다.
+부트스트랩 시 [NFS CSI와 StorageClass](../docs/07-deployment.md#nfs-동적-볼륨)를 먼저 준비한다.
+데모는 기존 이름의 기본 StorageClass 사진 PVC를 사용한다. 이관이 끝난 운영 클러스터에서는
+기존 PV/PVC를 `Retain` 정책으로 제거했다. 운영에는 prune을 사용하지 않는다.
+[사진 저장소와 Drive 백업](../docs/features/production-photo-backup.md)을 따른다.
+
+ConfigMap의 환경 변수 변경은 실행 중인 Pod에 반영되지 않는다. Sync 후 대상 Deployment를 재시작한다.
+난 묶음 Engine cutover처럼 writer mode를 바꾸는 배포는 `docs/07-deployment.md`의 운영 primary cutover runbook에 따라
+backend를 먼저 0개로 내린 뒤 진행한다.
+
+base Deployment 이미지 tag는 데모·dev용 `set-by-deploy-script` placeholder다. 데모는 `kubectl apply -k`를
+직접 쓰지 않고 실행 중 이미지를 유지하는 스크립트로 적용하며 이미지 교체는 `scripts/deploy/deploy.sh <tag>`만 사용한다.
 
 데모 환경:
 

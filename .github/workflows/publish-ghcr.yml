@@ -67,3 +67,44 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+  deploy-pr:
+    name: Open production deploy PR
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Point production overlay at the release
+        id: prepare
+        run: python3 scripts/deploy/prepare_deploy_pr.py "$TAG" "$RUNNER_TEMP/deploy-pr.md"
+
+      - name: Open PR and close superseded deploy PRs
+        if: steps.prepare.outputs.changed == 'true'
+        run: |
+          branch="chore/deploy-$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "chore: deploy $TAG"
+          git push --force origin "$branch"
+          url="$(gh pr list --head "$branch" --state open --json url -q '.[0].url')"
+          if [[ -z "$url" ]]; then
+            url="$(gh pr create --base main --head "$branch" --title "chore: deploy $TAG" --body-file "$RUNNER_TEMP/deploy-pr.md")"
+          fi
+          gh pr list --state open --base main --json number,headRefName \
+            -q ".[] | select(.headRefName | startswith(\"chore/deploy-\")) | select(.headRefName != \"$branch\") | .number" |
+            while read -r number; do
+              gh pr close "$number" --delete-branch --comment "Superseded by $url"
+            done
+          echo "Deploy PR: $url" >> "$GITHUB_STEP_SUMMARY"

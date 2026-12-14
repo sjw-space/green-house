@@ -20,8 +20,11 @@ set -euo pipefail
 # fail to pull. The script refuses that unless --allow-new is given; run
 # deploy.sh <tag> right after the first install.
 #
+# Deployments managed by Argo CD (production) are refused; Argo CD applies those manifests.
+#
 # Options (env):
-#   SKIP_CONFIRM=true   apply without the confirmation prompt
+#   SKIP_CONFIRM=true          apply without the confirmation prompt
+#   ALLOW_ARGOCD_MANAGED=true  emergency override for Argo CD managed Deployments
 
 OPERATION_LOCK_FILE="${GREENHOUSE_OPERATION_LOCK_FILE:-/tmp/green-house-operation.lock}"
 
@@ -90,6 +93,13 @@ for entry in "${DEPLOYMENTS[@]}"; do
   if [[ -z "$containers" ]]; then
     MISSING+=("${namespace}/${name}")
     continue
+  fi
+  tracking="$(
+    kubectl -n "$namespace" get deployment "$name" \
+      -o jsonpath='{.metadata.annotations.argocd\.argoproj\.io/tracking-id}'
+  )"
+  if [[ -n "$tracking" && "${ALLOW_ARGOCD_MANAGED:-false}" != true ]]; then
+    fail "${namespace}/${name} is managed by Argo CD. Change k8s/overlays/prod and sync in Argo CD."
   fi
 
   {

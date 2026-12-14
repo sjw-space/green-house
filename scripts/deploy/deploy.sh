@@ -17,6 +17,10 @@ set -euo pipefail
 #   - backend/frontend Deployments must already exist
 #   - production AI runtime Deployment and shared Secret must already exist
 #   - AI_RUNTIME_TAG overrides the runtime tag (defaults to backend tag)
+#
+# Deployments managed by Argo CD (production) are refused: release through the
+# deploy PR and Argo CD sync instead. ALLOW_ARGOCD_MANAGED=true overrides this for
+# an emergency; Argo CD then reports the application as OutOfSync.
 
 NAMESPACE="${NAMESPACE:-green-house}"
 # Public demo never starts or updates the production AI runtime.
@@ -91,11 +95,20 @@ check_image_pull_secret() {
 
 check_deployments() {
   log "Checking deployments"
-  kubectl -n "${NAMESPACE}" get deployment "${BACKEND_DEPLOYMENT}" >/dev/null
-  kubectl -n "${NAMESPACE}" get deployment "${FRONTEND_DEPLOYMENT}" >/dev/null
+  local deployments=("${BACKEND_DEPLOYMENT}" "${FRONTEND_DEPLOYMENT}")
   if [[ "$DEPLOY_AI_RUNTIME" == true ]]; then
-    kubectl -n "${NAMESPACE}" get deployment "$AI_RUNTIME_DEPLOYMENT" >/dev/null
+    deployments+=("$AI_RUNTIME_DEPLOYMENT")
   fi
+  local deployment tracking
+  for deployment in "${deployments[@]}"; do
+    tracking="$(
+      kubectl -n "${NAMESPACE}" get deployment "$deployment" \
+        -o jsonpath='{.metadata.annotations.argocd\.argoproj\.io/tracking-id}'
+    )"
+    if [[ -n "$tracking" && "${ALLOW_ARGOCD_MANAGED:-false}" != true ]]; then
+      fail "${NAMESPACE}/${deployment} is managed by Argo CD. Release through the deploy PR and Argo CD sync."
+    fi
+  done
 }
 
 show_current_images() {
