@@ -124,11 +124,9 @@ sudo kubectl -n green-house create secret generic green-house-ai-secret \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 최초 적용은 `apply-manifests.sh --allow-new` 직후 `deploy.sh <tag>`로 세 Deployment의 이미지를 지정한다. `scripts/deploy/deploy.sh <tag>`는 운영에서 AI runtime도 함께 갱신하며 데모 namespace에서는 갱신하지 않는다. 서로 다른 tag를 쓰면 `AI_RUNTIME_TAG`로 별도 지정한다. 설정 변경은 base 적용 후 backend와 runtime을 재시작해야 반영된다.
+`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 운영은 prod overlay의 같은 tag로 세 Deployment를 Argo CD Sync하며, 데모 overlay에는 runtime이 없다. 설정 변경은 Sync 후 backend와 runtime을 재시작해야 반영된다. 최초 로그인은 Sync로 runtime이 기동한 뒤 진행한다.
 
 ```bash
-./scripts/deploy/apply-manifests.sh k8s/base --allow-new
-./scripts/deploy/deploy.sh sha-xxxx
 kubectl -n green-house rollout status deployment/green-house-ai-runtime
 kubectl -n green-house exec -it deployment/green-house-ai-runtime -- \
   ./node_modules/.bin/codex -c 'cli_auth_credentials_store="file"' login --device-auth
@@ -223,13 +221,19 @@ AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응�
 
 ### 매니페스트 적용과 이미지 배포
 
-`k8s/base` Deployment의 이미지 tag는 `set-by-deploy-script` placeholder다. 실행 이미지는 `scripts/deploy/deploy.sh <tag>`로만 바꾼다. 매니페스트·설정 적용에는 `kubectl apply -k` 대신 다음 스크립트를 사용한다.
+운영은 Argo CD가 `k8s/overlays/prod`를 `main` 기준으로 수동 Sync한다. Argo CD 설치·접속·AppProject는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/argocd/`가 소유한다. 운영 이미지 tag는 prod overlay의 `images.newTag`가 유일한 기준이며 릴리스 workflow가 만든 배포 PR로만 바꾼다. base의 `set-by-deploy-script` placeholder는 데모·dev용으로 유지한다.
+
+prod overlay는 base의 `green-house-secret` 템플릿과 host PostgreSQL `Endpoints`를 렌더링하지 않는다. Secret은 기존처럼 수동 관리하고 AppProject도 Secret을 허용하지 않는다. `Endpoints`는 Argo CD 기본 제외 대상이므로 IP가 바뀌면 `kubectl apply -f k8s/base/postgres-host-service.yaml`로 적용한다. Namespace·PV·PVC에는 `Prune=false,Delete=false`를 붙여 Application을 지워도 데이터가 남는다. prune과 자동 Sync는 사용하지 않는다. Sync는 sync-wave 순서로 설정·볼륨·Service → ai-runtime → backend → frontend·Ingress를 적용하고 각 단계가 Healthy가 된 뒤 다음으로 넘어간다.
+
+Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-manifests.sh`가 거부된다. 장애 대응으로 꼭 필요하면 `ALLOW_ARGOCD_MANAGED=true`로 실행할 수 있지만 Argo CD에서 OutOfSync가 되므로 같은 변경을 prod overlay PR로 반영한 뒤 Sync한다. ConfigMap만 바뀌면 Pod template이 같으므로 Sync 후 대상 Deployment를 `kubectl rollout restart`한다.
+
+데모는 기존 스크립트를 사용한다. 매니페스트·설정 적용에는 `kubectl apply -k` 대신 다음 스크립트를 사용한다.
 
 ```bash
-./scripts/deploy/apply-manifests.sh k8s/base
+./scripts/deploy/apply-manifests.sh k8s/overlays/demo
 ```
 
-스크립트는 렌더링 결과에 클러스터에서 실행 중인 container 이미지를 patch하고 `kubectl diff`를 보여준 뒤 확인을 받아 적용한다. `deploy.sh`와 같은 operation lock을 사용한다. 클러스터에 없는 Deployment가 있으면 중단한다. 최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh <tag>`를 실행한다. 설정과 이미지가 함께 바뀌는 릴리스는 `apply-manifests.sh` → `deploy.sh <tag>` 순서로 진행한다. ConfigMap만 바뀌면 Pod template이 같으므로 대상 Deployment를 `kubectl rollout restart`한다.
+스크립트는 렌더링 결과에 클러스터에서 실행 중인 container 이미지를 patch하고 `kubectl diff`를 보여준 뒤 확인을 받아 적용한다. `deploy.sh`와 같은 operation lock을 사용한다. 클러스터에 없는 Deployment가 있으면 중단한다. 최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh <tag>`를 실행한다. 설정과 이미지가 함께 바뀌는 릴리스는 `apply-manifests.sh` → `deploy.sh <tag>` 순서로 진행한다.
 
 ### 버전과 릴리스
 
@@ -247,17 +251,21 @@ AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응�
    git push origin "$version"
    ```
 
-3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행했는지 확인한다.
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행하고, 이어서 `chore: deploy $version` PR을 연다. PR은 prod overlay의 이미지 tag 3개만 바꾸고 본문에 직전 배포 tag와 비교한 확인 항목을 적는다. 더 새 tag의 배포 PR이 열리면 이전 배포 PR은 자동으로 닫힌다.
 
    ```bash
    gh run list --workflow "Publish GHCR Images" -L 1
    gh release create "$version" --verify-tag --generate-notes
    ```
 
-4. 운영 PC 저장소를 같은 tag로 맞춘다. 매니페스트가 바뀌었으면 `apply-manifests.sh`를 먼저 실행하고 `deploy.sh "$version"`으로 배포한다. 호스트 예약 작업 파일이 바뀌었으면 [호스트 예약 작업 배포](#호스트-예약-작업-배포)를 따른다.
-5. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
+4. 배포 PR의 `Sync 전 확인` 항목을 처리한다. migration이 있으면 운영 백업 성공과 데모 리프레시 유휴 상태를 확인하고, host PostgreSQL Endpoints나 호스트 예약 작업 파일이 바뀌었으면 해당 절차([호스트 예약 작업 배포](#호스트-예약-작업-배포))를 따른다.
+5. 배포 PR을 직접 머지한다. 이 머지가 운영 배포 승인이다. `GITHUB_TOKEN`으로 만든 PR이라 `Verify`는 실행되지 않는다.
+6. Argo CD `green-house-prod`에서 diff가 이미지 tag와 예상한 설정 변경뿐인지 확인하고 Sync한다. `Synced`·`Healthy`와 외부 접속을 확인한다. rollout이 실패하면 이전 ReplicaSet이 계속 서비스하고 `DeploymentUnavailable` 알림이 발생한다.
+7. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
 
-push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 `deploy.sh <이전 tag>`로 하되 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
+배포 PR 커밋은 `main`에만 생기므로 다음 `develop` → `main` 전에 `main`을 `develop`에 역머지한다. 배포 PR이 실패하거나 열리지 않으면 Actions 로그를 확인하고 workflow를 재실행한다. 직접 overlay를 바꾸는 PR도 같은 효과를 가진다.
+
+push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 배포 PR을 revert하는 PR을 머지한 뒤 Sync한다. 급하면 Argo CD History에서 이전 revision으로 rollback하고 같은 revert를 `main`에 반영한다. 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
 ### dev PC K3s 배포
 
@@ -935,7 +943,7 @@ profile별 데이터 크기, 실패/중단 결과와 관측 한계는
 
 ## 9. CI 검증
 
-`.github/workflows/verify.yml`에서 프론트 format·API 타입·테스트·lint·build, 기본 백엔드 검사·패키징, PostgreSQL 회귀·벤치마크, API 계약 drift를 별도 job으로 실행한다. 각 검사는 독립 단계로 끝까지 실행하고 결과를 Actions Summary에 표로 기록한다. 기본 백엔드 검사는 Java 포맷과 import 순서, 테스트 비활성화 방지 검사도 포함한다.
+`.github/workflows/verify.yml`에서 운영 배포 PR 스크립트 테스트와 prod overlay 렌더링, 프론트 format·API 타입·테스트·lint·build, 기본 백엔드 검사·패키징, PostgreSQL 회귀·벤치마크, API 계약 drift를 별도 job으로 실행한다. 각 검사는 독립 단계로 끝까지 실행하고 결과를 Actions Summary에 표로 기록한다. 기본 백엔드 검사는 Java 포맷과 import 순서, 테스트 비활성화 방지 검사도 포함한다.
 PostgreSQL job은 먼저 `docker info`로 실행 환경을 확인하고 Testcontainers가 만든 격리 DB에서
 `workE2eTest`와 `workBenchmark -PworkBenchmarkEnforce=true`를 각각 실행한다. 운영 DB 접속 정보는 사용하지 않는다. 백엔드 테스트 보고서와 PostgreSQL 테스트·벤치마크 결과는 성공 여부와 관계없이 artifact로 업로드해 14일간 보관한다.
 Docker가 없으면 PostgreSQL 검사는 실패한다. 벤치마크는 결과 의미와 쿼리 상한을 검사하고 시간·할당량은 참고값으로 기록한다.
