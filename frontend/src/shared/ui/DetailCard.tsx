@@ -35,8 +35,6 @@ export function DetailCard({
 export function DetailHeader({
   actions,
   primaryAction,
-  eyebrow,
-  eyebrowAside,
   meta,
   status,
   summary,
@@ -46,10 +44,6 @@ export function DetailHeader({
   actions?: ReactNode;
   /** actions 오른쪽 끝에 항상 보이는 주요 작업. 메뉴로 접히지 않는다. */
   primaryAction?: ReactNode;
-  /** @deprecated meta를 사용한다. */
-  eyebrow?: ReactNode;
-  /** @deprecated status를 사용한다. */
-  eyebrowAside?: ReactNode;
   /** 식별자·유형·일자처럼 목록과 겹치는 보조 속성. ` · `로 이어 한 줄에 표시한다. */
   meta?: ReactNode[];
   /** 제목 옆에 붙는 상태 배지. */
@@ -78,15 +72,6 @@ export function DetailHeader({
                 </span>
               ))}
             </p>
-          ) : eyebrow || eyebrowAside ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {eyebrow ? (
-                <p className="text-xs font-semibold text-muted-foreground">
-                  {eyebrow}
-                </p>
-              ) : null}
-              {eyebrowAside}
-            </div>
           ) : null}
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-lg leading-7 font-bold text-foreground">
@@ -113,38 +98,6 @@ export function DetailEmpty({ children }: { children: ReactNode }) {
     <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground">
       {children}
     </section>
-  );
-}
-
-type DetailSummaryItem = {
-  label: string;
-  value: ReactNode;
-};
-
-/** @deprecated 수치는 DetailStats, 속성은 DetailHeader meta를 사용한다. */
-export function DetailSummary({
-  align = "right",
-  columns = "sm:grid-cols-4",
-  items,
-}: {
-  align?: "left" | "center" | "right";
-  columns?: string;
-  items: DetailSummaryItem[];
-}) {
-  return (
-    <div className={`grid grid-cols-2 gap-px bg-[#e5e9e3] ${columns}`}>
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className={`bg-background px-3 py-2 ${summaryAlignClass(align)}`}
-        >
-          <p className="text-[11px] font-semibold text-muted-foreground">
-            {item.label}
-          </p>
-          <p className="mt-1 text-sm font-bold text-foreground">{item.value}</p>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -405,16 +358,6 @@ function actionToneClass(tone: DetailActionTone) {
     return "border border-destructive-border bg-white text-destructive";
   }
   return "border border-input bg-white text-foreground-subtle";
-}
-
-function summaryAlignClass(align: "left" | "center" | "right") {
-  if (align === "center") {
-    return "text-center";
-  }
-  if (align === "right") {
-    return "text-right";
-  }
-  return "text-left";
 }
 
 const ACTION_GAP = 8;
