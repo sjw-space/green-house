@@ -165,27 +165,11 @@ Next.js의 `NODE_ENV=development`일 때만 `dev`로 보정하며 그 외에는 
 PR 검증과 중복되는 실행을 줄인다. 같은 PR 또는 같은 push 대상 ref에 새 검증이 시작되면
 이전 실행을 취소하며, 서로 다른 PR과 `main` push 검증은 별도 그룹으로 유지한다.
 
-초기 운영 후보:
-
-- 농장 내부 미니 PC
-- 개인 서버
-- 소형 클라우드 VM
-
-권장 구성:
-
-```text
-Nginx
- ├─ frontend
- └─ backend
-
-PostgreSQL
-```
-
-외부 접속이 필요하면 HTTPS를 적용한다. 내부망 전용으로 쓸 경우에도 DB 백업은 반드시 분리 보관한다.
+운영은 미니 PC 2대(mini-pc, sub-pc)로 구성한 k3s 클러스터에서 실행한다. 노드, 스토리지, 모니터링, Argo CD는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다. 외부 접속은 Traefik에서 HTTPS로 받고, DB와 전표 사진 백업은 클러스터와 분리된 Google Drive에 보관한다.
 
 ### mini-pc k3s 배포
 
-mini-pc k3s 운영 환경은 `k8s/base/`를 사용한다. 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
+운영은 `k8s/base/`를 기반으로 한 `k8s/overlays/prod/`를 Argo CD로 배포한다([매니페스트 적용과 이미지 배포](#매니페스트-적용과-이미지-배포)). 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
 
 ```text
 Traefik Ingress
