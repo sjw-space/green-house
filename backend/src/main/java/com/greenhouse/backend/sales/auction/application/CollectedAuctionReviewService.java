@@ -23,6 +23,7 @@ import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotReposit
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Current;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -111,7 +112,9 @@ public class CollectedAuctionReviewService {
       LocalDate shipmentDate,
       @NotBlank @Size(max = 150) String itemName,
       @Size(max = 100) String grade,
-      @Size(max = 100) String quality,
+      @Schema(deprecated = true, description = "경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.")
+          @Size(max = 100)
+          String quality,
       @Size(max = 1000) String memo,
       @Min(1) int quantity,
       @Min(0) Integer unitPrice,

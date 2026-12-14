@@ -634,6 +634,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - page나 section이 조회 상태, form state, dialog state, 도메인 변환을 모두 소유하면 응집된 feature hook 또는 하위 section으로 나눈다. hook 하나가 모든 화면 상태와 callback을 반환하는 God Object가 되지 않게 한다.
 - 동일한 변경 이유가 두 feature 이상에서 반복될 때만 `shared`로 이동한다. 농장 도메인 공통 타입·UI는 `entities/farm`, 한 feature에만 필요한 추상화는 해당 feature에 유지한다.
 - 작업 등록과 판매 전표의 위치별 난 묶음 다중 선택은 `entities/farm`의 공통 선택 화면을 사용한다. 작업의 자동·사용자 그룹 조회와 선택 계약은 Work feature가 제공하고, 판매는 판매 대상 API의 허용 묶음·가용 수량을 위치 자료에 연결한다. 공통 화면은 선택과 배치 표현만 담당하며 업무 API·예약·배분 처리를 소유하지 않는다.
+- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 `actions`에 두면 오른쪽 정렬되고 폭이 부족할 때 뒤에서부터 `⋯` 메뉴로 모이며, 항상 보여야 하는 주요 작업만 `primaryAction`에 둔다.
 - 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다.
 - `useMemo`, `useCallback`, `memo`는 큰 목록·지도 또는 identity 안정성이 실제 dependency와 렌더 범위를 줄이는 경우에만 사용한다. 성능 판단이 불명확하면 Profiler나 기존 map E2E로 측정한다.
 

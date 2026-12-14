@@ -7,6 +7,7 @@ import com.greenhouse.backend.farm.orchid.domain.OrchidGroup;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 public record InboundRecordResponse(
     Long id,
@@ -23,6 +24,7 @@ public record InboundRecordResponse(
     boolean editable,
     List<InboundRecordAction> availableActions,
     List<InboundOrchidGroupResponse> createdOrchidGroups,
+    int placedQuantity,
     String worker,
     String memo,
     LocalDateTime createdAt,
@@ -48,6 +50,11 @@ public record InboundRecordResponse(
         record.isEditable(),
         record.availableActions(!createdOrchidGroups.isEmpty(), hasUndoablePotting),
         createdOrchidGroups.stream().map(InboundOrchidGroupResponse::from).toList(),
+        createdOrchidGroups.stream()
+            .map(OrchidGroup::getQuantity)
+            .filter(Objects::nonNull)
+            .mapToInt(Integer::intValue)
+            .sum(),
         record.getWorker(),
         record.getMemo(),
         TimeConfig.toFarmTime(record.getCreatedAt()),

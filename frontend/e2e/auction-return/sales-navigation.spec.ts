@@ -101,8 +101,13 @@ test.skip("payments keep receipt selection across views, allocation and target t
   await page
     .getByRole("button", { name: "수납 조회·배분·정정", exact: true })
     .click();
+  const allocationStats = page.locator("[data-sales-payment-panel=allocation]");
   await expect(
-    page.getByText("수납 1,500원 / 미배분 900원", { exact: true }),
+    allocationStats.getByText("미배분", { exact: true }),
+  ).toBeVisible();
+  await expect(allocationStats.getByText("900", { exact: true })).toBeVisible();
+  await expect(
+    allocationStats.getByText("1,500", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "배분 대상 보기", exact: true }).click();
   await expect(page).toHaveURL(/\/sales\/slips\?slipId=11&paymentPage=0$/);

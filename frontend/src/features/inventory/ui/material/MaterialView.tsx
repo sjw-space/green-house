@@ -10,7 +10,11 @@ import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import {
   DetailActionButton,
   DetailCard,
+  DetailField,
+  DetailFields,
+  DetailFooterMeta,
   DetailHeader,
+  DetailStats,
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
@@ -147,8 +151,55 @@ export function MaterialView({
         {selected ? (
           <DetailCard>
             <DetailHeader
-              eyebrow="자재 상세"
+              meta={[selected.code, selected.category]}
               title={selected.name}
+              status={
+                <StatusBadge
+                  shape="pill"
+                  tone={selected.status === "ACTIVE" ? "green" : "gray"}
+                >
+                  {selected.status === "ACTIVE" ? "활성" : "비활성"}
+                </StatusBadge>
+              }
+              summary={
+                <DetailStats
+                  items={[
+                    {
+                      label: "현재 수량",
+                      value: selected.stockQuantity || "-",
+                      emphasis: "primary",
+                    },
+                    {
+                      label: "보관 위치",
+                      value: selected.storageLocation || "-",
+                    },
+                  ]}
+                />
+              }
+              primaryAction={
+                <DetailActionButton
+                  icon={Pencil}
+                  onClick={() => {
+                    if (editing) {
+                      setEditing(false);
+                      return;
+                    }
+
+                    setForm({
+                      category: selected.category,
+                      name: selected.name,
+                      manufacturer: selected.manufacturer,
+                      specification: selected.specification,
+                      stockQuantity: selected.stockQuantity,
+                      storageLocation: selected.storageLocation,
+                      usage: selected.usage,
+                    });
+                    setEditing(true);
+                  }}
+                >
+                  {editing ? "취소" : "수정"}
+                </DetailActionButton>
+              }
               actions={
                 <>
                   <DetailActionButton
@@ -190,39 +241,17 @@ export function MaterialView({
                       비활성화
                     </DetailActionButton>
                   ) : null}
-                  <DetailActionButton
-                    icon={Pencil}
-                    onClick={() => {
-                      if (editing) {
-                        setEditing(false);
-                        return;
-                      }
-
-                      setForm({
-                        category: selected.category,
-                        name: selected.name,
-                        manufacturer: selected.manufacturer,
-                        specification: selected.specification,
-                        stockQuantity: selected.stockQuantity,
-                        storageLocation: selected.storageLocation,
-                        usage: selected.usage,
-                      });
-                      setEditing(true);
-                    }}
-                  >
-                    {editing ? "취소" : "수정"}
-                  </DetailActionButton>
                 </>
               }
             />
             {actionError?.id === selected.id ? (
-              <InlineError className="mx-4 mt-3">
+              <InlineError className="mx-3 mt-2">
                 {actionError.message}
               </InlineError>
             ) : null}
             {editing ? (
               <form
-                className="grid gap-3 p-4"
+                className="grid gap-3 px-3 py-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   setActionError(null);
@@ -332,29 +361,22 @@ export function MaterialView({
                 </div>
               </form>
             ) : (
-              <dl className="mt-3 space-y-1 px-4 pb-3">
-                <DetailRow label="자재코드" value={selected.code} />
-                <DetailRow label="종류" value={selected.category} />
-                <DetailRow label="자재명" value={selected.name} />
-                <DetailRow label="제조사" value={selected.manufacturer} />
-                <DetailRow label="규격/용량" value={selected.specification} />
-                <DetailRow label="현재 수량" value={selected.stockQuantity} />
-                <DetailRow label="사용 방법" value={selected.usage} />
-                <DetailRow label="보관 위치" value={selected.storageLocation} />
-                <DetailRow
-                  label="상태"
-                  value={
-                    <StatusBadge
-                      tone={selected.status === "ACTIVE" ? "green" : "gray"}
-                    >
-                      {selected.status === "ACTIVE" ? "활성" : "비활성"}
-                    </StatusBadge>
-                  }
+              <DetailFields>
+                <DetailField label="제조사" value={selected.manufacturer} />
+                <DetailField label="규격/용량" value={selected.specification} />
+                <DetailField
+                  label="사용 방법"
+                  value={selected.usage}
+                  span="full"
                 />
-                <DetailRow label="등록일" value={selected.registeredAt} />
-                <DetailRow label="수정일" value={selected.updatedAt} />
-              </dl>
+              </DetailFields>
             )}
+            <DetailFooterMeta
+              items={[
+                `등록 ${formatShortDate(selected.registeredAt)}`,
+                `수정 ${formatShortDate(selected.updatedAt)}`,
+              ]}
+            />
           </DetailCard>
         ) : null}
       </TabSplit>
