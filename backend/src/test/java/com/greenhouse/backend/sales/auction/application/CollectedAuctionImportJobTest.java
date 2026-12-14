@@ -1,0 +1,56 @@
+package com.greenhouse.backend.sales.auction.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
+import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class CollectedAuctionImportJobTest {
+
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final ScheduledTaskMetrics metrics =
+      new ScheduledTaskMetrics(
+          registry, Clock.fixed(Instant.parse("2026-12-14T00:00:00Z"), ZoneOffset.UTC));
+  private final FaxAuctionResultSource source = mock(FaxAuctionResultSource.class);
+  private final CollectedAuctionImportService importer = mock(CollectedAuctionImportService.class);
+
+  @Test
+  void countsUnavailableSourceAsFailedRun() {
+    when(source.configured()).thenReturn(true);
+    when(source.documentsAfter("", 100))
+        .thenReturn(List.of())
+        .thenThrow(new FaxAuctionResultSource.Unavailable(new RuntimeException("down")));
+    var job = new CollectedAuctionImportJob(source, importer, metrics);
+
+    job.collect();
+    job.collect();
+
+    assertThat(runs("success")).isEqualTo(1);
+    assertThat(runs("failure")).isEqualTo(1);
+  }
+
+  @Test
+  void exportsNothingWhenTheFaxSourceIsNotConfigured() {
+    when(source.configured()).thenReturn(false);
+
+    new CollectedAuctionImportJob(source, importer, metrics).collect();
+
+    assertThat(registry.find("greenhouse.scheduled.task.runs").counters()).isEmpty();
+  }
+
+  private double runs(String outcome) {
+    return registry
+        .get("greenhouse.scheduled.task.runs")
+        .tags("task", CollectedAuctionImportJob.METRIC_TASK, "outcome", outcome)
+        .counter()
+        .count();
+  }
+}

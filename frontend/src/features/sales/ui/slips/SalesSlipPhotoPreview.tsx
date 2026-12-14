@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
 import { getSalesSlipPhoto, getSalesSlipPhotoInfo } from "../../api/salesApi";
+import { Button } from "@/shared/ui/primitives/button";
 
+import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 export function SalesSlipPhotoPreview({
   salesSlipId,
 }: {
@@ -12,11 +14,11 @@ export function SalesSlipPhotoPreview({
 }) {
   const [open, setOpen] = useState(false);
   const info = useQuery({
-    queryKey: ["sales", "slipPhotoInfo", salesSlipId],
+    queryKey: salesQueryKeys.slips.photoInfo(salesSlipId),
     queryFn: () => getSalesSlipPhotoInfo(salesSlipId),
   });
   const photo = useQuery({
-    queryKey: ["sales", "slipPhoto", salesSlipId],
+    queryKey: salesQueryKeys.slips.photo(salesSlipId),
     queryFn: ({ signal }) => getSalesSlipPhoto(salesSlipId, signal),
     enabled: open && info.data != null,
   });
@@ -36,14 +38,15 @@ export function SalesSlipPhotoPreview({
   if (!info.data) return null;
   return (
     <section className="border-b border-[#e7ebe5] p-4">
-      <button
+      <Button
         type="button"
         aria-expanded={open}
-        className="min-h-10 rounded-md border border-[#cfd8cc] px-3 text-sm font-semibold"
+        variant="outline"
+        className="h-10 px-3"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? "첨부 사진 접기" : "첨부 사진 보기"}
-      </button>
+      </Button>
       {open ? (
         <div className="mt-3">
           {photo.isPending ? (

@@ -22,6 +22,22 @@ spec:
         app.kubernetes.io/component: ai-runtime
     spec:
       automountServiceAccountToken: false
+      # Prefer the secondary worker (sub-pc). It is tainted so only opted-in
+      # workloads run there; the Codex volume is NFS, so either node works.
+      tolerations:
+        - key: workload-tier
+          operator: Equal
+          value: secondary
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: workload-tier
+                    operator: In
+                    values: [secondary]
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -37,7 +53,7 @@ spec:
       containers:
         - name: ai-runtime
           # Set the published release tag before applying.
-          image: ghcr.io/styughjvbn/green-house-ai-runtime:sha-80ffe20
+          image: ghcr.io/sjw-space/green-house-ai-runtime:set-by-deploy-script
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

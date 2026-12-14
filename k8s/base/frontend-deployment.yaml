@@ -22,7 +22,7 @@ spec:
         - name: ghcr-secret
       containers:
         - name: frontend
-          image: ghcr.io/styughjvbn/green-house-frontend:sha-80ffe20
+          image: ghcr.io/sjw-space/green-house-frontend:set-by-deploy-script
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

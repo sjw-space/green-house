@@ -209,15 +209,16 @@ unset DEMO_APP_PASSWORD
 
 ```bash
 kubectl kustomize k8s/overlays/demo
-kubectl apply -k k8s/overlays/demo
-kubectl -n green-house-demo rollout status deployment/green-house-backend
-kubectl -n green-house-demo rollout status deployment/green-house-frontend
+./scripts/deploy/apply-manifests.sh k8s/overlays/demo
 ```
+
+최초 설치는 Deployment가 없으므로 `--allow-new`를 붙이고 바로 아래 `deploy.sh`로 이미지를 지정한다.
 
 운영 환경에서는 가능하면 비공개 overlay 또는 Secret 관리 도구로 같은 값을 관리한다.
 
-데모 overlay에는 이미지 tag를 고정하지 않는다. overlay로 namespace·ConfigMap·네트워크를
-적용한 뒤 이미지 교체는 항상 공통 배포 스크립트에 실제 발행된 tag를 전달한다.
+데모 overlay에는 이미지 tag를 고정하지 않는다. `apply-manifests.sh`는 실행 중 이미지를 유지한 채
+namespace·ConfigMap·네트워크를 적용하고, 이미지 교체는 항상 공통 배포 스크립트에 실제 발행된
+tag를 전달한다.
 
 ```bash
 NAMESPACE=green-house-demo \

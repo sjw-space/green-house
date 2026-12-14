@@ -57,7 +57,7 @@ FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 - `/api/auth/context`: 인증 여부와 무관하게 농장 업무일자와 시간대를 제공하는 런타임 컨텍스트 API
 - `/api/work-types/**`: `ADMIN` 전용
 - 그 외 `/api/**`: 로그인 필요
-- `/actuator/health`, Swagger/OpenAPI 문서: 공개
+- `/actuator/health`, `/actuator/prometheus`, Swagger/OpenAPI 문서: 공개. Ingress는 backend에 `/api`·`/api-docs`·`/swagger-ui`만 연결하므로 actuator는 클러스터 안에서만 접근된다. 그 외 actuator endpoint는 노출하지 않는다.
 
 계정 저장소를 변경할 때는 `UserDetailsService` Bean을 제공한다. 기본 환경변수 계정은
 별도 계정 조회 구현이 없는 경우에만 구성하며, 세션 방식과 업무 모듈은 유지한다.

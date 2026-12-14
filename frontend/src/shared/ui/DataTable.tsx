@@ -7,26 +7,24 @@ import {
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
-  type Column,
   type ColumnOrderState,
   type ColumnSizingState,
   type Header,
   type Row,
   type SortingState,
-  type Table,
   type VisibilityState,
 } from "@tanstack/react-table";
-import {
-  ArrowDown,
-  ArrowUp,
-  Columns3,
-  GripVertical,
-  RotateCcw,
-  Settings2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
-import type {} from "./data-table-types";
 import { EmptyListState } from "./EmptyListState";
+import {
+  DataTableColumnMenu,
+  ROW_NUMBER_COLUMN_ID,
+  ensureRowNumberColumnOrder,
+  fitColumnToContent,
+  readColumnSettings,
+  writeColumnSettings,
+} from "./DataTableColumnMenu";
 
 export type DataTableToolbar =
   | ReactNode
@@ -70,13 +68,6 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   onPageSizeChange?: (pageSize: number) => void;
 };
 
-type PersistedColumnSettings = {
-  columnOrder?: ColumnOrderState;
-  columnSizing?: ColumnSizingState;
-  columnVisibility?: VisibilityState;
-};
-
-const ROW_NUMBER_COLUMN_ID = "__rowNumber";
 const ROW_NUMBER_COLUMN_SIZE = 40;
 
 export function DataTable<TData>({
@@ -226,9 +217,9 @@ export function DataTable<TData>({
   );
   const heading = (
     <div className="flex h-8 min-w-0 items-center gap-2">
-      <h2 className="min-w-0 text-base font-bold text-[#17251b]">{title}</h2>
+      <h2 className="min-w-0 text-base font-bold text-foreground">{title}</h2>
       {totalLabel ? (
-        <span className="text-xs font-semibold whitespace-nowrap text-[#159447]">
+        <span className="text-xs font-semibold whitespace-nowrap text-primary">
           {totalLabel}
         </span>
       ) : null}
@@ -236,8 +227,8 @@ export function DataTable<TData>({
   );
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-[#dfe5dc] bg-white shadow-sm">
-      <div className={`shrink-0 border-b border-[#e7ebe5] px-3 py-2`}>
+    <section className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm">
+      <div className={`shrink-0 border-b border-border-subtle px-3 py-2`}>
         {headerToolbar ? (
           headerToolbar(columnSettings, heading)
         ) : (
@@ -277,7 +268,7 @@ export function DataTable<TData>({
             ))}
             <col />
           </colgroup>
-          <thead className="sticky top-0 bg-[#f7f9f6] text-[#4b584f]">
+          <thead className="sticky top-0 bg-muted text-[#4b584f]">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -322,7 +313,7 @@ export function DataTable<TData>({
                       {header.column.getCanResize() ? (
                         <button
                           className={`group absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none ${
-                            resizing ? "bg-[#159447]/10" : ""
+                            resizing ? "bg-primary/10" : ""
                           }`}
                           type="button"
                           aria-label="컬럼 너비 조절"
@@ -343,8 +334,8 @@ export function DataTable<TData>({
                           <span
                             className={`absolute top-1/2 left-1/2 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full transition ${
                               resizing
-                                ? "w-1 bg-[#159447]"
-                                : "w-[2px] bg-[#aebbac] group-hover:w-1 group-hover:bg-[#159447]"
+                                ? "w-1 bg-primary"
+                                : "w-[2px] bg-[#aebbac] group-hover:w-1 group-hover:bg-primary"
                             }`}
                           />
                         </button>
@@ -352,7 +343,7 @@ export function DataTable<TData>({
                     </th>
                   );
                 })}
-                <th className="border-b border-[#e6ebe3] bg-[#f7f9f6]" />
+                <th className="border-b border-[#e6ebe3] bg-muted" />
               </tr>
             ))}
           </thead>
@@ -391,7 +382,7 @@ export function DataTable<TData>({
       </div>
 
       {hasPagination ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#e7ebe5] px-3 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5">
           <PaginationControls
             nextLabel="다음"
             pageCount={totalPages}
@@ -419,8 +410,8 @@ function DataTableRow<TData>({
 }) {
   return (
     <tr
-      className={`border-b border-[#edf0ec] hover:bg-[#f0f8ef] ${
-        selected ? "bg-[#eaf7eb]" : ""
+      className={`border-b border-border-subtle hover:bg-secondary ${
+        selected ? "bg-success-soft" : ""
       } ${onClick ? "cursor-pointer" : ""}`}
       onClick={() => onClick?.(row.original)}
     >
@@ -431,7 +422,7 @@ function DataTableRow<TData>({
             key={cell.id}
             data-column-id={cell.column.id}
             className={[
-              "min-w-0 overflow-hidden border-r border-[#eef2ec] px-2.5 py-2.5 last:border-r-0",
+              "min-w-0 overflow-hidden border-r border-border-subtle px-2.5 py-2.5 last:border-r-0",
               alignClass(meta?.align),
               meta?.cellClassName,
             ]
@@ -453,7 +444,7 @@ function DataTableRow<TData>({
           </td>
         );
       })}
-      <td className="border-b border-[#edf0ec]" />
+      <td className="border-b border-border-subtle" />
     </tr>
   );
 }
@@ -468,287 +459,13 @@ function StateRow({
   return (
     <tr>
       <td
-        className="py-14 text-center text-sm text-[#6c786f]"
+        className="py-14 text-center text-sm text-muted-foreground"
         colSpan={colSpan}
       >
         {children}
       </td>
     </tr>
   );
-}
-
-function DataTableColumnMenu<TData>({
-  iconOnly = false,
-  label,
-  table,
-}: {
-  iconOnly?: boolean;
-  label?: string;
-  table: Table<TData>;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
-  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const configurableColumns = table
-    .getAllLeafColumns()
-    .filter((column) => column.columnDef.meta?.hideable !== false);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        rootRef.current &&
-        !rootRef.current.contains(target)
-      ) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [open]);
-
-  function moveColumn(columnId: string, direction: -1 | 1) {
-    if (columnId === ROW_NUMBER_COLUMN_ID) {
-      return;
-    }
-    const visibleOrder = completeColumnOrder(table);
-    const index = visibleOrder.indexOf(columnId);
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex <= 0 || nextIndex >= visibleOrder.length) {
-      return;
-    }
-    const nextOrder = [...visibleOrder];
-    nextOrder.splice(index, 1);
-    nextOrder.splice(nextIndex, 0, columnId);
-    table.setColumnOrder(ensureRowNumberColumnOrder(nextOrder));
-  }
-
-  function reorderColumn(sourceId: string, targetId: string) {
-    if (sourceId === targetId || sourceId === ROW_NUMBER_COLUMN_ID) {
-      return;
-    }
-    const visibleOrder = completeColumnOrder(table);
-    const sourceIndex = visibleOrder.indexOf(sourceId);
-    const targetIndex = visibleOrder.indexOf(targetId);
-    if (sourceIndex < 0 || targetIndex < 0) {
-      return;
-    }
-    const nextOrder = [...visibleOrder];
-    nextOrder.splice(sourceIndex, 1);
-    nextOrder.splice(Math.max(targetIndex, 1), 0, sourceId);
-    table.setColumnOrder(ensureRowNumberColumnOrder(nextOrder));
-  }
-
-  return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onBlur={(event) => {
-        if (draggingColumnId) {
-          return;
-        }
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setOpen(false);
-        }
-      }}
-    >
-      <button
-        className={`flex h-8 items-center justify-center rounded-md border border-[#dfe5dc] text-[#435047] hover:bg-[#f6f8f5] ${label && !iconOnly ? "gap-1.5 px-3 text-xs font-medium" : "w-8"}`}
-        type="button"
-        aria-label={label ?? "컬럼 설정"}
-        aria-expanded={open}
-        title={label ?? "컬럼 설정"}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {label && !iconOnly ? (
-          <>
-            <Columns3
-              className="h-4 w-4"
-              strokeWidth={1.8}
-              aria-hidden="true"
-            />
-            {label}
-          </>
-        ) : null}
-        <Settings2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div className="absolute top-10 right-0 z-30 w-72 rounded-md border border-[#dfe5dc] bg-white p-3 shadow-xl">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-bold text-[#17251b]">컬럼 설정</p>
-            <div className="flex gap-1">
-              <button
-                className="inline-flex h-7 items-center rounded border border-[#dfe5dc] px-2 text-xs font-semibold"
-                type="button"
-                onClick={() => table.resetColumnSizing()}
-              >
-                너비 초기화
-              </button>
-              <button
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#dfe5dc] px-2 text-xs font-semibold"
-                type="button"
-                onClick={() => {
-                  table.resetColumnVisibility();
-                  table.resetColumnOrder();
-                  table.resetColumnSizing();
-                }}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                전체
-              </button>
-            </div>
-          </div>
-          <div className="max-h-80 space-y-1 overflow-y-auto">
-            {configurableColumns.map((column) => {
-              const isDragging = draggingColumnId === column.id;
-              const reorderable = column.columnDef.meta?.reorderable !== false;
-              const showDropPreview =
-                draggingColumnId != null &&
-                dragOverColumnId === column.id &&
-                draggingColumnId !== column.id;
-
-              return (
-                <div
-                  key={column.id}
-                  className={`relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded border border-[#edf0ec] px-2 py-1.5 transition ${
-                    isDragging ? "bg-[#eef7ec] opacity-70" : ""
-                  } ${showDropPreview ? "border-[#159447] bg-[#f4fbf3]" : ""}`}
-                  draggable={reorderable}
-                  onDragStart={() => setDraggingColumnId(column.id)}
-                  onDragEnd={() => {
-                    setDraggingColumnId(null);
-                    setDragOverColumnId(null);
-                  }}
-                  onDragEnter={() => setDragOverColumnId(column.id)}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragOverColumnId(column.id);
-                  }}
-                  onDrop={() => {
-                    if (draggingColumnId) {
-                      reorderColumn(draggingColumnId, column.id);
-                    }
-                    setDraggingColumnId(null);
-                    setDragOverColumnId(null);
-                  }}
-                >
-                  {showDropPreview ? (
-                    <span className="absolute -top-1.5 right-2 left-2 h-1 rounded-full bg-[#159447]" />
-                  ) : null}
-                  {reorderable ? (
-                    <GripVertical className="h-4 w-4 text-[#8a968d]" />
-                  ) : (
-                    <span className="h-4 w-4" />
-                  )}
-                  <label className="flex min-w-0 items-center gap-2 text-sm">
-                    <input
-                      className="h-4 w-4 accent-[#159447]"
-                      type="checkbox"
-                      checked={column.getIsVisible()}
-                      disabled={!column.getCanHide()}
-                      onChange={column.getToggleVisibilityHandler()}
-                    />
-                    <span className="truncate">{columnLabel(column)}</span>
-                  </label>
-                  {reorderable ? (
-                    <div className="flex gap-1">
-                      <button
-                        className="h-6 w-6 rounded border border-[#dfe5dc] text-xs"
-                        type="button"
-                        aria-label="위로 이동"
-                        onClick={() => moveColumn(column.id, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        className="h-6 w-6 rounded border border-[#dfe5dc] text-xs"
-                        type="button"
-                        aria-label="아래로 이동"
-                        onClick={() => moveColumn(column.id, 1)}
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="h-6 w-14" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function columnLabel<TData>(column: Column<TData, unknown>) {
-  const header = column.columnDef.header;
-  return typeof header === "string" ? header : column.id;
-}
-
-function completeColumnOrder<TData>(table: Table<TData>) {
-  const currentOrder = table.getState().columnOrder;
-  const allColumnIds = table.getAllLeafColumns().map((column) => column.id);
-  const orderedIds = currentOrder.filter((columnId) =>
-    allColumnIds.includes(columnId),
-  );
-  const missingIds = allColumnIds.filter(
-    (columnId) => !orderedIds.includes(columnId),
-  );
-
-  return ensureRowNumberColumnOrder([...orderedIds, ...missingIds]);
-}
-
-function ensureRowNumberColumnOrder(order: ColumnOrderState) {
-  return [
-    ROW_NUMBER_COLUMN_ID,
-    ...order.filter((columnId) => columnId !== ROW_NUMBER_COLUMN_ID),
-  ];
-}
-
-function fitColumnToContent<TData>(
-  root: HTMLElement | null,
-  table: Table<TData>,
-  column: Column<TData, unknown>,
-) {
-  if (!root) {
-    return;
-  }
-
-  const columnId = escapeSelector(column.id);
-  const elements = root.querySelectorAll<HTMLElement>(
-    `[data-column-content="${columnId}"]`,
-  );
-  const contentWidth = Array.from(elements).reduce(
-    (maxWidth, element) => Math.max(maxWidth, Math.ceil(element.scrollWidth)),
-    0,
-  );
-  const resizeHandleAllowance = 20;
-  const maxSize = column.columnDef.maxSize ?? 600;
-  const nextSize = Math.min(
-    Math.max(contentWidth + resizeHandleAllowance, 40),
-    maxSize,
-  );
-
-  table.setColumnSizing((current) => ({
-    ...current,
-    [column.id]: nextSize,
-  }));
-}
-
-function escapeSelector(value: string) {
-  return typeof CSS !== "undefined" && CSS.escape
-    ? CSS.escape(value)
-    : value.replace(/["\\]/g, "\\$&");
 }
 
 function alignClass(align?: "left" | "center" | "right") {
@@ -759,37 +476,4 @@ function alignClass(align?: "left" | "center" | "right") {
     return "text-center";
   }
   return "";
-}
-
-function readColumnSettings(settingsKey: string): PersistedColumnSettings {
-  if (typeof window === "undefined") {
-    return {};
-  }
-  try {
-    const raw = window.localStorage.getItem(storageKey(settingsKey));
-    return raw ? (JSON.parse(raw) as PersistedColumnSettings) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeColumnSettings(
-  settingsKey: string,
-  settings: PersistedColumnSettings,
-) {
-  if (typeof window === "undefined") {
-    return;
-  }
-  try {
-    window.localStorage.setItem(
-      storageKey(settingsKey),
-      JSON.stringify(settings),
-    );
-  } catch {
-    // 저장소를 사용할 수 없는 환경에서도 테이블 설정은 현재 세션에서 유지한다.
-  }
-}
-
-function storageKey(settingsKey: string) {
-  return `green-house:data-table:${settingsKey}`;
 }

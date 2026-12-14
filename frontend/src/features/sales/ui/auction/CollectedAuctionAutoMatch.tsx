@@ -14,12 +14,13 @@ import {
   DialogTrigger,
 } from "@/shared/ui/primitives/dialog";
 import { salesQueryKeys } from "../../model/salesQueryKeys";
+import { Button } from "@/shared/ui/primitives/button";
 
 export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const preview = useQuery({
-    queryKey: ["sales", "collected-auction-match-preview"],
+    queryKey: salesQueryKeys.collectedResults.matchPreview,
     enabled: open,
     staleTime: 0,
     refetchOnWindowFocus: false,
@@ -38,16 +39,16 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({
-          queryKey: ["sales", "collected-auction-match-preview"],
+          queryKey: salesQueryKeys.collectedResults.matchPreview,
         }),
         client.invalidateQueries({
-          queryKey: ["sales", "fax-auction-result-groups"],
+          queryKey: salesQueryKeys.collectedResults.groups,
         }),
         client.invalidateQueries({
-          queryKey: ["sales", "fax-auction-result-rows"],
+          queryKey: salesQueryKeys.collectedResults.rows,
         }),
         client.invalidateQueries({
-          queryKey: ["sales", "collected-auction-review"],
+          queryKey: salesQueryKeys.collectedResults.reviews,
         }),
         client.invalidateQueries({ queryKey: salesQueryKeys.auction.all }),
         client.invalidateQueries({ queryKey: salesQueryKeys.slips.all }),
@@ -75,7 +76,7 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
         className="max-w-md space-y-4 rounded-lg p-5"
         showCloseButton={false}
       >
-        <DialogTitle className="text-lg font-bold text-[#17251b]">
+        <DialogTitle className="text-lg font-bold text-foreground">
           경매 결과 자동 매칭
         </DialogTitle>
         <DialogDescription className="text-sm text-[#435047]">
@@ -126,18 +127,21 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
         )}
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <button
+            <Button
               type="button"
-              className="rounded-md border border-[#dbe3d9] px-3 py-1.5 text-sm"
+              variant="outline"
+              size="sm"
+              className="text-sm"
               disabled={match.isPending}
             >
               {match.data ? "닫기" : "취소"}
-            </button>
+            </Button>
           </DialogClose>
           {!match.data && (
-            <button
+            <Button
               type="button"
-              className="rounded-md bg-[#159447] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+              size="sm"
+              className="text-sm"
               disabled={
                 match.isPending ||
                 preview.isFetching ||
@@ -150,7 +154,7 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
               }}
             >
               {match.isPending ? "매칭 중…" : "매칭 실행"}
-            </button>
+            </Button>
           )}
         </div>
       </DialogContent>

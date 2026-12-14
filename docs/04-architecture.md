@@ -84,6 +84,8 @@ demo
 
 - 공통 응답
 - MVC 예외 응답과 인증·데모 filter의 실패는 같은 `ErrorResponse`를 사용한다. filter는 공통 JSON writer로 직렬화한다.
+- 예외 advice는 `GlobalExceptionHandler`와 모듈 범위 advice가 먼저 처리하고, `FallbackExceptionHandler`가 가장 낮은 순서로 남은 예외만 `500 / INTERNAL_ERROR`로 변환한다. 인증·인가와 Spring MVC 표준 예외는 다시 던져 기존 resolver의 status를 유지한다. 새 advice는 `GlobalExceptionHandler.ORDER` 이하의 순서를 명시한다.
+- 다른 모듈이 참조하는 시스템 작업 유형 code는 `work.api.operation.SystemWorkTypeCode` 값으로 사용한다. 작업 유형의 내부 동작 정의(`WorkTypeDefinition`)는 Work 모듈 밖에 노출하지 않는다.
 - 페이지 목록 응답은 `PageResponse<T>`로 통일한다. 입력 처리는 `PageRequests`를 사용하되 기존 API의 엄격한 검증(잘못된 값은 400)과 범위 보정(페이지 0 이상·크기 1~100)을 유지한다. 둘을 임의로 같은 정책으로 바꾸지 않는다.
 - 예외 처리
 - 공통 유틸
@@ -277,8 +279,15 @@ Persistence 조회 규칙:
 - 동적 검색·정렬·집계 조건은 QueryDSL을 사용한다.
 - 고정된 관계 일괄 로딩과 projection은 JPQL을 사용할 수 있다.
 - Native SQL은 PostgreSQL 원자 연산이나 DB 고유 분석 기능처럼 이유가 명확한 경우에만 저장소 내부에서 사용한다.
+- raw SQL 접근 방식은 대상 테이블의 JPA 매핑 여부로 고른다.
+  - JPA Entity가 매핑된 테이블: `@Query(nativeQuery = true)`, SQL을 동적으로 조립해야 하면 `EntityManager.createNativeQuery`. Hibernate auto flush로 같은 트랜잭션의 미반영 변경을 읽어야 하므로 JDBC로 바꾸지 않는다.
+  - Entity가 없는 JDBC 전용 테이블(경매 수집 결과·관측처럼 JSONB·CTE 중심 원장): `JdbcClient`. batch 쓰기와 connection 단위 설정만 `JdbcTemplate`·`NamedParameterJdbcTemplate`을 사용한다. 같은 테이블을 JPA Entity로 다시 매핑하지 않는다.
+- `EntityManager`·JDBC 접근은 소유 모듈의 `repository`, 외부 DB 연동은 `integration` 패키지에만 둔다. 잠금 후 재적재처럼 영속성 컨텍스트 조작이 필요하면 Repository 메서드로 노출한다. `PersistenceAccessArchitectureTest`가 검사한다.
 - 페이지 조회에 collection fetch join을 적용하지 않는다. 먼저 root를 페이지 조회한 뒤 연관 collection을 ID `IN` 조회로 조립한다.
 - 목록 응답 조립 중 반복문 안에서 Repository를 호출하지 않고 필요한 ID를 모아 일괄 조회한다.
+- QueryDSL 페이지 조회는 `PageableExecutionUtils.getPage`로 반환해 첫/마지막 페이지에서 결과 건수로 전체 수를 알 수 있으면 count 쿼리를 생략한다. count 쿼리에는 조건에 필요한 join만 둔다.
+- `hibernate.default_batch_fetch_size`(기본 100)는 반복문에서 지연 연관을 건드렸을 때의 안전망이다. 이를 근거로 명시적 fetch join·`IN` 조회와 query count 회귀 테스트를 생략하지 않는다.
+- 애플리케이션 DB 세션은 `lock_timeout`·`statement_timeout`·`idle_in_transaction_session_timeout`을 가진다. 잠금 대기 초과는 `PessimisticLockingFailureException`으로 번역돼 `409 / CONCURRENT_MODIFICATION`이 된다. 오래 걸리는 정상 작업은 timeout에 의존하지 말고 cursor·분할 처리로 문장 단위 시간을 제한한다.
 - 그래프의 출력 노드 상한과 내부 참조 상한은 별도로 적용한다. Work는 자식 작업과 대상·효과·정정 참조를 DB에서 제한하고, 그래프 출처에는 receipt/관계 집계 대신 필요한 입고 scalar 참조만 읽는다. Farm은 표시할 Mutation/Entry를 정한 뒤 위치·Work 참조를 조립하며, 양 끝이 표시되는 Mutation 관계만 제한 조회한다. 결과 계보 라벨은 표시되는 Entry의 Mutation/결과 쌍마다 최초 계보 타입 하나만 scalar로 읽는다. 내부 참조·관계 생략도 `truncated`에 전파하며 부분 그래프를 전체 이력으로 취급하지 않는다. DB 반환 행/Entity 상한은 scan·sort·JSON byte 크기나 단일 DB snapshot 보장과 구분한다.
 - Work 목록 요약의 입고 출처는 대상 행의 최초 ID 순서로 중복 제거한 scalar 참조를 읽고, parent/child 연관 수는 DB에서 집계한다. 제외된 대상의 출처와 receipt의 생성 batch 의미를 유지하며 대상 snapshot·페이지 밖 child Entity를 로딩하지 않는다. 상세와 실제 실행의 대상 로딩은 별도 계약이다. SQL 상한과 함께 target/operation Entity 적재 상한을 검사한다.
 - 품종의 양수 묶음 개수/수량/판매 가능량은 Farm DB에서 집계한다. 현재 묶음 ID/품종 참조는 scalar cursor로 읽고 Work 날짜 조회에는 500개씩 전달해 품종별 최신일만 보관한다. 자동 그룹 요약은 연령 계산에 필요한 scalar 행을 순차 처리하며 member DTO 목록을 만들지 않는다. member 조회도 연령 필터를 통과한 행만 DTO로 조립한다. cursor는 호출자 트랜잭션 안에서 fetch size 500으로 사용하고 닫는다. 현재 연령은 기존 입고일 우선·UTC 생성 시각의 농장 날짜·요청 업무일 계산을 공통 사용하며, 저장 age_year만으로 대체하지 않는다.
@@ -409,6 +418,7 @@ Farm 원장 대사는 Work 공개 조회 API와 결과 값을 직접 사용한�
 - Work 실행의 공통 payload는 허용된 application 명령으로 제한한다. HTTP DTO는 호출 측에서 application 값으로 변환하며 구형 분갈이·분주·합식의 Map 입력은 호환 mapper에서 읽는다. 즉시 기록 접수의 fingerprint에 포함된 요청 metadata·원문·null·날짜·배열/상속 ID 순서는 기존 표현을 보존한다. 지문 계산용 전체 요청 표현을 실행 명령의 간소화된 표현으로 임의 교체하지 않는다. 입고 이력처럼 이미 적용한 효과를 저장하는 경로에는 실행에 사용하지 않는 payload를 전달하지 않는다.
 - 포트 전용 실행은 `InboundPottingCommand`를 Work 진행·효과 handler·Farm 실행까지 유지한다. Map은 효과 저장·지문 비교에 사용하고, 구형 대상 완료의 Map 입력은 전용 codec에서 같은 application 명령으로 해석한다. HTTP DTO로 재복원하지 않으며 기존 JSON 키·날짜 표현·null·결과 순서와 효과 identity를 유지한다.
 - 외부 시스템은 application port 뒤의 adapter로 추가한다. 외부 시스템 DTO와 오류를 domain에 전파하지 않는다.
+- 예약 작업은 `common.observability.ScheduledTaskMetrics`로 실행 결과를 기록한다. 항목별 실패를 잡고 계속 진행하는 작업은 시도·실패 건수로 `success`·`partial_failure`·`failure`를 남기고, 잡지 않은 예외는 `recordFailure` 후 다시 던진다. 작업 이름(`task` tag)은 job 클래스의 `METRIC_TASK` 상수로 두며 알림 규칙이 이 이름을 사용하므로 임의로 바꾸지 않는다. 실패 판정을 로그 문구에 의존하지 않는다.
 - 작업 수량 수지는 Work 소유 실행 스냅샷·정정 감사 이벤트에서 복원하며 현재 Farm Entity를 과거 사실의 근거로 사용하지 않는다. Farm adapter는 결과 잠금 아래 현재 상태·실사·후속 참조를 검증한다. 실사는 Farm 소유 접수/감사 기록 → 난 묶음 → 논리 구역 순으로 잠그고 같은 트랜잭션에서 Mutation과 수량을 확정한다. 두 흐름 모두 최초 실행 스냅샷을 덮어쓰지 않는다.
 - 작업 보정은 Work가 접수 → 원본 잠금 → Farm 준비 → 감사 ID 확보 → Farm Mutation 적용 → 원본 작업일·감사 결과·접수 완료를 조율한다. Farm은 잠금 아래 현재 상태·후속 참조·실사·수량을 검증하고 변경 전후 값과 원본 Mutation 참조를 계획 값으로 반환한다. 준비와 적용은 같은 명령·호출 트랜잭션에서 실행하며 Farm 포트는 `MANDATORY`로 잠금을 유지한다. 저장 callback이나 Work Entity를 Farm에 넘기지 않는다.
 - 보정 날짜의 미래일·생성 취소 병행 제한·무변경 판단과 최종 감사 JSON 조립은 Work가 소유한다. 감사 ID는 Farm Mutation의 출처를 만들기 전에 확보하고, 날짜 변경은 이미 잠근 원본 Entity에 적용한다. 빈 난 묶음 조정·빈 수량 정정 목록의 날짜 전용 요청은 Farm 보정 포트를 호출하지 않는다. 동일 값 난 묶음 행을 포함한 요청은 기존 Farm 검증을 유지하며, 최종 응답의 참조 조회는 기존 조회 계약을 따른다. 접수·감사·작업일·Mutation은 함께 확정/rollback하고, 원본 기간 길이·완료 상태·최초 실행 스냅샷과 취소 후 replay를 보존한다.
@@ -482,6 +492,7 @@ Farm 원장 대사는 Work 공개 조회 API와 결과 값을 직접 사용한�
 | 동적 조건·정렬·일반 집계 | QueryDSL |
 | 고정 projection·연관 일괄 조회 | JPQL |
 | CTE·Window Function·PostgreSQL 원자 연산 | 근거를 남긴 Native SQL |
+| Entity가 없는 JDBC 전용 테이블 | `JdbcClient` (batch 쓰기만 `NamedParameterJdbcTemplate`) |
 
 - root 목록과 collection을 한 쿼리에 억지로 합치지 않는다. 페이지 또는 제한된 root ID를 먼저 조회하고 연관 데이터를 `IN` 쿼리로 읽어 application 계층에서 조립한다.
 - index 변경은 실제 Repository SQL과 다른 건수·선택도의 PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)`로 근거를 남긴다. query count·Entity 적재 상한과 DB scan·상관 subquery의 반복 횟수는 별도로 검증한다. 작은 fixture의 순차 scan을 실패로 취급하거나 planner의 특정 node·index 이름·실행 시간을 정답으로 고정하지 않는다. 조회 개선과 함께 쓰기/WAL·저장 공간·migration 잠금 비용을 확인한다.
@@ -554,7 +565,10 @@ src/
 - 농장 현황의 선택·줌 요청은 직전 요청을 취소하고 최신 요청만 화면 상태에 반영한다.
 - 작업 유형 응답은 등록 가능 모드, 워크플로, 대상 종류, 설정 수정 가능 여부를 제공한다. 프론트엔드는 작업 코드 목록을 다시 조합하지 않고 이 capability로 등록 화면과 실행 화면을 구성한다.
 - 프론트 API 호출은 인증 요청을 제외하고 공통 `requestApi`를 사용해 쿠키·클라이언트 식별자·인증 만료·오류 메시지 처리를 공유한다.
+- React Query key는 feature별 key factory(`salesQueryKeys`, `workRecordQueryKeys`, `inventoryQueryKeys`)와 `entities/farm`의 `farmQueryKeys`로 만든다. 다른 feature가 무효화하는 key root는 `farmMutationQueryKeys`에 두고 각 feature factory가 이를 파생한다. 컴포넌트에 key 배열 리터럴을 직접 쓰지 않는다.
 - 모달은 공통 Radix Dialog 기반을 우선 사용해 포커스 트랩, Esc 닫기, 포커스 복귀를 보장한다.
+- 확인 질문은 `window.confirm` 대신 `shared/ui/ConfirmDialog`의 `useConfirm()`을 사용한다. 작성 중 폼 닫기는 `DISCARD_DRAFT_CONFIRM`을 공유한다.
+- 검증·실패 메시지는 `window.alert` 대신 관련 입력이나 상세 영역 옆에 `shared/ui/InlineError`로 표시한다.
 - 화면별 복잡한 상태는 페이지 내부에 몰아넣지 않는다.
 - 범용 UI는 `shared/ui`에 두고 shadcn/Radix primitive는
   `shared/ui/primitives`에 둔다. 특정 도메인이나 기능에 종속된 UI는
@@ -627,7 +641,10 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 - form draft와 submit/pending/error는 form 또는 응집된 hook 가까이에 둔다. 수정 초기값을 effect로 계속 동기화하지 않고 dialog key, 명시적 open event, form 초기화 함수 중 하나를 사용한다.
 - submit 중복을 막고 서버 validation 메시지를 공통 API 오류 처리로 노출한다. loading, empty, error를 동시에 참으로 만들 수 있는 별도 boolean 조합보다 Query 상태나 명시적 union을 사용한다.
-- dialog는 `shared/ui/primitives/dialog.tsx`를 우선 사용한다. 입력에는 label, 아이콘 버튼에는 접근 가능한 이름, 비동기 버튼에는 disabled/pending 상태를 제공한다.
+- dialog는 `shared/ui/primitives/dialog.tsx`를 사용하고 `fixed inset-0` 오버레이를 직접 만들지 않는다. 작성 중인 폼은 `onInteractOutside`에서 바깥 클릭 닫기를 막고, ESC·닫기 버튼은 확인 후 닫는 요청 함수로 연결한다. 입력에는 label, 아이콘 버튼에는 접근 가능한 이름, 비동기 버튼에는 disabled/pending 상태를 제공한다.
+- 폼 컨트롤은 `primitives/input`·`native-select`·`textarea`, 라벨 묶음은 `shared/ui/FormField`를 사용한다. 기능별 `Field`·`inputClass`를 새로 만들지 않는다. select는 태블릿·고령 사용자를 위해 native select를 유지한다.
+- 버튼은 `primitives/button`의 variant(`default`·`outline`·`secondary`·`ghost`·`destructive`·`destructive-outline`·`link`)를 우선 사용하고, 상태 표시는 `shared/ui/StatusBadge`의 tone으로 표현한다. 도메인 상태→tone 매핑만 feature에 둔다.
+- 색상은 `app/globals.css`의 테마 토큰(`primary`, `foreground-subtle`, `border`, `input`, `muted`, `destructive`, `success`·`info`·`warning`·`neutral` 등)을 사용하고 hex 임의값을 새로 추가하지 않는다. 기존 hex는 수정하는 파일부터 토큰으로 옮긴다.
 - 태블릿 주요 동작은 hover 없이 사용할 수 있어야 한다. 반복 사용 버튼과 선택 대상은 충분한 touch target을 확보한다.
 - 목록 필터의 검색 행·팝오버·적용 조건 배지는 `shared/ui/ListFilterToolbar.tsx`로 조합한다. 공통 컴포넌트는 열림·포커스·표현만 소유하며, 입력 중인 값과 적용된 URL 조건·배지 문구·조회 콜백은 feature가 제공한다. 팝오버 입력은 `FilterControls`의 `layout="row"`로 기준명과 선택 항목을 2열로 배치하고, 단순 체크박스는 별도 하단 영역으로 전달한다. 적용된 필터가 있을 때 배지 행 오른쪽 끝에 전체 초기화를 표시하고, 전체 초기화·팝오버 조건 초기화·검색어 해제는 별도 feature 콜백으로 전달한다. 팝오버 조건 초기화는 검색어를 유지한다. 배지별 해제 콜백도 feature가 제공하며, 개별 해제는 해당 URL 조건과 입력값만 초기화하고 나머지 입력 중인 값은 유지한다. `DataTable`의 `emptyAction`은 feature가 성공한 빈 조회 상태에서만 제공한다.
 

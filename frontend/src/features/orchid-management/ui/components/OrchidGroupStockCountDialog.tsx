@@ -17,7 +17,9 @@ import {
   getStockCounts,
   type StockCountContext,
 } from "../../api/orchidManagementApi";
+import { Button } from "@/shared/ui/primitives/button";
 
+import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 export default function OrchidGroupStockCountDialog({
   orchidGroup,
   onClose,
@@ -29,13 +31,13 @@ export default function OrchidGroupStockCountDialog({
 }) {
   const [pending, setPending] = useState(false);
   const context = useQuery({
-    queryKey: ["orchid-groups", orchidGroup.id, "stock-count-context"],
+    queryKey: farmQueryKeys.orchidGroups.stockCountContext(orchidGroup.id),
     queryFn: ({ signal }) => getStockCountContext(orchidGroup.id, signal),
     staleTime: 0,
     enabled: !pending,
   });
   const history = useQuery({
-    queryKey: ["orchid-groups", orchidGroup.id, "stock-counts", 0, 20],
+    queryKey: farmQueryKeys.orchidGroups.stockCounts(orchidGroup.id, 0, 20),
     queryFn: ({ signal }) => getStockCounts(orchidGroup.id, signal),
   });
   return (
@@ -155,8 +157,10 @@ function StockCountForm({
     onSettled: () => onPendingChange(false),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["orchid-groups", groupId] }),
-        queryClient.invalidateQueries({ queryKey: ["farm-status"] }),
+        queryClient.invalidateQueries({
+          queryKey: farmQueryKeys.orchidGroups.detail(groupId),
+        }),
+        queryClient.invalidateQueries({ queryKey: farmQueryKeys.status.all }),
       ]);
       onSaved();
       onClose();
@@ -235,12 +239,9 @@ function StockCountForm({
             onChange={(e) => setMemo(e.target.value)}
           />
         </label>
-        <button
-          className="rounded bg-[#159447] px-3 py-2 font-semibold text-white disabled:opacity-50"
-          type="submit"
-        >
+        <Button className="px-3" type="submit">
           {mutation.isPending ? "반영 중" : "실사 수량 반영"}
-        </button>
+        </Button>
       </fieldset>
       {validation || mutation.error ? (
         <p role="alert">{validation ?? mutation.error?.message}</p>

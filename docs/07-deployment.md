@@ -65,6 +65,17 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 품종의 사용하지 않는 판매 사용 컬럼은 V43에서 제거한다. 품종 ID·활성 상태·난 묶음 연결과 과거 감사 기록은 유지하며, 구버전 서버와 함께 운영하지 않고 백엔드·프론트를 함께 갱신한다. V44는 전표 품목 단위 컬럼을 보존용 컬럼 추가 없이 정수로 직접 전환한다. 숫자로 변환할 수 없는 값·정수 범위 초과·0 이하 값이 있으면 데이터를 변경하지 않고 마이그레이션이 실패하므로 배포 전에 확인한다. 생성 receipt와 감사 원문은 다시 쓰지 않는다.
 
 `HIBERNATE_JDBC_BATCH_SIZE`의 기본값은 `50`이며 PostgreSQL JDBC batch 재작성은 기본 활성화한다.
+지연 로딩 연관의 일괄 로딩 크기 `HIBERNATE_DEFAULT_BATCH_FETCH_SIZE`의 기본값은 `100`이다. 명시적 fetch join·`IN` 조회를 대체하지 않는 안전망이다.
+
+애플리케이션 DB 연결에는 PostgreSQL 세션 제한을 적용한다. Flyway의 별도 연결에는 적용되지 않는다.
+
+| 환경변수 | 기본값 | 의미 |
+|---|---|---|
+| `DB_LOCK_TIMEOUT` | `5s` | 행·테이블 잠금 대기 상한. 초과하면 `409 / CONCURRENT_MODIFICATION` |
+| `DB_STATEMENT_TIMEOUT` | `120s` | SQL 한 문장의 실행 상한. 초과하면 `500 / INTERNAL_ERROR` |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT` | `5min` | 트랜잭션을 연 채 유휴 상태인 세션 종료 |
+
+원장 대사 CLI나 대량 backfill처럼 한 문장이 오래 걸리는 일회성 작업은 해당 실행에만 `DB_STATEMENT_TIMEOUT`을 늘리거나 `0`(무제한)으로 지정한다.
 난 묶음 ledger가 `ACTIVE`인 DB에는 coverage의
 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION`을 설정한다. 조건을 만족하지 못한
 인스턴스는 startup guard에서 기동이 거부된다. guard 비활성화는 읽기 전용 대사 명령 내부에서만 사용한다. Legacy 모드는 제거됐으며 기본 writer version은 `2.0.0`이다. 원장 없는 기존 난 묶음이나 PREPARING coverage가 있으면 현재 release로 업무 서버를 시작하지 않고 ACTIVE 원장이 포함된 백업과 복원 절차를 확인한다.
@@ -97,6 +108,8 @@ fax-backup의 OCR 워커 배포와 `fax_ingest` 스키마 설치를 먼저 완�
 
 운영 `ai-runtime`은 k3s의 `green-house-ai-runtime` Deployment로 실행한다. backend는 `http://green-house-ai-runtime:8091`, runtime의 조회 도구·진행 알림은 `http://green-house-backend:8080`을 사용한다. Service는 ClusterIP이며 Ingress·NodePort로 공개하지 않는다. 개발 PC 주소나 host의 별도 Node 프로세스에 의존하지 않는다.
 
+운영 클러스터에서는 `workload-tier=secondary` taint가 걸린 sub-pc를 선호하도록 toleration과 선호 node affinity를 둔다. Codex 저장소가 `nfs-csi` PVC라 sub-pc를 쓸 수 없으면 mini-pc에서 실행된다. 노드 구성과 taint는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다.
+
 `ai-runtime` 컨테이너의 리소스 한도는 CPU 1코어, 메모리 2 GiB다. Node.js 프로세스와 Codex 실행기가 이 한도를 공유한다.
 
 설정은 기존 `k8s/base/configmap.yaml`에서 관리한다. `AI_PROVIDER=codex`, 양쪽 실행 시간은 600초, 요청당 도구 한도는 300회, 기본 경매장 거래처 ID는 3이다. runtime은 공유 ConfigMap 전체와 DB Secret을 읽지 않고 필요한 키만 주입받는다. backend는 `green-house-ai-secret`의 `AI_RUNTIME_SECRET`만 읽는다. OpenAI 실행기로 전환하면 `AI_PROVIDER=openai`로 바꾸고 같은 Secret에 `OPENAI_API_KEY`를 추가한다. API 키는 runtime에만 주입하며 모델은 선택적으로 `AI_OPENAI_MODEL`을 설정한다.
@@ -111,10 +124,11 @@ sudo kubectl -n green-house create secret generic green-house-ai-secret \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 최초 적용 전에 세 Deployment의 이미지를 실제 발행된 tag로 지정한다. `scripts/deploy/deploy.sh <tag>`는 운영에서 AI runtime도 함께 갱신하며 데모 namespace에서는 갱신하지 않는다. 서로 다른 tag를 쓰면 `AI_RUNTIME_TAG`로 별도 지정한다. 설정 변경은 base 적용 후 backend와 runtime을 재시작해야 반영된다.
+`ai-runtime/Dockerfile`은 Codex SDK·CLI와 이미지 처리 의존성을 포함한 Node.js 24 이미지를 만든다. GHCR 발행 workflow는 backend·frontend·ai-runtime을 같은 release tag로 발행한다. 최초 적용은 `apply-manifests.sh --allow-new` 직후 `deploy.sh <tag>`로 세 Deployment의 이미지를 지정한다. `scripts/deploy/deploy.sh <tag>`는 운영에서 AI runtime도 함께 갱신하며 데모 namespace에서는 갱신하지 않는다. 서로 다른 tag를 쓰면 `AI_RUNTIME_TAG`로 별도 지정한다. 설정 변경은 base 적용 후 backend와 runtime을 재시작해야 반영된다.
 
 ```bash
-kubectl apply -k k8s/base
+./scripts/deploy/apply-manifests.sh k8s/base --allow-new
+./scripts/deploy/deploy.sh sha-xxxx
 kubectl -n green-house rollout status deployment/green-house-ai-runtime
 kubectl -n green-house exec -it deployment/green-house-ai-runtime -- \
   ./node_modules/.bin/codex -c 'cli_auth_credentials_store="file"' login --device-auth
@@ -192,7 +206,6 @@ PostgreSQL
 
 - `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
-- backend/frontend 이미지 태그 변경
 - Traefik TLS secret 이름 확인
 - 운영 환경에서 Swagger/OpenAPI 비활성화 확인
 
@@ -204,9 +217,47 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-태그는 branch, git tag, `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+태그는 branch, git tag(`vYYYY.MM.DD`), `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. 운영 배포에는 릴리스 tag를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
 
 AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
+
+### 매니페스트 적용과 이미지 배포
+
+`k8s/base` Deployment의 이미지 tag는 `set-by-deploy-script` placeholder다. 실행 이미지는 `scripts/deploy/deploy.sh <tag>`로만 바꾼다. 매니페스트·설정 적용에는 `kubectl apply -k` 대신 다음 스크립트를 사용한다.
+
+```bash
+./scripts/deploy/apply-manifests.sh k8s/base
+```
+
+스크립트는 렌더링 결과에 클러스터에서 실행 중인 container 이미지를 patch하고 `kubectl diff`를 보여준 뒤 확인을 받아 적용한다. `deploy.sh`와 같은 operation lock을 사용한다. 클러스터에 없는 Deployment가 있으면 중단한다. 최초 설치는 `--allow-new`로 적용한 직후 `deploy.sh <tag>`를 실행한다. 설정과 이미지가 함께 바뀌는 릴리스는 `apply-manifests.sh` → `deploy.sh <tag>` 순서로 진행한다. ConfigMap만 바뀌면 Pod template이 같으므로 대상 Deployment를 `kubectl rollout restart`한다.
+
+### 버전과 릴리스
+
+시스템 버전은 backend·frontend·ai-runtime 공통 CalVer `vYYYY.MM.DD`다. 날짜는 main에 태그를 다는 날의 농장 업무일(한국시간)이며 월·일은 두 자리로 맞춘다. 같은 날 추가 릴리스는 `vYYYY.MM.DD.1`, `.2` 순으로 붙인다. 하이픈 suffix는 pre-release로 정렬되므로 사용하지 않는다. git 태그가 유일한 버전 기준이며 `package.json`·`build.gradle.kts`의 version은 올리지 않는다. Flyway migration 버전과 `ORCHID_LEDGER_WRITER_VERSION`은 별도 도메인 버전이다.
+
+릴리스 절차:
+
+1. `develop` → `main` PR을 머지한다.
+2. `main`의 머지 commit에 annotated tag를 push한다.
+
+   ```bash
+   git switch main && git pull --ff-only
+   version=v2026.12.13
+   git tag -a "$version" -m "$version"
+   git push origin "$version"
+   ```
+
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행했는지 확인한다.
+
+   ```bash
+   gh run list --workflow "Publish GHCR Images" -L 1
+   gh release create "$version" --verify-tag --generate-notes
+   ```
+
+4. 운영 PC 저장소를 같은 tag로 맞춘다. 매니페스트가 바뀌었으면 `apply-manifests.sh`를 먼저 실행하고 `deploy.sh "$version"`으로 배포한다. 호스트 예약 작업 파일이 바뀌었으면 [호스트 예약 작업 배포](#호스트-예약-작업-배포)를 따른다.
+5. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
+
+push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 `deploy.sh <이전 tag>`로 하되 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
 ### dev PC K3s 배포
 
@@ -254,40 +305,9 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 ### NFS 동적 볼륨
 
-새 PVC에 `storageClassName: nfs-csi`를 지정하면 CSI 드라이버가 PVC별 디렉터리를 만든다. `k8s/storage/nfs-storageclass.yaml`은 클러스터 단위로 별도 적용한다. 기본 StorageClass는 `local-path`로 유지한다. 기존 PVC를 옮길 때는 새 PVC를 생성하고 데이터를 복사한 뒤 워크로드가 참조하는 claim을 전환한다.
+클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
 
-`mini-pc`의 `/srv/storage`를 동적 PVC 전용 NFSv4 루트로 공유한다. StorageClass의 `share: /`는 이 공유 루트를 가리킨다. 아래 export는 현재 단일 노드 IP에서 CSI의 디렉터리 생성과 kubelet의 `fsGroup` 권한 적용을 허용한다. 노드 IP가 바뀌면 export 허용 주소와 매니페스트의 `server`를 확인한다.
-
-```text
-/srv/storage 192.168.0.16(rw,fsid=0,sync,no_subtree_check,no_root_squash)
-```
-
-NFS 공유를 준비한 뒤 [공식 Helm 설치 절차](https://github.com/kubernetes-csi/csi-driver-nfs/blob/v4.13.6/charts/README.md)에 따라 드라이버와 StorageClass를 적용한다.
-
-```bash
-helm repo add csi-driver-nfs https://kubernetes-csi.github.io/csi-driver-nfs
-helm repo update csi-driver-nfs
-helm upgrade --install csi-driver-nfs csi-driver-nfs/csi-driver-nfs \
-  --namespace kube-system --version 4.13.6 --wait
-kubectl apply -f k8s/storage/nfs-storageclass.yaml
-```
-
-새 PVC가 `Bound`가 되고, 이 PVC를 쓰는 Pod에서 업무 UID와 `fsGroup`으로 파일을 쓰고 읽을 수 있는지 확인한다. PVC 이름을 다시 사용하면 새 PV 이름을 포함한 별도 디렉터리가 만들어진다. `Retain` 정책으로 PVC 삭제 후에도 PV와 데이터가 보존된다. PVC 요청 용량은 NFS 디렉터리의 쓰기 한도를 설정하지 않는다.
-
-`nfs-server`가 `active`여도 PVC 생성 중 마운트가 시간 초과되면 `systemctl status nfs-mountd`를 확인한다. `mini-pc`에서는 `v4clients watcher: Too many open files`로 mountd가 종료됐다. 당시 사용자별 inotify 인스턴스 한도는 `128`이었다. 이 한도를 `1024`로 올리고 mountd를 재시작한 뒤 테스트 PVC가 바인딩됐고, Pod에서 전표 사진 서비스 UID/GID `10001:10001`로 파일 생성·이름 변경·읽기를 확인했다.
-
-장애 재발 방지를 위해 `mini-pc`의 `/etc/sysctl.d/90-greenhouse-nfs.conf`에 아래 값을 저장했다. 현재 커널 값과 두 NFS 서비스의 `active` 상태를 확인했다. 재부팅 검증은 보류했으며 다음 계획 재부팅 후 값과 서비스 상태를 확인한다.
-
-```ini
-fs.inotify.max_user_instances = 1024
-```
-
-```bash
-sysctl fs.inotify.max_user_instances
-systemctl is-active nfs-mountd nfs-server
-```
-
-2026-11-27 운영 전표 사진, Codex, 엔팩스 상태 및 백업을 `nfs-csi`로 전환했다. 이관 시 원본을 읽기 전용으로 연결하고 파일의 SHA-256, 소유권, 모드와 심볼릭 링크를 대조했다. 운영 검증 후 기존 PV/PVC 네 쌍을 `Retain` 정책으로 제거했다. 호스트에 남긴 원본 파일이 필요하면 기존 경로를 별도 볼륨으로 다시 등록하거나 파일을 복사한다. [`nfs-migration`](../k8s/storage/nfs-migration/)에 사용한 PVC 선언과 전환 패치를 둔다.
+이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 엔팩스 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
 
 호스트 백업은 PV 경로에 대응하는 `/srv/storage/<namespace>/<pvc>-<pv>`를 직접 읽는다. 운영 백업 환경 파일에 이 사진 볼륨 경로를 지정한다. 전환 후 사진 서비스 UID/GID로 생성한 `640` 검증 파일을 기존 `sjw` 백업 계정으로 읽을 수 있음을 확인했다. 백업 계정에는 상위 디렉터리 탐색과 원본 파일 읽기 권한이 필요하다.
 
@@ -312,6 +332,17 @@ sudo ln -sfnT "releases/$release" /opt/green-house/current
 운영 환경 파일은 릴리스와 별도로 `/etc/green-house/backup.env`, `/etc/green-house/demo-refresh.env`에 `root:sjw`, `0640`으로 둔다. 최초 전환 시 기존 운영 백업 설정은 `sudo install -o root -g sjw -m 0640 deploy/backup.env /etc/green-house/backup.env`로 복사한다.
 
 `deploy/systemd/green-house-{backup,demo-refresh}.{service,timer}`를 `/etc/systemd/system/`에 설치하고 `sudo systemctl daemon-reload`를 실행한다. 운영 백업을 전환할 때 기존 `sjw` crontab을 보관하고 백업 항목을 제거한 뒤 `sudo systemctl enable --now green-house-backup.timer`를 실행한다. 데모 타이머도 `sudo systemctl enable --now green-house-demo-refresh.timer`로 활성화한다. `systemctl list-timers 'green-house-*'`와 `journalctl -u <서비스명>`으로 확인한다.
+
+### 모니터링 지표
+
+backend는 `/actuator/prometheus`(port 8080)로 JVM·HikariCP·HTTP 요청 지표와 예약 작업 실행 결과를 노출한다. backend Pod template의 `prometheus.io/*` annotation을 보고 클러스터 안의 `observability/alloy-metrics`가 수집해 sub-pc Prometheus로 보낸다. 수집 설정·알림 규칙·대시보드는 `sjw-space/home-infra`의 `monitoring/`이 소유한다.
+
+| 지표 | 의미 |
+|---|---|
+| `greenhouse_scheduled_task_runs_total{task, outcome}` | 예약 작업 실행 횟수. `outcome`은 `success`·`partial_failure`·`failure` |
+| `greenhouse_scheduled_task_last_success_timestamp_seconds{task}` | 기동 후 마지막 전체 성공 시각. 없으면 0 |
+
+`task`는 `fax-result-import`(팩스 결과 가져오기, 30초), `at-auction-collection`(aT 실적 수집), `auction-round-failure-inference`(유찰 추정)이다. 비활성 작업은 지표를 만들지 않는다. Ingress에 `/actuator` 경로를 추가하지 않는다.
 
 ## 5. 백업
 
@@ -618,8 +649,9 @@ current revision, Work 42건·Lineage 16건 연결, 그룹 272 전후 상태를 
 
 ```bash
 kubectl -n "${NAMESPACE}" scale deployment/"${DEPLOYMENT}" --replicas=0
-# V27 포함 RELEASE_IMAGE로 manifest를 갱신한다.
-kubectl apply -k k8s/base
+# replicas 0에서 V27 포함 RELEASE_IMAGE를 먼저 지정하면 적용 시 새 이미지만 기동한다.
+kubectl -n "${NAMESPACE}" set image deployment/"${DEPLOYMENT}" backend="${RELEASE_IMAGE}"
+./scripts/deploy/apply-manifests.sh k8s/base
 kubectl -n "${NAMESPACE}" rollout status deployment/"${DEPLOYMENT}" --timeout=300s
 ```
 

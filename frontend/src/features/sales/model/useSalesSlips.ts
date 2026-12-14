@@ -44,13 +44,9 @@ import {
   salesSlipPageQueryOptions,
 } from "./salesQueryOptions";
 import { salesQueryKeys } from "./salesQueryKeys";
-import type {
-  SalesSlipForm,
-  SalesFilterState,
-  SalesItemForm,
-  SalesAllocationForm,
-} from "./types";
+import type { SalesSlipForm, SalesFilterState } from "./types";
 
+import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 export function useSalesSlips({
   initialShowCreateSlip = false,
   routeState,
@@ -188,7 +184,9 @@ export function useSalesSlips({
           queryKey: salesQueryKeys.payments.balance(salesSlip.partner.id),
         }),
         queryClient.invalidateQueries({
-          queryKey: ["sales", "allocationWorkspace", salesSlip.partner.id],
+          queryKey: salesQueryKeys.payments.allocationWorkspaceOf(
+            salesSlip.partner.id,
+          ),
         }),
         queryClient.invalidateQueries({
           queryKey: salesQueryKeys.payments
@@ -356,9 +354,11 @@ export function useSalesSlips({
         queryClient.invalidateQueries({
           queryKey: salesQueryKeys.partners.all,
         }),
-        queryClient.invalidateQueries({ queryKey: ["farm-structure"] }),
         queryClient.invalidateQueries({
-          queryKey: ["sales", "orchid-group-options"],
+          queryKey: farmQueryKeys.structure.all,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: salesQueryKeys.slips.orchidGroupOptions,
         }),
       ]);
     },
@@ -404,16 +404,4 @@ function toMessage(error: unknown) {
   return error instanceof Error
     ? error.message
     : "요청 중 문제가 발생했습니다.";
-}
-
-function isSameSalesItemVariety(
-  item: Pick<SalesItemForm, "genus" | "itemName">,
-  target: Pick<SalesAllocationForm, "genus" | "varietyName">,
-) {
-  const itemName = item.itemName.trim();
-  const genus = item.genus.trim();
-  return (
-    (!itemName || itemName === target.varietyName) &&
-    (!genus || genus === target.genus)
-  );
 }

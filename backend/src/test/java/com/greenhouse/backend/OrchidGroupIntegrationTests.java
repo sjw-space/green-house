@@ -172,7 +172,7 @@ class OrchidGroupIntegrationTests extends FarmFixtureIntegrationTest {
     mockMvc
         .perform(delete("/api/orchid-groups/{orchidGroupId}", createdOrchidGroupId))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+        .andExpect(jsonPath("$.error.code").value("ORCHID_GROUP_LINKED_TO_ACTIVE_WORK"));
 
     assertThat(orchidGroupRepository.existsById(createdOrchidGroupId)).isTrue();
     assertThat(inboundRecordRepository.findWithDetailsById(inboundRecordId))
@@ -535,12 +535,13 @@ class OrchidGroupIntegrationTests extends FarmFixtureIntegrationTest {
         .perform(get("/api/orchid-groups/{id}/work-history", createdId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].workType").value("자리 이동"))
+        .andExpect(jsonPath("$.data[0].workTypeCode").value("MOVEMENT"))
         .andExpect(jsonPath("$.data[0].sourceKind").value("WORK_OPERATION"));
 
     mockMvc
         .perform(delete("/api/orchid-groups/{orchidGroupId}", createdId))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+        .andExpect(jsonPath("$.error.code").value("ORCHID_GROUP_LINKED_TO_ACTIVE_WORK"));
   }
 
   @Test

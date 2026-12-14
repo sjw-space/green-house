@@ -15,7 +15,14 @@ import {
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { Material, MaterialPayload } from "../../model/types";
-import { DetailRow, Field, inputClass } from "../common/InventoryPrimitives";
+import { DetailRow } from "../common/InventoryPrimitives";
+import { Input } from "@/shared/ui/primitives/input";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
+import { Textarea } from "@/shared/ui/primitives/textarea";
+import { FormField } from "@/shared/ui/FormField";
+import { Button } from "@/shared/ui/primitives/button";
+import { useConfirm } from "@/shared/ui/ConfirmDialog";
+import { InlineError } from "@/shared/ui/InlineError";
 
 export function MaterialView({
   toolbar,
@@ -46,10 +53,15 @@ export function MaterialView({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }) {
+  const confirm = useConfirm();
   const selected =
     pageData.content.find((item) => item.id === selectedId) ??
     pageData.content[0];
   const [editing, setEditing] = useState(false);
+  const [actionError, setActionError] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
   const [form, setForm] = useState<MaterialPayload>({
     category: selected?.category ?? "자재",
     name: selected?.name ?? "",
@@ -142,10 +154,21 @@ export function MaterialView({
                   <DetailActionButton
                     icon={Trash2}
                     tone="danger"
-                    onClick={() => {
-                      if (!window.confirm("이 자재를 삭제할까요?")) return;
+                    onClick={async () => {
+                      if (
+                        !(await confirm({
+                          title: "이 자재를 삭제할까요?",
+                          confirmLabel: "삭제",
+                          tone: "destructive",
+                        }))
+                      )
+                        return;
+                      setActionError(null);
                       void onDelete(selected.id).catch((error: Error) => {
-                        window.alert(error.message);
+                        setActionError({
+                          id: selected.id,
+                          message: error.message,
+                        });
                       });
                     }}
                   >
@@ -154,11 +177,15 @@ export function MaterialView({
                   {selected.status === "ACTIVE" ? (
                     <DetailActionButton
                       tone="danger"
-                      onClick={() =>
+                      onClick={() => {
+                        setActionError(null);
                         void onDeactivate(selected.id).catch((error: Error) => {
-                          window.alert(error.message);
-                        })
-                      }
+                          setActionError({
+                            id: selected.id,
+                            message: error.message,
+                          });
+                        });
+                      }}
                     >
                       비활성화
                     </DetailActionButton>
@@ -188,22 +215,31 @@ export function MaterialView({
                 </>
               }
             />
+            {actionError?.id === selected.id ? (
+              <InlineError className="mx-4 mt-3">
+                {actionError.message}
+              </InlineError>
+            ) : null}
             {editing ? (
               <form
                 className="grid gap-3 p-4"
                 onSubmit={(event) => {
                   event.preventDefault();
+                  setActionError(null);
                   void onUpdate(selected.id, form)
                     .then(() => setEditing(false))
                     .catch((error: Error) => {
-                      window.alert(error.message);
+                      setActionError({
+                        id: selected.id,
+                        message: error.message,
+                      });
                     });
                 }}
               >
                 <DetailRow label="자재코드" value={selected.code} />
-                <Field label="종류">
-                  <select
-                    className={inputClass}
+                <FormField label="종류">
+                  <NativeSelect
+                    className="h-9"
                     value={form.category}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -216,11 +252,11 @@ export function MaterialView({
                     <option value="자재">자재</option>
                     <option value="농약">농약</option>
                     <option value="비료">비료</option>
-                  </select>
-                </Field>
-                <Field label="자재명">
-                  <input
-                    className={inputClass}
+                  </NativeSelect>
+                </FormField>
+                <FormField label="자재명">
+                  <Input
+                    className="h-9"
                     required
                     value={form.name}
                     onChange={(event) =>
@@ -230,10 +266,10 @@ export function MaterialView({
                       }))
                     }
                   />
-                </Field>
-                <Field label="제조사">
-                  <input
-                    className={inputClass}
+                </FormField>
+                <FormField label="제조사">
+                  <Input
+                    className="h-9"
                     value={form.manufacturer}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -242,10 +278,10 @@ export function MaterialView({
                       }))
                     }
                   />
-                </Field>
-                <Field label="규격/용량">
-                  <input
-                    className={inputClass}
+                </FormField>
+                <FormField label="규격/용량">
+                  <Input
+                    className="h-9"
                     value={form.specification}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -254,10 +290,10 @@ export function MaterialView({
                       }))
                     }
                   />
-                </Field>
-                <Field label="현재 수량">
-                  <input
-                    className={inputClass}
+                </FormField>
+                <FormField label="현재 수량">
+                  <Input
+                    className="h-9"
                     value={form.stockQuantity}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -266,10 +302,10 @@ export function MaterialView({
                       }))
                     }
                   />
-                </Field>
-                <Field label="보관 위치">
-                  <input
-                    className={inputClass}
+                </FormField>
+                <FormField label="보관 위치">
+                  <Input
+                    className="h-9"
                     value={form.storageLocation}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -278,11 +314,10 @@ export function MaterialView({
                       }))
                     }
                   />
-                </Field>
+                </FormField>
                 <label className="space-y-1 text-xs font-semibold text-[#425047]">
                   <span>사용 방법</span>
-                  <textarea
-                    className="min-h-20 w-full rounded-md border border-[#d7ddd8] bg-white px-3 py-2 text-sm outline-none focus:border-[#159447] focus:ring-1 focus:ring-[#159447]"
+                  <Textarea
                     value={form.usage}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -293,12 +328,7 @@ export function MaterialView({
                   />
                 </label>
                 <div className="flex justify-end">
-                  <button
-                    className="rounded-md bg-[#159447] px-4 py-2 text-sm font-semibold text-white"
-                    type="submit"
-                  >
-                    저장
-                  </button>
+                  <Button type="submit">저장</Button>
                 </div>
               </form>
             ) : (

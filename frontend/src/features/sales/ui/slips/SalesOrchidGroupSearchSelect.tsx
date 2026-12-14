@@ -8,6 +8,8 @@ import type { House, SalesOrchidGroupOption } from "@/entities/farm/types";
 import { FarmGroupSelectionDialog } from "@/entities/farm/ui/FarmGroupSelectionDialog";
 import { searchSalesOrchidGroups } from "../../api/salesApi";
 
+import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
+import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 export function SalesOrchidGroupSearchSelect({
   label = "난 묶음 선택",
   buttonClassName,
@@ -26,12 +28,12 @@ export function SalesOrchidGroupSearchSelect({
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const houses = useQuery({
-    queryKey: ["farm-structure", "houses"],
+    queryKey: farmQueryKeys.structure.houses,
     queryFn: ({ signal }) => fetchApi<House[]>("/houses", { signal }),
     enabled: open,
   });
   const options = useQuery({
-    queryKey: ["sales", "orchid-group-options", ""],
+    queryKey: salesQueryKeys.slips.orchidGroupOptionsFor(""),
     queryFn: ({ signal }) => searchSalesOrchidGroups("", undefined, signal),
     enabled: open,
     staleTime: 0,
@@ -74,7 +76,7 @@ export function SalesOrchidGroupSearchSelect({
         ref={opener}
         className={
           buttonClassName ??
-          "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-[#cfd8cc] bg-white px-3 text-sm font-semibold text-[#29422e] shadow-sm hover:bg-[#f7faf6] disabled:opacity-60"
+          "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-white px-3 text-sm font-semibold text-[#29422e] shadow-sm hover:bg-muted disabled:opacity-60"
         }
         disabled={disabled}
         type="button"

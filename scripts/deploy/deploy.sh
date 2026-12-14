@@ -32,7 +32,7 @@ FRONTEND_DEPLOYMENT="${FRONTEND_DEPLOYMENT:-green-house-frontend}"
 BACKEND_CONTAINER="${BACKEND_CONTAINER:-backend}"
 FRONTEND_CONTAINER="${FRONTEND_CONTAINER:-frontend}"
 
-GHCR_OWNER="${GHCR_OWNER:-styughjvbn}"
+GHCR_OWNER="${GHCR_OWNER:-sjw-space}"
 AI_RUNTIME_IMAGE="${AI_RUNTIME_IMAGE:-ghcr.io/${GHCR_OWNER}/green-house-ai-runtime}"
 BACKEND_IMAGE="${BACKEND_IMAGE:-ghcr.io/${GHCR_OWNER}/green-house-backend}"
 FRONTEND_IMAGE="${FRONTEND_IMAGE:-ghcr.io/${GHCR_OWNER}/green-house-frontend}"
