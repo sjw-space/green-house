@@ -12,8 +12,17 @@ import com.greenhouse.backend.farm.structure.domain.BedZone;
 import com.greenhouse.backend.farm.structure.domain.BedZoneSide;
 import com.greenhouse.backend.farm.structure.domain.House;
 import com.greenhouse.backend.farm.structure.domain.PhysicalBed;
+import com.greenhouse.backend.sales.api.auction.AuctionMetricsApi;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
+import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
+import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
+import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
+import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
+import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.document.domain.SalesSlip;
 import com.greenhouse.backend.sales.document.domain.SalesSlipItem;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
@@ -40,6 +49,10 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
   @Autowired private DashboardQueryService dashboardQueryService;
 
   @Autowired private EntityManagerFactory entityManagerFactory;
+
+  @Autowired private AuctionMetricsApi auctionMetrics;
+
+  @Autowired private AuctionTrackingService auctionTrackingService;
 
   @Test
   void returnsOverviewCountsForTheDashboard() throws Exception {
@@ -70,6 +83,15 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     for (var operation : new WorkOperation[] {planned, started, completed, canceled}) {
       fixtureEntityManager.persist(operation);
     }
+    var auctionHouse =
+        new BusinessPartner("대시보드 경매장", PartnerType.AUCTION_HOUSE, null, null, null, null);
+    fixtureEntityManager.persist(auctionHouse);
+    var shipment = new AuctionShipment(today, auctionHouse.getId(), auctionHouse.getPartnerType());
+    shipment.addLot(new AuctionShipmentLot("난", "대기 품종", "특", 1, 10));
+    var partiallySold = new AuctionShipmentLot("난", "일부 낙찰 품종", "특", 1, 10);
+    partiallySold.applyResult(4, 0, false, false, LocalDateTime.of(2026, 1, 1, 0, 0));
+    shipment.addLot(partiallySold);
+    fixtureEntityManager.persist(shipment);
     fixtureEntityManager.flush();
 
     mockMvc
@@ -107,7 +129,7 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
         .andExpect(jsonPath("$.data.sales.draftSlipCount").value(1))
         .andExpect(jsonPath("$.data.sales.unpaidSlipCount").value(2))
         .andExpect(jsonPath("$.data.sales.unpaidAmount").value(5000))
-        .andExpect(jsonPath("$.data.auction.waitingQuantity").value(0))
+        .andExpect(jsonPath("$.data.auction.waitingQuantity").value(10))
         .andExpect(jsonPath("$.data.work.inProgressCount").value(1))
         .andExpect(jsonPath("$.data.work.plannedCount").value(1))
         .andExpect(
@@ -115,6 +137,42 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
         .andExpect(jsonPath("$.data.work.recentOperations.length()").value(3))
         .andExpect(jsonPath("$.data.work.recentOperations[0].title").value("예정 작업"))
         .andExpect(jsonPath("$.data.work.recentOperations[0].status").value("PLANNED"));
+  }
+
+  @Test
+  void confirmedReturnsNoLongerNeedReviewForTheirInferredReturnLine() {
+    var today = TimeConfig.farmToday(clock);
+    var at = LocalDateTime.of(2026, 1, 1, 0, 0);
+    var auctionHouse =
+        new BusinessPartner("검수 경매장", PartnerType.AUCTION_HOUSE, null, null, null, null);
+    fixtureEntityManager.persist(auctionHouse);
+    var shipment = new AuctionShipment(today, auctionHouse.getId(), auctionHouse.getPartnerType());
+    var inferred = lotWithLine(AuctionInspectionStatus.RETURN_INFERRED, today);
+    inferred.applyResult(0, 10, false, true, at);
+    var confirmed = lotWithLine(AuctionInspectionStatus.RETURN_INFERRED, today);
+    confirmed.applyResult(0, 10, false, true, at);
+    confirmed.confirmReturn(10, today, null, null, at);
+    var matchFailed = lotWithLine(AuctionInspectionStatus.MATCH_FAILED, today);
+    matchFailed.applyResult(10, 0, false, false, at);
+    for (var lot : new AuctionShipmentLot[] {inferred, confirmed, matchFailed}) {
+      shipment.addLot(lot);
+    }
+    fixtureEntityManager.persist(shipment);
+    fixtureEntityManager.flush();
+
+    assertThat(confirmed.getCurrentStatus()).isEqualTo(AuctionLotStatus.RETURNED);
+    var backlog = auctionMetrics.getBacklog();
+    assertThat(backlog.reviewRequiredLotCount()).isEqualTo(2);
+    assertThat(backlog.returnPendingLotCount()).isEqualTo(1);
+    assertThat(auctionTrackingService.getSummary().reviewRequiredCount()).isEqualTo(2);
+  }
+
+  private AuctionShipmentLot lotWithLine(AuctionInspectionStatus inspection, LocalDate date) {
+    var lot = new AuctionShipmentLot("난", "검수 품종", "특", 1, 10);
+    var attempt = new AuctionAttempt(date, 1, AuctionAttemptStatus.SOLD, null, null);
+    attempt.addResultLine(new AuctionResultLine(date, "특", 10, 0, 0, null, inspection));
+    lot.addAttempt(attempt);
+    return lot;
   }
 
   @Test
