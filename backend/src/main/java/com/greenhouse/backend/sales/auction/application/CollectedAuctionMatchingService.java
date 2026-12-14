@@ -307,7 +307,6 @@ class CollectedAuctionMatchingService {
         values.itemName(),
         corrected ? null : match.printedVariety(),
         values.grade(),
-        values.quality(),
         memo,
         false,
         corrected ? null : ocrNameCandidate,

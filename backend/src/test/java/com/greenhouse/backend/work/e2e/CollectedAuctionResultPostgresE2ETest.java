@@ -924,7 +924,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             weak.id(),
             new CorrectCollectedAuctionResult(
-                weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, null, 15, 5000, 75000),
+                weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, 15, 5000, 75000),
             "reviewer");
     assertThat(corrected.automaticReviewReasons()).isEmpty();
     assertThat(results.rows(AUCTION, "음성", "244-10", "REVIEW_REQUIRED", 0, 1)).isEmpty();
@@ -1165,16 +1165,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             id,
             new CorrectCollectedAuctionResult(
-                before.observationId(),
-                "결과지 확인",
-                SHIPMENT,
-                "퍼플/02",
-                null,
-                "2송이",
-                null,
-                30,
-                5000,
-                150000),
+                before.observationId(), "결과지 확인", SHIPMENT, "퍼플/02", null, null, 30, 5000, 150000),
             "reviewer");
     assertThat(corrected.source().saleAmount()).isEqualTo(151000);
     assertThat(corrected.values().saleAmount()).isEqualTo(150000);
@@ -1348,7 +1339,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         {"schemaVersion":2,"auctionDate":"2026-06-21","shipmentDate":"2026-06-20","market":"양재",
          "rows":[
            {"page":1,"row":1,"auctionNumber":"233-10","itemName":"퍼플/02","quantity":30,"unitPrice":5000,"saleAmount":%d},
-           {"page":1,"row":2,"auctionNumber":"233-11","itemName":"퍼플","quality":"2송이","quantity":2,"saleAmount":0}
+           {"page":1,"row":2,"auctionNumber":"233-11","itemName":"퍼플","grade":"2송이","quantity":2,"saleAmount":0}
          ]}
         """
                     .formatted(amount));

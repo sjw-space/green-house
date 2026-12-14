@@ -12,7 +12,7 @@ const reasonLabels: Record<Reason, string> = {
   RESULT_IDENTITY_MISSING: "경매일·경매번호·품종 판독 확인",
   RESULT_VALUES_UNREADABLE: "수량·금액 판독 확인",
   RESULT_READING_REVIEW: "원본 판독 확인",
-  RESULT_GRADE_CONFLICT: "품명 코드와 등급·품질 표기를 확인해주세요",
+  RESULT_GRADE_CONFLICT: "품명 코드와 등급 표기를 확인해주세요",
   RESULT_FAILED: "유찰 결과는 후보 품목에 한 건씩 연결하세요",
   MARKET_MISMATCH: "출하 품목과 경매장이 다릅니다",
   AUCTION_DATE_OUTSIDE_WINDOW: "출하일 기준 연결 가능 기간 밖의 경매일입니다",

@@ -1,6 +1,5 @@
 package com.greenhouse.backend.sales.auction.domain;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -12,8 +11,6 @@ public record CollectedAuctionRow(
     String auctionNumber,
     String itemName,
     String grade,
-    @Schema(deprecated = true, description = "경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.")
-        String quality,
     String memo,
     Long quantity,
     Long unitPrice,

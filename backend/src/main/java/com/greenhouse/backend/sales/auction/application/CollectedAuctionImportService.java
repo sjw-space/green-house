@@ -52,7 +52,6 @@ public class CollectedAuctionImportService {
               auctionNumber,
               text(sourceRow, "itemName"),
               text(sourceRow, "grade"),
-              text(sourceRow, "quality"),
               text(sourceRow, "memo"),
               number(sourceRow, "quantity"),
               number(sourceRow, "unitPrice"),

@@ -690,6 +690,8 @@ public class CollectedAuctionResultRepository {
     try {
       var node = (ObjectNode) mapper.readTree(json);
       node.remove("needsReview");
+      // 품질(quality)은 제거된 항목이다. 이전 판독·정정·확정 JSON에 남은 키는 읽을 때 버린다.
+      node.remove("quality");
       return mapper.treeToValue(node, CollectedAuctionRow.class);
     } catch (JsonProcessingException error) {
       throw new IllegalStateException(error);

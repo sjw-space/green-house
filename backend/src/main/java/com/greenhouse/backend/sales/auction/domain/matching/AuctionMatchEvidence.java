@@ -112,7 +112,6 @@ final class AuctionMatchEvidence {
     String name = parts.length == 0 ? "" : variety(parts[0]);
     var suffix = parts.length == 2 ? grade(parts[1]) : null;
     var printedGrade = grade(row.grade());
-    var quality = grade(row.quality());
     var memoGrade = grade(row.memo());
     var comparison =
         profile.gradeOrder().stream()
@@ -120,7 +119,6 @@ final class AuctionMatchEvidence {
                 field ->
                     switch (field) {
                       case VARIETY_SUFFIX -> suffix;
-                      case QUALITY -> quality;
                       case GRADE ->
                           printedGrade != null
                                   && printedGrade.label() != null
@@ -194,10 +192,7 @@ final class AuctionMatchEvidence {
             false);
     }
     boolean weakPurple = eumsung && name.equals("퍼플") && memo.isEmpty();
-    boolean codePurple =
-        !eumsung
-            && name.equals("퍼플")
-            && (suffix != null || quality != null || printedGrade != null);
+    boolean codePurple = !eumsung && name.equals("퍼플") && (suffix != null || printedGrade != null);
     Set<String> names =
         broad || weakPurple ? Set.of() : codePurple ? Set.of("퍼플", "미니퍼플") : Set.of(name);
     return new Reading(
