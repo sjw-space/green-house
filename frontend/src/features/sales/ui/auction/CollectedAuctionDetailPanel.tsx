@@ -3,13 +3,19 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useRef, useState } from "react";
 import { DataTable } from "@/shared/ui/DataTable";
-import { FilterSelect } from "@/shared/ui/FilterControls";
-import { ListFilterToolbar } from "@/shared/ui/ListFilterToolbar";
+import {
+  DetailCard,
+  DetailHeader,
+  DetailStats,
+  type DetailStatItem,
+} from "@/shared/ui/DetailCard";
 import { Button } from "@/shared/ui/primitives/button";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useAuctionResultEntry } from "../../model/useAuctionResultEntry";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
 import { CollectedAuctionReview } from "./CollectedAuctionReview";
-import { CollectedAuctionSourceDialog } from "./CollectedAuctionSourceDialog";
+import { CollectedAuctionSourcePanel } from "./CollectedAuctionSourcePanel";
 import {
   gradeLabel,
   label,
@@ -107,6 +113,43 @@ function resultColumns(selectedRowId: string | undefined): ColumnDef<Result>[] {
   ];
 }
 
+type ResultView = "rows" | "source";
+
+function groupStats(group: Group): DetailStatItem[] {
+  const total = group.resultCount ?? 0;
+  const confirmed = group.confirmedCount ?? 0;
+  const review = group.reviewCount ?? 0;
+  return [
+    {
+      label: "연결 완료",
+      value: confirmed.toLocaleString("ko-KR"),
+      unit: "건",
+      sub: `/ 결과 ${total.toLocaleString("ko-KR")}건`,
+      emphasis: "primary",
+      ratio: { value: confirmed, total },
+    },
+    {
+      label: "매칭 대기",
+      value: (group.pendingCount ?? 0).toLocaleString("ko-KR"),
+      unit: "건",
+    },
+    {
+      label: "검토 필요",
+      value: review.toLocaleString("ko-KR"),
+      unit: "건",
+      emphasis: review > 0 ? "warning" : "default",
+    },
+    {
+      label: "판매금액 합계",
+      value:
+        group.totalSaleAmount == null
+          ? "–"
+          : group.totalSaleAmount.toLocaleString("ko-KR"),
+      unit: group.totalSaleAmount == null ? undefined : "원",
+    },
+  ];
+}
+
 export function CollectedAuctionDetailPanel({
   group,
   rows,
@@ -138,8 +181,7 @@ export function CollectedAuctionDetailPanel({
     resultId: number;
     preferredLotId?: number;
   } | null>(null);
-  const [filterDraft, setFilterDraft] = useState({ status, value: status });
-  if (filterDraft.status !== status) setFilterDraft({ status, value: status });
+  const [view, setView] = useState<ResultView>("rows");
   // 직접 입력은 이번 버전에서 의도적으로 막아 두었다(AuctionMatchingDialog manualAction TODO).
   // 진입 버튼을 복구할 때 그대로 쓰도록 제출 경로는 유지한다.
   const resultEntry = useAuctionResultEntry();
@@ -153,6 +195,8 @@ export function CollectedAuctionDetailPanel({
         { value: "CONFIRMED", count: group.confirmedCount },
       ]
     : [];
+  const filteredCount =
+    filters.find(({ value }) => value === status)?.count ?? 0;
   const documents = new Map<string, Result[]>();
   for (const row of rows) {
     const key = row.documentId ?? row.originalPath;
@@ -161,112 +205,106 @@ export function CollectedAuctionDetailPanel({
     if (document) document.push(row);
     else documents.set(key, [row]);
   }
+  const viewToggle = (
+    <SegmentedControl
+      label="결과 행 보기"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "rows", label: "결과" },
+        { value: "source", label: "원본", disabled: documents.size === 0 },
+      ]}
+    />
+  );
 
   return (
-    <section
-      className="flex min-h-0 min-w-0 flex-col rounded-md border border-border bg-card text-card-foreground lg:overflow-hidden"
-      aria-label="경매 결과 상세"
-    >
+    <DetailCard label="경매 결과 상세" className="flex flex-col">
       {group ? (
-        <div className="min-h-0 space-y-3 overflow-y-auto p-3">
-          <div className="flex justify-end">
-            <CollectedAuctionSourceDialog
-              documents={documents}
-              selected={selected}
-            />
-          </div>
-          <div
-            ref={resultsViewport}
-            className="flex max-h-[clamp(16rem,52vh,34rem)] flex-col focus-visible:outline-2 focus-visible:outline-ring"
-            role="region"
-            aria-label="수집된 결과 행"
-            tabIndex={0}
-          >
-            <DataTable
-              title={
-                <span className="block truncate">
-                  {group.auctionDate ?? "날짜 미확인"} ·{" "}
-                  {group.market ?? "경매장 미확인"}
-                </span>
-              }
-              totalLabel={`경매 결과 ${(group.resultCount ?? 0).toLocaleString("ko-KR")}건`}
-              columns={columns}
-              data={rows}
-              emptyMessage="조건에 맞는 세부 행이 없습니다."
-              errorMessage={error}
-              getRowId={rowKey}
-              isLoading={loading}
-              onRowClick={onSelect}
-              selectedRowId={selectedRowId}
-              settingsKey="sales.faxAuctionResultRows"
-              headerToolbar={(columnSettings, heading) => (
-                <ListFilterToolbar
-                  activeCount={status ? 1 : 0}
-                  appliedBadges={
-                    status
-                      ? [
-                          {
-                            key: "status",
-                            label: statusLabels[status],
-                            onRemove: () => onStatusChange(""),
-                          },
-                        ]
-                      : []
-                  }
-                  loading={loading}
-                  leadingControls={heading}
-                  settingsControl={columnSettings}
-                  showSearch={false}
-                  onReset={() => onStatusChange("")}
-                  onResetFilters={() => setFilterDraft({ status, value: "" })}
-                  onSearch={() => onStatusChange(filterDraft.value)}
-                >
-                  <FilterSelect
-                    label="연결 상태"
-                    layout="row"
-                    value={filterDraft.value}
-                    onChange={(selectedValue) => {
-                      const option = filters.find(
-                        ({ value }) => value === selectedValue,
-                      );
-                      if (option)
-                        setFilterDraft({ status, value: option.value });
-                    }}
-                  >
-                    {filters.map(({ value, count }) => (
-                      <option key={value} value={value}>
-                        {value ? statusLabels[value] : "전체"}{" "}
-                        {(count ?? 0).toLocaleString("ko-KR")}
-                      </option>
-                    ))}
-                  </FilterSelect>
-                </ListFilterToolbar>
-              )}
-            />
-            {(page > 0 || hasNext) && (
+        <>
+          <DetailHeader
+            meta={["경매 결과", group.auctionDate ?? "날짜 미확인"]}
+            title={group.market ?? "경매장 미확인"}
+            status={
+              (group.reviewCount ?? 0) > 0 ? (
+                <StatusBadge tone="orange">
+                  검토 {(group.reviewCount ?? 0).toLocaleString("ko-KR")}건
+                </StatusBadge>
+              ) : null
+            }
+          />
+          <DetailStats items={groupStats(group)} />
+          <div className="flex min-h-[16rem] flex-1 flex-col px-3 py-2">
+            {view === "source" ? (
+              <CollectedAuctionSourcePanel
+                documents={documents}
+                selected={selected}
+                toggle={viewToggle}
+              />
+            ) : (
               <div
-                className="flex shrink-0 items-center justify-end gap-2 px-2 py-1.5 text-xs"
-                aria-label="페이지 이동"
+                ref={resultsViewport}
+                className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-ring"
+                role="region"
+                aria-label="수집된 결과 행"
+                tabIndex={0}
               >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 0 || loading}
-                  onClick={() => onPageChange(page - 1)}
-                >
-                  이전
-                </Button>
-                <span>{page + 1}쪽</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!hasNext || loading}
-                  onClick={() => onPageChange(page + 1)}
-                >
-                  다음
-                </Button>
+                <div className="min-h-0 flex-1">
+                  <DataTable
+                    title="결과 행"
+                    totalLabel={`${filteredCount.toLocaleString("ko-KR")}건`}
+                    columns={columns}
+                    data={rows}
+                    emptyMessage="조건에 맞는 세부 행이 없습니다."
+                    errorMessage={error}
+                    getRowId={rowKey}
+                    isLoading={loading}
+                    onRowClick={onSelect}
+                    selectedRowId={selectedRowId}
+                    settingsKey="sales.faxAuctionResultRows"
+                    actions={
+                      <>
+                        {viewToggle}
+                        <SegmentedControl
+                          label="연결 상태"
+                          value={status}
+                          onChange={onStatusChange}
+                          disabled={loading}
+                          options={filters.map(({ value, count }) => ({
+                            value,
+                            label: value ? statusLabels[value] : "전체",
+                            count: count ?? 0,
+                          }))}
+                        />
+                      </>
+                    }
+                  />
+                </div>
+                {(page > 0 || hasNext) && (
+                  <div
+                    className="flex shrink-0 items-center justify-end gap-2 px-2 py-1.5 text-xs"
+                    aria-label="페이지 이동"
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={page === 0 || loading}
+                      onClick={() => onPageChange(page - 1)}
+                    >
+                      이전
+                    </Button>
+                    <span>{page + 1}쪽</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!hasNext || loading}
+                      onClick={() => onPageChange(page + 1)}
+                    >
+                      다음
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -281,7 +319,7 @@ export function CollectedAuctionDetailPanel({
               }}
             />
           )}
-        </div>
+        </>
       ) : (
         <p className="p-3 text-sm text-muted-foreground" role="status">
           경매일과 경매장을 선택하면 세부 결과를 볼 수 있습니다.
@@ -301,6 +339,6 @@ export function CollectedAuctionDetailPanel({
           loading={resultEntry.pending}
         />
       )}
-    </section>
+    </DetailCard>
   );
 }

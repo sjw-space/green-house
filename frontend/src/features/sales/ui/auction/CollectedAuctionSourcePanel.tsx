@@ -1,70 +1,39 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/shared/ui/primitives/dialog";
 import { SalesSlipPhotoViewer } from "../slips/SalesSlipPhotoViewer";
-import { rowKey, type Result } from "./collectedAuctionDisplay";
+import type { Result } from "./collectedAuctionDisplay";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 type SourcePage = components["schemas"]["FaxOriginalPage"];
 
-export function CollectedAuctionSourceDialog({
+/**
+ * 결과 행 표 자리에 보이는 팩스 원본.
+ * 선택한 행이 있는 결과지와 쪽을 먼저 연다.
+ */
+export function CollectedAuctionSourcePanel({
   documents,
   selected,
+  toggle,
 }: {
   documents: ReadonlyMap<string, Result[]>;
   selected?: Result;
+  toggle: ReactNode;
 }) {
-  const initialDocument = selected?.documentId ?? selected?.originalPath;
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={documents.size === 0}
-        >
-          원본 결과지
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <DialogTitle className="pr-10 font-semibold">원본 결과지</DialogTitle>
-        <DialogDescription className="sr-only">
-          팩스 원본 사진을 보고 페이지를 이동할 수 있습니다.
-        </DialogDescription>
-        <SourceViewer
-          key={selected ? rowKey(selected) : initialDocument}
-          documents={documents}
-          selected={selected}
-          initialDocument={initialDocument}
-        />
-      </DialogContent>
-    </Dialog>
+  const selectedDocument = selected?.documentId ?? selected?.originalPath;
+  const [choice, setChoice] = useState<{ documentId?: string; page?: number }>(
+    {},
   );
-}
-
-function SourceViewer({
-  documents,
-  selected,
-  initialDocument,
-}: {
-  documents: ReadonlyMap<string, Result[]>;
-  selected?: Result;
-  initialDocument?: string;
-}) {
-  const [documentId, setDocumentId] = useState(initialDocument);
-  const [selectedPage, setSelectedPage] = useState<number>();
+  const [choiceFor, setChoiceFor] = useState(selected);
+  if (choiceFor !== selected) {
+    setChoiceFor(selected);
+    setChoice({});
+  }
+  const documentId = choice.documentId ?? selectedDocument;
   const currentDocument =
     documentId && documents.has(documentId)
       ? documentId
@@ -75,7 +44,7 @@ function SourceViewer({
     sourceRows.find((row) => row.resultId != null);
   const selectedSource = sourceRows.find((row) => row === selected);
   const page =
-    selectedPage ?? selectedSource?.pageNumber ?? reference?.pageNumber ?? 1;
+    choice.page ?? selectedSource?.pageNumber ?? reference?.pageNumber ?? 1;
   const image = useQuery({
     queryKey: salesQueryKeys.collectedResults.sourcePage(
       reference?.resultId,
@@ -93,68 +62,89 @@ function SourceViewer({
   });
 
   return (
-    <>
-      {documents.size > 1 && (
-        <label className="flex items-center gap-2 pr-10 text-sm">
-          결과지
-          <select
-            value={currentDocument}
-            className="min-w-0 rounded-md border border-input px-2 py-1"
-            onChange={(event) => {
-              setDocumentId(event.target.value);
-              setSelectedPage(undefined);
-            }}
-          >
-            {[...documents].map(([id, rows]) => (
-              <option key={id} value={id}>
-                {rows[0]?.originalPath ?? id}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {sourceRows[0] && (
-        <p className="text-xs break-all text-muted-foreground">
-          {sourceRows[0].originalPath ?? currentDocument}
-        </p>
-      )}
-      {reference && (
-        <div className="flex shrink-0 items-center justify-center gap-2 text-xs">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={image.isPending || page <= 1}
-            onClick={() => setSelectedPage(page - 1)}
-          >
-            이전 페이지
-          </Button>
-          <span aria-live="polite">
-            {page}쪽
-            {image.data?.pageCount != null && ` / ${image.data.pageCount}쪽`}
+    <section
+      aria-label="원본 결과지"
+      className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white shadow-sm"
+    >
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-2">
+        <h3 className="flex h-8 items-center text-base font-bold text-foreground">
+          원본 결과지
+        </h3>
+        {documents.size > 1 && (
+          <label className="flex min-w-0 items-center gap-1.5 text-xs">
+            <span className="sr-only">결과지</span>
+            <select
+              value={currentDocument}
+              className="h-7 max-w-48 min-w-0 rounded-md border border-input px-1.5"
+              onChange={(event) =>
+                setChoice({ documentId: event.target.value })
+              }
+            >
+              {[...documents].map(([id, rows]) => (
+                <option key={id} value={id}>
+                  {rows[0]?.originalPath ?? id}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {documents.size === 1 && sourceRows[0] && (
+          <span className="min-w-0 truncate text-xs break-all text-muted-foreground">
+            {sourceRows[0].originalPath ?? currentDocument}
           </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={page >= (image.data?.pageCount ?? page)}
-            onClick={() => setSelectedPage(page + 1)}
-          >
-            다음 페이지
-          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-2 text-xs">
+          {selectedSource && (
+            <span className="text-muted-foreground">
+              선택한 행 {selectedSource.pageNumber}쪽
+            </span>
+          )}
+          {reference && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-label="이전 페이지"
+                disabled={image.isPending || page <= 1}
+                onClick={() => setChoice({ documentId, page: page - 1 })}
+              >
+                이전
+              </Button>
+              <span aria-live="polite" className="tabular-nums">
+                {page}
+                {image.data?.pageCount != null && ` / ${image.data.pageCount}`}
+                쪽
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-label="다음 페이지"
+                disabled={page >= (image.data?.pageCount ?? page)}
+                onClick={() => setChoice({ documentId, page: page + 1 })}
+              >
+                다음
+              </Button>
+            </>
+          )}
+          {toggle}
         </div>
-      )}
-      <div className="min-h-0 space-y-3 overflow-auto">
+      </div>
+      <div className="min-h-0 flex-1 bg-muted p-2 [&>button]:h-full">
         {!reference ? (
-          <p className="py-2 text-sm text-muted-foreground">
+          <p className="py-10 text-center text-sm text-muted-foreground">
             이 결과지에 연결된 팩스 사진이 없습니다.
           </p>
         ) : image.isPending ? (
-          <p role="status" className="py-2 text-sm text-muted-foreground">
+          <p role="status" className="py-10 text-center text-sm">
             원본 사진을 불러오는 중입니다.
           </p>
         ) : image.isError ? (
-          <p role="alert" className="py-2 text-sm text-destructive">
+          <p
+            role="alert"
+            className="py-10 text-center text-sm text-destructive"
+          >
             {image.error.message}
           </p>
         ) : (
@@ -166,11 +156,11 @@ function SourceViewer({
               src={`data:image/png;base64,${image.data.contentBase64}`}
               width={image.data.width}
               height={image.data.height}
-              className="max-h-[65dvh] w-full object-contain"
+              className="h-full w-full object-contain"
             />
           )
         )}
       </div>
-    </>
+    </section>
   );
 }

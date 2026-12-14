@@ -3,13 +3,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { salesHref } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/primitives/button";
 import {
+  gradeLabel,
   label,
+  memoLabel,
   numberLabel,
   statusLabels,
   statusStyles,
@@ -45,7 +47,11 @@ const matchingReasonLabels: Record<
   REVIEW_REQUIRED: "원문이나 정정값을 확인해주세요.",
 };
 
-const field = "min-w-0 rounded-md border border-input px-2 py-1.5 text-sm";
+const field =
+  "h-8 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm";
+const card = "min-w-0 rounded-md border border-border bg-white px-2.5 py-2";
+const cardTitle = "text-xs font-bold text-[#344138]";
+const MAX_CANDIDATE_ROWS = 3;
 const link =
   "font-semibold text-accent-foreground underline-offset-4 hover:underline";
 export function CollectedAuctionReview({
@@ -96,6 +102,11 @@ export function CollectedAuctionReview({
   );
 }
 
+type LotRow = {
+  lotId: number;
+  quantity?: number;
+};
+
 function ReviewForm({
   row,
   review = {},
@@ -113,6 +124,7 @@ function ReviewForm({
   onCorrect: (value: Correction) => void;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
 }) {
+  const formId = useId();
   const [correcting, setCorrecting] = useState(false);
   const lotRows = review.candidates ?? [];
   const existing = review.allocations ?? [];
@@ -123,8 +135,50 @@ function ReviewForm({
     recommended[0]?.lotId ??
     lotRows[0]?.lotId ??
     review.historicalLotId;
-  const primaryCandidate = lotRows.find((lot) => lot.lotId === primaryLotId);
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
+  const reading: Result = values ? { ...row, ...values } : row;
+  const candidates = new Map(lotRows.map((lot) => [lot.lotId, lot]));
+  const lotTable = (():
+    | { title: string; quantityLabel: string; rows: LotRow[]; more: number }
+    | undefined => {
+    const allocated = (list: typeof existing) =>
+      list.flatMap(({ lotId, quantity }) =>
+        lotId == null ? [] : [{ lotId, quantity }],
+      );
+    if (existing.length)
+      return {
+        title: "연결된 품목",
+        quantityLabel: "연결 수량",
+        rows: allocated(existing),
+        more: 0,
+      };
+    if (recommended.length)
+      return {
+        title: "추천 품목",
+        quantityLabel: "추천 수량",
+        rows: allocated(recommended),
+        more: 0,
+      };
+    const available = lotRows.flatMap(({ lotId, availableQuantity }) =>
+      lotId == null ? [] : [{ lotId, quantity: availableQuantity }],
+    );
+    if (available.length)
+      return {
+        title: "후보 품목",
+        quantityLabel: "연결 가능",
+        rows: available.slice(0, MAX_CANDIDATE_ROWS),
+        more: Math.max(available.length - MAX_CANDIDATE_ROWS, 0),
+      };
+    if (review.historicalLotId != null)
+      return {
+        title: "이전 연결 품목",
+        quantityLabel: "수량",
+        rows: [{ lotId: review.historicalLotId }],
+        more: 0,
+      };
+    return undefined;
+  })();
+
   function submitCorrection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -137,7 +191,8 @@ function ReviewForm({
       shipmentDate: read("shipmentDate") || undefined,
       itemName: read("itemName"),
       grade: read("grade"),
-      quality: read("quality"),
+      // 품질은 결과지에 없는 항목이라 입력을 숨긴다(deprecated). 기존 값은 그대로 보낸다.
+      quality: values?.quality,
       memo: read("memo"),
       quantity: Number(read("quantity")),
       unitPrice: unitPrice ? Number(unitPrice) : undefined,
@@ -145,126 +200,86 @@ function ReviewForm({
     });
   }
 
+  const source = review.source;
   return (
     <section
-      className="rounded-md border border-border p-3"
+      className="shrink-0 border-t border-border bg-[#fbfcfa] px-3 pt-2 pb-3"
       aria-label="선택한 결과 행"
     >
-      <header className="mb-2.5 flex min-h-8 flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
-        <h3 className="text-sm font-semibold">
-          {label(row.auctionNumber)} 결과 상세
-        </h3>
-        {review.correctable && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-expanded={correcting}
-            disabled={pending}
-            onClick={() => setCorrecting(!correcting)}
-          >
-            {correcting ? "정정 닫기" : "판독값 정정"}
-          </Button>
+      <header className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-xs font-semibold text-muted-foreground">
+          {correcting ? "판독값 정정" : "선택한 행"}
+        </span>
+        <h3 className="text-base font-bold">{label(row.auctionNumber)}</h3>
+        {status && (
+          <span className={`text-xs font-semibold ${statusStyles[status]}`}>
+            {statusLabels[status]}
+          </span>
         )}
-      </header>
-
-      <section
-        className="flex min-w-0 flex-col gap-2"
-        aria-label="출하 품목 연결 정보"
-      >
-        <h4 className="text-xs font-semibold">출하 품목 연결 정보</h4>
-        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-          <DetailItem name="연결 상태">
-            <span className={status && statusStyles[status]}>
-              {status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
-                ? statusLabels[status]
-                : "미연결"}
-            </span>
-            {" · "}
-            {numberLabel(values?.quantity ?? row.quantity, "분")}
-          </DetailItem>
-          {existing.length > 0 ? (
-            <DetailItem name="연결된 품목">
-              <ul className="space-y-1">
-                {existing.map(
-                  ({ lotId, quantity }) =>
-                    lotId != null && (
-                      <li key={lotId}>
-                        <LotLink id={lotId} /> · {numberLabel(quantity, "분")}
-                      </li>
-                    ),
-                )}
-              </ul>
-            </DetailItem>
+        <span className="text-xs text-muted-foreground">
+          {correcting && source
+            ? `원래 판독: ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
+            : `원본 ${row.pageNumber}쪽`}
+        </span>
+        <div className="ml-auto flex gap-1.5">
+          {correcting ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => setCorrecting(false)}
+              >
+                취소
+              </Button>
+              <Button type="submit" size="sm" form={formId} disabled={pending}>
+                정정 저장
+              </Button>
+            </>
           ) : (
-            primaryLotId != null && (
-              <DetailItem name={recommended.length ? "추천 품목" : "후보 품목"}>
-                <LotLink id={primaryLotId} />
-                {primaryCandidate?.varietyName &&
-                  ` · ${primaryCandidate.varietyName}`}
-                {recommended.length > 1 && ` 외 ${recommended.length - 1}건`}
-                {primaryCandidate && (
-                  <p className="mt-0.5 text-muted-foreground">
-                    {primaryCandidate.shipmentDate &&
-                      `${primaryCandidate.shipmentDate} 출하 · `}
-                    연결 가능{" "}
-                    {numberLabel(primaryCandidate.availableQuantity, "분")}
-                  </p>
-                )}
-              </DetailItem>
-            )
-          )}
-        </dl>
-        {review.matchingReason && (
-          <p className="text-xs text-muted-foreground">
-            {matchingReasonLabels[review.matchingReason]}
-            {review.historicalLotId != null &&
-              review.historicalLotId !== primaryLotId && (
-                <>
-                  {" "}
-                  <LotLink id={review.historicalLotId} />
-                </>
+            <>
+              {review.correctable && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setCorrecting(true)}
+                >
+                  판독값 정정
+                </Button>
               )}
-          </p>
-        )}
-        {loading && (
-          <p role="status" className="text-xs text-muted-foreground">
-            출하 품목 연결 정보를 불러오는 중입니다.
-          </p>
-        )}
-        {review.correctable && !loading && !lotRows.length && (
-          <p className="text-xs text-muted-foreground">
-            연결할 출하 품목 후보가 없습니다.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        )}
-        {row.resultId != null && (
-          <div className="mt-auto flex justify-end pt-1">
-            <Button
-              type="button"
-              size="sm"
-              disabled={pending || loading}
-              onClick={(event) =>
-                onOpenMatching(event.currentTarget, primaryLotId)
-              }
-            >
-              출하 품목 매칭 화면 열기
-            </Button>
-          </div>
-        )}
-      </section>
+              {row.resultId != null && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pending || loading}
+                  onClick={(event) =>
+                    onOpenMatching(event.currentTarget, primaryLotId)
+                  }
+                >
+                  출하 품목 매칭
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </header>
+      {error && (
+        <p role="alert" className="mb-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
 
-      {correcting && (
+      {correcting ? (
         <form
+          id={formId}
           onSubmit={submitCorrection}
-          className="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-2"
+          aria-label={`${label(row.auctionNumber)} 판독값 정정`}
+          className={`${card} grid grid-cols-2 gap-x-3 gap-y-2 @xl:grid-cols-4`}
         >
-          <label className="grid gap-1 text-sm">
-            품명
+          <CorrectionField name="품목" wide>
             <input
               className={field}
               name="itemName"
@@ -272,36 +287,24 @@ function ReviewForm({
               maxLength={150}
               defaultValue={values?.itemName}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            출하일
-            <input
-              className={field}
-              name="shipmentDate"
-              type="date"
-              defaultValue={values?.shipmentDate}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            등급
+          </CorrectionField>
+          <CorrectionField name="등급">
             <input
               className={field}
               name="grade"
               maxLength={100}
               defaultValue={values?.grade}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            품질
+          </CorrectionField>
+          <CorrectionField name="출하일">
             <input
               className={field}
-              name="quality"
-              maxLength={100}
-              defaultValue={values?.quality}
+              name="shipmentDate"
+              type="date"
+              defaultValue={values?.shipmentDate}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            수량
+          </CorrectionField>
+          <CorrectionField name="수량">
             <input
               className={field}
               name="quantity"
@@ -310,9 +313,8 @@ function ReviewForm({
               required
               defaultValue={values?.quantity}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            단가
+          </CorrectionField>
+          <CorrectionField name="단가">
             <input
               className={field}
               name="unitPrice"
@@ -320,9 +322,8 @@ function ReviewForm({
               min={0}
               defaultValue={values?.unitPrice}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            판매금액
+          </CorrectionField>
+          <CorrectionField name="판매금액">
             <input
               className={field}
               name="saleAmount"
@@ -331,40 +332,185 @@ function ReviewForm({
               required
               defaultValue={values?.saleAmount}
             />
-          </label>
-          <label className="grid gap-1 text-sm">
-            메모
+          </CorrectionField>
+          <CorrectionField name="메모">
             <input
               className={field}
               name="memo"
               maxLength={1000}
               defaultValue={values?.memo}
             />
-          </label>
-          <label className="grid gap-1 text-sm sm:col-span-2">
-            정정 사유
+          </CorrectionField>
+          <CorrectionField name="정정 사유" full>
             <input className={field} name="reason" required maxLength={500} />
-          </label>
-          <Button
-            type="submit"
-            size="sm"
-            className="justify-self-start"
-            disabled={pending}
-          >
-            정정 저장
-          </Button>
+          </CorrectionField>
         </form>
+      ) : (
+        <div className="grid gap-2.5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <section className={card} aria-label="판독값">
+            <h4 className={`${cardTitle} mb-1.5`}>판독값</h4>
+            <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-[13px]">
+              <ReadingItem name="품목" strong>
+                {label(reading.itemName)}
+              </ReadingItem>
+              <ReadingItem name="등급">{gradeLabel(reading)}</ReadingItem>
+              <ReadingItem name="수량">
+                {numberLabel(reading.quantity, "분")}
+              </ReadingItem>
+              <ReadingItem name="단가">
+                {numberLabel(reading.unitPrice)}
+              </ReadingItem>
+              <ReadingItem name="금액" strong>
+                {numberLabel(reading.saleAmount, "원")}
+              </ReadingItem>
+              <ReadingItem name="메모">{memoLabel(reading)}</ReadingItem>
+              {reading.shipmentDate && (
+                <ReadingItem name="출하일">{reading.shipmentDate}</ReadingItem>
+              )}
+            </dl>
+          </section>
+
+          <section
+            className={`${card} flex flex-col gap-1.5`}
+            aria-label="출하 품목 연결 정보"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h4 className={cardTitle}>출하 품목 연결</h4>
+              <span
+                className={`text-xs font-semibold ${
+                  status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
+                    ? statusStyles[status]
+                    : "text-amber-800"
+                }`}
+              >
+                {status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
+                  ? statusLabels[status]
+                  : "미연결"}
+                {" · "}
+                {numberLabel(values?.quantity ?? row.quantity, "분")}
+              </span>
+            </div>
+            {lotTable && (
+              <table className="w-full table-fixed border-collapse text-xs">
+                <thead>
+                  <tr className="bg-muted text-left text-muted-foreground">
+                    <th
+                      scope="col"
+                      className="h-6 w-[32%] px-1.5 font-semibold"
+                    >
+                      {lotTable.title}
+                    </th>
+                    <th scope="col" className="w-[28%] px-1.5 font-semibold">
+                      품종
+                    </th>
+                    <th scope="col" className="w-[20%] px-1.5 font-semibold">
+                      출하일
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-[20%] px-1.5 text-right font-semibold"
+                    >
+                      {lotTable.quantityLabel}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lotTable.rows.map(({ lotId, quantity }) => {
+                    const lot = candidates.get(lotId);
+                    return (
+                      <tr key={lotId} className="border-b border-border-subtle">
+                        <th scope="row" className="h-7 px-1.5 text-left">
+                          <LotLink id={lotId} />
+                        </th>
+                        <td className="truncate px-1.5">
+                          {lot?.varietyName ?? "–"}
+                        </td>
+                        <td className="px-1.5 tabular-nums">
+                          {lot?.shipmentDate ?? "–"}
+                        </td>
+                        <td className="px-1.5 text-right tabular-nums">
+                          {quantity == null ? "–" : numberLabel(quantity, "분")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            {lotTable && lotTable.more > 0 && (
+              <p className="text-xs text-muted-foreground">
+                후보 {lotTable.more.toLocaleString("ko-KR")}건 더 있음 · 매칭
+                화면에서 확인
+              </p>
+            )}
+            {review.matchingReason && (
+              <p className="rounded bg-muted px-2 py-1 text-xs text-[#344138]">
+                {matchingReasonLabels[review.matchingReason]}
+                {review.historicalLotId != null &&
+                  review.historicalLotId !== primaryLotId && (
+                    <>
+                      {" "}
+                      <LotLink id={review.historicalLotId} />
+                    </>
+                  )}
+              </p>
+            )}
+            {loading && (
+              <p role="status" className="text-xs text-muted-foreground">
+                출하 품목 연결 정보를 불러오는 중입니다.
+              </p>
+            )}
+            {review.correctable && !loading && !lotRows.length && (
+              <p className="text-xs text-muted-foreground">
+                연결할 출하 품목 후보가 없습니다.
+              </p>
+            )}
+          </section>
+        </div>
       )}
     </section>
   );
 }
 
-function DetailItem({ name, children }: { name: string; children: ReactNode }) {
+function ReadingItem({
+  name,
+  strong = false,
+  children,
+}: {
+  name: string;
+  strong?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <>
-      <dt className="text-muted-foreground">{name}</dt>
-      <dd className="min-w-0 break-words whitespace-pre-wrap">{children}</dd>
-    </>
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{name}</dt>
+      <dd className={`mt-0.5 break-words ${strong ? "font-bold" : ""}`}>
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function CorrectionField({
+  name,
+  wide = false,
+  full = false,
+  children,
+}: {
+  name: string;
+  wide?: boolean;
+  full?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      className={`grid min-w-0 gap-1 text-xs font-semibold text-[#425047] ${
+        full ? "col-span-full" : wide ? "col-span-2" : ""
+      }`}
+    >
+      {name}
+      {children}
+    </label>
   );
 }
 
