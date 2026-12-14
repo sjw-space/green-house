@@ -311,7 +311,7 @@ Persistence 조회 규칙:
 | farm | common, work, audit |
 | work | common |
 | sales | common, audit, farm |
-| dashboard | common, farm |
+| dashboard | common, farm, sales, work |
 | print | common, sales |
 | analytics | common, farm, sales, work |
 | ai | common, farm, sales |
@@ -355,6 +355,8 @@ Document의 Payment 접근은 기존 인터페이스 제한을 유지한다. Doc
 Farm에서 필요한 구조 변경 참조·과거 수량 수지 조회와 보정 검증은 `work/api/correction`의 공개 API를 직접 호출한다. Work 저장소를 사용하는 구현은 application에 남아 API를 직접 구현하며, Farm은 구현 클래스에 의존하지 않는다. 보정 기능의 활성화 여부 조회는 Work 내부에서 유지하고 외부에는 실제 필요한 활성화 검증만 공개한다.
 
 판매 집계는 `sales/api/document`의 API·중첩 결과 값·집계 분류 enum을 통해 Analytics에 제공한다. 기존 readOnly Reader가 QueryDSL·저장 상태 분류·집계/정렬/상한을 유지하며 Repository projection과 Entity를 외부에 제공하지 않는다.
+
+대시보드 overview는 Farm·Sales(Document·Auction)·Work의 지표 API가 제공하는 값만 조합한다. 각 집계의 상태 분류(난 묶음 상태 분류, 완료·작성중 전표, 경매 검수·반환 lot, 진행·예정 작업)는 소유 모듈의 Reader에 두고, Dashboard는 확인 항목의 종류·중요도·표시 순서만 정한다. 집계 쿼리 수는 동·난 묶음 수와 무관하게 고정한다.
 
 거래처 잔액 집계는 `sales/api/payment`의 공개 조회 계약으로 Analytics에 제공한다. 잔액 변경·입금 이력·유효 배분·단건 입금 조율은 `sales/payment/api`의 내부 기능 계약으로 연결하며 기존 구현이 직접 수행한다. 대상 확장 SPI는 Payment가 소유하고 Direct·Auction이 구현한다. 대상 옵션과 경매 대금/결과 참조는 순수 값이며 HTTP DTO와 Repository projection을 노출하지 않는다. Entity·projection 변환은 내부에 유지한다.
 
