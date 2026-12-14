@@ -19,12 +19,16 @@ import type { LucideProps } from "lucide-react";
 export function DetailCard({
   children,
   className = "",
+  label,
 }: {
   children: ReactNode;
   className?: string;
+  /** 패널을 이름 있는 영역(region)으로 노출할 때 쓴다. */
+  label?: string;
 }) {
   return (
     <section
+      aria-label={label}
       className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm ${className}`}
     >
       {children}

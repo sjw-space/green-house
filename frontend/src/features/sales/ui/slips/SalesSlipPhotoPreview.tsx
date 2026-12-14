@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
 import { getSalesSlipPhoto, getSalesSlipPhotoInfo } from "../../api/salesApi";
 
@@ -96,50 +97,14 @@ function SalesSlipItemViewToggle({
   onChange: (value: SalesSlipItemView) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="품목 영역 보기"
-      className="inline-flex rounded-md border border-input bg-muted p-0.5"
-    >
-      {(
-        [
-          ["items", "품목"],
-          ["photo", "사진"],
-        ] as const
-      ).map(([key, label]) => (
-        <ToggleButton
-          key={key}
-          pressed={value === key}
-          onClick={() => onChange(key)}
-        >
-          {label}
-        </ToggleButton>
-      ))}
-    </div>
-  );
-}
-
-function ToggleButton({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`h-7 rounded px-3 text-xs font-semibold ${
-        pressed
-          ? "bg-white text-primary-strong shadow-sm"
-          : "text-muted-foreground hover:text-foreground"
-      }`}
-    >
-      {children}
-    </button>
+    <SegmentedControl
+      label="품목 영역 보기"
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "items", label: "품목" },
+        { value: "photo", label: "사진" },
+      ]}
+    />
   );
 }
