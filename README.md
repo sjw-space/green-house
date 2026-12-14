@@ -1,131 +1,85 @@
-# 농장 관리 시스템
+# Green House — 농장 관리 시스템
 
-![](.github/img/농장현황.png)
-비닐하우스 농장의 동, 물리 배드, 논리 구역, 난 묶음 데이터를 관리하기 위한 웹 기반 운영 시스템입니다.
+[![Verify](https://github.com/sjw-space/green-house/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/sjw-space/green-house/actions/workflows/verify.yml)
 
-2026-07-11 베타 버전을 배포하여 농장에서 활용중이며 [데모 사이트](green-house-demo.sjw-project.site/)를 통해 비식별화된 시스템을 확인할 수 있습니다.
+![농장 현황](.github/img/농장현황.png)
 
-## 구조
+비닐하우스 농장의 동·배드·구역과 작물 묶음, 작업 이력, 판매·경매·정산을 관리하는 웹 시스템입니다. 2026년 7월 베타 배포 이후 농장에서 실제로 사용하고 있습니다. 운영 규모는 [sjw-space](https://github.com/sjw-space) 소개에 있습니다.
 
-```text
-green-house/
-├─ backend/        Spring Boot, Java 21, JPA
-├─ frontend/       Next.js, TypeScript, Tailwind CSS
-├─ docs/           요구사항과 설계 문서
-└─ docker-compose.yml
+- **데모**: https://green-house-demo.sjw-project.site/ (비식별화 데이터, 주 1회 초기화)
+- **문서**: [문서 목차](docs/00-index.md)에서 개요, 도메인 모델, 아키텍처, 배포 순서로 읽습니다.
+
+## 주요 기능
+
+| 영역 | 기능 |
+|---|---|
+| 농장 현황 | 동·배드·논리 구역 농장맵, 작물 묶음 배치와 이동 |
+| 작업 | 작업 기록, 기간 계획, 구조 변경, 보정. 이동은 작업 이력과 함께 기록 |
+| 판매 | 거래처, 판매 전표, A5 출력, 사진으로 전표 자동 입력(AI) |
+| 경매 | 경매 출하 lot, 결과, 반환, 팩스 경매 결과 OCR 연동, 공개 경매 실적 수집 |
+| 정산·입금 | 경매 정산, 전표·정산 입금, 거래처 잔액 |
+| 기준 정보 | 품종, 입고, 자재 |
+| 분석·추적 | 농장·판매·작업 분석, 주요 변경 감사 이벤트 |
+
+상세 화면 흐름은 [기능 요약](docs/03-feature-summary.md)을 참고합니다.
+
+## 구성
+
+```mermaid
+flowchart LR
+    fe["frontend<br/>Next.js"] -->|/api| be["backend<br/>Spring Boot"]
+    be <--> ai["ai-runtime<br/>Node.js · Codex"]
+    be --> pg[("PostgreSQL")]
+    be --> img["slip-image-core<br/>OpenCV 전표 보정"]
 ```
+
+| 디렉터리 | 내용 |
+|---|---|
+| `backend/` | Spring Boot API, Flyway migration, `modules/slip-image-core` |
+| `frontend/` | Next.js 화면, 생성된 API 타입 |
+| `ai-runtime/` | 전표 사진 자동 입력용 AI 실행기 |
+| `k8s/` | k3s 매니페스트(`base`, `overlays/prod·demo·dev`) |
+| `deploy/`, `scripts/` | 백업·데모 갱신 systemd 작업, 개발·배포·데이터 점검 스크립트 |
+| `docs/` | 도메인·아키텍처·API·배포 문서, OpenAPI |
+| `backend-audit/` | 백엔드 구조·성능 점검 기록 |
+
+전체 운영 구성(클러스터, 팩스 수집, 백업, 모니터링)은 [sjw-space](https://github.com/sjw-space) 소개에 있습니다.
 
 ## 로컬 실행
 
-Windows PowerShell에서는 개발 서버를 한 번에 켜고 끌 수 있습니다.
-
-```powershell
-.\scripts\dev-start.ps1
-```
-
-접속 주소:
-
-```text
-frontend: http://localhost:3000
-backend:  http://localhost:8080
-```
-
-종료:
-
-```powershell
-.\scripts\dev-stop.ps1
-```
-
-Linux/macOS에서는 다음 스크립트를 사용합니다. 백엔드 코드 변경 후에는 실행 중인
-프론트엔드와 DB를 유지한 채 백엔드만 재시작할 수 있습니다.
+필요한 도구: Docker(Compose), JDK 21, Node.js 22 이상.
 
 ```bash
-./scripts/dev-start.sh
+test -e .env || cp .env.example .env   # 최초 1회, 필요한 값 지정
+./scripts/dev-start.sh                  # DB·backend·frontend 실행
 ./scripts/dev-start.sh --restart-backend
 ./scripts/dev-stop.sh
 ```
 
-로그는 `logs/` 디렉터리에 저장됩니다.
+Windows PowerShell은 `.\scripts\dev-start.ps1`, `.\scripts\dev-stop.ps1`을 사용합니다.
 
-### 1. PostgreSQL 실행
+| 주소 | 용도 |
+|---|---|
+| http://localhost:3000 | 화면 |
+| http://localhost:8080 | API |
 
-```bash
-docker compose up -d db
-```
-
-기본 DB 접속 정보:
-
-```text
-database: greenhouse
-username: greenhouse
-password: greenhouse
-port: 5432
-```
-
-DB 스키마는 Flyway가 관리합니다.
-
-```text
-backend/src/main/resources/db/migration/
-```
-
-새 DB에는 V1부터 순서대로 적용됩니다. 기존 개발 DB는 최초 기동 시 v1 baseline을 등록하고 Hibernate가 엔티티와 스키마를 검증합니다. 엔티티 변경 시 `ddl-auto`를 사용하지 말고 다음 버전의 마이그레이션을 추가해야 합니다.
-
-### 2. 백엔드 실행
-
-```bash
-cd backend
-APP_ENV=dev ./gradlew bootRun
-```
-
-Windows PowerShell:
-
-```powershell
-cd backend
-.\gradlew.bat bootRun
-```
-
-백엔드는 기본적으로 `http://localhost:8080`에서 실행됩니다.
-
-초기 실행 시 다음 시드 데이터가 생성됩니다.
-
-- 15개 동
-- 45개 물리 배드
-- 90개 기본 논리 구역
-- 개발 확인용 난 묶음 3개
-
-### 3. 프론트엔드 실행
-
-```bash
-cd frontend
-npm run dev
-```
-
-프론트엔드는 기본적으로 `http://localhost:3000`에서 실행됩니다.
-
-## 현재 범위
-
-- 농장 현황과 난 묶음 배치·이동
-- 작업 기록·기간 계획·구조 변경·보정
-- 품종·입고·자재 관리
-- 판매 전표·A5 출력·경매 lot·정산·입금
-- 농장·판매·작업 분석
-- 세션 인증, 데모 운영, 주요 운영 데이터 변경 감사
-
-상세 기능은 [기능 요약](docs/03-feature-summary.md), API 요청·응답은
-[API 가이드](docs/06-api-guide.md)와 `docs/api/slices/*.openapi.yaml`을 기준으로 확인합니다.
+DB 스키마는 Flyway가 관리하며 새 DB에는 기본 농장 구조(15개 동, 45개 배드, 90개 구역)가 생성됩니다. 프로세스를 따로 실행하는 방법과 환경 변수는 [배포 및 운영](docs/07-deployment.md#1-로컬-실행)을 따릅니다.
 
 ## 검증
 
-백엔드:
-
 ```bash
-cd backend
-./gradlew test
+cd backend && ./gradlew test     # 백엔드
+cd frontend && npm run check     # 프론트엔드
 ```
 
-프론트엔드:
+PR마다 GitHub Actions가 프론트 검사, 백엔드 테스트, PostgreSQL E2E·벤치마크, API 계약 drift를 실행합니다.
 
-```bash
-cd frontend
-npm run check
-```
+## 배포
+
+release tag를 달면 이미지를 GHCR에 발행하고 배포 PR이 자동으로 열립니다. 배포 PR을 머지한 뒤 Argo CD에서 Sync합니다. 절차는 [버전과 릴리스](docs/07-deployment.md#버전과-릴리스)를 따릅니다.
+
+## 관련 저장소
+
+- [slip-image-processor](https://github.com/sjw-space/slip-image-processor): 전표 이미지 보정 코어의 개발·검증 저장소. 최신 코드는 이 저장소의 `backend/modules/slip-image-core`
+- fax-backup (비공개): 수신 팩스 원본 백업과 경매 결과 팩스 OCR
+- home-infra (비공개): k3s 클러스터, 스토리지, 모니터링, Argo CD
