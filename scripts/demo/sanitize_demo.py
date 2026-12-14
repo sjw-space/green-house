@@ -541,12 +541,20 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
                 value = raw.strip()
                 if is_sensitive_candidate(value):
                     values.add(value)
-    for table, column in SPECIFICATION_VOCABULARY_COLUMNS:
+    # The final check matches by substring, so drop any value contained in
+    # preserved specification text, not only exact matches ("실생" in "실생 1대").
+    specifications = [
+        raw
+        for table, column in SPECIFICATION_VOCABULARY_COLUMNS
         for (raw,) in fetch_all(
             cursor, f"SELECT DISTINCT {column}::text FROM {table} WHERE {column} IS NOT NULL"
-        ):
-            values.discard(raw.strip())
-    return values
+        )
+    ]
+    return {
+        value
+        for value in values
+        if not any(value in specification for specification in specifications)
+    }
 
 
 def is_sensitive_candidate(value: str) -> bool:
