@@ -341,8 +341,9 @@ class SanitizationPostgresTest(unittest.TestCase):
                 VALUES (9301,9301,now(),now(),'PARTIALLY_RETURNED','경매개인속','경매개인품종',10,6,3,1,2,'FARM_RETURN');
                 INSERT INTO auction_attempts (id,shipment_lot_id,created_at,updated_at,attempt_no,attempt_status,auction_date)
                 VALUES (9301,9301,now(),now(),1,'COMPLETED','2026-09-03');
-                INSERT INTO auction_result_lines (id,auction_attempt_id,created_at,updated_at,amount,auction_date,inspection_status,quantity,unit_price)
-                VALUES (9301,9301,now(),now(),1199,'2026-09-03','AUTO_MATCHED',6,200);
+                UPDATE auction_shipment_lots SET memo='혼합' WHERE id=9301;
+                INSERT INTO auction_result_lines (id,auction_attempt_id,created_at,updated_at,amount,auction_date,inspection_status,quantity,unit_price,auction_grade)
+                VALUES (9301,9301,now(),now(),1199,'2026-09-03','AUTO_MATCHED',6,200,'혼합');
                 INSERT INTO auction_result_lines (id,auction_attempt_id,created_at,updated_at,amount,auction_date,
                     inspection_status,quantity,unit_price,inferred_failure_initial_quantity,
                     inferred_failure_confirmed_at,inferred_failure_confirmed_by)
@@ -463,8 +464,8 @@ class SanitizationPostgresTest(unittest.TestCase):
             self.assertEqual(cursor.fetchone(), (9205,'direct-arrival-test','b'*64))
             cursor.execute("SELECT reported_gross_amount,receivable_amount,matching_confirmed FROM auction_proceeds ORDER BY id")
             self.assertEqual(cursor.fetchall(), [(7194,5400,True),(None,None,False)])
-            cursor.execute("SELECT quantity,unit_price,amount,inspection_status FROM auction_result_lines WHERE id=9301")
-            self.assertEqual(cursor.fetchone(), (18,400,7194,'AUTO_MATCHED'))
+            cursor.execute("SELECT quantity,unit_price,amount,inspection_status,auction_grade FROM auction_result_lines WHERE id=9301")
+            self.assertEqual(cursor.fetchone(), (18,400,7194,'AUTO_MATCHED','혼합'))
             cursor.execute("SELECT quantity,inferred_failure_initial_quantity,inferred_failure_confirmed_at IS NOT NULL,"
                            "inferred_failure_confirmed_by FROM auction_result_lines WHERE id=9302")
             self.assertEqual(cursor.fetchone(), (9,12,True,None))

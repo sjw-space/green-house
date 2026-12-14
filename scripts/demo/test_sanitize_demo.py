@@ -300,6 +300,49 @@ class MatchingRulesSanitizationTest(unittest.TestCase):
         self.assertEqual(result["maxRounds"], 6)
 
 
+class OriginalValueValidationTest(unittest.TestCase):
+    def test_generic_business_terms_are_not_original_values(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str]]:
+                if "FROM orchid_group_mutation_entries" in self.query:
+                    return [("혼합",), ("개인품종",)]
+                if "FROM business_partners" in self.query and "memo" in self.query:
+                    return [("혼합",), ("혼합 개인메모",)]
+                return []
+
+        values = collect_original_sensitive_values(Cursor())
+        self.assertNotIn("혼합", values)
+        self.assertIn("개인품종", values)
+        self.assertIn("혼합 개인메모", values)
+
+    def test_validation_reports_every_remaining_location(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str, ...]]:
+                if "FROM information_schema.columns" in self.query:
+                    return [("auction_result_lines", "auction_grade"), ("orchid_groups", "memo")]
+                if "FROM auction_result_lines" in self.query:
+                    return [("개인등급",)]
+                if "FROM orchid_groups" in self.query:
+                    return [("개인메모 포함",)]
+                return []
+
+        with self.assertRaises(SanitizationError) as raised:
+            assert_original_values_removed(Cursor(), {"개인등급", "개인메모"})
+        message = str(raised.exception)
+        self.assertIn("auction_result_lines.auction_grade: '개인등급'", message)
+        self.assertIn("orchid_groups.memo: '개인메모'", message)
+
+
 class PipelineContractTest(unittest.TestCase):
     def test_work_type_columns_are_preserved_without_weakening_sensitive_sources(self) -> None:
         class Cursor:
