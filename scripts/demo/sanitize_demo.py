@@ -32,6 +32,14 @@ SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_:-]{1,49}$")
 # used as a pseudo-variety, an auction grade and a matching-rule alias, so it
 # must not be treated as an original sensitive value.
 GENERIC_BUSINESS_TERMS = frozenset({"혼합"})
+# Grade/spec columns are kept as-is in the demo. Their vocabulary ("1대",
+# "2송이", "실생") is product specification, not identity, so the same words
+# found in free text must not be treated as original sensitive values.
+SPECIFICATION_VOCABULARY_COLUMNS = (
+    ("auction_result_lines", "auction_grade"),
+    ("auction_shipment_lots", "shipment_grade"),
+    ("sales_slip_items", "spec"),
+)
 
 ACTOR_COLUMNS = (
     ("audit_events", "actor_id"),
@@ -533,6 +541,11 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
                 value = raw.strip()
                 if is_sensitive_candidate(value):
                     values.add(value)
+    for table, column in SPECIFICATION_VOCABULARY_COLUMNS:
+        for (raw,) in fetch_all(
+            cursor, f"SELECT DISTINCT {column}::text FROM {table} WHERE {column} IS NOT NULL"
+        ):
+            values.discard(raw.strip())
     return values
 
 

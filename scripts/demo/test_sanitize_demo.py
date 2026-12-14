@@ -320,6 +320,25 @@ class OriginalValueValidationTest(unittest.TestCase):
         self.assertIn("개인품종", values)
         self.assertIn("혼합 개인메모", values)
 
+    def test_specification_vocabulary_is_not_original_value(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str]]:
+                if "FROM orchid_groups" in self.query and "memo" in self.query:
+                    return [("1대",), ("실생",), ("개인메모",)]
+                if "FROM sales_slip_items" in self.query and "spec" in self.query:
+                    return [("1대",), ("실생 ",)]
+                return []
+
+        values = collect_original_sensitive_values(Cursor())
+        self.assertNotIn("1대", values)
+        self.assertNotIn("실생", values)
+        self.assertIn("개인메모", values)
+
     def test_validation_reports_every_remaining_location(self) -> None:
         class Cursor:
             query = ""
