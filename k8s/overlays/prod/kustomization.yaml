@@ -1,0 +1,81 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Production, synced by Argo CD (sjw-space/home-infra k3s/argocd).
+# Image tags below are updated by the release workflow's deploy PR.
+resources:
+  - ../../base
+patches:
+  # Secrets are managed out of band; the base template must never overwrite them.
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: green-house-secret
+        namespace: green-house
+      $patch: delete
+  # Argo CD excludes Endpoints by default; apply k8s/base/postgres-host-service.yaml manually.
+  - patch: |-
+      apiVersion: v1
+      kind: Endpoints
+      metadata:
+        name: green-house-postgres-host
+        namespace: green-house
+      $patch: delete
+  # Annotation patches: target selects resources; kind/name "_" in the patch body are ignored.
+  # Keep data and the namespace even if the Application is removed.
+  - target:
+      kind: (Namespace|PersistentVolume|PersistentVolumeClaim)
+    patch: |-
+      apiVersion: v1
+      kind: _
+      metadata:
+        name: _
+        annotations:
+          argocd.argoproj.io/sync-options: "Prune=false,Delete=false"
+  # Same order as scripts/deploy/deploy.sh: ai-runtime, backend, then frontend and routing.
+  - target:
+      kind: (Namespace|ConfigMap|Service|PersistentVolume|PersistentVolumeClaim)
+    patch: |-
+      apiVersion: v1
+      kind: _
+      metadata:
+        name: _
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+  - target:
+      kind: Deployment
+      name: green-house-ai-runtime
+    patch: |-
+      apiVersion: v1
+      kind: _
+      metadata:
+        name: _
+        annotations:
+          argocd.argoproj.io/sync-wave: "0"
+  - target:
+      kind: Deployment
+      name: green-house-backend
+    patch: |-
+      apiVersion: v1
+      kind: _
+      metadata:
+        name: _
+        annotations:
+          argocd.argoproj.io/sync-wave: "1"
+  - target:
+      kind: (Deployment|Ingress)
+      name: (green-house-frontend|green-house)
+    patch: |-
+      apiVersion: v1
+      kind: _
+      metadata:
+        name: _
+        annotations:
+          argocd.argoproj.io/sync-wave: "2"
+images:
+  - name: ghcr.io/sjw-space/green-house-backend
+    newTag: v2026.12.14.4
+  - name: ghcr.io/sjw-space/green-house-frontend
+    newTag: v2026.12.14.4
+  - name: ghcr.io/sjw-space/green-house-ai-runtime
+    newTag: v2026.12.14.4
