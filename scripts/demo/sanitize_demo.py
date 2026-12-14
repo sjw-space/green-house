@@ -28,6 +28,10 @@ INT_MAX = 2_147_483_647
 BIGINT_MAX = 9_223_372_036_854_775_807
 IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_:-]{1,49}$")
+# Generic business terms that identify nobody. The same word is legitimately
+# used as a pseudo-variety, an auction grade and a matching-rule alias, so it
+# must not be treated as an original sensitive value.
+GENERIC_BUSINESS_TERMS = frozenset({"혼합"})
 
 ACTOR_COLUMNS = (
     ("audit_events", "actor_id"),
@@ -512,7 +516,7 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
         query = f"SELECT DISTINCT {column}::text FROM {table} WHERE {column} IS NOT NULL"
         for (raw,) in fetch_all(cursor, query):
             value = raw.strip()
-            if len(value) >= 2 and not SAFE_CODE.fullmatch(value):
+            if is_sensitive_candidate(value):
                 values.add(value)
     for table, column, fields in (
         ("orchid_group_mutation_entries", "before_state", ("genus", "varietyName", "memo")),
@@ -527,12 +531,17 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
                 (field, field),
             ):
                 value = raw.strip()
-                if (
-                    len(value) >= 2
-                    and not SAFE_CODE.fullmatch(value)
-                ):
+                if is_sensitive_candidate(value):
                     values.add(value)
     return values
+
+
+def is_sensitive_candidate(value: str) -> bool:
+    return (
+        len(value) >= 2
+        and not SAFE_CODE.fullmatch(value)
+        and value not in GENERIC_BUSINESS_TERMS
+    )
 
 
 def catalog_without_original_varieties(
@@ -1295,6 +1304,7 @@ def assert_original_values_removed(cursor: Any, originals: set[str]) -> None:
           AND data_type IN ('character varying','text','json','jsonb')
         """,
     )
+    remaining: dict[str, set[str]] = {}
     for table, column in columns:
         table = validated_identifier(table)
         column = validated_identifier(column)
@@ -1303,12 +1313,16 @@ def assert_original_values_removed(cursor: Any, originals: set[str]) -> None:
         for (raw,) in fetch_all(
             cursor, f"SELECT {column}::text FROM {table} WHERE {column} IS NOT NULL"
         ):
-            matches = [value for value in originals if value in raw]
-            if matches:
-                sample = matches[0][:30]
-                raise SanitizationError(
-                    f"Original sensitive value remains in {table}.{column}: {sample!r}"
-                )
+            for value in originals:
+                if value in raw:
+                    remaining.setdefault(f"{table}.{column}", set()).add(value[:30])
+    if remaining:
+        # Report every location at once so one refresh run reveals all gaps.
+        details = "; ".join(
+            f"{location}: {', '.join(repr(value) for value in sorted(values)[:5])}"
+            for location, values in sorted(remaining.items())
+        )
+        raise SanitizationError(f"Original sensitive value remains in {details}")
 
 
 def create_marker(cursor: Any) -> None:
