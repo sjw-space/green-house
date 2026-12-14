@@ -9,9 +9,7 @@ import type { components } from "@/shared/api/generated/openapi";
 import { salesHref } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/primitives/button";
 import {
-  gradeLabel,
   label,
-  memoLabel,
   numberLabel,
   statusLabels,
   statusStyles,
@@ -104,8 +102,79 @@ export function CollectedAuctionReview({
 
 type LotRow = {
   lotId: number;
+  /** 연결·추천 배분 수량. 후보 목록에는 없다. */
   quantity?: number;
 };
+
+type ReadingNote = { name: string; value: string; warning?: boolean };
+
+const automaticReviewLabels: Record<
+  NonNullable<Review["automaticReviewReasons"]>[number],
+  string
+> = {
+  WEAK_VARIETY_AND_GRADE: "품종·등급 근거 약함",
+  MEMO_CONFLICTS_WITH_PRINTED_VARIETY: "메모와 인쇄 품종 불일치",
+  INHERITED_MEMO: "앞 행 메모 상속",
+  MULTIPLE_LOTS: "여러 출하 품목에 나눠 연결",
+  HISTORICAL_ALLOCATION: "이후 경매 이력 있는 품목",
+  EARLIER_RESULT_REQUIRES_REVIEW: "앞선 경매 결과 검토 필요",
+};
+
+const readingFieldLabels: Record<string, string> = {
+  auctionNumber: "경매번호",
+  itemName: "품목",
+  grade: "등급",
+  quantity: "수량",
+  unitPrice: "단가",
+  saleAmount: "금액",
+  memo: "메모",
+  shipmentDate: "출하일",
+};
+
+/** 결과 행 표에 없는 판독 정보만 고른다. 값이 없으면 항목을 만들지 않는다. */
+function readingNotes(row: Result, review: Review): ReadingNote[] {
+  const notes: ReadingNote[] = [];
+  const values = review.values;
+  const comparison = review.comparison;
+  const compared = [comparison?.name, comparison?.normalizedGrade]
+    .filter(Boolean)
+    .join(" · ");
+  if (compared)
+    notes.push({
+      name: "매칭 비교값",
+      value: comparison?.conflictingGrade
+        ? `${compared} (등급 충돌)`
+        : compared,
+      warning: comparison?.conflictingGrade,
+    });
+  const reasons = (review.automaticReviewReasons ?? []).map(
+    (reason) => automaticReviewLabels[reason],
+  );
+  if (reasons.length)
+    notes.push({ name: "검토 사유", value: reasons.join(", "), warning: true });
+  const unreadable = (values?.reviewFields ?? row.reviewFields ?? []).flatMap(
+    (key) => (readingFieldLabels[key] ? [readingFieldLabels[key]] : []),
+  );
+  if (unreadable.length)
+    notes.push({
+      name: "판독 불가",
+      value: unreadable.join(", "),
+      warning: true,
+    });
+  if (review.correctionId != null) {
+    const source = review.source;
+    const original = source
+      ? `원래 ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
+      : "";
+    notes.push({
+      name: "정정 내역",
+      value: [review.correctionReason, original].filter(Boolean).join(" · "),
+    });
+  }
+  if (values?.shipmentDate)
+    notes.push({ name: "결과지 출하일", value: values.shipmentDate });
+  return notes;
+}
 
 function ReviewForm({
   row,
@@ -136,10 +205,10 @@ function ReviewForm({
     lotRows[0]?.lotId ??
     review.historicalLotId;
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
-  const reading: Result = values ? { ...row, ...values } : row;
+  const notes = readingNotes(row, review);
   const candidates = new Map(lotRows.map((lot) => [lot.lotId, lot]));
   const lotTable = (():
-    | { title: string; quantityLabel: string; rows: LotRow[]; more: number }
+    | { title: string; quantityLabel?: string; rows: LotRow[]; more: number }
     | undefined => {
     const allocated = (list: typeof existing) =>
       list.flatMap(({ lotId, quantity }) =>
@@ -159,20 +228,18 @@ function ReviewForm({
         rows: allocated(recommended),
         more: 0,
       };
-    const available = lotRows.flatMap(({ lotId, availableQuantity }) =>
-      lotId == null ? [] : [{ lotId, quantity: availableQuantity }],
+    const available = lotRows.flatMap(({ lotId }) =>
+      lotId == null ? [] : [{ lotId }],
     );
     if (available.length)
       return {
         title: "후보 품목",
-        quantityLabel: "연결 가능",
         rows: available.slice(0, MAX_CANDIDATE_ROWS),
         more: Math.max(available.length - MAX_CANDIDATE_ROWS, 0),
       };
     if (review.historicalLotId != null)
       return {
         title: "이전 연결 품목",
-        quantityLabel: "수량",
         rows: [{ lotId: review.historicalLotId }],
         more: 0,
       };
@@ -346,29 +413,26 @@ function ReviewForm({
           </CorrectionField>
         </form>
       ) : (
-        <div className="grid gap-2.5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-          <section className={card} aria-label="판독값">
-            <h4 className={`${cardTitle} mb-1.5`}>판독값</h4>
-            <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-[13px]">
-              <ReadingItem name="품목" strong>
-                {label(reading.itemName)}
-              </ReadingItem>
-              <ReadingItem name="등급">{gradeLabel(reading)}</ReadingItem>
-              <ReadingItem name="수량">
-                {numberLabel(reading.quantity, "분")}
-              </ReadingItem>
-              <ReadingItem name="단가">
-                {numberLabel(reading.unitPrice)}
-              </ReadingItem>
-              <ReadingItem name="금액" strong>
-                {numberLabel(reading.saleAmount, "원")}
-              </ReadingItem>
-              <ReadingItem name="메모">{memoLabel(reading)}</ReadingItem>
-              {reading.shipmentDate && (
-                <ReadingItem name="출하일">{reading.shipmentDate}</ReadingItem>
-              )}
+        <div className="flex flex-col gap-2">
+          {notes.length > 0 && (
+            <dl
+              aria-label="표에 없는 판독 정보"
+              className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#344138]"
+            >
+              {notes.map(({ name, value, warning }) => (
+                <div key={name} className="flex min-w-0 gap-1.5">
+                  <dt className="shrink-0 text-muted-foreground">{name}</dt>
+                  <dd
+                    className={`min-w-0 font-semibold break-words ${
+                      warning ? "text-amber-800" : ""
+                    }`}
+                  >
+                    {value}
+                  </dd>
+                </div>
+              ))}
             </dl>
-          </section>
+          )}
 
           <section
             className={`${card} flex flex-col gap-1.5`}
@@ -396,22 +460,36 @@ function ReviewForm({
                   <tr className="bg-muted text-left text-muted-foreground">
                     <th
                       scope="col"
-                      className="h-6 w-[32%] px-1.5 font-semibold"
+                      className="h-6 w-[20%] px-1.5 font-semibold"
                     >
                       {lotTable.title}
                     </th>
-                    <th scope="col" className="w-[28%] px-1.5 font-semibold">
+                    <th scope="col" className="w-[22%] px-1.5 font-semibold">
                       품종
                     </th>
-                    <th scope="col" className="w-[20%] px-1.5 font-semibold">
+                    <th scope="col" className="w-[10%] px-1.5 font-semibold">
+                      등급
+                    </th>
+                    <th scope="col" className="w-[15%] px-1.5 font-semibold">
                       출하일
+                    </th>
+                    <th scope="col" className="w-[9%] px-1.5 font-semibold">
+                      회차
                     </th>
                     <th
                       scope="col"
-                      className="w-[20%] px-1.5 text-right font-semibold"
+                      className="w-[12%] px-1.5 text-right font-semibold"
                     >
-                      {lotTable.quantityLabel}
+                      연결 가능
                     </th>
+                    {lotTable.quantityLabel && (
+                      <th
+                        scope="col"
+                        className="w-[12%] px-1.5 text-right font-semibold"
+                      >
+                        {lotTable.quantityLabel}
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -425,12 +503,37 @@ function ReviewForm({
                         <td className="truncate px-1.5">
                           {lot?.varietyName ?? "–"}
                         </td>
+                        <td className="truncate px-1.5">
+                          {lot?.grade ?? "–"}
+                          {lot?.gradeMatches && (
+                            <span
+                              className="ml-1 text-accent-foreground"
+                              aria-label="등급 일치"
+                            >
+                              ✓
+                            </span>
+                          )}
+                        </td>
                         <td className="px-1.5 tabular-nums">
                           {lot?.shipmentDate ?? "–"}
                         </td>
-                        <td className="px-1.5 text-right tabular-nums">
-                          {quantity == null ? "–" : numberLabel(quantity, "분")}
+                        <td className="px-1.5 tabular-nums">
+                          {lot?.auctionRound == null
+                            ? "–"
+                            : `${lot.auctionRound}회`}
                         </td>
+                        <td className="px-1.5 text-right tabular-nums">
+                          {lot?.availableQuantity == null
+                            ? "–"
+                            : numberLabel(lot.availableQuantity, "분")}
+                        </td>
+                        {lotTable.quantityLabel && (
+                          <td className="px-1.5 text-right font-bold tabular-nums">
+                            {quantity == null
+                              ? "–"
+                              : numberLabel(quantity, "분")}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -469,25 +572,6 @@ function ReviewForm({
         </div>
       )}
     </section>
-  );
-}
-
-function ReadingItem({
-  name,
-  strong = false,
-  children,
-}: {
-  name: string;
-  strong?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{name}</dt>
-      <dd className={`mt-0.5 break-words ${strong ? "font-bold" : ""}`}>
-        {children}
-      </dd>
-    </div>
   );
 }
 

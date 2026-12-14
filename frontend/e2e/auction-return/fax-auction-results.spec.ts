@@ -348,18 +348,9 @@ test("collected results are visible without any lot and zero is distinct from un
     zeroRow.getByRole("cell", { name: "3송이~", exact: true }),
   ).toBeVisible();
   await expect(zeroRow.getByText("매칭 대기", { exact: true })).toBeVisible();
-  const reading = panel.getByRole("region", { name: "판독값" });
-  await expect(
-    reading.locator("dd").filter({ hasText: /^0원$/ }),
-  ).toBeVisible();
-
+  const readingNotes = panel.getByLabel("표에 없는 판독 정보");
   const lotInfo = panel.getByRole("region", { name: "출하 품목 연결 정보" });
-  const desktopReading = (await reading.boundingBox())!;
-  const desktopLotInfo = (await lotInfo.boundingBox())!;
-  expect(desktopReading.y).toBe(desktopLotInfo.y);
-  expect(desktopReading.x + desktopReading.width).toBeLessThan(
-    desktopLotInfo.x,
-  );
+  await expect(lotInfo).toBeVisible();
 
   const sourceTrigger = panel
     .getByRole("group", { name: "결과 행 보기" })
@@ -404,7 +395,7 @@ test("collected results are visible without any lot and zero is distinct from un
   ).toHaveCount(2);
   await unreadableRow.getByRole("button").click();
   await expect(panel.getByRole("heading", { name: "233-11" })).toBeVisible();
-  await expect(reading.getByText("판독 불가", { exact: true })).toHaveCount(2);
+  await expect(readingNotes).toContainText("판독 불가");
   await sourceTrigger.click();
   await expect(source.getByRole("alert")).toHaveText(
     "팩스 원본 파일을 찾을 수 없습니다.",
@@ -412,9 +403,6 @@ test("collected results are visible without any lot and zero is distinct from un
   await rowsTrigger.click();
   await page.reload();
   await expect(reviewBadge).toBeVisible();
-  await expect(
-    reading.getByText("fixture-fax/fax.tif", { exact: true }),
-  ).toBeVisible();
   await expect(unreadableRow.getByRole("button")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -427,9 +415,7 @@ test("collected results are visible without any lot and zero is distinct from un
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("heading", { name: "233-10" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileReading = (await reading.boundingBox())!;
-  const mobileLotInfo = (await lotInfo.boundingBox())!;
-  expect(mobileReading.y + mobileReading.height).toBeLessThan(mobileLotInfo.y);
+  await expect(lotInfo).toBeVisible();
 });
 
 for (const split of [false, true]) {
