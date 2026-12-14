@@ -192,10 +192,7 @@ final class AuctionMatchEvidence {
             false);
     }
     boolean weakPurple = eumsung && name.equals("퍼플") && memo.isEmpty();
-    boolean codePurple =
-        !eumsung
-            && name.equals("퍼플")
-            && (suffix != null || printedGrade != null);
+    boolean codePurple = !eumsung && name.equals("퍼플") && (suffix != null || printedGrade != null);
     Set<String> names =
         broad || weakPurple ? Set.of() : codePurple ? Set.of("퍼플", "미니퍼플") : Set.of(name);
     return new Reading(
