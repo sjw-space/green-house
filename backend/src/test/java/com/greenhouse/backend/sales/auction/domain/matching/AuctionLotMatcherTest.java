@@ -63,7 +63,6 @@ class AuctionLotMatcherTest {
                         "기타란",
                         null,
                         line <= 4 ? "특" : "특상",
-                        null,
                         "CA15",
                         line != 1,
                         null,
@@ -212,7 +211,7 @@ class AuctionLotMatcherTest {
             row(1, FIRST, "241-50", 1, "미니퍼플", null, null, 30, 5000),
             row(2, FIRST, "241-60", 2, "미니퍼플", null, "CA15", 15, 5000),
             new Row(
-                3, "음성", FIRST, null, "241-70", "fax", "1", 3, "미니퍼플", null, null, null, "CA15",
+                3, "음성", FIRST, null, "241-70", "fax", "1", 3, "미니퍼플", null, null, "CA15",
                 true, null, 15, 5000L, false, true));
     var dates = IntStream.rangeClosed(0, 7).mapToObj(SHIP::plusDays).toList();
     var plan = plan(rows, List.of(mini, ca), dates);
@@ -251,7 +250,7 @@ class AuctionLotMatcherTest {
             List.of(),
             List.of(
                 new AuctionMatchingRules.MarketRule(
-                    "음성", true, true, List.of(QUALITY, GRADE, MEMO), Set.of("특", "특상"))),
+                    "음성", true, true, List.of(GRADE, MEMO), Set.of("특", "특상"))),
             Set.of("CA15", "미니퍼플", "혼합"),
             6);
     return AuctionLotMatcher.plan(
@@ -284,7 +283,6 @@ class AuctionLotMatcherTest {
         item,
         null,
         grade,
-        null,
         memo,
         false,
         null,

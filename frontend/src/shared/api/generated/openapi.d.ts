@@ -3138,7 +3138,7 @@ export interface components {
             positionUnitLabel?: string;
         };
         MarketSettings: {
-            gradeOrder: ("VARIETY_SUFFIX" | "QUALITY" | "GRADE" | "MEMO")[];
+            gradeOrder: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
             ignoredPrintedGrades: string[];
             inheritMemo?: boolean;
             market: string;
@@ -3185,7 +3185,7 @@ export interface components {
             version?: number;
         };
         MarketRule: {
-            gradeOrder?: ("VARIETY_SUFFIX" | "QUALITY" | "GRADE" | "MEMO")[];
+            gradeOrder?: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
             ignoredPrintedGrades?: string[];
             inheritMemo?: boolean;
             market?: string;
@@ -4228,11 +4228,6 @@ export interface components {
             memo?: string;
             /** Format: int64 */
             observationId?: number;
-            /**
-             * @deprecated
-             * @description 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
-             */
-            quality?: string;
             /** Format: int32 */
             quantity?: number;
             reason: string;
@@ -4313,11 +4308,6 @@ export interface components {
             market?: string;
             marketOriginal?: string;
             memo?: string;
-            /**
-             * @deprecated
-             * @description 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
-             */
-            quality?: string;
             /** Format: int64 */
             quantity?: number;
             reviewFields?: string[];
@@ -6359,11 +6349,6 @@ export interface components {
             originalPath?: string;
             /** Format: int32 */
             pageNumber?: number;
-            /**
-             * @deprecated
-             * @description 경매 결과지에 품질 칸이 없어 더 쓰지 않는다. 화면에서는 숨긴다.
-             */
-            quality?: string;
             /** Format: int64 */
             quantity?: number;
             /** Format: int64 */

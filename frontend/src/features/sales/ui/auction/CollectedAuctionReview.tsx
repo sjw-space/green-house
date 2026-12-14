@@ -258,8 +258,6 @@ function ReviewForm({
       shipmentDate: read("shipmentDate") || undefined,
       itemName: read("itemName"),
       grade: read("grade"),
-      // 품질은 결과지에 없는 항목이라 입력을 숨긴다(deprecated). 기존 값은 그대로 보낸다.
-      quality: values?.quality,
       memo: read("memo"),
       quantity: Number(read("quantity")),
       unitPrice: unitPrice ? Number(unitPrice) : undefined,

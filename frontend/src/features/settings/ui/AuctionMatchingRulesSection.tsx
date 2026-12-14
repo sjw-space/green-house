@@ -18,7 +18,6 @@ const queryKey = ["settings", "auction-matching-rules"];
 const endpoint = "/auction-matching-rules";
 const labels: Record<GradeField, string> = {
   VARIETY_SUFFIX: "품종 코드",
-  QUALITY: "품질",
   GRADE: "등급",
   MEMO: "메모",
 };

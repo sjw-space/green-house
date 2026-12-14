@@ -92,7 +92,6 @@ public final class CollectedAuctionNormalization {
       }
     }
     var printed = AuctionGrade.parse(row.grade());
-    grades.add(AuctionGrade.parse(row.quality()));
     grades.add(printed);
     grades.add(AuctionGrade.parse(effectiveMemo));
     var numeric = grades.stream().filter(grade -> grade != null && grade.label() == null).toList();

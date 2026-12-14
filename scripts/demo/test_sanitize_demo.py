@@ -286,7 +286,7 @@ class MatchingRulesSanitizationTest(unittest.TestCase):
             "maxRounds": 6,
             "varietyAliases": {"온시알로하": "알로하", "기타": "혼합"},
             "printedNamesAllowMemo": ["알로하", "혼합"],
-            "markets": [{"market": "음성", "inheritMemo": True, "gradeOrder": ["QUALITY"]}],
+            "markets": [{"market": "음성", "inheritMemo": True, "gradeOrder": ["GRADE"]}],
         }
 
         result = sanitize_matching_rules_json(rules, "k", {"알로하"})

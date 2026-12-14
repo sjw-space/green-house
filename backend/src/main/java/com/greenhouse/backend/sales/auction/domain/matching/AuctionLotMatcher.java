@@ -53,7 +53,6 @@ public final class AuctionLotMatcher {
       String item,
       String variety,
       String grade,
-      String quality,
       String memo,
       boolean inheritedMemo,
       String ocrNameCandidate,
@@ -75,7 +74,6 @@ public final class AuctionLotMatcher {
           name,
           variety,
           grade,
-          quality,
           memo,
           inheritedMemo,
           null,
@@ -87,8 +85,8 @@ public final class AuctionLotMatcher {
 
     private Row withInheritedMemo(String value) {
       return new Row(
-          id, venue, date, dispatch, number, document, section, line, item, variety, grade, quality,
-          value, true, null, quantity, unitPrice, failed, eligible);
+          id, venue, date, dispatch, number, document, section, line, item, variety, grade, value,
+          true, null, quantity, unitPrice, failed, eligible);
     }
   }
 
@@ -287,9 +285,7 @@ public final class AuctionLotMatcher {
     var memoGrade = grade(inheritedMemo);
     if (memoGrade == null || memoGrade.label() != null) return false;
     var printed = grade(row.grade());
-    var quality = grade(row.quality());
-    return memoGrade.comparable(printed) && !memoGrade.matches(printed)
-        || memoGrade.comparable(quality) && !memoGrade.matches(quality);
+    return memoGrade.comparable(printed) && !memoGrade.matches(printed);
   }
 
   private record SearchResult(Row row, String genus, Reading reading, List<Candidate> candidates) {}
@@ -429,7 +425,6 @@ public final class AuctionLotMatcher {
         if (b.memo() != null
             || !comparisonKey(a.item()).equals(comparisonKey(b.item()))
             || !gradeKey(a.grade()).equals(gradeKey(b.grade()))
-            || !gradeKey(a.quality()).equals(gradeKey(b.quality()))
             || prefix(a.number()).isEmpty()
             || !prefix(a.number()).equals(prefix(b.number()))
             || !Objects.equals(a.dispatch(), b.dispatch())) continue;
@@ -735,7 +730,6 @@ public final class AuctionLotMatcher {
         && prefix(previous.number()).equals(prefix(row.number()))
         && comparisonKey(previous.item()).equals(comparisonKey(row.item()))
         && gradeKey(previous.grade()).equals(gradeKey(row.grade()))
-        && gradeKey(previous.quality()).equals(gradeKey(row.quality()))
         && readings.get(previous.id()).names().equals(readings.get(row.id()).names())
         && Objects.equals(previous.dispatch(), row.dispatch())
         && gradeKey(previous.memo()).equals(gradeKey(row.memo()))

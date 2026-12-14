@@ -17,7 +17,6 @@ public record AuctionMatchingRules(
 
   public enum GradeField {
     VARIETY_SUFFIX,
-    QUALITY,
     GRADE,
     MEMO
   }

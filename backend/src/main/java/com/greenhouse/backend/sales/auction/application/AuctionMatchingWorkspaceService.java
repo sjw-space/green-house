@@ -398,7 +398,6 @@ public class AuctionMatchingWorkspaceService {
   private static MatchingResult matchingResult(WorkspaceRow row) {
     var values = row.values();
     var current = row.current();
-    var grade = values.quality() == null ? values.grade() : values.quality();
     var state = state(current, values, row.correctionId());
     return new MatchingResult(
         current.id(),
@@ -406,7 +405,7 @@ public class AuctionMatchingWorkspaceService {
         row.correctionId(),
         values.auctionNumber(),
         values.itemName(),
-        grade,
+        values.grade(),
         values.memo(),
         values.quantity(),
         values.unitPrice(),

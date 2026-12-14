@@ -44,7 +44,7 @@ public class AuctionMatchingRulesService {
       @NotBlank String market,
       boolean inheritMemo,
       boolean readMemoVariety,
-      @NotNull @Size(min = 1, max = 4) List<@NotNull GradeField> gradeOrder,
+      @NotNull @Size(min = 1, max = 3) List<@NotNull GradeField> gradeOrder,
       @NotNull @Size(max = 5) Set<@NotBlank @Size(max = 10) String> ignoredPrintedGrades) {}
 
   public record MemoRule(
