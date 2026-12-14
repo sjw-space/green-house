@@ -1,101 +1,81 @@
 import type {
-  AnalyticsSlipSummary,
-  WorkAnalyticsItem,
-} from "@/features/analytics";
-import type { DashboardPageProps, DashboardTone } from "../model/types";
+  DashboardAttention,
+  DashboardAttentionType,
+  DashboardFarm,
+  DashboardTone,
+} from "../model/types";
 
-export function createDashboardViewModel({
-  mapData,
-  salesAnalytics,
-  summary,
-  workAnalytics,
-}: DashboardPageProps) {
-  const warningHouses = mapData.houses.filter(
-    (house) => house.warningCount > 0,
-  );
+const ATTENTION_TEXT: Record<
+  DashboardAttentionType,
+  { label: string; unit: string }
+> = {
+  ABNORMAL_ORCHID_GROUPS: { label: "상태 이상 난 묶음", unit: "건" },
+  AUCTION_REVIEW_REQUIRED: { label: "경매 결과 검수", unit: "건" },
+  WARNING_ORCHID_GROUPS: { label: "주의 난 묶음", unit: "건" },
+  AUCTION_RETURN_PENDING: { label: "경매 반환 대기", unit: "건" },
+  DRAFT_SALES_SLIPS: { label: "작성중 전표", unit: "건" },
+  OPEN_WORK_OPERATIONS: { label: "예정·진행 작업", unit: "건" },
+};
 
+const SEVERITY_TONE = {
+  CRITICAL: "critical",
+  WARNING: "warning",
+  INFO: "info",
+} as const satisfies Record<DashboardAttention["severity"], DashboardTone>;
+
+const SEVERITY_BADGE = {
+  CRITICAL: "긴급",
+  WARNING: "주의",
+  INFO: "확인",
+} as const satisfies Record<DashboardAttention["severity"], string>;
+
+/** Display text and tone for an attention item; the server decides severity and order. */
+export function describeAttention(item: DashboardAttention) {
   return {
-    recentSalesSlips: salesAnalytics.recentSlips.slice(0, 5),
-    recentWorkRecords: workAnalytics.recentRecords.slice(0, 5),
-    salesTotal: salesAnalytics.currentMonthSales,
-    unpaidCount: salesAnalytics.unpaidSlips.length,
-    warningHouses,
-    summaryCards: {
-      houses: [
-        [
-          "정상",
-          Math.max(summary.houseCount - warningHouses.length, 0),
-          "green",
-        ],
-        ["주의", warningHouses.length, "orange"],
-        ["이상", summary.warningCount, "red"],
-      ] as SummaryDetail,
-      physicalBeds: [
-        [
-          "정상",
-          Math.max(summary.physicalBedCount - summary.warningCount, 0),
-          "green",
-        ],
-        ["주의", summary.warningCount, "orange"],
-        ["이상", 0, "red"],
-      ] as SummaryDetail,
-      bedZones: [
-        [
-          "정상",
-          Math.max(summary.bedZoneCount - summary.warningCount, 0),
-          "green",
-        ],
-        ["주의", summary.warningCount, "orange"],
-        ["이상", 0, "red"],
-      ] as SummaryDetail,
-    },
+    ...ATTENTION_TEXT[item.type],
+    badge: SEVERITY_BADGE[item.severity],
+    tone: item.count > 0 ? SEVERITY_TONE[item.severity] : ("muted" as const),
   };
 }
 
-export type SummaryDetail = Array<[string, number, DashboardTone]>;
-
-export function getHouseTone(warningCount: number): DashboardTone {
-  if (warningCount > 1) return "red";
-  if (warningCount > 0) return "orange";
-  return "green";
+/** Share of each status in the status bar, in normal, warning, abnormal order. */
+export function statusShares(farm: DashboardFarm) {
+  const total =
+    farm.normalGroupCount + farm.warningGroupCount + farm.abnormalGroupCount;
+  if (total === 0) return null;
+  return [
+    farm.normalGroupCount,
+    farm.warningGroupCount,
+    farm.abnormalGroupCount,
+  ].map((count) => count / total);
 }
 
-export function getPaymentStatusLabel(slip: AnalyticsSlipSummary) {
-  return slip.paymentCategory === "UNPAID" ? "미입금" : "입금";
+export function formatCount(value: number) {
+  return value.toLocaleString("ko-KR");
 }
 
-export function getRecentWorkLabel(record: WorkAnalyticsItem) {
-  return record.title || record.memo || "작업";
+/** "2026-12-14" → "12-14" */
+export function shortDate(date: string | null) {
+  return date ? date.slice(5) : "-";
 }
 
-export function toneText(tone: DashboardTone) {
-  return {
-    green: "text-primary",
-    orange: "text-[#f59e0b]",
-    red: "text-[#e52d2d]",
-  }[tone];
-}
+export const ATTENTION_CARD_CLASS: Record<DashboardTone, string> = {
+  critical: "border-[#f1c4c4] bg-[#fff6f6] text-foreground",
+  warning: "border-[#f3d9a8] bg-[#fffaf0] text-foreground",
+  info: "border-[#c9daf5] bg-[#f5f9ff] text-foreground",
+  muted: "border-border-subtle bg-white text-[#6b776f]",
+};
 
-export function dotClass(tone: DashboardTone) {
-  return {
-    green: "bg-primary",
-    orange: "bg-[#f59e0b]",
-    red: "bg-[#e52d2d]",
-  }[tone];
-}
+export const BADGE_CLASS: Record<DashboardTone, string> = {
+  critical: "bg-[#b42318] text-white",
+  warning: "bg-[#fde7bd] text-[#8a4b00]",
+  info: "bg-[#dbe8fb] text-[#1a4f9c]",
+  muted: "bg-[#eef1ef] text-[#6b776f]",
+};
 
-export function houseToneClass(tone: DashboardTone) {
-  return {
-    green: "border-[#b8dbc0] bg-secondary text-[#0d6d31]",
-    orange: "border-[#f5d383] bg-[#fff8e8] text-[#f59e0b]",
-    red: "border-[#ffb1b1] bg-destructive-soft text-[#e52d2d]",
-  }[tone];
-}
-
-export function toneBorder(tone: "blue" | "orange" | "red") {
-  return {
-    blue: "border-[#8dbdff] text-[#246df2]",
-    orange: "border-[#ffc66d] text-[#f59e0b]",
-    red: "border-[#ff9c9c] text-[#e52d2d]",
-  }[tone];
-}
+export const COUNT_CLASS: Record<DashboardTone, string> = {
+  critical: "text-[#b42318]",
+  warning: "text-[#8a4b00]",
+  info: "text-[#1a4f9c]",
+  muted: "text-[#6b776f]",
+};

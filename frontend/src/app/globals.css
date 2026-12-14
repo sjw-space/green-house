@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Wide and tall enough to lay a page out in one screen without scrolling. */
+@custom-variant fit-screen (@media (min-width: 64rem) and (min-height: 44rem));
+
 :root {
   --background: #f7f8f6;
   --foreground: #17251b;
