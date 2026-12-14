@@ -20,7 +20,7 @@ from pathlib import Path
 
 OVERLAY = "k8s/overlays/prod/kustomization.yaml"
 TAG_PATTERN = re.compile(r"^v\d{4}\.\d{2}\.\d{2}(\.\d+)?$")
-NEW_TAG_PATTERN = re.compile(r"^(\s+newTag:\s*)(\S+)\s*$", re.MULTILINE)
+NEW_TAG_PATTERN = re.compile(r"^([ \t]+newTag:[ \t]*)(\S+)[ \t]*$", re.MULTILINE)
 APP_URL = "https://green-house.sjw-project.site"
 
 MIGRATION_PATHS = ["backend/src/main/resources/db/migration"]
@@ -157,7 +157,9 @@ def prepare(repo: Path, tag: str, compare_base_url: str | None = None) -> tuple[
     if TAG_PATTERN.match(previous) and version_key(previous) >= new_key:
         return False, previous, ""
 
-    overlay_path.write_text(NEW_TAG_PATTERN.sub(lambda m: f"{m.group(1)}{tag}", text), encoding="utf-8")
+    updated = NEW_TAG_PATTERN.sub(lambda m: f"{m.group(1)}{tag}", text)
+    # Earlier deploy PRs dropped the final newline; restore it.
+    overlay_path.write_text(updated if updated.endswith("\n") else updated + "\n", encoding="utf-8")
     return True, previous, build_body(repo, previous, tag, compare_base_url)
 
 
