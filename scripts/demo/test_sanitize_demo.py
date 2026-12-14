@@ -331,7 +331,7 @@ class OriginalValueValidationTest(unittest.TestCase):
                 if "FROM orchid_groups" in self.query and "memo" in self.query:
                     return [("1대",), ("실생",), ("개인메모",)]
                 if "FROM sales_slip_items" in self.query and "spec" in self.query:
-                    return [("1대",), ("실생 ",)]
+                    return [("1대",), ("실생 2송이",)]
                 return []
 
         values = collect_original_sensitive_values(Cursor())

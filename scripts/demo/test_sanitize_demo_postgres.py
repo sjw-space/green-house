@@ -343,6 +343,8 @@ class SanitizationPostgresTest(unittest.TestCase):
                 VALUES (9301,9301,now(),now(),1,'COMPLETED','2026-09-03');
                 UPDATE auction_shipment_lots SET memo='혼합', shipment_grade='2송이' WHERE id=9301;
                 UPDATE auction_shipments SET memo='2송이' WHERE id=9301;
+                UPDATE auction_attempts SET memo='실생' WHERE id=9301;
+                UPDATE sales_slip_items SET spec='실생 1대' WHERE id=9101;
                 INSERT INTO auction_result_lines (id,auction_attempt_id,created_at,updated_at,amount,auction_date,inspection_status,quantity,unit_price,auction_grade)
                 VALUES (9301,9301,now(),now(),1199,'2026-09-03','AUTO_MATCHED',6,200,'혼합');
                 INSERT INTO auction_result_lines (id,auction_attempt_id,created_at,updated_at,amount,auction_date,
