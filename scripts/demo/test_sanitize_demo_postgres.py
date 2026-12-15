@@ -377,6 +377,11 @@ class SanitizationPostgresTest(unittest.TestCase):
                 VALUES (9401,9301,'FARM_RETURN',4,now(),'개인작업자','반환개인사유');
                 INSERT INTO auction_return_arrivals (id,decision_id,lot_id,quantity,arrival_date,created_at,worker)
                 VALUES (9401,9401,9301,1,'2026-09-05',now(),'개인작업자');
+                INSERT INTO auction_lot_review_items (id,version,lot_id,result_line_id,review_type,status,reason,
+                    opened_at,opened_by,resolved_at,resolved_by,resolution,resolution_reference_id,resolution_note,
+                    created_at,updated_at)
+                VALUES (9401,0,9301,NULL,'MANUAL_REVIEW','RESOLVED','검토개인사유',now(),'개인작업자',now(),
+                    '개인작업자','STATUS_CHANGE',NULL,'해결개인사유',now(),now());
                 INSERT INTO auction_command_receipts (lot_id,command_type,request_key,request_fingerprint,response_snapshot,created_at)
                 VALUES (9301,'ARRIVAL','auction-arrival-test',repeat('b',64),'{"followUp":{"lotId":9301,"quantity":4,"decidedAt":"2026-09-04T09:00:00"},"arrival":{"id":9401,"lotId":9301,"arrivalDate":"2026-09-05","quantity":1,"worker":"개인작업자"}}',now());
             """)
@@ -472,6 +477,8 @@ class SanitizationPostgresTest(unittest.TestCase):
             cursor.execute("SELECT quantity,inferred_failure_initial_quantity,inferred_failure_confirmed_at IS NOT NULL,"
                            "inferred_failure_confirmed_by FROM auction_result_lines WHERE id=9302")
             self.assertEqual(cursor.fetchone(), (9,12,True,None))
+            cursor.execute("SELECT opened_by,resolved_by,reason,resolution_note,status FROM auction_lot_review_items")
+            self.assertEqual(cursor.fetchall(), [(None,None,'데모 검토 사유','데모 해결 사유','RESOLVED')])
             cursor.execute("SELECT new_sold_quantity,new_waiting_quantity,new_returned_quantity FROM auction_lot_status_history")
             self.assertEqual(cursor.fetchone(), (18,9,3))
             cursor.execute("SELECT response_snapshot FROM sales_creation_receipts")
@@ -530,6 +537,8 @@ class SanitizationPostgresTest(unittest.TestCase):
                 ('direct_sale_changes', 'reason', '누락가격사유'),
                 ('direct_return_arrivals', 'cancellation_reason', '누락반품사유'),
                 ('auction_follow_up_decisions', 'worker', '누락경매작업자'),
+                ('auction_lot_review_items', 'resolved_by', '누락검토작업자'),
+                ('auction_lot_review_items', 'resolution_note', '누락검토사유'),
                 ('partner_settlement_settings', 'shipper_name', '누락출하자'),
             ):
                 with self.assertRaises(self.driver.errors.RaiseException):
