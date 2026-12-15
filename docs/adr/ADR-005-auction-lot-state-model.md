@@ -68,15 +68,16 @@ lot의 수량 필드를 업무 사실의 기준으로 삼는다.
 
 ### 3.2 진행 단계는 수량과 후속 결정에서 계산한다
 
-진행 단계(`stage`)는 저장된 자유 값이 아니라 수량 원장, 경매 시도 유무, 후속 결정, 취소 여부에서 계산한다. 계산은 Entity 한 곳에 둔다. 조회 필터에서 쓰도록 같은 값을 컬럼에 함께 저장할 수 있지만, 쓰기 경로는 Entity의 계산 결과만 저장한다.
+진행 단계(`stage`)는 저장된 자유 값이 아니라 수량 원장, 경매 결과 유무, 후속 결정에서 계산한다. 계산은 Entity 한 곳에 두고 저장하지 않는다. 조회 필터는 같은 조건을 쿼리로 쓰며 일치 여부를 테스트로 확인한다.
 
 | 단계 | 조건 |
 |---|---|
-| `AWAITING_AUCTION` | 취소 아님, 잔량 > 0, 결과가 있는 경매 시도 없음 |
-| `REAUCTION_WAITING` | 잔량 > 0, 경매 시도 있음, 후속 결정 없음 또는 재경매 |
+| `AWAITING_AUCTION` | 잔량 > 0, 결과 없음(확인하지 않은 유찰 추정은 결과가 아님), 후속 결정이 농장 반환 아님 |
+| `REAUCTION_WAITING` | 잔량 > 0, 결과 있음, 후속 결정 없음 또는 재경매 |
 | `RETURN_PENDING` | 잔량 > 0, 후속 결정이 농장 반환 |
 | `CLOSED` | 잔량 0 |
-| `CANCELLED` | 출하 전표 취소 |
+
+`CANCELLED` 단계는 두지 않는다. 출하 전표 취소는 경매 이력이 없는 출하 품목을 삭제하고, 이력이 있으면 취소를 막는다. 운영 DB에 취소 상태의 출하 품목과 그 상태로의 이력이 없었다(2026-12 조회).
 
 종결 결과(전량 낙찰, 일부 낙찰 후 반환, 경매장 처리 등)는 별도 상태 값으로 두지 않고 수량 구성으로 표시한다. `PARTIALLY_SOLD`, `PARTIALLY_RETURNED`도 단계에서 없앤다. 두 값은 "판매가 일부 있다", "반환이 일부 있다"는 수량 사실이며, 같은 lot이 두 사실을 함께 가질 수 있어 상태 하나로 표현할 수 없다. `IN_PROGRESS`, `SHIPPED`, `FAILED`도 없앤다.
 
@@ -155,7 +156,7 @@ lot 응답은 `stage`, 수량 원장, `openReviewCount`(또는 `reviewRequired`)
 | 결과 반영(유찰), 유찰 추정 확인 | 변화 없음 | `REAUCTION_WAITING` | — |
 | 유찰 추정 생성·취소 | 변화 없음 | 변화 없음 | — |
 | 경매 기간 만료 (일일 작업) | 변화 없음 | 변화 없음 | 잔량이 있고 농장 반환·경매장 처리 결정이 없으면 `WINDOW_EXPIRED` 생성 |
-| 수동 입력의 반환 추정 | 변화 없음 | 변화 없음 | 반환 추정 검토 항목 생성 |
+| 수동 입력의 반환 추정 | 변화 없음 | 결과 행이 생기므로 `REAUCTION_WAITING` | 반환 추정 검토 항목 생성 |
 | 결과 행 검수 필요로 확정 | 해당 결과 반영 | 수량 기준 | `RESULT_INSPECTION` 생성 |
 | 후속 결정: 재경매 | 변화 없음 | `REAUCTION_WAITING` | `INFERRED_RETURN` 해결. `WINDOW_EXPIRED`는 유지 |
 | 후속 결정: 농장 반환 | 변화 없음 | `RETURN_PENDING` | `INFERRED_RETURN`·`WINDOW_EXPIRED` 해결 |
@@ -163,7 +164,8 @@ lot 응답은 `stage`, 수량 원장, `openReviewCount`(또는 `reviewRequired`)
 | 실제 도착 | 잔량 → 반환 | 잔량 0이면 `CLOSED`, 아니면 `RETURN_PENDING` | `INFERRED_RETURN` 해결 |
 | 실제 도착 취소 | 반환 → 잔량 | `RETURN_PENDING` | 해결 기록은 유지 |
 | 수량 보정(시도 전) | 출하·잔량 | 수량 기준 | `QUANTITY_MISMATCH` 해결 |
-| 출하 전표 취소 | 변화 없음 | `CANCELLED` | 열린 항목 `DISMISSED` |
+| 검토 종료 | 변화 없음 | 변화 없음 | 해당 항목 `DISMISSED` |
+| 출하 전표 취소 | — | 출하 품목 삭제 (경매 이력이 없을 때만) | 항목도 함께 삭제 |
 
 `confirmReturn` 호환 경로는 실제 도착 명령으로 위임하거나 전환 완료 후 없앤다.
 
@@ -192,7 +194,7 @@ lot 응답은 `stage`, 수량 원장, `openReviewCount`(또는 `reviewRequired`)
 | P0 | 운영 DB 상태·검수 상태·수량 불변식 분포 조회. 수동 상태 변경 API 사용 이력 확인 | 이관 규칙 확정 |
 | P1 | 검토 항목 테이블·Entity, 생성·해결 유스케이스, backfill. `reviewOnly`·대시보드·대금 차단을 열린 항목 조건으로 전환 | 대시보드 작업의 임시 조건 제거, 기존 필터 테스트 통과 |
 | P1b | 경매 기간 만료 반환 추정(3.6): 매칭 창 계산 공유, 일일 판정 작업, 경매 관리 표시 | 6회·30일 경계, aT 기록 없는 경매장, 재경매 결정 후 만료, 늦은 수동 판매 자동 해결 테스트 |
-| P2 | `stage` 계산·저장, 수동 입력의 반환 추정 의미 변경(3.7), 응답에 `stage`·`openReviewCount`·`availableActions` 추가, OpenAPI·TS 갱신 | `waitingOnly`·`returnOnly`가 `stage`를 사용 |
+| P2 | `stage` 계산, 수동 입력의 반환 추정 의미 변경(3.7), 응답에 `stage`·`openReviewCount`·`availableActions` 추가, OpenAPI·TS 갱신 | `waitingOnly`·`returnOnly`가 `stage`를 사용 |
 | P3 | 프론트 표시·필터를 `stage`로 전환, `auctionDisplay.ts`의 상태 조합 해석 제거 | 화면이 `currentStatus`를 읽지 않음 |
 | P4 | 수동 상태 변경 API 제거, `returnedQuantity`에서 추정 분리 완료, 불변식 DB CHECK 추가, `currentStatus`·미사용 enum 값 제거 | API 변경 공지, `workE2eTest` 통과 |
 
@@ -217,3 +219,4 @@ lot 응답은 `stage`, 수량 원장, `openReviewCount`(또는 `reviewRequired`)
 - **P0 (2026-12 운영 DB 조회):** 출하 품목의 상태는 판매 완료·반환 완료·부분 판매·대기 네 가지만 있었고, 수량 불변식을 어긴 출하 품목은 없었다. 검토 계열 결과 행은 반환 추정 행뿐이었으며 모두 반환 완료 출하 품목에 있었다. 후속 결정 기록은 없었다. 그래서 5절 3항의 검토 항목 이관만 P1에서 수행하고, 수량 정리(5절 1항)는 P4로 미룬다.
 - **P1:** V56에서 `auction_lot_review_items`를 만들고 기존 상태를 항목으로 옮겼다. 항목은 출하 품목 aggregate가 열고 닫는다. `reviewOnly`·요약·대시보드는 열린 항목 EXISTS 한 조건을 쓰며, 반환 확정 출하 품목의 반환 추정 행을 빼던 임시 조건을 없앴다. 대금 연결 확인은 결과 행에 연결된 열린 항목, 또는 출하 품목의 열린 수량 불일치·수동 검토 항목으로 막는다. 기간 만료처럼 잔량에 대한 항목은 판매된 몫의 대금을 막지 않는다. 사람이 닫는 API와 응답의 검토 표시는 P2에서 다룬다.
 - **P1b:** 경매 기간 계산(`AuctionRoundWindow`)을 결과 매칭, 유찰 추정의 출하일 범위, 기간 만료 판정이 공유한다. 경매일은 결과지 경매일과 aT 개최일을 날짜 기준으로 합친다. 기간 만료 판정은 일일 유찰 추정 작업 뒤에 실행하며 같은 작업 지표로 집계한다. 화면의 "반환 추정(경매 기간 만료)" 문구는 P2·P3의 응답 계약과 함께 추가한다.
+- **P2:** `stage`는 저장하지 않고 Entity가 계산하며, `stage`·`waitingOnly`·`returnOnly` 조회와 대시보드 대기 수량·반환 대기 건수는 같은 조건의 쿼리를 쓴다. 운영 DB에 취소 상태 출하 품목이 없어 `CANCELLED` 단계를 두지 않고, 수동 상태 변경 API는 `CANCELLED`를 거절한다. 응답에 `stage`·`openReviewCount`·`openReviews`·`availableActions`를 추가하고 `currentStatus`와 `status` 조회 조건은 deprecated로 남긴다. 검토 종료 API는 요청 키 receipt로 재전송을 처리한다(V57에서 receipt 종류 추가). 수동 입력의 반환 추정은 수량을 옮기지 않는다. 잔량을 모두 판 결과는 반환 추정 항목도 닫는다.
