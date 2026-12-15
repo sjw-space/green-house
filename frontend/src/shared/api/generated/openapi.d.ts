@@ -4451,7 +4451,6 @@ export interface components {
             confirmedCount?: number;
         };
         AuctionReviewDismissalRequest: {
-            idempotencyKey: string;
             reason: string;
         };
         ApiResponseAuctionLotResponse: {
@@ -4498,8 +4497,7 @@ export interface components {
             /** Format: date */
             latestAuctionDate?: string;
             memo?: string;
-            /** Format: int32 */
-            openReviewCount?: number;
+            /** @description 열린 검토 항목. 비어 있으면 검토가 필요 없다 */
             openReviews?: components["schemas"]["AuctionLotReviewResponse"][];
             quantityAdjustmentAllowed?: boolean | null;
             /** Format: int32 */

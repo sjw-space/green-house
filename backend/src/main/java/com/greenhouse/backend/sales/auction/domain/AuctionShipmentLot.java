@@ -869,11 +869,6 @@ public class AuctionShipmentLot extends BaseEntity {
     return item;
   }
 
-  /** Stage from the lot's own attempts; see {@link #stage(List)}. */
-  public AuctionLotStage stage() {
-    return stage(attempts);
-  }
-
   /**
    * Progress stage (ADR-005 3.2). {@code AuctionShipmentLotRepositoryImpl} filters with the same
    * conditions; keep the two in step.

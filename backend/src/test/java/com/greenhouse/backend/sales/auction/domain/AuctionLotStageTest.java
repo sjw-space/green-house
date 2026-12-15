@@ -21,33 +21,33 @@ class AuctionLotStageTest {
   @Test
   void anUnconfirmedFailureInferenceIsNotAResult() {
     var lot = lot(10);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
     assertThat(lot.availableActions(lot.getAttempts(), false))
         .containsExactly(AuctionLotAction.ADJUST_QUANTITY);
 
     lot.inferRoundFailure(DATE, 10);
 
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
   }
 
   @Test
   void followsTheRemainderThroughFailureReturnDecisionAndArrival() {
     var lot = lot(10);
     lot.recordResult(DATE, null, AuctionAttemptStatus.FAILED, null, null, null, AT);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThat(lot.availableActions(lot.getAttempts(), false))
         .containsExactly(AuctionLotAction.DECIDE_FOLLOW_UP);
 
     lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "농장 반환", AT);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.RETURN_PENDING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.RETURN_PENDING);
     assertThat(lot.availableActions(lot.getAttempts(), false))
         .containsExactly(AuctionLotAction.DECIDE_FOLLOW_UP, AuctionLotAction.RECORD_ARRIVAL);
 
     lot.recordActualArrival(4, DATE.plusDays(1), "작업자", AT);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.RETURN_PENDING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.RETURN_PENDING);
 
     lot.recordActualArrival(6, DATE.plusDays(2), "작업자", AT);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.CLOSED);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.CLOSED);
   }
 
   @Test
@@ -61,11 +61,11 @@ class AuctionLotStageTest {
         null,
         null,
         AT);
-    assertThat(sold.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(sold.stage(sold.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
 
     sold.decideFollowUp(AuctionFollowUpMethod.AUCTION_DISPOSAL, false, "작업자", "경매장 처리", AT);
 
-    assertThat(sold.stage()).isEqualTo(AuctionLotStage.CLOSED);
+    assertThat(sold.stage(sold.getAttempts())).isEqualTo(AuctionLotStage.CLOSED);
     assertThat(sold.availableActions(sold.getAttempts(), false)).isEmpty();
   }
 
@@ -102,7 +102,7 @@ class AuctionLotStageTest {
 
     lot.recordCollectedResult(DATE.plusDays(2), 10, 1_000, "A", null, AT);
 
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.CLOSED);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.CLOSED);
     assertThat(lot.getReviewItems())
         .singleElement()
         .satisfies(
@@ -128,7 +128,7 @@ class AuctionLotStageTest {
     assertThat(item.getResolutionNote()).isEqualTo("경매장 확인 결과 재경매 중");
     assertThat(item.getResolvedBy()).isEqualTo("작업자");
     assertThat(lot.getWaitingQuantity()).isEqualTo(10);
-    assertThat(lot.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThatThrownBy(() -> lot.dismissReview(7L, "작업자", "다시", AT))
         .isInstanceOfSatisfying(
             ConflictException.class,

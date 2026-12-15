@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.greenhouse.backend.audit.repository.AuditEventRepository;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
@@ -57,8 +56,6 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
   @Autowired BusinessPartnerRepository partnerRepository;
 
   @Autowired AuctionLotReviewItemRepository reviewItems;
-
-  @Autowired AuditEventRepository auditEvents;
 
   @Autowired EntityManager entityManager;
 
@@ -116,68 +113,41 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
   }
 
   @Test
-  void dismissesAReviewOnceAndReplaysTheSameRequest() throws Exception {
+  void dismissesAReviewOnceWithoutChangingTheLot() throws Exception {
     var shipment = shipment();
     var lot = lot(shipment, it -> result(it, AuctionAttemptStatus.RETURN_INFERRED, 0));
     shipmentRepository.saveAndFlush(shipment);
     var itemId = lot.getOpenReviewItems().getFirst().getId();
-    var auditsBefore = auditEvents.count();
     String url = "/api/auction-lots/" + lot.getId() + "/review-items/" + itemId + "/dismiss";
-    String body =
-        """
-        {"reason": "경매장에 재경매 확인", "idempotencyKey": "dismiss-1"}
-        """;
 
     mockMvc
-        .perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
+        .perform(post(url).contentType(MediaType.APPLICATION_JSON).content(reason("경매장에 재경매 확인")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.openReviewCount").value(0))
+        .andExpect(jsonPath("$.data.openReviews.length()").value(0))
         .andExpect(jsonPath("$.data.waitingQuantity").value(10))
         .andExpect(jsonPath("$.data.stage").value("REAUCTION_WAITING"));
+    // A retry finds the item closed; the first reason stays.
     mockMvc
-        .perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.openReviewCount").value(0));
-    mockMvc
-        .perform(
-            post(url)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"reason": "다른 사유", "idempotencyKey": "dismiss-1"}
-                    """))
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.error.code").value("AUCTION_REQUEST_KEY_CONFLICT"));
-    mockMvc
-        .perform(
-            post(url)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"reason": "다시 닫기", "idempotencyKey": "dismiss-2"}
-                    """))
+        .perform(post(url).contentType(MediaType.APPLICATION_JSON).content(reason("다시 닫기")))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("AUCTION_REVIEW_ALREADY_CLOSED"));
     mockMvc
-        .perform(
-            post(url)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"reason": " ", "idempotencyKey": "dismiss-3"}
-                    """))
+        .perform(post(url).contentType(MediaType.APPLICATION_JSON).content(reason(" ")))
         .andExpect(status().isBadRequest());
 
     var item = reviewItems.findById(itemId).orElseThrow();
     assertThat(item.getStatus()).isEqualTo(AuctionLotReviewStatus.DISMISSED);
     assertThat(item.getResolutionNote()).isEqualTo("경매장에 재경매 확인");
-    assertThat(auditEvents.count()).isEqualTo(auditsBefore + 1);
     assertThat(
             trackingService
                 .getLots(
                     null, null, MARKET, null, null, null, null, true, false, false, null, 0, 20)
                 .content())
         .isEmpty();
+  }
+
+  private static String reason(String reason) {
+    return "{\"reason\": \"%s\"}".formatted(reason);
   }
 
   @Test

@@ -9015,16 +9015,11 @@ components:
     AuctionReviewDismissalRequest:
       type: object
       properties:
-        idempotencyKey:
-          type: string
-          maxLength: 100
-          minLength: 0
         reason:
           type: string
           maxLength: 500
           minLength: 0
       required:
-      - idempotencyKey
       - reason
     ApiResponseAuctionLotResponse:
       type: object
@@ -9130,11 +9125,9 @@ components:
           format: date
         memo:
           type: string
-        openReviewCount:
-          type: integer
-          format: int32
         openReviews:
           type: array
+          description: 열린 검토 항목. 비어 있으면 검토가 필요 없다
           items:
             $ref: '#/components/schemas/AuctionLotReviewResponse'
         quantityAdjustmentAllowed:

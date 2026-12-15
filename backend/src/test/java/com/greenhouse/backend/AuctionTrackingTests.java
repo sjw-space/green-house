@@ -526,7 +526,7 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
         .andExpect(jsonPath("$.data.returnedQuantity").value(0))
         .andExpect(jsonPath("$.data.waitingQuantity").value(30))
         .andExpect(jsonPath("$.data.stage").value("REAUCTION_WAITING"))
-        .andExpect(jsonPath("$.data.openReviewCount").value(1))
+        .andExpect(jsonPath("$.data.openReviews.length()").value(1))
         .andExpect(jsonPath("$.data.openReviews[0].reviewType").value("INFERRED_RETURN"))
         .andExpect(jsonPath("$.data.availableActions", hasItem("DECIDE_FOLLOW_UP")))
         .andExpect(jsonPath("$.data.attempts[0].attemptStatus").value("RETURN_INFERRED"));

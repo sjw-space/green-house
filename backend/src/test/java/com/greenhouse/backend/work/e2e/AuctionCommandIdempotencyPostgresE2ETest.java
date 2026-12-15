@@ -143,39 +143,6 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     assertThat(snapshot()).isEqualTo(beforeRetry);
   }
 
-  @Test
-  void retryOfReviewDismissalReplaysWithoutClosingAgain() throws Exception {
-    assertThat(post(resultsPath(), resultBody("inferred", "RETURN_INFERRED", 1)).status())
-        .isEqualTo(200);
-    Long itemId =
-        jdbc.queryForObject(
-            "SELECT id FROM auction_lot_review_items WHERE lot_id = ? AND status = 'OPEN'",
-            Long.class,
-            lotId);
-    String path = "/api/auction-lots/" + lotId + "/review-items/" + itemId + "/dismiss";
-    String body =
-        """
-        {"idempotencyKey":"dismiss","reason":"경매장 재경매 확인"}
-        """;
-    var first = post(path, body);
-    assertThat(first.status()).isEqualTo(200);
-    assertThat(first.data().path("openReviewCount").asInt()).isZero();
-    var before = snapshot();
-    var retry = post(path, body);
-    assertThat(retry.status()).isEqualTo(200);
-    assertThat(retry.data()).isEqualTo(first.data());
-    assertThat(snapshot()).isEqualTo(before);
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT command_type FROM auction_command_receipts WHERE request_key = 'dismiss'",
-                String.class))
-        .isEqualTo("REVIEW_DISMISS");
-    var again = post(path, body.replace("\"dismiss\"", "\"dismiss-again\""));
-    assertThat(again.status()).isEqualTo(409);
-    assertThat(again.body().path("error").path("code").asText())
-        .isEqualTo("AUCTION_REVIEW_ALREADY_CLOSED");
-  }
-
   @ParameterizedTest
   @EnumSource(AuctionAttemptStatus.class)
   void allResultStatusesReplayAfterStateChanges(AuctionAttemptStatus status) throws Exception {

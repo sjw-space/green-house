@@ -42,8 +42,7 @@ public record AuctionLotResponse(
     List<AuctionStatusHistoryResponse> statusHistory,
     @Schema(nullable = true) Boolean quantityAdjustmentAllowed,
     @Schema(nullable = true, description = "현재 유찰 잔량에 대응하는 최신 경매 시도 식별자") Long followUpAttemptId,
-    Integer openReviewCount,
-    List<AuctionLotReviewResponse> openReviews,
+    @Schema(description = "열린 검토 항목. 비어 있으면 검토가 필요 없다") List<AuctionLotReviewResponse> openReviews,
     List<AuctionLotAction> availableActions) {
 
   public static AuctionLotResponse from(
@@ -58,7 +57,6 @@ public record AuctionLotResponse(
       List<AuctionAttempt> attempts,
       List<AuctionLotStatusHistory> statusHistory,
       boolean hasValidArrivals) {
-    var openReviews = lot.getOpenReviewItems();
     var effectiveAttempts =
         attempts.stream().filter(attempt -> !attempt.isCancelledInference()).toList();
     var lines = attempts.stream().flatMap(attempt -> attempt.getResultLines().stream()).toList();
@@ -106,8 +104,7 @@ public record AuctionLotResponse(
                         .anyMatch(line -> line.getQuantity() > 0 && line.getAmount() == 0))
             .map(AuctionAttempt::getId)
             .orElse(null),
-        openReviews.size(),
-        openReviews.stream().map(AuctionLotReviewResponse::from).toList(),
+        lot.getOpenReviewItems().stream().map(AuctionLotReviewResponse::from).toList(),
         lot.availableActions(attempts, hasValidArrivals));
   }
 

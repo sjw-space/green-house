@@ -4,9 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.greenhouse.backend.audit.application.AuditEventWriter;
-import com.greenhouse.backend.audit.domain.AuditAction;
-import com.greenhouse.backend.audit.domain.AuditSource;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.application.RequestActorProvider;
@@ -65,11 +62,7 @@ public class AuctionTrackingService {
           .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
           .build();
 
-  private static final String REVIEW_DISMISS = "REVIEW_DISMISS";
-
   private final Clock clock;
-
-  private final AuditEventWriter audit;
 
   private final BusinessPartnerQueryApi partnerReader;
 
@@ -246,40 +239,21 @@ public class AuctionTrackingService {
     return writeResponse(lot);
   }
 
-  /** Closes an open review with a reason; quantities and stage stay (ADR-005 3.4). */
+  /**
+   * Closes an open review with a reason; quantities and stage stay (ADR-005 3.4). A repeated
+   * request finds the item closed and is rejected, so it needs no receipt. The item keeps who, when
+   * and why.
+   */
   @Transactional
   public AuctionLotResponse dismissReview(
       Long id, long itemId, AuctionReviewDismissalRequest request, String actor) {
     var lot = findLotForUpdate(id);
-    String fingerprint =
-        fingerprint(request.idempotencyKey(), new ReviewDismissal(itemId, request.reason().trim()));
-    var replay = replay(id, REVIEW_DISMISS, request.idempotencyKey(), fingerprint);
-    if (replay.isPresent()) return replay.get();
     loadWriteResponseDetails(lot);
-    var item =
-        lot.dismissReview(
-            itemId,
-            requestActorProvider.resolve(actor),
-            request.reason(),
-            TimeConfig.utcNow(clock));
-    audit.record(
-        AuditAction.UPDATED,
-        AuditSource.SALES_MANAGEMENT,
-        "AUCTION_LOT",
-        lot.getId(),
-        Map.of("reviewItemId", item.getId(), "reviewStatus", "OPEN"),
-        Map.of("reviewItemId", item.getId(), "reviewStatus", item.getStatus().name()),
-        Map.of(
-            "operation",
-            REVIEW_DISMISS,
-            "reviewType",
-            item.getReviewType().name(),
-            "reason",
-            item.getResolutionNote()));
-    return recordReceipt(lot, REVIEW_DISMISS, request.idempotencyKey(), fingerprint);
+    lot.dismissReview(
+        itemId, requestActorProvider.resolve(actor), request.reason(), TimeConfig.utcNow(clock));
+    lotRepository.flush();
+    return writeResponse(lot);
   }
-
-  private record ReviewDismissal(long itemId, String reason) {}
 
   // The lot root is locked before every receipt read/write. Receipts and all lot facts share its
   // Tx.

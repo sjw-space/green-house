@@ -180,8 +180,8 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     assertThat(backlog.reviewRequiredLotCount()).isEqualTo(2);
     // Only a farm-return decision makes a lot return pending; an inference is a review.
     assertThat(backlog.returnPendingLotCount()).isEqualTo(1);
-    assertThat(returning.stage()).isEqualTo(AuctionLotStage.RETURN_PENDING);
-    assertThat(inferred.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(returning.stage(returning.getAttempts())).isEqualTo(AuctionLotStage.RETURN_PENDING);
+    assertThat(inferred.stage(inferred.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThat(auctionTrackingService.getSummary().reviewRequiredCount()).isEqualTo(2);
   }
 
