@@ -16,7 +16,6 @@ CREATE TABLE auction_lot_review_items (
   resolved_at TIMESTAMP,
   resolved_by TEXT,
   resolution VARCHAR(32),
-  resolution_reference_id BIGINT,
   resolution_note TEXT,
   created_at TIMESTAMP NOT NULL,
   updated_at TIMESTAMP NOT NULL,
@@ -25,12 +24,12 @@ CREATE TABLE auction_lot_review_items (
   CONSTRAINT ck_auction_lot_review_status CHECK (status IN ('OPEN', 'RESOLVED', 'DISMISSED')),
   CONSTRAINT ck_auction_lot_review_resolution CHECK (
     (status = 'OPEN' AND resolved_at IS NULL AND resolved_by IS NULL AND resolution IS NULL
-      AND resolution_reference_id IS NULL AND resolution_note IS NULL)
+      AND resolution_note IS NULL)
     OR (status = 'RESOLVED' AND resolved_at IS NOT NULL AND resolution IN (
       'RESULT', 'FOLLOW_UP_DECISION', 'ACTUAL_ARRIVAL', 'RETURN_CONFIRMATION',
-      'QUANTITY_ADJUSTMENT', 'STATUS_CHANGE', 'MIGRATION'))
+      'QUANTITY_ADJUSTMENT', 'MIGRATION'))
     OR (status = 'DISMISSED' AND resolved_at IS NOT NULL AND resolution IS NULL
-      AND resolution_reference_id IS NULL AND resolution_note IS NOT NULL)),
+      AND resolution_note IS NOT NULL)),
   CONSTRAINT ck_auction_lot_review_target CHECK (
     CASE review_type
       WHEN 'RESULT_INSPECTION' THEN result_line_id IS NOT NULL

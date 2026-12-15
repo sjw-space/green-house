@@ -7,6 +7,5 @@ public enum AuctionLotReviewResolution {
   ACTUAL_ARRIVAL,
   RETURN_CONFIRMATION,
   QUANTITY_ADJUSTMENT,
-  STATUS_CHANGE,
   MIGRATION
 }

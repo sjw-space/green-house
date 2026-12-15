@@ -87,9 +87,6 @@ public class AuctionLotReviewItem extends BaseEntity {
   @Column(length = 32)
   private AuctionLotReviewResolution resolution;
 
-  @Column(name = "resolution_reference_id")
-  private Long resolutionReferenceId;
-
   @Column(name = "resolution_note", columnDefinition = "text")
   private String resolutionNote;
 
@@ -130,9 +127,5 @@ public class AuctionLotReviewItem extends BaseEntity {
     this.resolvedBy = actor;
     this.resolutionNote = note;
     this.resolvedAt = at;
-  }
-
-  void linkResolution(long referenceId) {
-    resolutionReferenceId = referenceId;
   }
 }

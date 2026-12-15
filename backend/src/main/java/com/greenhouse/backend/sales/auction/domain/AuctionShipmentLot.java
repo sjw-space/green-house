@@ -825,37 +825,11 @@ public class AuctionShipmentLot extends BaseEntity {
     if (next == AuctionLotStatus.DISPOSED
         && (followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL || disposedQuantity <= 0))
       throw new ConflictException("AUCTION_DISPOSAL_DECISION_REQUIRED", "경매장 처리 결정을 먼저 기록해야 합니다.");
-    var previous = currentStatus;
+    // Review is an item, not a status (ADR-005 3.3); this API, kept until P4, no longer sets one.
+    if (AuctionLotStatus.reviewStatuses().contains(next))
+      throw new IllegalArgumentException("검토 상태는 직접 지정할 수 없습니다.");
     recordChange(
         next, reason, worker, memo, changedAt, soldQuantity, waitingQuantity, returnedQuantity);
-    if (previous == next) return;
-    // The manual status API keeps its meaning until it is removed (ADR-005 P4): entering a review
-    // status opens the matching item and leaving it closes the item the status stood for.
-    var left = statusReviewType(previous);
-    if (left != null) {
-      for (var item : reviewItems) {
-        if (item.isOpen() && item.getReviewType() == left && item.getResultLine() == null)
-          item.resolve(AuctionLotReviewResolution.STATUS_CHANGE, worker, reason, changedAt);
-      }
-    }
-    if (AuctionLotStatus.returnConfirmedStatuses().contains(next))
-      resolveReviews(
-          Set.of(AuctionLotReviewType.INFERRED_RETURN),
-          AuctionLotReviewResolution.STATUS_CHANGE,
-          worker,
-          reason,
-          changedAt);
-    var entered = statusReviewType(next);
-    if (entered != null) openReview(entered, null, reason, worker, changedAt);
-  }
-
-  private static AuctionLotReviewType statusReviewType(AuctionLotStatus status) {
-    return switch (status) {
-      case REVIEW_REQUIRED -> AuctionLotReviewType.MANUAL_REVIEW;
-      case QUANTITY_MISMATCH -> AuctionLotReviewType.QUANTITY_MISMATCH;
-      case RETURN_INFERRED -> AuctionLotReviewType.INFERRED_RETURN;
-      default -> null;
-    };
   }
 
   public boolean hasOpenReview() {
@@ -885,14 +859,6 @@ public class AuctionShipmentLot extends BaseEntity {
       return false;
     reviewItems.add(AuctionLotReviewItem.windowExpired(this, windowEndDate, ruleVersion, at));
     return true;
-  }
-
-  /** Records the id of the business record that closed items in the current change. */
-  public void linkReviewResolution(AuctionLotReviewResolution resolution, long referenceId) {
-    for (var item : reviewItems) {
-      if (item.getResolution() == resolution && item.getResolutionReferenceId() == null)
-        item.linkResolution(referenceId);
-    }
   }
 
   private void openReview(
