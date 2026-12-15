@@ -1,34 +1,29 @@
 import type {
-  AuctionInspectionStatus,
-  AuctionLotStatus,
+  AuctionLotReview,
+  AuctionLotReviewType,
+  AuctionLotStage,
 } from "@/entities/farm/types";
 
-const statusLabels: Record<AuctionLotStatus, string> = {
-  SHIPPED: "출하완료",
-  WAITING: "경매대기",
-  IN_PROGRESS: "경매진행",
-  SOLD: "판매완료",
-  PARTIALLY_SOLD: "부분판매",
-  FAILED: "유찰",
-  REAUCTION_WAITING: "재경매대기",
-  RETURN_INFERRED: "반환추정",
-  PARTIALLY_RETURNED: "부분반환",
-  RETURNED: "반환완료",
-  QUANTITY_MISMATCH: "수량불일치",
-  REVIEW_REQUIRED: "확인필요",
-  CANCELLED: "취소",
-  DISPOSED: "경매장 처리 완료",
+const stageLabels: Record<AuctionLotStage, string> = {
+  AWAITING_AUCTION: "경매 대기",
+  REAUCTION_WAITING: "재경매 대기",
+  RETURN_PENDING: "반환 대기",
+  CLOSED: "종결",
 };
 
-const inspectionLabels: Record<AuctionInspectionStatus, string> = {
-  NORMAL: "정상",
-  AUTO_MATCHED: "자동매칭",
-  CORRECTED_MATCH: "보정매칭",
-  MANUAL_REVIEW: "수동확인",
-  MATCH_FAILED: "매칭불가",
-  QUANTITY_MISMATCH: "수량불일치",
-  RETURN_INFERRED: "반환추정",
-  SOURCE_ERROR: "원본오류",
+const stageTones: Record<AuctionLotStage, "blue" | "orange" | "green"> = {
+  AWAITING_AUCTION: "blue",
+  REAUCTION_WAITING: "orange",
+  RETURN_PENDING: "orange",
+  CLOSED: "green",
+};
+
+const reviewTypeLabels: Record<AuctionLotReviewType, string> = {
+  QUANTITY_MISMATCH: "수량 불일치",
+  RESULT_INSPECTION: "결과 확인",
+  INFERRED_RETURN: "반환 추정",
+  WINDOW_EXPIRED: "반환 추정(경매 기간 만료)",
+  MANUAL_REVIEW: "수동 확인",
 };
 
 const attemptStatusLabels: Record<string, string> = {
@@ -38,38 +33,31 @@ const attemptStatusLabels: Record<string, string> = {
   RETURN_INFERRED: "반환 추정",
 };
 
-export const auctionStatusOptions = Object.entries(statusLabels) as Array<
-  [AuctionLotStatus, string]
+export const auctionStageOptions = Object.entries(stageLabels) as Array<
+  [AuctionLotStage, string]
 >;
 
-export function auctionStatusLabel(status: string) {
-  return Object.hasOwn(statusLabels, status)
-    ? statusLabels[status as AuctionLotStatus]
-    : status;
+export function isAuctionLotStage(value: unknown): value is AuctionLotStage {
+  return typeof value === "string" && Object.hasOwn(stageLabels, value);
 }
 
-export function auctionInspectionLabel(status: AuctionInspectionStatus) {
-  return inspectionLabels[status];
+/** 전표 요약처럼 단계가 문자열로 오는 응답도 같은 표시를 쓴다. 알 수 없는 값은 그대로 보여 준다. */
+export function auctionStageLabel(stage: string) {
+  return isAuctionLotStage(stage) ? stageLabels[stage] : stage;
+}
+
+export function auctionStageTone(stage: string) {
+  return isAuctionLotStage(stage) ? stageTones[stage] : "gray";
+}
+
+export function auctionReviewLabel(
+  review: Pick<AuctionLotReview, "reviewType">,
+) {
+  return reviewTypeLabels[review.reviewType] ?? review.reviewType;
 }
 
 export function auctionAttemptStatusLabel(status: string) {
   return attemptStatusLabels[status] ?? status;
-}
-
-export function auctionStatusTone(status: string) {
-  if (["SOLD", "RETURNED"].includes(status)) return "green";
-  if (
-    [
-      "RETURN_INFERRED",
-      "PARTIALLY_RETURNED",
-      "QUANTITY_MISMATCH",
-      "REVIEW_REQUIRED",
-    ].includes(status)
-  )
-    return "red";
-  if (["FAILED", "REAUCTION_WAITING", "PARTIALLY_SOLD"].includes(status))
-    return "orange";
-  return "blue";
 }
 
 export const followUpLabels: Record<

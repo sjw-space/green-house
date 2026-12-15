@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import {
-  AuctionLotStatusBadge,
+  AuctionLotStageBadge,
   SalesSlipStatusBadge,
 } from "../common/SalesStatusBadge";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -207,8 +207,8 @@ function auctionItemColumns(): ColumnDef<SalesSlipItem, unknown>[] {
       header: "경매",
       cell: ({ row }) =>
         row.original.auctionLot ? (
-          <AuctionLotStatusBadge
-            status={row.original.auctionLot.currentStatus ?? "미상"}
+          <AuctionLotStageBadge
+            stage={row.original.auctionLot.stage ?? "미상"}
           />
         ) : row.original.auctionShipmentLotId == null ? (
           "출하 전"

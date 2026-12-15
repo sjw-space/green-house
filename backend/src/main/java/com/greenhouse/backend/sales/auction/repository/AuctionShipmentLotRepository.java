@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.auction.repository;
 
+import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import jakarta.persistence.LockModeType;
@@ -20,7 +21,7 @@ public interface AuctionShipmentLotRepository
   @Query(
       """
       select lot.id as id, lot.currentStatus as currentStatus,
-             lot.soldQuantity as soldQuantity, lot.waitingQuantity as waitingQuantity,
+             lot.followUpMethod as followUpMethod, lot.soldQuantity as soldQuantity, lot.waitingQuantity as waitingQuantity,
              lot.returnedQuantity as returnedQuantity
       from AuctionShipmentLot lot where lot.id in :ids
       """)
@@ -30,6 +31,8 @@ public interface AuctionShipmentLotRepository
     Long getId();
 
     AuctionLotStatus getCurrentStatus();
+
+    AuctionFollowUpMethod getFollowUpMethod();
 
     Integer getSoldQuantity();
 

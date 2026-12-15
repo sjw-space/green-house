@@ -3,8 +3,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { AuctionLot } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
-import { auctionInspectionLabel } from "../../lib/auctionDisplay";
-import { AuctionLotStatusBadge } from "@/features/sales/ui/common/SalesStatusBadge";
+import { auctionReviewLabel } from "../../lib/auctionDisplay";
+import {
+  AuctionLotReviewBadge,
+  AuctionLotStageBadge,
+} from "@/features/sales/ui/common/SalesStatusBadge";
 
 export function AuctionLotList({
   toolbar,
@@ -85,11 +88,9 @@ export function AuctionLotList({
         meta: { align: "center" },
       },
       {
-        accessorKey: "currentStatus",
-        header: "상태",
-        cell: ({ row }) => (
-          <AuctionLotStatusBadge status={row.original.currentStatus} />
-        ),
+        accessorKey: "stage",
+        header: "단계",
+        cell: ({ row }) => <AuctionLotStageBadge stage={row.original.stage} />,
         size: 105,
       },
       {
@@ -100,10 +101,20 @@ export function AuctionLotList({
         meta: { align: "right", cellClassName: "whitespace-nowrap" },
       },
       {
-        accessorKey: "inspectionStatus",
-        header: "검수",
-        cell: ({ row }) =>
-          auctionInspectionLabel(row.original.inspectionStatus),
+        id: "openReviews",
+        header: "검토",
+        cell: ({ row }) => {
+          const reviews = row.original.openReviews;
+          if (reviews.length === 0) return "-";
+          return (
+            <span
+              className="inline-flex items-center gap-1"
+              title={reviews.map(auctionReviewLabel).join(", ")}
+            >
+              <AuctionLotReviewBadge count={reviews.length} />
+            </span>
+          );
+        },
         size: 100,
       },
     ],

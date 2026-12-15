@@ -3,7 +3,7 @@ import { BatchControls } from "./BatchControls";
 import type { BatchNavigation } from "./useMatchingBatches";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { auctionStatusLabel } from "../../../lib/auctionDisplay";
+import { auctionStageLabel } from "../../../lib/auctionDisplay";
 import type { MatchingShipmentGroup } from "./auctionMatchingQueries";
 import { ConnectionBoundaryOverlay } from "./ConnectionBoundaryOverlay";
 import type { ConnectionBoundary } from "./connectionGeometry";
@@ -274,7 +274,7 @@ export function ShipmentLotPane({
                       <td
                         className={`${cell} ${lot.waiting === 0 ? "text-[#246b38]" : "text-[#435047]"}`}
                       >
-                        {auctionStatusLabel(lot.status ?? "")}
+                        {auctionStageLabel(lot.stage ?? "")}
                       </td>
                     </tr>
                   );

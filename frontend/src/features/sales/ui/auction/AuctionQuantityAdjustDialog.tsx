@@ -6,7 +6,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
-import { auctionInspectionLabel } from "../../lib/auctionDisplay";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function AuctionQuantityAdjustDialog({
@@ -79,8 +78,7 @@ export function AuctionQuantityAdjustDialog({
             />
           </label>
           <p className="text-xs text-muted-foreground">
-            검수 {auctionInspectionLabel(lot.inspectionStatus)} · 매출{" "}
-            {lot.totalAmount.toLocaleString()}원
+            매출 {lot.totalAmount.toLocaleString()}원
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" type="button" onClick={onClose}>

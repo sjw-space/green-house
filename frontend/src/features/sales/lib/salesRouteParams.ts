@@ -1,4 +1,4 @@
-import type { AuctionLotStatus } from "@/entities/farm/types";
+import type { AuctionLotStage } from "@/entities/farm/types";
 import type {
   AuctionFilterState,
   BusinessPartnerFilterState,
@@ -34,20 +34,11 @@ export type SearchParamReader = {
   get(name: string): string | null;
 };
 
-const AUCTION_LOT_STATUSES: AuctionLotStatus[] = [
-  "SHIPPED",
-  "WAITING",
-  "IN_PROGRESS",
-  "SOLD",
-  "PARTIALLY_SOLD",
-  "FAILED",
+const AUCTION_LOT_STAGES: AuctionLotStage[] = [
+  "AWAITING_AUCTION",
   "REAUCTION_WAITING",
-  "RETURN_INFERRED",
-  "PARTIALLY_RETURNED",
-  "RETURNED",
-  "QUANTITY_MISMATCH",
-  "REVIEW_REQUIRED",
-  "CANCELLED",
+  "RETURN_PENDING",
+  "CLOSED",
 ];
 
 export function createServerSearchParamReader(
@@ -138,7 +129,8 @@ export function readAuctionRouteState(
       market: params.get("market") ?? "",
       variety: params.get("variety") ?? "",
       grade: params.get("grade") ?? "",
-      status: readEnumValue(params.get("status"), AUCTION_LOT_STATUSES),
+      // 이전 ?status= 주소는 단계 필터로 옮기지 않고 무시한다.
+      stage: readEnumValue(params.get("stage"), AUCTION_LOT_STAGES),
       keyword: params.get("keyword") ?? "",
       reviewOnly: params.get("reviewOnly") === "true",
       returnOnly: params.get("returnOnly") === "true",

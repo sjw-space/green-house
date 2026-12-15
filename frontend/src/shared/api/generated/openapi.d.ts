@@ -2953,11 +2953,17 @@ export interface components {
             varietyName?: string;
         };
         SalesSlipAuctionLotResponse: {
+            /**
+             * @deprecated
+             * @description 전환 기간에만 제공한다. stage를 쓴다
+             */
             currentStatus?: string;
             /** Format: int32 */
             returnedQuantity?: number;
             /** Format: int32 */
             soldQuantity?: number;
+            /** @description 진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다 */
+            stage?: string | null;
             /** Format: int32 */
             waitingQuantity?: number;
         };
@@ -6620,6 +6626,12 @@ export interface components {
             /** Format: int32 */
             sold?: number;
             /** @enum {string} */
+            stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
+            /**
+             * @deprecated
+             * @description 전환 기간에만 제공한다. stage를 쓴다
+             * @enum {string}
+             */
             status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             variety?: string;
             /** Format: int32 */

@@ -270,7 +270,8 @@ class CoreQueryRegressionTest {
                         assertThat(item.auctionLot().returnedQuantity()).isEqualTo(1);
                       });
             });
-    assertThat(queries).isLessThanOrEqualTo(8L);
+    // The stage adds one batch lookup of lots with results, whatever the lot count.
+    assertThat(queries).isLessThanOrEqualTo(9L);
   }
 
   @ParameterizedTest
