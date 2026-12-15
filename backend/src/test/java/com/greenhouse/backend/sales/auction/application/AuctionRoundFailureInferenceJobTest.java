@@ -11,7 +11,6 @@ import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.Identity;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService.Round;
-import com.greenhouse.backend.sales.auction.application.AuctionWindowExpiryService.Expiry;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
@@ -27,7 +26,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -109,25 +107,23 @@ class AuctionRoundFailureInferenceJobTest {
   }
 
   @Test
-  void continuesWithLaterExpiryBatchesWhenOneBatchFails() {
+  void recordsAFailedExpiryRunAsAPartialFailure() {
     var inference = mock(AuctionRoundFailureInferenceService.class);
     var expiry = mock(AuctionWindowExpiryService.class);
     var rules = mock(AuctionMatchingRulesService.class);
     when(rules.current())
         .thenReturn(
             new AuctionMatchingRules(7, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
-    var expiries =
-        LongStream.rangeClosed(1, 150).mapToObj(id -> new Expiry(id, TODAY.minusDays(3))).toList();
-    when(expiry.expiredWindows(6)).thenReturn(expiries);
-    when(expiry.expire(expiries.subList(0, 100), 7L))
-        .thenThrow(new IllegalStateException("lock timeout"));
+    // Inference still runs; only the expiry step fails.
+    when(inference.pendingRounds(6))
+        .thenReturn(List.of(new Round(1L, TODAY.minusDays(1), TODAY.minusDays(7))));
+    when(expiry.expire(6, 7L)).thenThrow(new IllegalStateException("lock timeout"));
 
     var registry = new SimpleMeterRegistry();
     new AuctionRoundFailureInferenceJob(
             inference, expiry, rules, new ScheduledTaskMetrics(registry, clock))
         .infer();
 
-    verify(expiry).expire(expiries.subList(100, 150), 7L);
     assertThat(
             registry
                 .get("greenhouse.scheduled.task.runs")

@@ -20,8 +20,8 @@ public enum AuctionLotStatus {
   CANCELLED,
   DISPOSED;
 
-  /** Lots whose return was confirmed by the manual status API or an arrival. */
-  public static List<AuctionLotStatus> returnConfirmedStatuses() {
-    return List.of(RETURNED, PARTIALLY_RETURNED);
+  /** Statuses that stood for a review before review items (ADR-005 3.3). */
+  public static List<AuctionLotStatus> reviewStatuses() {
+    return List.of(RETURN_INFERRED, QUANTITY_MISMATCH, REVIEW_REQUIRED);
   }
 }

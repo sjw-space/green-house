@@ -10,7 +10,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -41,27 +40,17 @@ class AuctionRoundWindowReader {
               if (identity.partnerType() == PartnerType.AUCTION_HOUSE)
                 markets.put(identity.name(), identity.id());
             });
-    var resultDays = new HashMap<Long, List<LocalDate>>();
-    for (var day : collected.resultDays(markets.keySet(), from, through)) {
-      resultDays
-          .computeIfAbsent(markets.get(day.market()), unused -> new ArrayList<>())
-          .add(day.auctionDate());
-    }
-    var houses = new HashSet<>(markets.values());
-    var confirmedDays = new HashMap<Long, List<LocalDate>>();
+    // A day from either source counts once; the window dedupes by date.
+    var days = new HashMap<Long, List<LocalDate>>();
+    markets.values().forEach(id -> days.put(id, new ArrayList<>()));
+    for (var day : collected.resultDays(markets.keySet(), from, through))
+      days.get(markets.get(day.market())).add(day.auctionDate());
     for (AuctionDay day : auctionDays.confirmedDays(from, through)) {
-      if (houses.contains(day.partnerId()))
-        confirmedDays
-            .computeIfAbsent(day.partnerId(), unused -> new ArrayList<>())
-            .add(day.auctionDate());
+      var houseDays = days.get(day.partnerId());
+      if (houseDays != null) houseDays.add(day.auctionDate());
     }
     var windows = new HashMap<Long, AuctionRoundWindow>();
-    for (Long id : houses) {
-      windows.put(
-          id,
-          AuctionRoundWindow.merged(
-              resultDays.getOrDefault(id, List.of()), confirmedDays.getOrDefault(id, List.of())));
-    }
+    days.forEach((id, houseDays) -> windows.put(id, AuctionRoundWindow.of(houseDays)));
     return windows;
   }
 }

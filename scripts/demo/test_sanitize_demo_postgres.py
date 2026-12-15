@@ -378,10 +378,10 @@ class SanitizationPostgresTest(unittest.TestCase):
                 INSERT INTO auction_return_arrivals (id,decision_id,lot_id,quantity,arrival_date,created_at,worker)
                 VALUES (9401,9401,9301,1,'2026-09-05',now(),'개인작업자');
                 INSERT INTO auction_lot_review_items (id,version,lot_id,result_line_id,review_type,status,reason,
-                    opened_at,opened_by,resolved_at,resolved_by,resolution,resolution_reference_id,resolution_note,
+                    opened_at,opened_by,resolved_at,resolved_by,resolution,resolution_note,
                     created_at,updated_at)
                 VALUES (9401,0,9301,NULL,'MANUAL_REVIEW','RESOLVED','검토개인사유',now(),'개인작업자',now(),
-                    '개인작업자','STATUS_CHANGE',NULL,'해결개인사유',now(),now());
+                    '개인작업자','QUANTITY_ADJUSTMENT','해결개인사유',now(),now());
                 INSERT INTO auction_command_receipts (lot_id,command_type,request_key,request_fingerprint,response_snapshot,created_at)
                 VALUES (9301,'ARRIVAL','auction-arrival-test',repeat('b',64),'{"followUp":{"lotId":9301,"quantity":4,"decidedAt":"2026-09-04T09:00:00"},"arrival":{"id":9401,"lotId":9301,"arrivalDate":"2026-09-05","quantity":1,"worker":"개인작업자"}}',now());
             """)

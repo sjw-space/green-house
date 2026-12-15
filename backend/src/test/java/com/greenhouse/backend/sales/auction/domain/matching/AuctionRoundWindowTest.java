@@ -48,8 +48,8 @@ class AuctionRoundWindowTest {
   }
 
   @Test
-  void mergesResultAndConfirmedDaysByDate() {
-    var window = AuctionRoundWindow.merged(days(2, 4, 6), days(4, 6, 8));
+  void countsADayFromBothSourcesOnce() {
+    var window = AuctionRoundWindow.of(days(2, 4, 6, 4, 6, 8));
 
     assertThat(window.days()).isEqualTo(days(2, 4, 6, 8));
     assertThat(window.windowEnd(SHIPPED, 3)).isEqualTo(SHIPPED.plusDays(6));
