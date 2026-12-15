@@ -1054,6 +1054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-lots/{id}/review-items/{itemId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 열린 검토 항목을 사유와 함께 닫습니다. 수량과 진행 단계는 바뀌지 않습니다. 이미 닫힌 항목이면 409 AUCTION_REVIEW_ALREADY_CLOSED를 반환합니다. */
+        post: operations["dismissReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-lots/{id}/results": {
         parameters: {
             query?: never;
@@ -1472,6 +1489,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** @description 전환 기간에만 제공합니다. 출하 취소는 출하 전표 취소로 처리하며 CANCELLED는 받지 않습니다. */
         patch: operations["changeStatus"];
         trace?: never;
     };
@@ -4432,27 +4450,9 @@ export interface components {
             /** Format: int32 */
             confirmedCount?: number;
         };
-        AuctionLotResultLineRequest: {
-            auctionGrade?: string;
-            /** @enum {string} */
-            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
-            note?: string;
-            /** Format: int32 */
-            quantity: number;
-            /** Format: int32 */
-            unitPrice: number;
-        };
-        AuctionLotResultRequest: {
-            /** Format: int32 */
-            attemptNo?: number;
-            /** @enum {string} */
-            attemptStatus: "SOLD" | "FAILED" | "PARTIALLY_SOLD" | "RETURN_INFERRED";
-            /** Format: date */
-            auctionDate: string;
-            failedReason?: string;
+        AuctionReviewDismissalRequest: {
             idempotencyKey: string;
-            memo?: string;
-            resultLines?: components["schemas"]["AuctionLotResultLineRequest"][];
+            reason: string;
         };
         ApiResponseAuctionLotResponse: {
             data?: components["schemas"]["AuctionLotResponse"];
@@ -4474,9 +4474,14 @@ export interface components {
         AuctionLotResponse: {
             attempts?: components["schemas"]["AuctionAttemptResponse"][];
             auctionMarket?: string;
+            availableActions?: ("DECIDE_FOLLOW_UP" | "RECORD_ARRIVAL" | "ADJUST_QUANTITY" | "DISMISS_REVIEW")[];
             /** Format: int32 */
             boxes?: number;
-            /** @enum {string} */
+            /**
+             * @deprecated
+             * @description 전환 기간에만 제공한다. 진행 단계는 stage, 검토 여부는 openReviewCount를 쓴다
+             * @enum {string}
+             */
             currentStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             /** Format: int32 */
             failedCount?: number;
@@ -4493,6 +4498,9 @@ export interface components {
             /** Format: date */
             latestAuctionDate?: string;
             memo?: string;
+            /** Format: int32 */
+            openReviewCount?: number;
+            openReviews?: components["schemas"]["AuctionLotReviewResponse"][];
             quantityAdjustmentAllowed?: boolean | null;
             /** Format: int32 */
             returnConfirmableQuantity?: number;
@@ -4507,12 +4515,36 @@ export interface components {
             shippedQuantity?: number;
             /** Format: int32 */
             soldQuantity?: number;
+            /**
+             * @description 수량·결과·후속 결정에서 계산한 진행 단계
+             * @enum {string}
+             */
+            stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
             statusHistory?: components["schemas"]["AuctionStatusHistoryResponse"][];
             /** Format: int32 */
             totalAmount?: number;
             varietyName?: string;
             /** Format: int32 */
             waitingQuantity?: number;
+        };
+        AuctionLotReviewResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            openedAt?: string;
+            reason?: string;
+            /**
+             * Format: int64
+             * @description 검토 대상 결과 행. 출하 품목 전체 검토는 null
+             */
+            resultLineId?: number | null;
+            /** @enum {string} */
+            reviewType?: "QUANTITY_MISMATCH" | "RESULT_INSPECTION" | "INFERRED_RETURN" | "WINDOW_EXPIRED" | "MANUAL_REVIEW";
+            /**
+             * Format: date
+             * @description 경매 기간 만료 검토의 기간 종료일
+             */
+            windowEndDate?: string | null;
         };
         AuctionResultLineResponse: {
             /** Format: int32 */
@@ -4559,6 +4591,28 @@ export interface components {
             previousWaitingQuantity?: number | null;
             reason?: string;
             worker?: string;
+        };
+        AuctionLotResultLineRequest: {
+            auctionGrade?: string;
+            /** @enum {string} */
+            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
+            note?: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            unitPrice: number;
+        };
+        AuctionLotResultRequest: {
+            /** Format: int32 */
+            attemptNo?: number;
+            /** @enum {string} */
+            attemptStatus: "SOLD" | "FAILED" | "PARTIALLY_SOLD" | "RETURN_INFERRED";
+            /** Format: date */
+            auctionDate: string;
+            failedReason?: string;
+            idempotencyKey: string;
+            memo?: string;
+            resultLines?: components["schemas"]["AuctionLotResultLineRequest"][];
         };
         AuctionFailureDismissalRequest: {
             /** Format: int32 */
@@ -8972,6 +9026,33 @@ export interface operations {
             };
         };
     };
+    dismissReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuctionReviewDismissalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
+                };
+            };
+        };
+    };
     addResult: {
         parameters: {
             query?: never;
@@ -11507,7 +11588,12 @@ export interface operations {
                 market?: string;
                 variety?: string;
                 grade?: string;
+                /**
+                 * @deprecated
+                 * @description 전환 기간에만 제공한다. stage를 쓴다
+                 */
                 status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+                stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
                 reviewOnly?: boolean;
                 returnOnly?: boolean;
                 waitingOnly?: boolean;

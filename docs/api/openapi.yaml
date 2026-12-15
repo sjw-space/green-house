@@ -2097,6 +2097,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseMatchingWorkspaceConfirmation'
+  /api/auction-lots/{id}/review-items/{itemId}/dismiss:
+    post:
+      tags:
+      - auction-tracking-controller
+      description: 열린 검토 항목을 사유와 함께 닫습니다. 수량과 진행 단계는 바뀌지 않습니다. 이미 닫힌 항목이면 409 AUCTION_REVIEW_ALREADY_CLOSED를 반환합니다.
+      operationId: dismissReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuctionReviewDismissalRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
   /api/auction-lots/{id}/results:
     post:
       tags:
@@ -2915,6 +2947,7 @@ paths:
     patch:
       tags:
       - auction-tracking-controller
+      description: 전환 기간에만 제공합니다. 출하 취소는 출하 전표 취소로 처리하며 CANCELLED는 받지 않습니다.
       operationId: changeStatus
       parameters:
       - name: id
@@ -4916,7 +4949,9 @@ paths:
           type: string
       - name: status
         in: query
+        description: 전환 기간에만 제공한다. stage를 쓴다
         required: false
+        deprecated: true
         schema:
           type: string
           enum:
@@ -4934,6 +4969,16 @@ paths:
           - REVIEW_REQUIRED
           - CANCELLED
           - DISPOSED
+      - name: stage
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - AWAITING_AUCTION
+          - REAUCTION_WAITING
+          - RETURN_PENDING
+          - CLOSED
       - name: reviewOnly
         in: query
         required: false
@@ -8967,76 +9012,20 @@ components:
         confirmedCount:
           type: integer
           format: int32
-    AuctionLotResultLineRequest:
+    AuctionReviewDismissalRequest:
       type: object
       properties:
-        auctionGrade:
-          type: string
-          maxLength: 100
-          minLength: 0
-        inspectionStatus:
-          type: string
-          enum:
-          - NORMAL
-          - AUTO_MATCHED
-          - CORRECTED_MATCH
-          - MANUAL_REVIEW
-          - MATCH_FAILED
-          - QUANTITY_MISMATCH
-          - RETURN_INFERRED
-          - SOURCE_ERROR
-        note:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        quantity:
-          type: integer
-          format: int32
-          minimum: 1
-        unitPrice:
-          type: integer
-          format: int32
-          minimum: 0
-      required:
-      - quantity
-      - unitPrice
-    AuctionLotResultRequest:
-      type: object
-      properties:
-        attemptNo:
-          type: integer
-          format: int32
-          minimum: 1
-        attemptStatus:
-          type: string
-          enum:
-          - SOLD
-          - FAILED
-          - PARTIALLY_SOLD
-          - RETURN_INFERRED
-        auctionDate:
-          type: string
-          format: date
-        failedReason:
-          type: string
-          maxLength: 200
-          minLength: 0
         idempotencyKey:
           type: string
           maxLength: 100
-          minLength: 1
-        memo:
-          type: string
-          maxLength: 1000
           minLength: 0
-        resultLines:
-          type: array
-          items:
-            $ref: '#/components/schemas/AuctionLotResultLineRequest'
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
       required:
-      - attemptStatus
-      - auctionDate
       - idempotencyKey
+      - reason
     ApiResponseAuctionLotResponse:
       type: object
       properties:
@@ -9080,11 +9069,22 @@ components:
             $ref: '#/components/schemas/AuctionAttemptResponse'
         auctionMarket:
           type: string
+        availableActions:
+          type: array
+          items:
+            type: string
+            enum:
+            - DECIDE_FOLLOW_UP
+            - RECORD_ARRIVAL
+            - ADJUST_QUANTITY
+            - DISMISS_REVIEW
         boxes:
           type: integer
           format: int32
         currentStatus:
           type: string
+          deprecated: true
+          description: 전환 기간에만 제공한다. 진행 단계는 stage, 검토 여부는 openReviewCount를 쓴다
           enum:
           - SHIPPED
           - WAITING
@@ -9130,6 +9130,13 @@ components:
           format: date
         memo:
           type: string
+        openReviewCount:
+          type: integer
+          format: int32
+        openReviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionLotReviewResponse'
         quantityAdjustmentAllowed:
           type:
           - boolean
@@ -9154,6 +9161,14 @@ components:
         soldQuantity:
           type: integer
           format: int32
+        stage:
+          type: string
+          description: 수량·결과·후속 결정에서 계산한 진행 단계
+          enum:
+          - AWAITING_AUCTION
+          - REAUCTION_WAITING
+          - RETURN_PENDING
+          - CLOSED
         statusHistory:
           type: array
           items:
@@ -9166,6 +9181,37 @@ components:
         waitingQuantity:
           type: integer
           format: int32
+    AuctionLotReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        openedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        resultLineId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 검토 대상 결과 행. 출하 품목 전체 검토는 null
+        reviewType:
+          type: string
+          enum:
+          - QUANTITY_MISMATCH
+          - RESULT_INSPECTION
+          - INFERRED_RETURN
+          - WINDOW_EXPIRED
+          - MANUAL_REVIEW
+        windowEndDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 경매 기간 만료 검토의 기간 종료일
     AuctionResultLineResponse:
       type: object
       properties:
@@ -9287,6 +9333,76 @@ components:
           type: string
         worker:
           type: string
+    AuctionLotResultLineRequest:
+      type: object
+      properties:
+        auctionGrade:
+          type: string
+          maxLength: 100
+          minLength: 0
+        inspectionStatus:
+          type: string
+          enum:
+          - NORMAL
+          - AUTO_MATCHED
+          - CORRECTED_MATCH
+          - MANUAL_REVIEW
+          - MATCH_FAILED
+          - QUANTITY_MISMATCH
+          - RETURN_INFERRED
+          - SOURCE_ERROR
+        note:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - quantity
+      - unitPrice
+    AuctionLotResultRequest:
+      type: object
+      properties:
+        attemptNo:
+          type: integer
+          format: int32
+          minimum: 1
+        attemptStatus:
+          type: string
+          enum:
+          - SOLD
+          - FAILED
+          - PARTIALLY_SOLD
+          - RETURN_INFERRED
+        auctionDate:
+          type: string
+          format: date
+        failedReason:
+          type: string
+          maxLength: 200
+          minLength: 0
+        idempotencyKey:
+          type: string
+          maxLength: 100
+          minLength: 1
+        memo:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        resultLines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionLotResultLineRequest'
+      required:
+      - attemptStatus
+      - auctionDate
+      - idempotencyKey
     AuctionFailureDismissalRequest:
       type: object
       properties:
