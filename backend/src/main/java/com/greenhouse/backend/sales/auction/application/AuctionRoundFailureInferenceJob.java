@@ -2,7 +2,7 @@ package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService.Round;
-import com.greenhouse.backend.sales.auction.application.AuctionWindowExpiryService.Expiry;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,7 +11,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 class AuctionRoundFailureInferenceJob {
 
   static final String METRIC_TASK = "auction-round-failure-inference";
-  static final int EXPIRY_BATCH = 100;
   private final AuctionRoundFailureInferenceService inference;
   private final AuctionWindowExpiryService expiry;
   private final AuctionMatchingRulesService rules;
@@ -38,15 +37,12 @@ class AuctionRoundFailureInferenceJob {
     int attempted = 0;
     int failed = 0;
     List<Round> rounds;
-    List<Expiry> expiries;
-    long ruleVersion;
+    AuctionMatchingRules current;
     try {
       // Matching, inference and expiry share the round limit, so a lot leaves all three at the
       // same round.
-      var current = rules.current();
-      ruleVersion = current.version();
+      current = rules.current();
       rounds = inference.pendingRounds(current.maxRounds());
-      expiries = expiry.expiredWindows(current.maxRounds());
     } catch (RuntimeException exception) {
       metrics.recordFailure(METRIC_TASK);
       throw exception;
@@ -67,17 +63,13 @@ class AuctionRoundFailureInferenceJob {
       }
     }
     int expired = 0;
-    for (int index = 0; index < expiries.size(); index += EXPIRY_BATCH) {
-      if (Thread.currentThread().isInterrupted()) return;
-      attempted++;
-      var batch = expiries.subList(index, Math.min(index + EXPIRY_BATCH, expiries.size()));
-      try {
-        expired += expiry.expire(batch, ruleVersion);
-      } catch (RuntimeException exception) {
-        failed++;
-        // Each batch commits separately; the next run judges the remaining lots again.
-        log.warn("경매 기간 만료 판정 실패 lots={}: {}", batch.size(), exception.getMessage());
-      }
+    if (Thread.currentThread().isInterrupted()) return;
+    attempted++;
+    try {
+      expired = expiry.expire(current.maxRounds(), current.version());
+    } catch (RuntimeException exception) {
+      failed++;
+      log.warn("경매 기간 만료 판정 실패: {}", exception.getMessage());
     }
     metrics.record(METRIC_TASK, attempted, failed);
     if (inferred > 0) log.info("유찰 추정 등록 lots={}", inferred);

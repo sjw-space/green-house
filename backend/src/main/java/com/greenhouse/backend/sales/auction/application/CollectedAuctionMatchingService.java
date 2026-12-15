@@ -11,7 +11,6 @@ import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Re
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionRoundWindow;
 import com.greenhouse.backend.sales.auction.domain.matching.AutomaticReviewReason;
-import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepositoryCustom.ShipmentWindow;
@@ -36,7 +35,7 @@ class CollectedAuctionMatchingService {
   static final int DOCUMENT_CONTEXT_LIMIT = 16_000;
   private static final int HISTORY_LOAD_BATCH = 500;
   private final CollectedAuctionResultRepository collected;
-  private final AtAuctionObservationRepository auctionDays;
+  private final AuctionRoundWindowReader windows;
   private final AuctionShipmentLotRepository lots;
   private final AuctionAttemptRepository attempts;
   private final VarietySearchApi varieties;
@@ -94,13 +93,14 @@ class CollectedAuctionMatchingService {
     }
     var dateRange =
         matching.stream().map(row -> row.current().raw().auctionDate()).sorted().toList();
+    // Days before the earliest row's 30-day reach cannot change any round of these rows.
     var window =
-        AuctionRoundWindow.merged(
-            collected.matchingDates(market),
-            auctionDays.confirmedDates(
-                partnerId,
+        windows
+            .read(
+                List.of(partnerId),
                 dateRange.getFirst().minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS),
-                dateRange.getLast()));
+                dateRange.getLast())
+            .getOrDefault(partnerId, AuctionRoundWindow.of(List.of()));
     var originals =
         collected.documentRows(
             matching.stream().map(row -> row.current().observationId()).toList(),

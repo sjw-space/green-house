@@ -7,7 +7,6 @@ import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AtAuctionObservationService;
 import com.greenhouse.backend.sales.auction.application.AuctionWindowExpiryService;
-import com.greenhouse.backend.sales.auction.application.AuctionWindowExpiryService.Expiry;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation.Source;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
@@ -22,7 +21,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -96,21 +97,17 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
     long ageOpen = lot(unrecorded, today.minusDays(30), lot -> {});
 
     var mine = Set.of(roundsEnded, roundsOpen, reauctioned, farmReturn, sold, ageEnded, ageOpen);
-    var expiries =
-        expiry.expiredWindows(6).stream().filter(item -> mine.contains(item.lotId())).toList();
+    expiry.expire(6, 5L);
 
-    assertThat(expiries)
-        .containsExactlyInAnyOrder(
-            new Expiry(roundsEnded, today.minusDays(8)),
-            new Expiry(reauctioned, today.minusDays(8)),
-            new Expiry(ageEnded, today.minusDays(1)));
-    assertThat(expiries)
-        .extracting(Expiry::lotId)
-        .doesNotContain(roundsOpen, farmReturn, sold, ageOpen);
-
-    assertThat(expiry.expire(expiries, 5L)).isEqualTo(3);
-    assertThat(expiry.expire(expiries, 5L)).isZero();
-    assertThat(expiry.expiredWindows(6)).extracting(Expiry::lotId).doesNotContain(roundsEnded);
+    assertThat(windowEnds(mine))
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                roundsEnded, today.minusDays(8),
+                reauctioned, today.minusDays(8),
+                ageEnded, today.minusDays(1)));
+    // The window ends once: a later run opens nothing more for these lots.
+    expiry.expire(6, 5L);
+    assertThat(windowEnds(mine)).hasSize(3);
     assertThat(
             jdbc.queryForObject(
                 """
@@ -168,5 +165,18 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
     shipment.addLot(lot);
     shipments.saveAndFlush(shipment);
     return lot.getId();
+  }
+
+  private Map<Long, LocalDate> windowEnds(Set<Long> lotIds) {
+    var ends = new HashMap<Long, LocalDate>();
+    jdbc.query(
+        "SELECT lot_id, window_end_date FROM auction_lot_review_items"
+            + " WHERE review_type = 'WINDOW_EXPIRED'",
+        row -> {
+          long lotId = row.getLong("lot_id");
+          if (lotIds.contains(lotId))
+            ends.put(lotId, row.getObject("window_end_date", LocalDate.class));
+        });
+    return ends;
   }
 }

@@ -450,17 +450,6 @@ public class CollectedAuctionResultRepository {
       String section,
       int sourceLine) {}
 
-  public List<LocalDate> matchingDates(String market) {
-    return jdbc.sql(
-            """
-        SELECT DISTINCT auction_date FROM auction_collected_results
-        WHERE market = :market AND auction_date IS NOT NULL ORDER BY auction_date
-        """)
-        .param("market", market)
-        .query(LocalDate.class)
-        .list();
-  }
-
   public record MarketDay(String market, LocalDate auctionDate) {}
 
   /** Result-sheet auction days of the given markets within a date range. */
