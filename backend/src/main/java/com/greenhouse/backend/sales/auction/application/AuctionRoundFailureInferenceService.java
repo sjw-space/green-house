@@ -1,8 +1,6 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
-import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
-import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
@@ -12,7 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +32,7 @@ public class AuctionRoundFailureInferenceService {
   static final int LOOKBACK_DAYS = 7;
 
   private static final int LOT_LIMIT = 2_000;
-  private final BusinessPartnerQueryApi partners;
+  private final AuctionRoundWindowReader windows;
   private final AtAuctionObservationRepository auctionDays;
   private final AuctionShipmentLotRepository lots;
   private final AuctionAttemptRepository attempts;
@@ -48,33 +46,26 @@ public class AuctionRoundFailureInferenceService {
     if (maxRounds < 1) throw new IllegalArgumentException("maxRounds must be positive");
     var through = TimeConfig.farmToday(clock).minusDays(1);
     var from = through.minusDays(LOOKBACK_DAYS - 1);
-    var byPartner =
-        auctionDays
-            .confirmedDays(from.minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS), through)
-            .stream()
+    var windowFrom = from.minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS);
+    // Only days aT confirmed as held are inferred; result-sheet days also count as rounds.
+    var heldDays =
+        auctionDays.confirmedDays(from, through).stream()
             .collect(
                 Collectors.groupingBy(
                     AuctionDay::partnerId,
+                    TreeMap::new,
                     Collectors.mapping(
                         AuctionDay::auctionDate, Collectors.toCollection(TreeSet::new))));
-    if (byPartner.isEmpty()) return List.of();
-    var houses = partners.getIdentities(byPartner.keySet());
+    if (heldDays.isEmpty()) return List.of();
+    var byPartner = windows.read(heldDays.keySet(), windowFrom, through);
     var rounds = new ArrayList<Round>();
-    byPartner.entrySet().stream()
-        .filter(
-            entry -> {
-              var partner = houses.get(entry.getKey());
-              return partner != null && partner.partnerType() == PartnerType.AUCTION_HOUSE;
-            })
-        .sorted(Map.Entry.comparingByKey())
-        .forEach(
-            entry -> {
-              for (var date : entry.getValue().subSet(from, true, through, true)) {
-                rounds.add(
-                    new Round(
-                        entry.getKey(), date, shipmentsFrom(entry.getValue(), date, maxRounds)));
-              }
-            });
+    heldDays.forEach(
+        (partnerId, days) -> {
+          var window = byPartner.get(partnerId);
+          if (window == null) return;
+          for (var date : days)
+            rounds.add(new Round(partnerId, date, window.earliestShipment(date, maxRounds)));
+        });
     return List.copyOf(rounds);
   }
 
@@ -109,13 +100,5 @@ public class AuctionRoundFailureInferenceService {
       }
     }
     return inferred;
-  }
-
-  private static LocalDate shipmentsFrom(TreeSet<LocalDate> heldDays, LocalDate date, int max) {
-    var from = date.minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS);
-    var rounds = new TreeSet<>(heldDays.subSet(from, true, date, true));
-    // A lot shipped on a dropped round's day first reaches the next held round.
-    while (rounds.size() > max) from = rounds.pollFirst();
-    return from;
   }
 }

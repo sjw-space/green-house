@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -449,14 +450,24 @@ public class CollectedAuctionResultRepository {
       String section,
       int sourceLine) {}
 
-  public List<LocalDate> matchingDates(String market) {
+  public record MarketDay(String market, LocalDate auctionDate) {}
+
+  /** Result-sheet auction days of the given markets within a date range. */
+  public List<MarketDay> resultDays(Collection<String> markets, LocalDate from, LocalDate through) {
+    if (markets.isEmpty()) return List.of();
     return jdbc.sql(
             """
-        SELECT DISTINCT auction_date FROM auction_collected_results
-        WHERE market = :market AND auction_date IS NOT NULL ORDER BY auction_date
+        SELECT DISTINCT market, auction_date FROM auction_collected_results
+        WHERE market IN (:markets) AND auction_date BETWEEN :from AND :through
+        ORDER BY market, auction_date
         """)
-        .param("market", market)
-        .query(LocalDate.class)
+        .param("markets", List.copyOf(markets))
+        .param("from", from)
+        .param("through", through)
+        .query(
+            (rs, row) ->
+                new MarketDay(
+                    rs.getString("market"), rs.getObject("auction_date", LocalDate.class)))
         .list();
   }
 

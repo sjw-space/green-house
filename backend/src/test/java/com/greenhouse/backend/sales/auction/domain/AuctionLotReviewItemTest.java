@@ -100,6 +100,80 @@ class AuctionLotReviewItemTest {
     assertThat(lot.getReviewItems()).isEmpty();
   }
 
+  @Test
+  void windowExpiryOpensOnlyAfterTheWindowEndedAndOnlyOnce() {
+    var lot = lot();
+    var end = DATE.plusDays(20);
+
+    assertThat(lot.expireAuctionWindow(end, 3L, end, AT)).isFalse();
+    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(1), AT)).isTrue();
+    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(2), AT)).isFalse();
+
+    assertThat(lot.getReviewItems())
+        .singleElement()
+        .satisfies(
+            item -> {
+              assertThat(item.getReviewType()).isEqualTo(AuctionLotReviewType.WINDOW_EXPIRED);
+              assertThat(item.getWindowEndDate()).isEqualTo(end);
+              assertThat(item.getRuleVersion()).isEqualTo(3L);
+            });
+    assertThat(lot.getWaitingQuantity()).isEqualTo(10);
+    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
+    assertThat(lot.getStatusHistory()).isEmpty();
+  }
+
+  @Test
+  void reauctionKeepsTheExpiryOpenAndFarmReturnResolvesIt() {
+    var lot = lot();
+    lot.recordResult(DATE, null, AuctionAttemptStatus.FAILED, null, null, null, AT);
+    lot.decideFollowUp(AuctionFollowUpMethod.REAUCTION, false, "결정자", "재경매", AT);
+    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(31), AT)).isTrue();
+
+    lot.decideFollowUp(AuctionFollowUpMethod.REAUCTION, false, "결정자", "다시 재경매", AT);
+    assertThat(lot.hasOpenReview()).isTrue();
+
+    lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "결정자", "농장 반환", AT);
+    assertThat(lot.hasOpenReview()).isFalse();
+    assertThat(lot.isWindowExpiryCandidate()).isFalse();
+  }
+
+  @Test
+  void lateSaleOfTheRemainderResolvesTheExpiryWhichIsNeverReopened() {
+    var lot = lot();
+    lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(31), AT);
+
+    lot.recordResult(
+        DATE.plusDays(32),
+        null,
+        AuctionAttemptStatus.SOLD,
+        List.of(new AuctionResultLineInput("A", 10, 100, null, null)),
+        null,
+        null,
+        AT);
+
+    var item = lot.getReviewItems().getFirst();
+    assertThat(item.getResolution()).isEqualTo(AuctionLotReviewResolution.RESULT);
+    assertThat(lot.isWindowExpiryCandidate()).isFalse();
+    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(40), AT)).isFalse();
+  }
+
+  @Test
+  void partialLateSaleKeepsTheExpiryOpen() {
+    var lot = lot();
+    lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(31), AT);
+
+    lot.recordResult(
+        DATE.plusDays(32),
+        null,
+        AuctionAttemptStatus.PARTIALLY_SOLD,
+        List.of(new AuctionResultLineInput("A", 4, 100, null, null)),
+        null,
+        null,
+        AT);
+
+    assertThat(lot.hasOpenReview()).isTrue();
+  }
+
   private static AuctionShipmentLot lot() {
     return new AuctionShipmentLot("난", "품종", "A", null, 10);
   }

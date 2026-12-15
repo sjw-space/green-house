@@ -39,22 +39,6 @@ public class AtAuctionObservationRepository {
         .list();
   }
 
-  public List<LocalDate> confirmedDates(long partnerId, LocalDate from, LocalDate through) {
-    return query
-        .sql(
-            """
-            SELECT DISTINCT auction_date FROM auction_at_orchid_observations
-             WHERE partner_id = :partner AND auction_date BETWEEN :from AND :through
-               AND last_confirmed_at IS NOT NULL
-             ORDER BY auction_date
-            """)
-        .param("partner", partnerId)
-        .param("from", from)
-        .param("through", through)
-        .query(LocalDate.class)
-        .list();
-  }
-
   public void upsert(
       long partnerId, Source source, Instant checkedAt, List<AtAuctionObservation> observations) {
     var timestamp = checkedAt.atOffset(ZoneOffset.UTC);
