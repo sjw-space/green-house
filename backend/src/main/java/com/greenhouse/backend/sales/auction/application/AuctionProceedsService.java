@@ -5,14 +5,15 @@ import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.common.exception.NotFoundException;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
-import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionProceeds;
+import com.greenhouse.backend.sales.auction.repository.AuctionLotReviewItemRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionProceedsRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
 import com.greenhouse.backend.sales.partner.api.BusinessPartnerLockApi;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuctionProceedsService {
   private final AuctionProceedsRepository proceedsRepository;
   private final AuctionResultLineRepository resultRepository;
+  private final AuctionLotReviewItemRepository reviewItems;
   private final BusinessPartnerQueryApi partners;
   private final Clock clock;
   private final BusinessPartnerLockApi partnerLock;
@@ -67,14 +69,15 @@ public class AuctionProceedsService {
     var lines = resultRepository.findAllWithLotByIdIn(ids);
     if (lines.size() != ids.size())
       throw new ConflictException("AUCTION_PROCEEDS_RESULT_MISSING", "연결할 경매 결과를 모두 찾을 수 없습니다.");
+    var blocked =
+        confirming ? Set.copyOf(reviewItems.findReviewBlockedResultLineIds(ids)) : Set.<Long>of();
     long gross = 0;
     for (var line : lines) {
       if (!Objects.equals(
           line.getAuctionAttempt().getShipmentLot().getShipment().getAuctionHouseId(),
           proceeds.getAuctionHouseId()))
         throw new ConflictException("AUCTION_PROCEEDS_MARKET_MISMATCH", "같은 경매장의 결과만 연결할 수 있습니다.");
-      if (confirming
-          && AuctionInspectionStatus.reviewStatuses().contains(line.getInspectionStatus()))
+      if (blocked.contains(line.getId()))
         throw new ConflictException(
             "AUCTION_PROCEEDS_RESULT_REVIEW", "검토가 필요한 경매 결과는 대금 자료 연결을 확인할 수 없습니다.");
       if (line.getAmount() == null || line.getAmount() < 0)

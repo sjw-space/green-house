@@ -16,11 +16,10 @@ import com.greenhouse.backend.sales.api.auction.AuctionMetricsApi;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
-import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
-import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
+import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.document.domain.SalesSlip;
@@ -36,6 +35,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -140,20 +140,28 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
   }
 
   @Test
-  void confirmedReturnsNoLongerNeedReviewForTheirInferredReturnLine() {
+  void reviewCountsOnlyLotsWithOpenReviewItems() {
     var today = TimeConfig.farmToday(clock);
     var at = LocalDateTime.of(2026, 1, 1, 0, 0);
     var auctionHouse =
         new BusinessPartner("검수 경매장", PartnerType.AUCTION_HOUSE, null, null, null, null);
     fixtureEntityManager.persist(auctionHouse);
     var shipment = new AuctionShipment(today, auctionHouse.getId(), auctionHouse.getPartnerType());
-    var inferred = lotWithLine(AuctionInspectionStatus.RETURN_INFERRED, today);
-    inferred.applyResult(0, 10, false, true, at);
-    var confirmed = lotWithLine(AuctionInspectionStatus.RETURN_INFERRED, today);
-    confirmed.applyResult(0, 10, false, true, at);
+    var inferred = lot();
+    inferred.recordResult(today, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, at);
+    var confirmed = lot();
+    confirmed.recordResult(today, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, at);
     confirmed.confirmReturn(10, today, null, null, at);
-    var matchFailed = lotWithLine(AuctionInspectionStatus.MATCH_FAILED, today);
-    matchFailed.applyResult(10, 0, false, false, at);
+    var matchFailed = lot();
+    matchFailed.recordResult(
+        today,
+        null,
+        AuctionAttemptStatus.SOLD,
+        List.of(
+            new AuctionResultLineInput("특", 10, 1_000, null, AuctionInspectionStatus.MATCH_FAILED)),
+        null,
+        null,
+        at);
     for (var lot : new AuctionShipmentLot[] {inferred, confirmed, matchFailed}) {
       shipment.addLot(lot);
     }
@@ -161,18 +169,15 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     fixtureEntityManager.flush();
 
     assertThat(confirmed.getCurrentStatus()).isEqualTo(AuctionLotStatus.RETURNED);
+    assertThat(confirmed.hasOpenReview()).isFalse();
     var backlog = auctionMetrics.getBacklog();
     assertThat(backlog.reviewRequiredLotCount()).isEqualTo(2);
     assertThat(backlog.returnPendingLotCount()).isEqualTo(1);
     assertThat(auctionTrackingService.getSummary().reviewRequiredCount()).isEqualTo(2);
   }
 
-  private AuctionShipmentLot lotWithLine(AuctionInspectionStatus inspection, LocalDate date) {
-    var lot = new AuctionShipmentLot("난", "검수 품종", "특", 1, 10);
-    var attempt = new AuctionAttempt(date, 1, AuctionAttemptStatus.SOLD, null, null);
-    attempt.addResultLine(new AuctionResultLine(date, "특", 10, 0, 0, null, inspection));
-    lot.addAttempt(attempt);
-    return lot;
+  private AuctionShipmentLot lot() {
+    return new AuctionShipmentLot("난", "검수 품종", "특", 1, 10);
   }
 
   @Test

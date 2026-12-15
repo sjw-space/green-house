@@ -170,7 +170,10 @@ BEGIN
      OR EXISTS (SELECT 1 FROM auction_return_arrivals
          WHERE cancellation_reason IS NOT NULL AND cancellation_reason <> '데모 도착 정정')
      OR EXISTS (SELECT 1 FROM auction_follow_up_decisions
-         WHERE reason IS NOT NULL AND reason <> '데모 처리 사유') THEN
+         WHERE reason IS NOT NULL AND reason <> '데모 처리 사유')
+     OR EXISTS (SELECT 1 FROM auction_lot_review_items
+         WHERE opened_by IS NOT NULL OR resolved_by IS NOT NULL OR reason <> '데모 검토 사유'
+            OR (resolution_note IS NOT NULL AND resolution_note <> '데모 해결 사유')) THEN
     RAISE EXCEPTION 'Unsanitized sales adjustment or return text remains';
   END IF;
 
