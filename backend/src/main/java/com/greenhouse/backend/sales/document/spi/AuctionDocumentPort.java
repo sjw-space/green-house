@@ -25,6 +25,18 @@ public interface AuctionDocumentPort {
 
   List<Shipment> getShipmentsWithLotsNewestFirst(Collection<Long> shipmentIds);
 
+  /** Result totals of the lots, grouped by lot and auction date. */
+  List<LotResult> findLotResultsByLotIds(Collection<Long> lotIds);
+
+  /** Result totals whose auction date is in the period, grouped by lot and auction date. */
+  List<LotResult> findLotResultsByAuctionDate(LocalDate from, LocalDate to);
+
+  /**
+   * Gross amount and sold quantity of one lot on one auction date. Sold quantity counts only lines
+   * with a positive amount.
+   */
+  public record LotResult(Long lotId, LocalDate auctionDate, long amount, long soldQuantity) {}
+
   public record LotDraft(
       Long sourceItemId,
       String itemName,

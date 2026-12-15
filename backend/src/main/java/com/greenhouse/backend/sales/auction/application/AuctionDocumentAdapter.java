@@ -1,8 +1,10 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem;
+import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
 import com.greenhouse.backend.sales.document.spi.AuctionDocumentPort;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -14,10 +16,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class AuctionDocumentAdapter implements AuctionDocumentPort {
+  private static final int IN_CHUNK = 500;
   private final AuctionShipmentCreator creator;
   private final AuctionShipmentLifecycleService lifecycle;
   private final AuctionDataReader reader;
   private final AuctionProceedsReader proceeds;
+  private final AuctionResultLineRepository resultLines;
 
   public CreatedShipment create(LocalDate date, Long partnerId, List<LotDraft> drafts) {
     return creator.create(date, partnerId, drafts);
@@ -51,5 +55,32 @@ public class AuctionDocumentAdapter implements AuctionDocumentPort {
 
   public List<Shipment> getShipmentsWithLotsNewestFirst(Collection<Long> ids) {
     return reader.getShipmentsWithLotsNewestFirst(ids);
+  }
+
+  public List<LotResult> findLotResultsByLotIds(Collection<Long> lotIds) {
+    var ids = List.copyOf(new HashSet<>(lotIds));
+    var results = new ArrayList<LotResult>();
+    for (int offset = 0; offset < ids.size(); offset += IN_CHUNK)
+      results.addAll(
+          toLotResults(
+              resultLines.sumResultsByLotIds(
+                  ids.subList(offset, Math.min(offset + IN_CHUNK, ids.size())))));
+    return List.copyOf(results);
+  }
+
+  public List<LotResult> findLotResultsByAuctionDate(LocalDate from, LocalDate to) {
+    return toLotResults(resultLines.sumResultsByAuctionDate(from, to));
+  }
+
+  private static List<LotResult> toLotResults(List<Object[]> rows) {
+    return rows.stream()
+        .map(
+            row ->
+                new LotResult(
+                    (Long) row[0],
+                    (LocalDate) row[1],
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue()))
+        .toList();
   }
 }

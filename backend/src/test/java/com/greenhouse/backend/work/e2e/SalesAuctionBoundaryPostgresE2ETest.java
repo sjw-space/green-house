@@ -24,14 +24,12 @@ import com.greenhouse.backend.sales.document.repository.SalesSlipRepository;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
 import com.greenhouse.backend.support.DirectSaleFixtures;
-import jakarta.persistence.EntityManagerFactory;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -60,8 +58,6 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
   @Autowired AuditRecorder auditRecorder;
 
   @Autowired JdbcTemplate jdbc;
-
-  @Autowired EntityManagerFactory entityManagerFactory;
 
   private long slipId;
 
@@ -248,20 +244,6 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
     try (var input = getClass().getResourceAsStream("/sales/print-contract.json")) {
       assertThat(actual).isEqualTo(objectMapper.readTree(input));
     }
-  }
-
-  @Test
-  void dashboardReadsFiveAggregatesWithoutLoadingEntities() throws Exception {
-    var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-    stats.clear();
-    var response = get("/api/dashboard/summary");
-    assertThat(response.status()).isEqualTo(200);
-    assertThat(stats.getPrepareStatementCount()).isEqualTo(5);
-    assertThat(stats.getEntityLoadCount()).isZero();
-    assertThat(response.data().path("repotDueCount").asLong()).isZero();
-    assertThat(response.data().path("latestWorkDate").isNull()).isTrue();
-    assertThat(response.data().path("houseCount").asLong())
-        .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM houses", Long.class));
   }
 
   @Test

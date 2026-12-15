@@ -20,6 +20,22 @@ public interface DirectSaleChangeRepository extends JpaRepository<DirectSaleChan
       @org.springframework.data.repository.query.Param("from") LocalDate from,
       @org.springframework.data.repository.query.Param("to") LocalDate to);
 
+  @org.springframework.data.jpa.repository.Query(
+      """
+      select change.itemId, sum(change.quantity) from DirectSaleChange change, DirectSale sale
+      where change.documentId = sale.documentId
+        and change.type = com.greenhouse.backend.sales.direct.domain.DirectSaleChangeType.RETURN
+        and sale.saleDate >= :from and sale.saleDate <= :to
+        and not exists (
+          select cancel.id from DirectSaleChange cancel
+          where cancel.type = com.greenhouse.backend.sales.direct.domain.DirectSaleChangeType.CANCEL
+            and cancel.canceledChangeId = change.id)
+      group by change.itemId
+      """)
+  List<Object[]> sumActiveReturnedQuantities(
+      @org.springframework.data.repository.query.Param("from") LocalDate from,
+      @org.springframework.data.repository.query.Param("to") LocalDate to);
+
   List<DirectSaleChange> findByDocumentIdInOrderByIdAsc(Collection<Long> documentIds);
 
   Optional<DirectSaleChange> findByDocumentIdAndRequestKey(Long documentId, String requestKey);

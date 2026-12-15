@@ -47,7 +47,7 @@ class DemoProtectionFilterTests {
 
   private MockHttpServletResponse perform(DemoProtectionFilter filter, String method)
       throws Exception {
-    var request = new MockHttpServletRequest(method, "/api/dashboard/summary");
+    var request = new MockHttpServletRequest(method, "/api/dashboard/overview");
     request.setRemoteAddr("203.0.113.10");
     var response = new MockHttpServletResponse();
     filter.doFilter(request, response, new MockFilterChain());

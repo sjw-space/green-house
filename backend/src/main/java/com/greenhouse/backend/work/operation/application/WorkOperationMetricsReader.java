@@ -6,17 +6,13 @@ import static com.greenhouse.backend.work.target.domain.QWorkOperationTarget.wor
 
 import com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi;
 import com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi.RecentRecord;
-import com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi.Summary;
-import com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi.TypeCount;
 import com.greenhouse.backend.work.api.operation.WorkOperationStatus;
-import com.greenhouse.backend.work.api.operation.WorkTypeTemplate;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,73 +35,6 @@ public class WorkOperationMetricsReader implements WorkOperationMetricsApi {
       List.of(WorkOperationStatus.CANCELED, WorkOperationStatus.VOIDED);
 
   private final JPAQueryFactory queryFactory;
-
-  @Override
-  public Summary getSummary(LocalDate from, LocalDate to) {
-    var completedInPeriod =
-        completedWorkOperations().and(workOperation.plannedStartDate.between(from, to));
-    var count = workOperation.id.count();
-    var latestDate = workOperation.plannedStartDate.max();
-    var groups =
-        queryFactory
-            .select(workType.name, workType.template, count, latestDate)
-            .from(workOperation)
-            .join(workOperation.workType, workType)
-            .where(completedInPeriod)
-            .groupBy(workType.name, workType.template)
-            .fetch();
-
-    long totalCount = 0;
-    long movementCount = 0;
-    long statusCount = 0;
-    LocalDate latestWorkDate = null;
-    Map<String, Long> countsByName = new HashMap<>();
-    for (var group : groups) {
-      long groupCount = group.get(count);
-      totalCount += groupCount;
-      if (group.get(workType.template) == WorkTypeTemplate.MOVEMENT) {
-        movementCount += groupCount;
-      }
-      if (group.get(workType.template) == WorkTypeTemplate.STATUS) {
-        statusCount += groupCount;
-      }
-      LocalDate groupDate = group.get(latestDate);
-      if (latestWorkDate == null || groupDate.isAfter(latestWorkDate)) {
-        latestWorkDate = groupDate;
-      }
-      countsByName.merge(group.get(workType.name), groupCount, Long::sum);
-    }
-    var typeCounts =
-        countsByName.entrySet().stream()
-            .map(entry -> new TypeCount(entry.getKey(), entry.getValue()))
-            .sorted(
-                Comparator.comparingLong(TypeCount::count)
-                    .reversed()
-                    .thenComparing(TypeCount::name))
-            .toList();
-    var recentRecords =
-        queryFactory
-            .select(
-                Projections.constructor(
-                    RecentRecord.class,
-                    workOperation.id,
-                    workOperation.plannedStartDate,
-                    workType.name,
-                    workType.template,
-                    workOperation.title,
-                    workOperation.sourceScopeType,
-                    workOperation.worker,
-                    workOperation.memo,
-                    workOperation.status))
-            .from(workOperation)
-            .join(workOperation.workType, workType)
-            .where(completedInPeriod)
-            .orderBy(workOperation.plannedStartDate.desc(), workOperation.id.desc())
-            .limit(10)
-            .fetch();
-    return new Summary(
-        totalCount, movementCount, statusCount, latestWorkDate, typeCounts, recentRecords);
-  }
 
   @Override
   public Board getBoard(int recentLimit) {

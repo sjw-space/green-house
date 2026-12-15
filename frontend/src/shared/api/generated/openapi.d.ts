@@ -2181,22 +2181,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/dashboard/overview": {
         parameters: {
             query?: never;
@@ -2398,7 +2382,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["getSummary_1"];
+        get: operations["getSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2648,46 +2632,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/analytics/work": {
+    "/api/analytics/sales-performance": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getWorkAnalytics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/analytics/sales": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getSalesAnalytics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/analytics/partners": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPartnerAnalytics"];
+        get: operations["getSalesPerformance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6114,25 +6066,6 @@ export interface components {
             /** Format: int64 */
             warningCount?: number;
         };
-        ApiResponseDashboardSummaryResponse: {
-            data?: components["schemas"]["DashboardSummaryResponse"];
-            message?: string;
-        };
-        DashboardSummaryResponse: {
-            /** Format: int64 */
-            bedZoneCount?: number;
-            /** Format: int64 */
-            houseCount?: number;
-            latestWorkDate?: string;
-            /** Format: int64 */
-            orchidGroupCount?: number;
-            /** Format: int64 */
-            physicalBedCount?: number;
-            /** Format: int64 */
-            repotDueCount?: number;
-            /** Format: int64 */
-            warningCount?: number;
-        };
         ApiResponseDashboardOverviewResponse: {
             data?: components["schemas"]["DashboardOverviewResponse"];
             message?: string;
@@ -6751,130 +6684,74 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
-        AnalyticsRankedValueResponse: {
-            label?: string;
-            secondary?: string;
-            /** Format: int64 */
-            value?: number;
-        };
-        ApiResponseWorkAnalyticsResponse: {
-            data?: components["schemas"]["WorkAnalyticsResponse"];
+        ApiResponseSalesPerformanceResponse: {
+            data?: components["schemas"]["SalesPerformanceResponse"];
             message?: string;
         };
-        WorkAnalyticsItemResponse: {
-            /** Format: int64 */
-            id?: number;
-            memo?: string;
-            /** @enum {string} */
-            sourceScopeType?: "NONE" | "FARM" | "HOUSE" | "PHYSICAL_BED" | "BED_ZONE" | "ORCHID_GROUP" | "DERIVED_GROUP" | "USER_COLLECTION" | "MANUAL_SELECTION" | "INBOUND_RECORD_SELECTION";
-            /** @enum {string} */
-            status?: "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "STOPPED" | "CANCELED" | "VOIDED";
-            title?: string;
+        SalesPerformanceRange: {
             /** Format: date */
-            workDate?: string;
-            workType?: string;
+            businessDate?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+        };
+        SalesPerformanceResponse: {
             /** @enum {string} */
-            workTypeTemplate?: "PESTICIDE" | "FERTILIZER" | "REPOT" | "CLEANUP" | "DISCARD" | "STATUS" | "MEMO" | "MOVEMENT" | "RECONCILIATION";
-            worker?: string;
-        };
-        WorkAnalyticsResponse: {
-            /** Format: date */
-            latestWorkDate?: string;
-            /** Format: int64 */
-            movementCount?: number;
-            recentRecords?: components["schemas"]["WorkAnalyticsItemResponse"][];
-            /** Format: int64 */
-            statusCount?: number;
-            /** Format: int64 */
-            totalCount?: number;
-            workTypeCounts?: components["schemas"]["AnalyticsRankedValueResponse"][];
-        };
-        AnalyticsInsightResponse: {
-            actionHref?: string;
-            actionLabel?: string;
-            text?: string;
-            tone?: string;
-        };
-        AnalyticsSlipSummaryResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            paidAmount?: number;
-            partnerName?: string;
+            auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+            auctionCommissionRate?: number;
             /** @enum {string} */
-            paymentCategory?: "PAID" | "PARTIAL" | "UNPAID";
-            paymentStatus?: string;
-            /** Format: int64 */
-            remainingAmount?: number;
-            /** Format: date */
-            saleDate?: string;
-            salesStatus?: string;
-            /** Format: int32 */
-            totalAmount?: number;
+            auctionDateBasis?: "SHIPMENT" | "AUCTION";
+            genusSubtotals?: components["schemas"]["SalesPerformanceRow"][];
+            /** @enum {string} */
+            groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+            range?: components["schemas"]["SalesPerformanceRange"];
+            rows?: components["schemas"]["SalesPerformanceRow"][];
+            total?: components["schemas"]["SalesPerformanceTotal"];
+            truncated?: boolean;
         };
-        ApiResponseSalesAnalyticsResponse: {
-            data?: components["schemas"]["SalesAnalyticsResponse"];
-            message?: string;
-        };
-        SalesAnalyticsResponse: {
+        SalesPerformanceRow: {
             /** Format: int64 */
-            currentMonthSales?: number;
-            monthlySales?: components["schemas"]["AnalyticsRankedValueResponse"][];
-            partnerSales?: components["schemas"]["AnalyticsRankedValueResponse"][];
-            paymentBreakdown?: components["schemas"]["AnalyticsRankedValueResponse"][];
+            amount?: number;
             /** Format: int64 */
-            previousMonthSales?: number;
-            /** Format: int64 */
-            previousMonthShippedQuantity?: number;
-            recentSlips?: components["schemas"]["AnalyticsSlipSummaryResponse"][];
-            /** Format: int64 */
-            saleableQuantity?: number;
-            salesInsights?: components["schemas"]["AnalyticsInsightResponse"][];
-            /** Format: int64 */
-            shippedQuantity?: number;
-            /** Format: int64 */
-            unpaidAmount?: number;
-            unpaidSlips?: components["schemas"]["AnalyticsSlipSummaryResponse"][];
-            varietyInventory?: components["schemas"]["VarietyInventoryAnalyticsResponse"][];
-            varietySales?: components["schemas"]["AnalyticsRankedValueResponse"][];
-        };
-        VarietyInventoryAnalyticsResponse: {
-            /** Format: int64 */
-            saleableQuantity?: number;
-            varietyName?: string;
-            /** Format: int64 */
-            warningGroupCount?: number;
-        };
-        ApiResponsePartnerAnalyticsResponse: {
-            data?: components["schemas"]["PartnerAnalyticsResponse"];
-            message?: string;
-        };
-        PartnerAnalyticsResponse: {
-            partnerSales?: components["schemas"]["AnalyticsRankedValueResponse"][];
-            partnerStats?: components["schemas"]["PartnerAnalyticsStatResponse"][];
-        };
-        PartnerAnalyticsStatResponse: {
-            /** Format: int64 */
-            creditBalance?: number;
-            /** Format: date */
-            latestSaleDate?: string;
-            /** Format: int64 */
-            paidAmount?: number;
+            averageUnitPrice?: number;
+            genus?: string;
+            month?: string;
+            partialPeriod?: boolean;
             /** Format: int64 */
             partnerId?: number;
             partnerName?: string;
+            /** Format: int64 */
+            quantity?: number;
             /** @enum {string} */
-            partnerType?: "WHOLESALE" | "RETAIL" | "AUCTION_HOUSE";
+            salesType?: "DIRECT" | "AUCTION";
             /** Format: int64 */
-            receivableBalance?: number;
+            slipCount?: number;
+            spec?: string;
             /** Format: int64 */
-            totalSales?: number;
+            varietyId?: number;
+            varietyName?: string;
+        };
+        SalesPerformanceSalesTypeTotal: {
             /** Format: int64 */
-            transactionCount?: number;
+            amount?: number;
             /** Format: int64 */
-            unappliedPaymentAmount?: number;
+            quantity?: number;
+            /** @enum {string} */
+            salesType?: "DIRECT" | "AUCTION";
             /** Format: int64 */
-            unpaidAmount?: number;
+            slipCount?: number;
+        };
+        SalesPerformanceTotal: {
+            /** Format: int64 */
+            amount?: number;
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            bySalesType?: components["schemas"]["SalesPerformanceSalesTypeTotal"][];
+            /** Format: int64 */
+            quantity?: number;
+            /** Format: int64 */
+            slipCount?: number;
         };
         Activity: {
             /** Format: int32 */
@@ -10886,26 +10763,6 @@ export interface operations {
             };
         };
     };
-    getSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseDashboardSummaryResponse"];
-                };
-            };
-        };
-    };
     getOverview: {
         parameters: {
             query?: never;
@@ -11183,7 +11040,7 @@ export interface operations {
             };
         };
     };
-    getSummary_1: {
+    getSummary: {
         parameters: {
             query?: never;
             header?: never;
@@ -11572,11 +11429,18 @@ export interface operations {
             };
         };
     };
-    getWorkAnalytics: {
+    getSalesPerformance: {
         parameters: {
             query?: {
                 from?: string;
                 to?: string;
+                groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+                auctionDateBasis?: "SHIPMENT" | "AUCTION";
+                auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+                salesType?: "DIRECT" | "AUCTION";
+                partnerId?: number;
+                varietyId?: number;
+                genus?: string;
             };
             header?: never;
             path?: never;
@@ -11590,53 +11454,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseWorkAnalyticsResponse"];
-                };
-            };
-        };
-    };
-    getSalesAnalytics: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseSalesAnalyticsResponse"];
-                };
-            };
-        };
-    };
-    getPartnerAnalytics: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponsePartnerAnalyticsResponse"];
+                    "application/json": components["schemas"]["ApiResponseSalesPerformanceResponse"];
                 };
             };
         };

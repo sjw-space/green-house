@@ -80,6 +80,8 @@ app:
     mutation-limit-per-minute: ${DEMO_MUTATION_LIMIT_PER_MINUTE:30}
     mutation-limit-per-day: ${DEMO_MUTATION_LIMIT_PER_DAY:300}
     max-request-bytes: ${DEMO_MAX_REQUEST_BYTES:262144}
+  analytics:
+    auction-commission-rate: ${ANALYTICS_AUCTION_COMMISSION_RATE:0.07}
   orchid-ledger:
     writer-version: ${ORCHID_LEDGER_WRITER_VERSION:2.0.0}
     startup-guard-enabled: ${ORCHID_LEDGER_STARTUP_GUARD_ENABLED:true}

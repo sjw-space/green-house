@@ -179,7 +179,7 @@ class AuthIntegrationTests {
   @Test
   void apiRequiresLogin() throws Exception {
     mockMvc
-        .perform(get("/api/dashboard/summary"))
+        .perform(get("/api/dashboard/overview"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
   }

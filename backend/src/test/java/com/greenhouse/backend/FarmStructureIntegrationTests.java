@@ -127,19 +127,6 @@ class FarmStructureIntegrationTests extends FarmFixtureIntegrationTest {
   }
 
   @Test
-  void returnsDashboardSummary() throws Exception {
-    mockMvc
-        .perform(get("/api/dashboard/summary"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.houseCount").value(15))
-        .andExpect(jsonPath("$.data.physicalBedCount").value(45))
-        .andExpect(jsonPath("$.data.bedZoneCount").value(90))
-        .andExpect(jsonPath("$.data.orchidGroupCount").value(3))
-        .andExpect(jsonPath("$.data.warningCount").value(0))
-        .andExpect(jsonPath("$.data.repotDueCount").value(0));
-  }
-
-  @Test
   void returnsFarmStatusMapInHouseNumberOrder() throws Exception {
     mockMvc
         .perform(get("/api/farm-status/map"))

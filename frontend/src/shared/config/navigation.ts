@@ -1,5 +1,4 @@
 import {
-  ANALYTICS_NAV_ITEMS,
   ANALYTICS_ROUTE,
   COMMON_ROUTES,
   INVENTORY_NAV_ITEMS,
@@ -69,8 +68,8 @@ export const PAGE_META = [
   },
   {
     href: ANALYTICS_ROUTE.root,
-    title: "분석",
-    description: "출하, 판매, 농장 현황 데이터를 분석하세요.",
+    title: "판매 실적",
+    description: "기간과 조건을 골라 완료 전표의 판매 실적을 확인하세요.",
   },
   {
     href: INVENTORY_ROUTE.root,
@@ -105,13 +104,7 @@ export const NAVIGATION = [
     icon: ShoppingBag,
     children: SALES_NAV_ITEMS,
   },
-  {
-    href: ANALYTICS_ROUTE.tab("sales"),
-    sectionHref: ANALYTICS_ROUTE.root,
-    label: "분석",
-    icon: BarChart3,
-    children: ANALYTICS_NAV_ITEMS,
-  },
+  { href: ANALYTICS_ROUTE.root, label: "판매 실적", icon: BarChart3 },
   {
     href: INVENTORY_ROUTE.tab("variety"),
     sectionHref: INVENTORY_ROUTE.root,

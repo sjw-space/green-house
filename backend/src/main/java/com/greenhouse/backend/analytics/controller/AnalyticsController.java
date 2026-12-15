@@ -1,10 +1,12 @@
 package com.greenhouse.backend.analytics.controller;
 
-import com.greenhouse.backend.analytics.application.AnalyticsQueryService;
-import com.greenhouse.backend.analytics.dto.PartnerAnalyticsResponse;
-import com.greenhouse.backend.analytics.dto.SalesAnalyticsResponse;
-import com.greenhouse.backend.analytics.dto.WorkAnalyticsResponse;
+import com.greenhouse.backend.analytics.application.SalesPerformanceQueryService;
+import com.greenhouse.backend.analytics.domain.AuctionAmountBasis;
+import com.greenhouse.backend.analytics.domain.SalesPerformanceGroupBy;
+import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse;
 import com.greenhouse.backend.common.api.ApiResponse;
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionDateBasis;
+import com.greenhouse.backend.sales.api.document.SalesType;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,26 +19,31 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AnalyticsController {
 
-  private final AnalyticsQueryService analyticsQueryService;
+  private final SalesPerformanceQueryService salesPerformanceQueryService;
 
-  @GetMapping("/sales")
-  public ApiResponse<SalesAnalyticsResponse> getSalesAnalytics(
+  /** 완료 전표 판매 실적. 기간을 생략하면 올해 1월 1일부터 업무일까지다. 필터는 각각 한 값만 받는다. */
+  @GetMapping("/sales-performance")
+  public ApiResponse<SalesPerformanceResponse> getSalesPerformance(
       @RequestParam(required = false) LocalDate from,
-      @RequestParam(required = false) LocalDate to) {
-    return ApiResponse.ok(analyticsQueryService.getSalesAnalytics(from, to));
-  }
-
-  @GetMapping("/partners")
-  public ApiResponse<PartnerAnalyticsResponse> getPartnerAnalytics(
-      @RequestParam(required = false) LocalDate from,
-      @RequestParam(required = false) LocalDate to) {
-    return ApiResponse.ok(analyticsQueryService.getPartnerAnalytics(from, to));
-  }
-
-  @GetMapping("/work")
-  public ApiResponse<WorkAnalyticsResponse> getWorkAnalytics(
-      @RequestParam(required = false) LocalDate from,
-      @RequestParam(required = false) LocalDate to) {
-    return ApiResponse.ok(analyticsQueryService.getWorkAnalytics(from, to));
+      @RequestParam(required = false) LocalDate to,
+      @RequestParam(required = false) SalesPerformanceGroupBy groupBy,
+      @RequestParam(required = false) AuctionDateBasis auctionDateBasis,
+      @RequestParam(required = false) AuctionAmountBasis auctionAmount,
+      @RequestParam(required = false) SalesType salesType,
+      @RequestParam(required = false) Long partnerId,
+      @RequestParam(required = false) Long varietyId,
+      @RequestParam(required = false) String genus) {
+    return ApiResponse.ok(
+        salesPerformanceQueryService.getSalesPerformance(
+            new SalesPerformanceQueryService.Criteria(
+                from,
+                to,
+                groupBy,
+                auctionDateBasis,
+                auctionAmount,
+                salesType,
+                partnerId,
+                varietyId,
+                genus)));
   }
 }
