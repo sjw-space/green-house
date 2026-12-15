@@ -157,7 +157,8 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
         today,
         null,
         AuctionAttemptStatus.SOLD,
-        List.of(new AuctionResultLineInput("특", 10, 1_000, null, AuctionInspectionStatus.MATCH_FAILED)),
+        List.of(
+            new AuctionResultLineInput("특", 10, 1_000, null, AuctionInspectionStatus.MATCH_FAILED)),
         null,
         null,
         at);

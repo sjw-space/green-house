@@ -174,7 +174,8 @@ public class AuctionShipmentLot extends BaseEntity {
     recordChange(
         next, "경매 결과 반영", null, null, changedAt, previousSold, previousWaiting, previousReturned);
     if (next == AuctionLotStatus.QUANTITY_MISMATCH) {
-      openReview(AuctionLotReviewType.QUANTITY_MISMATCH, null, "경매 결과 수량이 출하 수량을 넘음", null, changedAt);
+      openReview(
+          AuctionLotReviewType.QUANTITY_MISMATCH, null, "경매 결과 수량이 출하 수량을 넘음", null, changedAt);
     } else if (waitingQuantity == 0 && !returnInferred) {
       resolveReviews(
           Set.of(AuctionLotReviewType.WINDOW_EXPIRED),
@@ -905,9 +906,7 @@ public class AuctionShipmentLot extends BaseEntity {
             .anyMatch(
                 item ->
                     item.getReviewType() == type
-                        && (line == null
-                            ? item.isOpen()
-                            : item.getResultLine() == line));
+                        && (line == null ? item.isOpen() : item.getResultLine() == line));
     if (!exists) reviewItems.add(new AuctionLotReviewItem(this, line, type, reason, actor, at));
   }
 

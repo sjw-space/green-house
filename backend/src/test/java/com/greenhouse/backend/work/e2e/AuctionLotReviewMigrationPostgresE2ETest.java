@@ -101,7 +101,6 @@ class AuctionLotReviewMigrationPostgresE2ETest extends WorkE2ETestBase {
 
   private static String snapshot(JdbcTemplate jdbc, String table) {
     return jdbc.queryForObject(
-        "SELECT string_agg(to_jsonb(r)::text, ',' ORDER BY id) FROM " + table + " r",
-        String.class);
+        "SELECT string_agg(to_jsonb(r)::text, ',' ORDER BY id) FROM " + table + " r", String.class);
   }
 }

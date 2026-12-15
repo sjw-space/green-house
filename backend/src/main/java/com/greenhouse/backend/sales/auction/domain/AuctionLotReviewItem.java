@@ -71,7 +71,9 @@ public class AuctionLotReviewItem extends BaseEntity {
   @Column(name = "window_end_date")
   private LocalDate windowEndDate;
 
-  /** Matching rules version whose round limit decided the window; only for {@code WINDOW_EXPIRED}. */
+  /**
+   * Matching rules version whose round limit decided the window; only for {@code WINDOW_EXPIRED}.
+   */
   @Column(name = "rule_version")
   private Long ruleVersion;
 
@@ -121,8 +123,7 @@ public class AuctionLotReviewItem extends BaseEntity {
     return status == AuctionLotReviewStatus.OPEN;
   }
 
-  void resolve(
-      AuctionLotReviewResolution resolution, String actor, String note, LocalDateTime at) {
+  void resolve(AuctionLotReviewResolution resolution, String actor, String note, LocalDateTime at) {
     if (!isOpen()) return;
     this.status = AuctionLotReviewStatus.RESOLVED;
     this.resolution = resolution;
