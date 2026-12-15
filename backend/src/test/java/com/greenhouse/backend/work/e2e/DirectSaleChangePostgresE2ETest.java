@@ -3,7 +3,7 @@ package com.greenhouse.backend.work.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.greenhouse.backend.audit.application.AuditEventWriter;
-import com.greenhouse.backend.sales.api.document.SalesMetricsApi;
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class DirectSaleChangePostgresE2ETest extends WorkE2ETestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired BusinessPartnerRepository partners;
-  @Autowired SalesMetricsApi metrics;
+  @Autowired SalesPerformanceApi performance;
   @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AuditEventWriter audit;
 
   Long partnerId;
@@ -67,9 +67,22 @@ class DirectSaleChangePostgresE2ETest extends WorkE2ETestBase {
     assertThat(returnedPortion.get(0).path("quantity").asInt()).isEqualTo(5);
     assertThat(returnedPortion.get(0).path("unitPrice").asInt()).isEqualTo(8000);
     assertThat(returnedPortion.get(0).path("amount").asLong()).isEqualTo(40000);
-    assertThat(metrics.varietySales(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
+    assertThat(
+            performance.collect(
+                new SalesPerformanceApi.Query(
+                    LocalDate.of(2026, 10, 1),
+                    LocalDate.of(2026, 10, 31),
+                    SalesPerformanceApi.AuctionDateBasis.SHIPMENT,
+                    null,
+                    null,
+                    null,
+                    null)))
         .singleElement()
-        .satisfies(value -> assertThat(value.amount()).isEqualTo(920000));
+        .satisfies(
+            value -> {
+              assertThat(value.amount()).isEqualTo(920000);
+              assertThat(value.quantity()).isEqualTo(95);
+            });
     assertThat(
             jdbc.queryForObject("SELECT amount FROM sales_slip_items WHERE id=901", Integer.class))
         .isEqualTo(1000000);

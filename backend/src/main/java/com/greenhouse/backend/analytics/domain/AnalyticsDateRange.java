@@ -13,19 +13,11 @@ public record AnalyticsDateRange(LocalDate from, LocalDate to) {
     }
   }
 
-  public static AnalyticsDateRange resolve(LocalDate from, LocalDate to, LocalDate businessDate) {
+  /** 생략한 시작일은 종료일이 속한 해의 1월 1일, 생략한 종료일은 업무일이다. */
+  public static AnalyticsDateRange resolveYearToDate(
+      LocalDate from, LocalDate to, LocalDate businessDate) {
     LocalDate end = to == null ? businessDate : to;
-    LocalDate start = from == null ? end.minusMonths(11).withDayOfMonth(1) : from;
+    LocalDate start = from == null ? end.withDayOfYear(1) : from;
     return new AnalyticsDateRange(start, end);
-  }
-
-  public AnalyticsDateRange endingMonth() {
-    LocalDate monthStart = to.withDayOfMonth(1);
-    return new AnalyticsDateRange(from.isAfter(monthStart) ? from : monthStart, to);
-  }
-
-  public AnalyticsDateRange previousMonthComparison() {
-    var current = endingMonth();
-    return new AnalyticsDateRange(current.from().minusMonths(1), current.to().minusMonths(1));
   }
 }
