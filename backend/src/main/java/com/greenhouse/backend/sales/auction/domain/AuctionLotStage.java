@@ -12,5 +12,16 @@ public enum AuctionLotStage {
   /** Remainder decided to return to the farm and not yet arrived. */
   RETURN_PENDING,
   /** No remainder: sold, arrived at the farm or disposed of by the market. */
-  CLOSED
+  CLOSED;
+
+  /**
+   * The one stage rule (ADR-005 3.2). {@code hasResult}: a result line other than an unconfirmed
+   * failure inference. {@code AuctionShipmentLotRepositoryImpl} filters with the same conditions.
+   */
+  public static AuctionLotStage of(
+      int waitingQuantity, AuctionFollowUpMethod followUpMethod, boolean hasResult) {
+    if (waitingQuantity == 0) return CLOSED;
+    if (followUpMethod == AuctionFollowUpMethod.FARM_RETURN) return RETURN_PENDING;
+    return hasResult ? REAUCTION_WAITING : AWAITING_AUCTION;
+  }
 }

@@ -874,11 +874,7 @@ public class AuctionShipmentLot extends BaseEntity {
    * conditions; keep the two in step.
    */
   public AuctionLotStage stage(List<AuctionAttempt> lotAttempts) {
-    if (waitingQuantity == 0) return AuctionLotStage.CLOSED;
-    if (followUpMethod == AuctionFollowUpMethod.FARM_RETURN) return AuctionLotStage.RETURN_PENDING;
-    return hasResult(lotAttempts)
-        ? AuctionLotStage.REAUCTION_WAITING
-        : AuctionLotStage.AWAITING_AUCTION;
+    return AuctionLotStage.of(waitingQuantity, followUpMethod, hasResult(lotAttempts));
   }
 
   /** An unconfirmed failure inference is a guess, not a result. */

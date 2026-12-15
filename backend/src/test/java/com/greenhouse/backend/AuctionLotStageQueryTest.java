@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.greenhouse.backend.sales.api.partner.PartnerType;
+import com.greenhouse.backend.sales.auction.application.AuctionDataReader;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
@@ -50,6 +51,8 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
   private static final LocalDateTime AT = LocalDateTime.of(2026, 6, 3, 1, 0);
 
   @Autowired AuctionTrackingService trackingService;
+
+  @Autowired AuctionDataReader dataReader;
 
   @Autowired AuctionShipmentRepository shipmentRepository;
 
@@ -110,6 +113,14 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
                 expected.get(AuctionLotStage.AWAITING_AUCTION),
                 expected.get(AuctionLotStage.REAUCTION_WAITING)));
     assertThat(ids(null, true, false)).isEqualTo(expected.get(AuctionLotStage.RETURN_PENDING));
+    // Slip and matching summaries compute the stage from one batch lookup of results.
+    var summaries =
+        dataReader.getLotSummaries(lots.stream().map(AuctionShipmentLot::getId).toList());
+    expected.forEach(
+        (stage, lotIds) ->
+            lotIds.forEach(
+                id ->
+                    assertThat(summaries.get(id).stage()).as("lot " + id).isEqualTo(stage.name())));
   }
 
   @Test

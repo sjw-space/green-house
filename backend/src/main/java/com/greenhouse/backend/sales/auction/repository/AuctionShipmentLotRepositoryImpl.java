@@ -21,8 +21,10 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -154,6 +156,17 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         waitingQuantity == null ? 0 : waitingQuantity,
         reviewRequiredCount == null ? 0 : reviewRequiredCount,
         returnPendingCount == null ? 0 : returnPendingCount);
+  }
+
+  @Override
+  public Set<Long> findLotIdsWithResults(Collection<Long> lotIds) {
+    if (lotIds.isEmpty()) return Set.of();
+    return Set.copyOf(
+        queryFactory
+            .select(auctionShipmentLot.id)
+            .from(auctionShipmentLot)
+            .where(LongIdMembership.contains(auctionShipmentLot.id, lotIds), hasResult())
+            .fetch());
   }
 
   private BooleanBuilder conditions(AuctionLotSearchCriteria criteria) {
