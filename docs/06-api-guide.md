@@ -48,7 +48,7 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 | `partner.openapi.yaml` | 거래처, 정산 설정 |
 | `sales.openapi.yaml` | 판매 전표, 경매 판매 전표 |
 | `ai.openapi.yaml` | AI 전표 추출 (조회 전용) |
-| `analytics.openapi.yaml` | 판매·거래처·작업 분석 |
+| `analytics.openapi.yaml` | 판매 실적 |
 | `auction.openapi.yaml` | 경매 lot, 결과 입력, 상태 변경, 후속 처리·반환 도착, 수량 보정, 경매 대금, 수집 팩스 조회 |
 | `payment.openapi.yaml` | 입금 확인, 거래처 잔액, 입금 이벤트 |
 
