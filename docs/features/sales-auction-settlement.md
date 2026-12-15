@@ -293,7 +293,7 @@ AuctionShipmentLot
 
 ## 6. AuctionLot 진행 단계와 검토
 
-출하 품목은 상태 값을 저장하지 않는다. 진행 단계·수량·검토 항목이 상태를 대신한다([ADR-005](../adr/ADR-005-auction-lot-state-model.md)). `AuctionLotStatus`는 P4(V57) 이전 상태 이력에만 남고 응답의 출하 품목에는 없다. `current_status` 컬럼은 쓰지 않으며 다음 릴리스에서 삭제한다. 출하 취소는 출하 전표 취소로 처리하며, 경매 이력이 없는 출하 품목은 전표 취소 시 함께 삭제된다.
+출하 품목은 상태 값을 저장하지 않는다. 진행 단계·수량·검토 항목이 상태를 대신한다([ADR-005](../adr/ADR-005-auction-lot-state-model.md)). `AuctionLotStatus`는 P4(V57) 이전 상태 이력에만 남고 응답의 출하 품목에는 없다. 출하 품목의 `current_status` 컬럼은 V58에서 삭제했다. 출하 취소는 출하 전표 취소로 처리하며, 경매 이력이 없는 출하 품목은 전표 취소 시 함께 삭제된다.
 
 ### 진행 단계
 
