@@ -2,6 +2,8 @@ package com.greenhouse.backend.sales.auction.repository;
 
 import com.greenhouse.backend.sales.auction.domain.AuctionReturnArrival;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +14,10 @@ public interface AuctionReturnArrivalRepository extends JpaRepository<AuctionRet
   Optional<AuctionReturnArrival> findByIdAndLotId(Long id, Long lotId);
 
   boolean existsByLotIdAndCanceledAtIsNull(Long lotId);
+
+  @Query(
+      "select distinct arrival.lotId from AuctionReturnArrival arrival where arrival.lotId in :lotIds and arrival.canceledAt is null")
+  List<Long> findLotIdsWithValidArrivals(Collection<Long> lotIds);
 
   Page<AuctionReturnArrival> findByLotId(Long lotId, Pageable pageable);
 

@@ -3,6 +3,8 @@ package com.greenhouse.backend.sales.auction.web.dto;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotAction;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatusHistory;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -26,7 +28,11 @@ public record AuctionLotResponse(
     Integer returnedQuantity,
     Integer returnConfirmableQuantity,
     LocalDate returnConfirmedDate,
-    AuctionLotStatus currentStatus,
+    @Schema(description = "수량·결과·후속 결정에서 계산한 진행 단계") AuctionLotStage stage,
+    @Schema(
+            deprecated = true,
+            description = "전환 기간에만 제공한다. 진행 단계는 stage, 검토 여부는 openReviewCount를 쓴다")
+        AuctionLotStatus currentStatus,
     LocalDate latestAuctionDate,
     Integer failedCount,
     Integer totalAmount,
@@ -35,17 +41,24 @@ public record AuctionLotResponse(
     List<AuctionAttemptResponse> attempts,
     List<AuctionStatusHistoryResponse> statusHistory,
     @Schema(nullable = true) Boolean quantityAdjustmentAllowed,
-    @Schema(nullable = true, description = "현재 유찰 잔량에 대응하는 최신 경매 시도 식별자") Long followUpAttemptId) {
+    @Schema(nullable = true, description = "현재 유찰 잔량에 대응하는 최신 경매 시도 식별자") Long followUpAttemptId,
+    Integer openReviewCount,
+    List<AuctionLotReviewResponse> openReviews,
+    List<AuctionLotAction> availableActions) {
 
-  public static AuctionLotResponse from(AuctionShipmentLot lot, String auctionMarket) {
-    return from(lot, auctionMarket, lot.getAttempts(), lot.getStatusHistory());
+  public static AuctionLotResponse from(
+      AuctionShipmentLot lot, String auctionMarket, boolean hasValidArrivals) {
+    return from(lot, auctionMarket, lot.getAttempts(), lot.getStatusHistory(), hasValidArrivals);
   }
 
+  /** The lot's review items must be loaded; list callers fetch them for the whole page. */
   public static AuctionLotResponse from(
       AuctionShipmentLot lot,
       String auctionMarket,
       List<AuctionAttempt> attempts,
-      List<AuctionLotStatusHistory> statusHistory) {
+      List<AuctionLotStatusHistory> statusHistory,
+      boolean hasValidArrivals) {
+    var openReviews = lot.getOpenReviewItems();
     var effectiveAttempts =
         attempts.stream().filter(attempt -> !attempt.isCancelledInference()).toList();
     var lines = attempts.stream().flatMap(attempt -> attempt.getResultLines().stream()).toList();
@@ -68,6 +81,7 @@ public record AuctionLotResponse(
         lot.getReturnedQuantity(),
         lot.getReturnConfirmableQuantity(),
         lot.getReturnConfirmedDate(),
+        lot.stage(attempts),
         lot.getCurrentStatus(),
         effectiveAttempts.stream()
             .map(attempt -> attempt.getAuctionDate())
@@ -91,7 +105,10 @@ public record AuctionLotResponse(
                     attempt.getResultLines().stream()
                         .anyMatch(line -> line.getQuantity() > 0 && line.getAmount() == 0))
             .map(AuctionAttempt::getId)
-            .orElse(null));
+            .orElse(null),
+        openReviews.size(),
+        openReviews.stream().map(AuctionLotReviewResponse::from).toList(),
+        lot.availableActions(attempts, hasValidArrivals));
   }
 
   private static List<AuctionAttemptResponse> numbered(List<AuctionAttempt> attempts) {

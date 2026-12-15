@@ -17,7 +17,9 @@ import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
@@ -129,7 +131,8 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
         .andExpect(jsonPath("$.data.sales.draftSlipCount").value(1))
         .andExpect(jsonPath("$.data.sales.unpaidSlipCount").value(2))
         .andExpect(jsonPath("$.data.sales.unpaidAmount").value(5000))
-        .andExpect(jsonPath("$.data.auction.waitingQuantity").value(10))
+        // Every remainder still at the market counts, including a partially sold lot's.
+        .andExpect(jsonPath("$.data.auction.waitingQuantity").value(16))
         .andExpect(jsonPath("$.data.work.inProgressCount").value(1))
         .andExpect(jsonPath("$.data.work.plannedCount").value(1))
         .andExpect(
@@ -162,7 +165,10 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
         null,
         null,
         at);
-    for (var lot : new AuctionShipmentLot[] {inferred, confirmed, matchFailed}) {
+    var returning = lot();
+    returning.recordResult(today, null, AuctionAttemptStatus.FAILED, null, null, null, at);
+    returning.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, null, "농장 반환", at);
+    for (var lot : new AuctionShipmentLot[] {inferred, confirmed, matchFailed, returning}) {
       shipment.addLot(lot);
     }
     fixtureEntityManager.persist(shipment);
@@ -172,7 +178,10 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     assertThat(confirmed.hasOpenReview()).isFalse();
     var backlog = auctionMetrics.getBacklog();
     assertThat(backlog.reviewRequiredLotCount()).isEqualTo(2);
+    // Only a farm-return decision makes a lot return pending; an inference is a review.
     assertThat(backlog.returnPendingLotCount()).isEqualTo(1);
+    assertThat(returning.stage()).isEqualTo(AuctionLotStage.RETURN_PENDING);
+    assertThat(inferred.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThat(auctionTrackingService.getSummary().reviewRequiredCount()).isEqualTo(2);
   }
 

@@ -35,8 +35,9 @@ class AuctionResultPolicyTest {
         " memo ",
         LocalDateTime.of(2026, 9, 8, 1, 2));
     assertThat(lot.getSoldQuantity()).isEqualTo(sold);
-    assertThat(lot.getReturnedQuantity())
-        .isEqualTo(status == AuctionAttemptStatus.RETURN_INFERRED ? 10 : 0);
+    // A manual return inference leaves the remainder waiting and opens a review (ADR-005 3.7).
+    assertThat(lot.getReturnedQuantity()).isZero();
+    assertThat(lot.hasOpenReview()).isEqualTo(status == AuctionAttemptStatus.RETURN_INFERRED);
     assertThat(lot.getAttempts())
         .singleElement()
         .satisfies(

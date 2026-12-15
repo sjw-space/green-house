@@ -20,14 +20,6 @@ public enum AuctionLotStatus {
   CANCELLED,
   DISPOSED;
 
-  public static List<AuctionLotStatus> returnStatuses() {
-    return List.of(RETURN_INFERRED, PARTIALLY_RETURNED);
-  }
-
-  public static List<AuctionLotStatus> waitingStatuses() {
-    return List.of(REAUCTION_WAITING, WAITING);
-  }
-
   /** Lots whose return was confirmed by the manual status API or an arrival. */
   public static List<AuctionLotStatus> returnConfirmedStatuses() {
     return List.of(RETURNED, PARTIALLY_RETURNED);

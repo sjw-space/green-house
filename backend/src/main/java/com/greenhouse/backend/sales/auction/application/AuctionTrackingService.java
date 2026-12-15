@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.greenhouse.backend.audit.application.AuditEventWriter;
+import com.greenhouse.backend.audit.domain.AuditAction;
+import com.greenhouse.backend.audit.domain.AuditSource;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.application.RequestActorProvider;
@@ -15,17 +18,20 @@ import com.greenhouse.backend.sales.api.partner.PartnerTextSearch;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionCommandReceipt;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotSearchCriteria;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionCommandReceiptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionLotStatusHistoryRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
+import com.greenhouse.backend.sales.auction.repository.AuctionReturnArrivalRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotResponse;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
+import com.greenhouse.backend.sales.auction.web.dto.AuctionReviewDismissalRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionTrackingSummaryResponse;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
 import java.security.MessageDigest;
@@ -38,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
@@ -58,7 +65,11 @@ public class AuctionTrackingService {
           .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
           .build();
 
+  private static final String REVIEW_DISMISS = "REVIEW_DISMISS";
+
   private final Clock clock;
+
+  private final AuditEventWriter audit;
 
   private final BusinessPartnerQueryApi partnerReader;
 
@@ -76,6 +87,8 @@ public class AuctionTrackingService {
 
   private final AuctionResultLineRepository resultLines;
 
+  private final AuctionReturnArrivalRepository arrivals;
+
   public PageResponse<AuctionLotResponse> getLots(
       LocalDate from,
       LocalDate to,
@@ -83,6 +96,7 @@ public class AuctionTrackingService {
       String variety,
       String grade,
       AuctionLotStatus status,
+      AuctionLotStage stage,
       Boolean reviewOnly,
       Boolean returnOnly,
       Boolean waitingOnly,
@@ -120,6 +134,7 @@ public class AuctionTrackingService {
             normalizeOrEmpty(variety),
             normalizeOrEmpty(grade),
             status,
+            stage,
             Boolean.TRUE.equals(reviewOnly),
             Boolean.TRUE.equals(returnOnly),
             Boolean.TRUE.equals(waitingOnly),
@@ -181,8 +196,7 @@ public class AuctionTrackingService {
         normalize(request.memo()),
         TimeConfig.utcNow(clock));
     lotRepository.flush();
-    return AuctionLotResponse.from(
-        lot, partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name());
+    return writeResponse(lot);
   }
 
   @Transactional
@@ -219,8 +233,7 @@ public class AuctionTrackingService {
     loadWriteResponseDetails(lot);
     lot.confirmInferredRoundFailure(
         lineId, quantity, TimeConfig.utcNow(clock), requestActorProvider.resolve(actor));
-    return AuctionLotResponse.from(
-        lot, partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name());
+    return writeResponse(lot);
   }
 
   @Transactional
@@ -230,9 +243,43 @@ public class AuctionTrackingService {
     loadWriteResponseDetails(lot);
     lot.dismissInferredRoundFailure(
         lineId, quantity, TimeConfig.utcNow(clock), requestActorProvider.resolve(actor));
-    return AuctionLotResponse.from(
-        lot, partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name());
+    return writeResponse(lot);
   }
+
+  /** Closes an open review with a reason; quantities and stage stay (ADR-005 3.4). */
+  @Transactional
+  public AuctionLotResponse dismissReview(
+      Long id, long itemId, AuctionReviewDismissalRequest request, String actor) {
+    var lot = findLotForUpdate(id);
+    String fingerprint =
+        fingerprint(request.idempotencyKey(), new ReviewDismissal(itemId, request.reason().trim()));
+    var replay = replay(id, REVIEW_DISMISS, request.idempotencyKey(), fingerprint);
+    if (replay.isPresent()) return replay.get();
+    loadWriteResponseDetails(lot);
+    var item =
+        lot.dismissReview(
+            itemId,
+            requestActorProvider.resolve(actor),
+            request.reason(),
+            TimeConfig.utcNow(clock));
+    audit.record(
+        AuditAction.UPDATED,
+        AuditSource.SALES_MANAGEMENT,
+        "AUCTION_LOT",
+        lot.getId(),
+        Map.of("reviewItemId", item.getId(), "reviewStatus", "OPEN"),
+        Map.of("reviewItemId", item.getId(), "reviewStatus", item.getStatus().name()),
+        Map.of(
+            "operation",
+            REVIEW_DISMISS,
+            "reviewType",
+            item.getReviewType().name(),
+            "reason",
+            item.getResolutionNote()));
+    return recordReceipt(lot, REVIEW_DISMISS, request.idempotencyKey(), fingerprint);
+  }
+
+  private record ReviewDismissal(long itemId, String reason) {}
 
   // The lot root is locked before every receipt read/write. Receipts and all lot facts share its
   // Tx.
@@ -272,9 +319,7 @@ public class AuctionTrackingService {
     // Cascaded attempt/line/history IDs must exist in the first response and its persisted
     // snapshot.
     lotRepository.flush();
-    var response =
-        AuctionLotResponse.from(
-            lot, partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name());
+    var response = writeResponse(lot);
     try {
       receiptRepository.save(
           new AuctionCommandReceipt(
@@ -301,8 +346,14 @@ public class AuctionTrackingService {
         normalize(request.memo()),
         TimeConfig.utcNow(clock));
     lotRepository.flush();
+    return writeResponse(lot);
+  }
+
+  private AuctionLotResponse writeResponse(AuctionShipmentLot lot) {
     return AuctionLotResponse.from(
-        lot, partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name());
+        lot,
+        partnerReader.getInfo(lot.getShipment().getAuctionHouseId()).name(),
+        arrivals.existsByLotIdAndCanceledAtIsNull(lot.getId()));
   }
 
   private AuctionShipmentLot findLot(Long id) {
@@ -338,6 +389,9 @@ public class AuctionTrackingService {
                     attempt -> attempt.getShipmentLot().getId(),
                     LinkedHashMap::new,
                     Collectors.toList()));
+    // Initializes the review items of the page's managed lots in one query.
+    lotRepository.findWithReviewItemsByIdIn(lotIds);
+    var arrivedLotIds = Set.copyOf(arrivals.findLotIdsWithValidArrivals(lotIds));
     var historiesByLotId =
         statusHistoryRepository.findAllByLotIdIn(lotIds).stream()
             .collect(
@@ -352,7 +406,8 @@ public class AuctionTrackingService {
                     lot,
                     partners.get(lot.getShipment().getAuctionHouseId()).name(),
                     attemptsByLotId.getOrDefault(lot.getId(), List.of()),
-                    historiesByLotId.getOrDefault(lot.getId(), List.of())))
+                    historiesByLotId.getOrDefault(lot.getId(), List.of()),
+                    arrivedLotIds.contains(lot.getId())))
         .toList();
   }
 
