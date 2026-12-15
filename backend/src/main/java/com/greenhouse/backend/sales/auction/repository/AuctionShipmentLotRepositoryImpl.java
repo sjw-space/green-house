@@ -1,12 +1,12 @@
 package com.greenhouse.backend.sales.auction.repository;
 
-import static com.greenhouse.backend.sales.auction.domain.QAuctionAttempt.auctionAttempt;
+import static com.greenhouse.backend.sales.auction.domain.QAuctionLotReviewItem.auctionLotReviewItem;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionResultLine.auctionResultLine;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionShipment.auctionShipment;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionShipmentLot.auctionShipmentLot;
 
 import com.greenhouse.backend.common.persistence.LongIdMembership;
-import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotReviewStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotSearchCriteria;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -199,28 +199,14 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
     return status == null ? null : auctionShipmentLot.currentStatus.eq(status);
   }
 
-  /**
-   * A lot needs review when its status asks for it, or when one of its result lines has a review
-   * inspection status. An inferred-return line stops counting once the lot's return is confirmed.
-   */
+  /** A lot needs review while it has an open review item (ADR-005 3.3). */
   private BooleanExpression reviewRequired() {
-    var openInspection =
-        auctionResultLine
-            .inspectionStatus
-            .ne(AuctionInspectionStatus.RETURN_INFERRED)
-            .or(auctionShipmentLot.currentStatus.notIn(AuctionLotStatus.returnConfirmedStatuses()));
-    return auctionShipmentLot
-        .currentStatus
-        .in(AuctionLotStatus.reviewStatuses())
-        .or(
-            JPAExpressions.selectOne()
-                .from(auctionResultLine)
-                .join(auctionResultLine.auctionAttempt, auctionAttempt)
-                .where(
-                    auctionAttempt.shipmentLot.eq(auctionShipmentLot),
-                    auctionResultLine.inspectionStatus.in(AuctionInspectionStatus.reviewStatuses()),
-                    openInspection)
-                .exists());
+    return JPAExpressions.selectOne()
+        .from(auctionLotReviewItem)
+        .where(
+            auctionLotReviewItem.lot.eq(auctionShipmentLot),
+            auctionLotReviewItem.status.eq(AuctionLotReviewStatus.OPEN))
+        .exists();
   }
 
   private BooleanBuilder keywordContains(AuctionLotSearchCriteria criteria) {

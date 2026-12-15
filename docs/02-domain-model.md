@@ -273,7 +273,8 @@ BusinessPartner 1 ─ N SalesSlip 1 ─ N SalesSlipItem 1 ─ N SalesSlipItemAll
 AuctionShipmentLot
  ├─ AuctionAttempt
  │   └─ AuctionResultLine
- └─ AuctionLotStatusHistory
+ ├─ AuctionLotStatusHistory
+ └─ AuctionLotReviewItem
 
 AuctionProceeds
  └─ 원본 AuctionResultLine 연결
@@ -316,6 +317,15 @@ AuctionProceeds
 
 - 출하, 유찰, 재경매 대기, 판매, 반환, 수량 보정 등을 기록한다.
 - 추정/수동확인 여부를 남긴다.
+
+### AuctionLotReviewItem
+
+출하 품목의 검토 항목이다. 검토 필요 여부는 열린 항목의 존재로 판정한다.
+
+- 유형: 수량 불일치, 결과 행 검수, 반환 추정, 경매 기간 만료, 수동 검토. 결과 행 검수는 결과 행에 연결한다.
+- 상태: 열림, 해결(업무 기록으로 닫힘), 종료(사람이 사유로 닫음). 닫힌 항목은 지우지 않는다.
+- 출하 품목 잠금 안에서 출하 품목을 통해서만 열고 닫는다. 해결한 후속 결정·실제 도착의 ID를 남긴다.
+- 경매 기간 만료는 출하 품목마다 하나이며 다시 열지 않는다. 수량과 상태를 바꾸지 않는다.
 
 ### AuctionProceeds
 

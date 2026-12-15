@@ -28,15 +28,8 @@ public enum AuctionLotStatus {
     return List.of(REAUCTION_WAITING, WAITING);
   }
 
-  /**
-   * Lots whose return was confirmed. A {@link AuctionInspectionStatus#RETURN_INFERRED} result line
-   * on such a lot is history, not an open review item.
-   */
+  /** Lots whose return was confirmed by the manual status API or an arrival. */
   public static List<AuctionLotStatus> returnConfirmedStatuses() {
     return List.of(RETURNED, PARTIALLY_RETURNED);
-  }
-
-  public static List<AuctionLotStatus> reviewStatuses() {
-    return List.of(REVIEW_REQUIRED, QUANTITY_MISMATCH, RETURN_INFERRED, PARTIALLY_RETURNED);
   }
 }

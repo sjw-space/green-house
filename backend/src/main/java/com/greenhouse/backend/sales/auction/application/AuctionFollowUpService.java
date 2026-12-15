@@ -85,14 +85,16 @@ public class AuctionFollowUpService {
             worker,
             command.reason(),
             TimeConfig.utcNow(clock));
-    decisions.saveAndFlush(
-        new AuctionFollowUpDecision(
-            lotId,
-            command.method(),
-            quantity,
-            worker,
-            command.reason().trim(),
-            TimeConfig.utcNow(clock)));
+    var decision =
+        decisions.saveAndFlush(
+            new AuctionFollowUpDecision(
+                lotId,
+                command.method(),
+                quantity,
+                worker,
+                command.reason().trim(),
+                TimeConfig.utcNow(clock)));
+    lot.linkReviewResolution(AuctionLotReviewResolution.FOLLOW_UP_DECISION, decision.getId());
     var response = new AuctionFollowUpResult(summary(lot), null);
     audit.record(
         AuditAction.UPDATED,
@@ -128,6 +130,7 @@ public class AuctionFollowUpService {
                 command.arrivalDate(),
                 worker,
                 TimeConfig.utcNow(clock)));
+    lot.linkReviewResolution(AuctionLotReviewResolution.ACTUAL_ARRIVAL, arrival.getId());
     if (!Boolean.TRUE.equals(command.recordOnly())) {
       var creation =
           farm.create(

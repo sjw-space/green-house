@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
@@ -103,6 +104,12 @@ public class AuctionShipmentLot extends BaseEntity {
   @OrderBy("changedAt ASC, id ASC")
   private List<AuctionLotStatusHistory> statusHistory = new ArrayList<>();
 
+  // Review items are closed, never removed: the resolution is the record of the review. They
+  // leave only with the lot itself, when a draft shipment without auction history is deleted.
+  @OneToMany(mappedBy = "lot", cascade = CascadeType.ALL)
+  @OrderBy("id ASC")
+  private List<AuctionLotReviewItem> reviewItems = new ArrayList<>();
+
   public AuctionShipmentLot(
       String itemName, String varietyName, String grade, Integer boxes, Integer quantity) {
     this(itemName, varietyName, grade, boxes, quantity, null);
@@ -166,6 +173,16 @@ public class AuctionShipmentLot extends BaseEntity {
     }
     recordChange(
         next, "경매 결과 반영", null, null, changedAt, previousSold, previousWaiting, previousReturned);
+    if (next == AuctionLotStatus.QUANTITY_MISMATCH) {
+      openReview(AuctionLotReviewType.QUANTITY_MISMATCH, null, "경매 결과 수량이 출하 수량을 넘음", null, changedAt);
+    } else if (waitingQuantity == 0 && !returnInferred) {
+      resolveReviews(
+          Set.of(AuctionLotReviewType.WINDOW_EXPIRED),
+          AuctionLotReviewResolution.RESULT,
+          null,
+          "경매 결과로 잔량 0",
+          changedAt);
+    }
   }
 
   public void recordResult(
@@ -254,7 +271,19 @@ public class AuctionShipmentLot extends BaseEntity {
       }
       default -> throw new IllegalArgumentException("지원하지 않는 경매 결과 상태입니다.");
     }
+    openResultLineReviews(attempt, changedAt);
     reconcileInferredFailures(auctionDate);
+  }
+
+  private void openResultLineReviews(AuctionAttempt attempt, LocalDateTime at) {
+    for (var line : attempt.getResultLines()) {
+      var status = line.getInspectionStatus();
+      if (status == AuctionInspectionStatus.RETURN_INFERRED) {
+        openReview(AuctionLotReviewType.INFERRED_RETURN, line, "반환 추정 결과 입력", null, at);
+      } else if (AuctionInspectionStatus.reviewStatuses().contains(status)) {
+        openReview(AuctionLotReviewType.RESULT_INSPECTION, line, "검수 필요 결과: " + status, null, at);
+      }
+    }
   }
 
   public boolean isCollectedMatchingAvailable() {
@@ -598,6 +627,14 @@ public class AuctionShipmentLot extends BaseEntity {
     }
     recordChange(
         next, reason.trim(), worker, null, at, previousSold, previousWaiting, previousReturned);
+    resolveReviews(
+        method == AuctionFollowUpMethod.REAUCTION
+            ? Set.of(AuctionLotReviewType.INFERRED_RETURN)
+            : Set.of(AuctionLotReviewType.INFERRED_RETURN, AuctionLotReviewType.WINDOW_EXPIRED),
+        AuctionLotReviewResolution.FOLLOW_UP_DECISION,
+        worker,
+        reason.trim(),
+        at);
     return quantity;
   }
 
@@ -620,6 +657,12 @@ public class AuctionShipmentLot extends BaseEntity {
         soldQuantity,
         previousWaiting,
         previousReturned);
+    resolveReviews(
+        Set.of(AuctionLotReviewType.INFERRED_RETURN),
+        AuctionLotReviewResolution.ACTUAL_ARRIVAL,
+        worker,
+        "실제 농장 도착",
+        at);
   }
 
   public void cancelActualArrival(
@@ -701,6 +744,12 @@ public class AuctionShipmentLot extends BaseEntity {
         previousSold,
         previousWaiting,
         previousReturned);
+    resolveReviews(
+        Set.of(AuctionLotReviewType.INFERRED_RETURN),
+        AuctionLotReviewResolution.RETURN_CONFIRMATION,
+        worker,
+        memo,
+        changedAt);
   }
 
   public Integer getReturnConfirmableQuantity() {
@@ -749,6 +798,12 @@ public class AuctionShipmentLot extends BaseEntity {
             : returned > 0 ? AuctionLotStatus.RETURNED : AuctionLotStatus.SOLD;
     recordChange(
         next, "수량 보정", worker, memo, changedAt, previousSold, previousWaiting, previousReturned);
+    resolveReviews(
+        Set.of(AuctionLotReviewType.QUANTITY_MISMATCH),
+        AuctionLotReviewResolution.QUANTITY_ADJUSTMENT,
+        worker,
+        memo,
+        changedAt);
   }
 
   public boolean isQuantityAdjustmentAllowed() {
@@ -769,8 +824,78 @@ public class AuctionShipmentLot extends BaseEntity {
     if (next == AuctionLotStatus.DISPOSED
         && (followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL || disposedQuantity <= 0))
       throw new ConflictException("AUCTION_DISPOSAL_DECISION_REQUIRED", "경매장 처리 결정을 먼저 기록해야 합니다.");
+    var previous = currentStatus;
     recordChange(
         next, reason, worker, memo, changedAt, soldQuantity, waitingQuantity, returnedQuantity);
+    if (previous == next) return;
+    // The manual status API keeps its meaning until it is removed (ADR-005 P4): entering a review
+    // status opens the matching item and leaving it closes the item the status stood for.
+    var left = statusReviewType(previous);
+    if (left != null) {
+      for (var item : reviewItems) {
+        if (item.isOpen() && item.getReviewType() == left && item.getResultLine() == null)
+          item.resolve(AuctionLotReviewResolution.STATUS_CHANGE, worker, reason, changedAt);
+      }
+    }
+    if (AuctionLotStatus.returnConfirmedStatuses().contains(next))
+      resolveReviews(
+          Set.of(AuctionLotReviewType.INFERRED_RETURN),
+          AuctionLotReviewResolution.STATUS_CHANGE,
+          worker,
+          reason,
+          changedAt);
+    var entered = statusReviewType(next);
+    if (entered != null) openReview(entered, null, reason, worker, changedAt);
+  }
+
+  private static AuctionLotReviewType statusReviewType(AuctionLotStatus status) {
+    return switch (status) {
+      case REVIEW_REQUIRED -> AuctionLotReviewType.MANUAL_REVIEW;
+      case QUANTITY_MISMATCH -> AuctionLotReviewType.QUANTITY_MISMATCH;
+      case RETURN_INFERRED -> AuctionLotReviewType.INFERRED_RETURN;
+      default -> null;
+    };
+  }
+
+  public boolean hasOpenReview() {
+    return reviewItems.stream().anyMatch(AuctionLotReviewItem::isOpen);
+  }
+
+  /** Records the id of the business record that closed items in the current change. */
+  public void linkReviewResolution(AuctionLotReviewResolution resolution, long referenceId) {
+    for (var item : reviewItems) {
+      if (item.getResolution() == resolution && item.getResolutionReferenceId() == null)
+        item.linkResolution(referenceId);
+    }
+  }
+
+  private void openReview(
+      AuctionLotReviewType type,
+      AuctionResultLine line,
+      String reason,
+      String actor,
+      LocalDateTime at) {
+    boolean exists =
+        reviewItems.stream()
+            .anyMatch(
+                item ->
+                    item.getReviewType() == type
+                        && (line == null
+                            ? item.isOpen()
+                            : item.getResultLine() == line));
+    if (!exists) reviewItems.add(new AuctionLotReviewItem(this, line, type, reason, actor, at));
+  }
+
+  private void resolveReviews(
+      Set<AuctionLotReviewType> types,
+      AuctionLotReviewResolution resolution,
+      String actor,
+      String note,
+      LocalDateTime at) {
+    for (var item : reviewItems) {
+      if (item.isOpen() && types.contains(item.getReviewType()))
+        item.resolve(resolution, actor, note, at);
+    }
   }
 
   private void recordChange(

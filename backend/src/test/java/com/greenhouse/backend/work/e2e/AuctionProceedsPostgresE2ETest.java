@@ -19,6 +19,7 @@ import com.greenhouse.backend.sales.payment.domain.PartnerPaymentEvent;
 import com.greenhouse.backend.sales.payment.repository.PartnerPaymentEventRepository;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -331,10 +332,16 @@ class AuctionProceedsPostgresE2ETest extends WorkE2ETestBase {
     var date = LocalDate.of(2026, 10, 7);
     var shipment = new AuctionShipment(date, house.getId(), PartnerType.AUCTION_HOUSE);
     var lot = new AuctionShipmentLot("출하 품목", "품종", null, null, 1);
-    var attempt = new AuctionAttempt(date, 1, AuctionAttemptStatus.SOLD, null, null);
-    var line = new AuctionResultLine(date, null, 1, 1000, 1000, null, inspection);
-    attempt.addResultLine(line);
-    lot.addAttempt(attempt);
+    // The result command opens the review item that a review inspection status asks for.
+    lot.recordResult(
+        date,
+        null,
+        AuctionAttemptStatus.SOLD,
+        List.of(new AuctionResultLineInput(null, 1, 1000, null, inspection)),
+        null,
+        null,
+        LocalDateTime.of(2026, 10, 7, 0, 0));
+    var line = lot.getAttempts().getFirst().getResultLines().getFirst();
     shipment.addLot(lot);
     shipments.saveAndFlush(shipment);
     return new Fixture(house.getId(), line.getId(), lot.getId());
