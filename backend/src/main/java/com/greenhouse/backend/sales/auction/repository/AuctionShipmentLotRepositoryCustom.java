@@ -19,6 +19,8 @@ public interface AuctionShipmentLotRepositoryCustom {
 
   AuctionTrackingSummaryProjection summarize();
 
+  AuctionBacklogRow summarizeBacklog();
+
   /**
    * Locks the lot row and reloads its state, so an instance already managed by the persistence
    * context does not keep values read before the lock was acquired.

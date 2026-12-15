@@ -2212,6 +2212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/business-partners/{partnerId}/payment-receipts/{receiptId}": {
         parameters: {
             query?: never;
@@ -6117,6 +6133,106 @@ export interface components {
             repotDueCount?: number;
             /** Format: int64 */
             warningCount?: number;
+        };
+        ApiResponseDashboardOverviewResponse: {
+            data?: components["schemas"]["DashboardOverviewResponse"];
+            message?: string;
+        };
+        DashboardAttentionResponse: {
+            /** Format: int64 */
+            count?: number;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            type?: "ABNORMAL_ORCHID_GROUPS" | "AUCTION_REVIEW_REQUIRED" | "WARNING_ORCHID_GROUPS" | "AUCTION_RETURN_PENDING" | "DRAFT_SALES_SLIPS" | "OPEN_WORK_OPERATIONS";
+        };
+        DashboardAuctionResponse: {
+            /** Format: int64 */
+            returnPendingLotCount?: number;
+            /** Format: int64 */
+            reviewRequiredLotCount?: number;
+            /** Format: int64 */
+            waitingQuantity?: number;
+        };
+        DashboardFarmResponse: {
+            /** Format: int64 */
+            abnormalGroupCount?: number;
+            /** Format: int64 */
+            bedZoneCount?: number;
+            /** Format: int64 */
+            houseCount?: number;
+            /** Format: int64 */
+            normalGroupCount?: number;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            physicalBedCount?: number;
+            /** Format: int64 */
+            totalQuantity?: number;
+            /** Format: int64 */
+            warningGroupCount?: number;
+        };
+        DashboardHouseResponse: {
+            /** Format: int64 */
+            abnormalGroupCount?: number;
+            /** Format: int64 */
+            firstPhysicalBedId?: number;
+            /** Format: int64 */
+            houseId?: number;
+            houseName?: string;
+            /** Format: int32 */
+            houseNumber?: number;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            warningGroupCount?: number;
+        };
+        DashboardOverviewResponse: {
+            attention?: components["schemas"]["DashboardAttentionResponse"][];
+            auction?: components["schemas"]["DashboardAuctionResponse"];
+            /** Format: date */
+            businessDate?: string;
+            farm?: components["schemas"]["DashboardFarmResponse"];
+            houses?: components["schemas"]["DashboardHouseResponse"][];
+            /** Format: date */
+            periodFrom?: string;
+            /** Format: date */
+            periodTo?: string;
+            sales?: components["schemas"]["DashboardSalesResponse"];
+            work?: components["schemas"]["DashboardWorkResponse"];
+        };
+        DashboardSalesResponse: {
+            /** Format: int64 */
+            completedSlipCount?: number;
+            /** Format: int64 */
+            draftSlipCount?: number;
+            /** Format: int64 */
+            salesAmount?: number;
+            /** Format: int64 */
+            unpaidAmount?: number;
+            /** Format: int64 */
+            unpaidSlipCount?: number;
+        };
+        DashboardWorkOperationResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            status?: "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "STOPPED" | "CANCELED" | "VOIDED";
+            title?: string;
+            /** Format: date */
+            workDate?: string;
+            workType?: string;
+            /** @enum {string} */
+            workTypeTemplate?: "PESTICIDE" | "FERTILIZER" | "REPOT" | "CLEANUP" | "DISCARD" | "STATUS" | "MEMO" | "MOVEMENT" | "RECONCILIATION";
+        };
+        DashboardWorkResponse: {
+            /** Format: int64 */
+            inProgressCount?: number;
+            /** Format: date */
+            latestCompletedWorkDate?: string;
+            /** Format: int64 */
+            plannedCount?: number;
+            recentOperations?: components["schemas"]["DashboardWorkOperationResponse"][];
         };
         ApiResponseListBusinessPartnerResponse: {
             data?: components["schemas"]["BusinessPartnerResponse"][];
@@ -10812,6 +10928,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseDashboardSummaryResponse"];
+                };
+            };
+        };
+    };
+    getOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDashboardOverviewResponse"];
                 };
             };
         };

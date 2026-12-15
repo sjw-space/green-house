@@ -113,9 +113,7 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         queryFactory
             .select(auctionShipmentLot.id.count())
             .from(auctionShipmentLot)
-            .where(
-                reviewRequired(
-                    AuctionLotStatus.reviewStatuses(), AuctionInspectionStatus.reviewStatuses()))
+            .where(reviewRequired())
             .fetchOne();
     Integer totalAmount =
         queryFactory.select(auctionResultLine.amount.sum()).from(auctionResultLine).fetchOne();
@@ -128,6 +126,32 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         number(lotSummary, auctionShipmentLot.returnedQuantity.sum()),
         reviewRequiredCount == null ? 0 : reviewRequiredCount,
         totalAmount == null ? 0 : totalAmount);
+  }
+
+  @Override
+  public AuctionBacklogRow summarizeBacklog() {
+    Integer waitingQuantity =
+        queryFactory
+            .select(auctionShipmentLot.waitingQuantity.sum())
+            .from(auctionShipmentLot)
+            .where(auctionShipmentLot.currentStatus.in(AuctionLotStatus.waitingStatuses()))
+            .fetchOne();
+    Long reviewRequiredCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(reviewRequired())
+            .fetchOne();
+    Long returnPendingCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(auctionShipmentLot.currentStatus.in(AuctionLotStatus.returnStatuses()))
+            .fetchOne();
+    return new AuctionBacklogRow(
+        waitingQuantity == null ? 0 : waitingQuantity,
+        reviewRequiredCount == null ? 0 : reviewRequiredCount,
+        returnPendingCount == null ? 0 : returnPendingCount);
   }
 
   private BooleanBuilder conditions(AuctionLotSearchCriteria criteria) {
@@ -149,11 +173,7 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
             criteria.waitingOnly()
                 ? auctionShipmentLot.currentStatus.in(AuctionLotStatus.waitingStatuses())
                 : null)
-        .and(
-            criteria.reviewOnly()
-                ? reviewRequired(
-                    AuctionLotStatus.reviewStatuses(), AuctionInspectionStatus.reviewStatuses())
-                : null)
+        .and(criteria.reviewOnly() ? reviewRequired() : null)
         .and(keywordContains(criteria));
   }
 
@@ -179,18 +199,27 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
     return status == null ? null : auctionShipmentLot.currentStatus.eq(status);
   }
 
-  private BooleanExpression reviewRequired(
-      List<AuctionLotStatus> reviewStatuses, List<AuctionInspectionStatus> reviewInspections) {
+  /**
+   * A lot needs review when its status asks for it, or when one of its result lines has a review
+   * inspection status. An inferred-return line stops counting once the lot's return is confirmed.
+   */
+  private BooleanExpression reviewRequired() {
+    var openInspection =
+        auctionResultLine
+            .inspectionStatus
+            .ne(AuctionInspectionStatus.RETURN_INFERRED)
+            .or(auctionShipmentLot.currentStatus.notIn(AuctionLotStatus.returnConfirmedStatuses()));
     return auctionShipmentLot
         .currentStatus
-        .in(reviewStatuses)
+        .in(AuctionLotStatus.reviewStatuses())
         .or(
             JPAExpressions.selectOne()
                 .from(auctionResultLine)
                 .join(auctionResultLine.auctionAttempt, auctionAttempt)
                 .where(
                     auctionAttempt.shipmentLot.eq(auctionShipmentLot),
-                    auctionResultLine.inspectionStatus.in(reviewInspections))
+                    auctionResultLine.inspectionStatus.in(AuctionInspectionStatus.reviewStatuses()),
+                    openInspection)
                 .exists());
   }
 
