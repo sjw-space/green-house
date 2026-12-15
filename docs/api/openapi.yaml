@@ -5550,12 +5550,19 @@ components:
       properties:
         currentStatus:
           type: string
+          deprecated: true
+          description: 전환 기간에만 제공한다. stage를 쓴다
         returnedQuantity:
           type: integer
           format: int32
         soldQuantity:
           type: integer
           format: int32
+        stage:
+          type:
+          - string
+          - 'null'
+          description: 진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다
         waitingQuantity:
           type: integer
           format: int32
@@ -13405,8 +13412,17 @@ components:
         sold:
           type: integer
           format: int32
+        stage:
+          type: string
+          enum:
+          - AWAITING_AUCTION
+          - REAUCTION_WAITING
+          - RETURN_PENDING
+          - CLOSED
         status:
           type: string
+          deprecated: true
+          description: 전환 기간에만 제공한다. stage를 쓴다
           enum:
           - SHIPPED
           - WAITING
