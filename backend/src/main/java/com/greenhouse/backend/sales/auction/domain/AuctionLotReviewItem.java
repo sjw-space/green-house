@@ -128,4 +128,11 @@ public class AuctionLotReviewItem extends BaseEntity {
     this.resolutionNote = note;
     this.resolvedAt = at;
   }
+
+  void dismiss(String actor, String note, LocalDateTime at) {
+    this.status = AuctionLotReviewStatus.DISMISSED;
+    this.resolvedBy = actor;
+    this.resolutionNote = note;
+    this.resolvedAt = at;
+  }
 }

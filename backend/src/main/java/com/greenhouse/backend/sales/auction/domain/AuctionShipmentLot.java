@@ -177,8 +177,9 @@ public class AuctionShipmentLot extends BaseEntity {
       openReview(
           AuctionLotReviewType.QUANTITY_MISMATCH, null, "경매 결과 수량이 출하 수량을 넘음", null, changedAt);
     } else if (waitingQuantity == 0 && !returnInferred) {
+      // A result that leaves no remainder disproves any return inference on it.
       resolveReviews(
-          Set.of(AuctionLotReviewType.WINDOW_EXPIRED),
+          Set.of(AuctionLotReviewType.WINDOW_EXPIRED, AuctionLotReviewType.INFERRED_RETURN),
           AuctionLotReviewResolution.RESULT,
           null,
           "경매 결과로 잔량 0",
@@ -268,7 +269,9 @@ public class AuctionShipmentLot extends BaseEntity {
                 AuctionInspectionStatus.RETURN_INFERRED));
         attempt.recalculateStatus();
         addAttempt(attempt);
-        applyResult(0, waitingQuantity, false, true, changedAt);
+        // A return inference is a review, not a return: the remainder stays waiting until the
+        // follow-up decision or the arrival settles it (ADR-005 3.7).
+        applyResult(0, 0, false, true, changedAt);
       }
       default -> throw new IllegalArgumentException("지원하지 않는 경매 결과 상태입니다.");
     }
@@ -280,7 +283,7 @@ public class AuctionShipmentLot extends BaseEntity {
     for (var line : attempt.getResultLines()) {
       var status = line.getInspectionStatus();
       if (status == AuctionInspectionStatus.RETURN_INFERRED) {
-        openReview(AuctionLotReviewType.INFERRED_RETURN, line, "반환 추정 결과 입력", null, at);
+        openReview(AuctionLotReviewType.INFERRED_RETURN, line, "수동 입력의 반환 추정", null, at);
       } else if (AuctionInspectionStatus.reviewStatuses().contains(status)) {
         openReview(AuctionLotReviewType.RESULT_INSPECTION, line, "검수 필요 결과: " + status, null, at);
       }
@@ -395,6 +398,7 @@ public class AuctionShipmentLot extends BaseEntity {
         || returnedQuantity > 0
         || inferredReturnQuantity > 0
         || returnConfirmedDate != null
+        || hasOpenReview(AuctionLotReviewType.INFERRED_RETURN)
         || attempts.stream()
             .anyMatch(
                 attempt ->
@@ -822,6 +826,8 @@ public class AuctionShipmentLot extends BaseEntity {
 
   public void changeStatus(
       AuctionLotStatus next, String reason, String worker, String memo, LocalDateTime changedAt) {
+    if (next == AuctionLotStatus.CANCELLED)
+      throw new IllegalArgumentException("출하 취소는 출하 전표 취소로 처리해야 합니다.");
     if (next == AuctionLotStatus.DISPOSED
         && (followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL || disposedQuantity <= 0))
       throw new ConflictException("AUCTION_DISPOSAL_DECISION_REQUIRED", "경매장 처리 결정을 먼저 기록해야 합니다.");
@@ -834,6 +840,64 @@ public class AuctionShipmentLot extends BaseEntity {
 
   public boolean hasOpenReview() {
     return reviewItems.stream().anyMatch(AuctionLotReviewItem::isOpen);
+  }
+
+  private boolean hasOpenReview(AuctionLotReviewType type) {
+    return reviewItems.stream().anyMatch(item -> item.isOpen() && item.getReviewType() == type);
+  }
+
+  public List<AuctionLotReviewItem> getOpenReviewItems() {
+    return reviewItems.stream().filter(AuctionLotReviewItem::isOpen).toList();
+  }
+
+  /**
+   * Closes an open review without changing quantities or stage (ADR-005 3.4). The reason is the
+   * record of why no business command was needed.
+   */
+  public AuctionLotReviewItem dismissReview(
+      long itemId, String actor, String reason, LocalDateTime at) {
+    if (reason == null || reason.isBlank() || at == null)
+      throw new IllegalArgumentException("검토 종료 사유와 시각이 필요합니다.");
+    var item =
+        reviewItems.stream()
+            .filter(candidate -> Objects.equals(candidate.getId(), itemId))
+            .findFirst()
+            .orElseThrow(() -> new NotFoundException("검토 항목을 찾을 수 없습니다."));
+    if (!item.isOpen())
+      throw new ConflictException("AUCTION_REVIEW_ALREADY_CLOSED", "이미 닫힌 검토 항목입니다.");
+    item.dismiss(actor, reason.trim(), at);
+    return item;
+  }
+
+  /**
+   * Progress stage (ADR-005 3.2). {@code AuctionShipmentLotRepositoryImpl} filters with the same
+   * conditions; keep the two in step.
+   */
+  public AuctionLotStage stage(List<AuctionAttempt> lotAttempts) {
+    if (waitingQuantity == 0) return AuctionLotStage.CLOSED;
+    if (followUpMethod == AuctionFollowUpMethod.FARM_RETURN) return AuctionLotStage.RETURN_PENDING;
+    return hasResult(lotAttempts)
+        ? AuctionLotStage.REAUCTION_WAITING
+        : AuctionLotStage.AWAITING_AUCTION;
+  }
+
+  /** An unconfirmed failure inference is a guess, not a result. */
+  private static boolean hasResult(List<AuctionAttempt> lotAttempts) {
+    return lotAttempts.stream()
+        .flatMap(attempt -> attempt.getResultLines().stream())
+        .anyMatch(line -> !line.isUnconfirmedInferredFailure());
+  }
+
+  public List<AuctionLotAction> availableActions(
+      List<AuctionAttempt> lotAttempts, boolean hasValidArrivals) {
+    var actions = new ArrayList<AuctionLotAction>();
+    if (isFollowUpDecisionChangeAllowed(hasValidArrivals))
+      actions.add(AuctionLotAction.DECIDE_FOLLOW_UP);
+    if (isActualArrivalAllowed()) actions.add(AuctionLotAction.RECORD_ARRIVAL);
+    if (isQuantityAdjustmentAllowed(hasRecordedAttempts(lotAttempts)))
+      actions.add(AuctionLotAction.ADJUST_QUANTITY);
+    if (hasOpenReview()) actions.add(AuctionLotAction.DISMISS_REVIEW);
+    return List.copyOf(actions);
   }
 
   /**

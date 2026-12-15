@@ -120,7 +120,19 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         jdbc.update(
             "update auction_shipment_lots set variety_name = ?", ("Snow White " + words).trim());
         auctions.getLots(
-            null, null, null, null, null, null, false, false, false, keyword, count / 100, 100);
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            keyword,
+            count / 100,
+            100);
         stats.clear();
         capture.start();
         jdbcMeasurement.start();
@@ -131,6 +143,7 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         try {
           lots =
               auctions.getLots(
+                  null,
                   null,
                   null,
                   null,
@@ -154,8 +167,9 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         long auctionParameters = QueryShapeCapture.maxParameters(capture.stop());
         assertThat(lots.totalElements()).isEqualTo(count);
         assertThat(lots.content()).hasSize(1);
-        // Last page: the total comes from the page itself, without a count query.
-        assertThat(auctionQueries).isEqualTo(count / 500 + 5);
+        // Last page: the total comes from the page itself, without a count query. Review items
+        // and valid arrivals for the page add one query each.
+        assertThat(auctionQueries).isEqualTo(count / 500 + 7);
         assertThat(auctionParameters).isLessThanOrEqualTo(500);
         var sample = new LinkedHashMap<String, Object>();
         sample.put("matchingPartners", count);

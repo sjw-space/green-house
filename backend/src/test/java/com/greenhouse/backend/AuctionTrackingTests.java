@@ -2,6 +2,7 @@ package com.greenhouse.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -96,7 +97,8 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
     lotRepository.flush();
 
     var response =
-        trackingService.getLots(null, null, null, null, null, null, null, null, null, null, 0, 20);
+        trackingService.getLots(
+            null, null, null, null, null, null, null, null, null, null, null, 0, 20);
     var tracked = response.content().getFirst();
     assertThat(response.totalElements()).isEqualTo(1);
     assertThat(tracked.currentStatus()).isEqualTo(AuctionLotStatus.SOLD);
@@ -521,8 +523,12 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
 						"""))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.currentStatus").value("RETURN_INFERRED"))
-        .andExpect(jsonPath("$.data.returnedQuantity").value(30))
-        .andExpect(jsonPath("$.data.returnConfirmableQuantity").value(30))
+        .andExpect(jsonPath("$.data.returnedQuantity").value(0))
+        .andExpect(jsonPath("$.data.waitingQuantity").value(30))
+        .andExpect(jsonPath("$.data.stage").value("REAUCTION_WAITING"))
+        .andExpect(jsonPath("$.data.openReviews.length()").value(1))
+        .andExpect(jsonPath("$.data.openReviews[0].reviewType").value("INFERRED_RETURN"))
+        .andExpect(jsonPath("$.data.availableActions", hasItem("DECIDE_FOLLOW_UP")))
         .andExpect(jsonPath("$.data.attempts[0].attemptStatus").value("RETURN_INFERRED"));
   }
 

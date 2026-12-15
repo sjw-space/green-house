@@ -209,7 +209,8 @@ class CoreQueryRegressionTest {
             () -> {
               var page =
                   auctionTrackingService.getLots(
-                      null, null, null, null, null, null, false, false, false, null, 0, count);
+                      null, null, null, null, null, null, null, false, false, false, null, 0,
+                      count);
               assertThat(page.content()).hasSize(count);
               assertThat(page.content())
                   .allSatisfy(
@@ -220,8 +221,9 @@ class CoreQueryRegressionTest {
                       });
             });
 
-    // One bulk lookup supplies current auction house names.
-    assertThat(queryCount).isLessThanOrEqualTo(5L);
+    // One bulk lookup supplies current auction house names; review items and valid arrivals
+    // for stage, review and action fields are one page-wide query each.
+    assertThat(queryCount).isLessThanOrEqualTo(7L);
   }
 
   @ParameterizedTest
@@ -384,6 +386,7 @@ class CoreQueryRegressionTest {
                       null,
                       null,
                       null,
+                      null,
                       false,
                       false,
                       false,
@@ -398,8 +401,8 @@ class CoreQueryRegressionTest {
               }
             });
     // Two scalar Partner matches preserve this phrase across the market-name
-    // separator.
-    assertThat(queries).isLessThanOrEqualTo(6);
+    // separator. Review items and valid arrivals add one page-wide query each.
+    assertThat(queries).isLessThanOrEqualTo(8);
   }
 
   @Test
