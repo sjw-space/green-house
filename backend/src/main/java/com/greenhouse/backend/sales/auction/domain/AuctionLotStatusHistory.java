@@ -38,12 +38,14 @@ public class AuctionLotStatusHistory {
   @JoinColumn(name = "shipment_lot_id", nullable = false)
   private AuctionShipmentLot shipmentLot;
 
+  /** Kept on rows written before ADR-005 P4; newer rows record quantities only. */
   @Enumerated(EnumType.STRING)
   @Column(name = "previous_status")
   private AuctionLotStatus previousStatus;
 
+  /** Kept on rows written before ADR-005 P4; newer rows record quantities only. */
   @Enumerated(EnumType.STRING)
-  @Column(name = "new_status", nullable = false)
+  @Column(name = "new_status")
   private AuctionLotStatus newStatus;
 
   @Column(name = "changed_at", nullable = false)
@@ -77,8 +79,6 @@ public class AuctionLotStatusHistory {
 
   public AuctionLotStatusHistory(
       AuctionShipmentLot lot,
-      AuctionLotStatus previous,
-      AuctionLotStatus next,
       String reason,
       String worker,
       String memo,
@@ -87,8 +87,6 @@ public class AuctionLotStatusHistory {
       Integer previousWaitingQuantity,
       Integer previousReturnedQuantity) {
     shipmentLot = lot;
-    previousStatus = previous;
-    newStatus = next;
     this.changedAt = changedAt;
     this.reason = reason;
     this.worker = worker;

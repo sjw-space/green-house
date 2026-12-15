@@ -13,9 +13,8 @@ import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.application.RecordAuctionResultCommand;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
+import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
 import com.greenhouse.backend.sales.document.application.SalesQueryService;
 import com.greenhouse.backend.sales.document.application.SalesSlipCreationService;
 import com.greenhouse.backend.sales.document.application.SalesSlipStatusService;
@@ -100,27 +99,23 @@ class AuctionShipmentCancellationPostgresE2ETest extends WorkE2ETestBase {
 
   @ParameterizedTest
   @EnumSource(AuctionAttemptStatus.class)
-  void resultsRemainProtectedAfterStatusIsResetToWaiting(AuctionAttemptStatus resultStatus) {
+  void recordedResultsBlockCancellation(AuctionAttemptStatus resultStatus) {
     recordResult(resultStatus);
-    resetStatusToWaiting();
-    assertThat(auctions.getLot(lotId).currentStatus()).isEqualTo(AuctionLotStatus.WAITING);
     assertCancellationBlockedWithoutChanges();
   }
 
   @Test
   void attemptsRemainProtectedWhenLegacyStatusHistoryIsMissing() {
     recordResult(AuctionAttemptStatus.FAILED);
-    resetStatusToWaiting();
     // Legacy data may retain attempts without status history.
     jdbc.update("DELETE FROM auction_lot_status_history WHERE shipment_lot_id = ?", lotId);
     assertCancellationBlockedWithoutChanges();
   }
 
   @Test
-  void statusHistoryWithoutResultsCannotBeDeletedByCancelingTheSlip() {
-    auctions.changeStatus(
-        lotId, new AuctionLotStatusRequest(AuctionLotStatus.IN_PROGRESS, "경매 진행", null, null));
-    resetStatusToWaiting();
+  void quantityHistoryWithoutResultsCannotBeDeletedByCancelingTheSlip() {
+    auctions.adjust(lotId, new AuctionLotAdjustmentRequest(0, 2, 1, null, "보정"));
+    auctions.adjust(lotId, new AuctionLotAdjustmentRequest(0, 3, 0, null, "되돌림"));
     assertThat(jdbc.queryForObject("SELECT count(*) FROM auction_attempts", Long.class)).isZero();
     assertCancellationBlockedWithoutChanges();
   }
@@ -167,13 +162,7 @@ class AuctionShipmentCancellationPostgresE2ETest extends WorkE2ETestBase {
     long mutations = jdbc.queryForObject("SELECT count(*) FROM orchid_group_mutations", Long.class);
     long movements =
         jdbc.queryForObject("SELECT count(*) FROM sales_inventory_movements", Long.class);
-    var failure =
-        compete(
-            () -> {
-              recordResult(AuctionAttemptStatus.SOLD);
-              resetStatusToWaiting();
-            },
-            this::cancel);
+    var failure = compete(() -> recordResult(AuctionAttemptStatus.SOLD), this::cancel);
     assertThat(failure)
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("취소할 수 없습니다");
@@ -182,7 +171,7 @@ class AuctionShipmentCancellationPostgresE2ETest extends WorkE2ETestBase {
     assertThat(sales.getSalesSlip(slip.id()).availableActions())
         .doesNotContain(SalesSlipAction.CANCEL);
     assertThat(auctions.getLot(lotId).attempts()).hasSize(1);
-    assertThat(auctions.getLot(lotId).statusHistory()).hasSize(2);
+    assertThat(auctions.getLot(lotId).statusHistory()).hasSize(1);
     assertThat(groups.findById(groupId).orElseThrow().getQuantity()).isEqualTo(95);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM orchid_group_mutations", Long.class))
         .isEqualTo(mutations);
@@ -324,11 +313,6 @@ class AuctionShipmentCancellationPostgresE2ETest extends WorkE2ETestBase {
         lotId,
         new RecordAuctionResultCommand(
             UUID.randomUUID().toString(), DATE, 1, status, null, null, lines));
-  }
-
-  private void resetStatusToWaiting() {
-    auctions.changeStatus(
-        lotId, new AuctionLotStatusRequest(AuctionLotStatus.WAITING, "대기 상태 보정", null, null));
   }
 
   private void cancel() {

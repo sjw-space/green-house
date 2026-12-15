@@ -17,6 +17,7 @@ import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotAction;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -199,7 +200,7 @@ class CoreQueryRegressionTest {
               null,
               AuctionInspectionStatus.NORMAL));
       lot.addAttempt(attempt);
-      lot.applyResult(10, 0, false, false, LocalDateTime.of(2026, 9, 8, 1, 2));
+      lot.applyResult(10, false, LocalDateTime.of(2026, 9, 8, 1, 2));
       shipment.addLot(lot);
     }
     auctionShipmentRepository.save(shipment);
@@ -209,13 +210,13 @@ class CoreQueryRegressionTest {
             () -> {
               var page =
                   auctionTrackingService.getLots(
-                      null, null, null, null, null, null, null, false, false, false, null, 0,
-                      count);
+                      null, null, null, null, null, null, false, false, false, null, 0, count);
               assertThat(page.content()).hasSize(count);
               assertThat(page.content())
                   .allSatisfy(
                       lot -> {
-                        assertThat(lot.quantityAdjustmentAllowed()).isFalse();
+                        assertThat(lot.availableActions())
+                            .doesNotContain(AuctionLotAction.ADJUST_QUANTITY);
                         assertThat(lot.statusHistory().getFirst().previousSoldQuantity()).isZero();
                         assertThat(lot.statusHistory().getFirst().newSoldQuantity()).isEqualTo(10);
                       });
@@ -236,7 +237,7 @@ class CoreQueryRegressionTest {
         new AuctionShipment(LocalDate.of(2030, 2, 1), partner.getId(), partner.getPartnerType());
     for (int index = 0; index < count; index++) {
       var lot = new AuctionShipmentLot("난", "품종 " + index, "특", 1, 10);
-      lot.applyResult(2, 1, false, false, LocalDateTime.of(2030, 2, 2, 1, 0));
+      lot.applyResult(2, false, LocalDateTime.of(2030, 2, 2, 1, 0));
       shipment.addLot(lot);
     }
     auctionShipmentRepository.saveAndFlush(shipment);
@@ -264,10 +265,10 @@ class CoreQueryRegressionTest {
                       item -> {
                         assertThat(item.auctionShipmentLotId()).isNotNull();
                         assertThat(item.auctionLot()).isNotNull();
-                        assertThat(item.auctionLot().currentStatus()).isEqualTo("PARTIALLY_SOLD");
+                        assertThat(item.auctionLot().stage()).isEqualTo("AWAITING_AUCTION");
                         assertThat(item.auctionLot().soldQuantity()).isEqualTo(2);
-                        assertThat(item.auctionLot().waitingQuantity()).isEqualTo(7);
-                        assertThat(item.auctionLot().returnedQuantity()).isEqualTo(1);
+                        assertThat(item.auctionLot().waitingQuantity()).isEqualTo(8);
+                        assertThat(item.auctionLot().returnedQuantity()).isZero();
                       });
             });
     // The stage adds one batch lookup of lots with results, whatever the lot count.
@@ -383,7 +384,6 @@ class CoreQueryRegressionTest {
                   auctionTrackingService.getLots(
                       date,
                       date,
-                      null,
                       null,
                       null,
                       null,

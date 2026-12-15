@@ -45,7 +45,6 @@ public class AuctionDataReader {
                 row -> row.getId(),
                 row ->
                     new SalesSlipDocumentItem.AuctionLot(
-                        row.getCurrentStatus().name(),
                         AuctionLotStage.of(
                                 row.getWaitingQuantity(),
                                 row.getFollowUpMethod(),

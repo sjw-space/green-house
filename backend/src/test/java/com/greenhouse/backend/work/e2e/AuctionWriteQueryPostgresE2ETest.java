@@ -8,15 +8,13 @@ import com.greenhouse.backend.sales.auction.application.RecordAuctionResultComma
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotAction;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotResponse;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
 import jakarta.persistence.EntityManagerFactory;
@@ -43,9 +41,7 @@ class AuctionWriteQueryPostgresE2ETest extends WorkE2ETestBase {
 
   @ParameterizedTest
   @CsvSource({
-    "STATUS,1", "STATUS,10", "STATUS,50",
     "RESULT,1", "RESULT,10", "RESULT,50",
-    "RETURN,1", "RETURN,10", "RETURN,50",
     "ADJUST_NOOP,1", "ADJUST_NOOP,10", "ADJUST_NOOP,50"
   })
   void writeResponsesKeepEveryHistoryAndUseBoundedQueries(String action, int attemptCount)
@@ -56,6 +52,15 @@ class AuctionWriteQueryPostgresE2ETest extends WorkE2ETestBase {
                 "경매 쓰기 " + UUID.randomUUID(), PartnerType.AUCTION_HOUSE, null, null, null, null));
     var shipment = new AuctionShipment(DATE, partner.getId(), PartnerType.AUCTION_HOUSE);
     var lot = new AuctionShipmentLot("난", "품종", "A", 1, 100);
+    // Quantity corrections before any round give the lot one history row per round.
+    for (int i = 0; i < attemptCount; i++)
+      lot.adjustQuantities(
+          0,
+          i % 2 == 0 ? 99 : 100,
+          i % 2 == 0 ? 1 : 0,
+          "기존 담당",
+          "이력 " + i,
+          LocalDateTime.of(2026, 7, 1, 0, 0).plusMinutes(i));
     for (int i = 0; i < attemptCount; i++) {
       var attempt =
           new AuctionAttempt(DATE.plusDays(i), i + 1, AuctionAttemptStatus.FAILED, "유찰", null);
@@ -66,19 +71,7 @@ class AuctionWriteQueryPostgresE2ETest extends WorkE2ETestBase {
           new AuctionResultLine(
               DATE.plusDays(i), "B", 40, 0, 0, "둘째 행", AuctionInspectionStatus.MANUAL_REVIEW));
       lot.addAttempt(attempt);
-      lot.changeStatus(
-          i % 2 == 0 ? AuctionLotStatus.REAUCTION_WAITING : AuctionLotStatus.IN_PROGRESS,
-          "이력 " + i,
-          "기존 담당",
-          null,
-          LocalDateTime.of(2026, 7, 1, 0, 0).plusMinutes(i));
     }
-    lot.changeStatus(
-        AuctionLotStatus.REAUCTION_WAITING,
-        "반환 대기",
-        "기존 담당",
-        null,
-        LocalDateTime.of(2026, 7, 2, 0, 0));
     shipment.addLot(lot);
     shipments.saveAndFlush(shipment);
     var attemptIds = lot.getAttempts().stream().map(AuctionAttempt::getId).toList();
@@ -96,20 +89,17 @@ class AuctionWriteQueryPostgresE2ETest extends WorkE2ETestBase {
             "추가 유찰",
             null,
             List.of());
-    var returned = new AuctionLotReturnRequest("new-return", 10, DATE.plusDays(60), "반환 담당", "반환");
     var stats = emf.unwrap(SessionFactory.class).getStatistics();
     stats.clear();
     // Each service call owns and commits its transaction; fixture Entities are detached.
     AuctionLotResponse response =
         switch (action) {
-          case "STATUS" ->
-              auctions.changeStatus(
-                  lot.getId(),
-                  new AuctionLotStatusRequest(AuctionLotStatus.IN_PROGRESS, "상태 변경", "담당", null));
           case "RESULT" -> auctions.addResult(lot.getId(), command);
-          case "RETURN" -> auctions.confirmReturn(lot.getId(), returned);
           case "ADJUST_NOOP" ->
-              auctions.adjust(lot.getId(), new AuctionLotAdjustmentRequest(0, 100, 0, "담당", null));
+              auctions.adjust(
+                  lot.getId(),
+                  new AuctionLotAdjustmentRequest(
+                      0, attemptCount % 2 == 1 ? 99 : 100, attemptCount % 2, "담당", null));
           default -> throw new AssertionError(action);
         };
     long statements = stats.getPrepareStatementCount();
@@ -139,19 +129,13 @@ class AuctionWriteQueryPostgresE2ETest extends WorkE2ETestBase {
     assertThat(response.statusHistory().subList(0, historyIds.size()))
         .extracting(history -> history.id())
         .containsExactlyElementsOf(historyIds);
-    assertThat(response.inspectionStatus()).isEqualTo(AuctionInspectionStatus.MANUAL_REVIEW);
-    assertThat(response.quantityAdjustmentAllowed()).isFalse();
+    assertThat(response.availableActions()).doesNotContain(AuctionLotAction.ADJUST_QUANTITY);
     if (action.equals("RESULT")) {
       assertThat(response.attempts()).hasSize(attemptCount + 1);
       assertThat(response.attempts().getFirst().auctionDate()).isEqualTo(DATE.minusDays(1));
       assertThat(response.attempts().getFirst().attemptNo()).isEqualTo(1);
       assertThat(response.attempts().getFirst().id()).isPositive();
       assertThat(auctions.addResult(lot.getId(), command)).isEqualTo(response);
-    }
-    if (action.equals("RETURN")) {
-      assertThat(response.returnedQuantity()).isEqualTo(10);
-      assertThat(response.statusHistory().getLast().id()).isPositive();
-      assertThat(auctions.confirmReturn(lot.getId(), returned)).isEqualTo(response);
     }
     assertThat(statements)
         .as("%s with %s attempts (including commit)", action, attemptCount)

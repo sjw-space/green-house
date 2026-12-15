@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -16,7 +17,6 @@ import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionCommandReceipt;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotSearchCriteria;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionCommandReceiptRepository;
@@ -26,8 +26,6 @@ import com.greenhouse.backend.sales.auction.repository.AuctionReturnArrivalRepos
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotResponse;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionReviewDismissalRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionTrackingSummaryResponse;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
@@ -60,6 +58,8 @@ public class AuctionTrackingService {
           .findAndAddModules()
           .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
           .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+          // Receipts outlive response fields: one written before ADR-005 P4 still replays.
+          .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
           .build();
 
   private final Clock clock;
@@ -88,7 +88,6 @@ public class AuctionTrackingService {
       String market,
       String variety,
       String grade,
-      AuctionLotStatus status,
       AuctionLotStage stage,
       Boolean reviewOnly,
       Boolean returnOnly,
@@ -126,7 +125,6 @@ public class AuctionTrackingService {
             marketSearch == null ? null : matchingIds.get(marketSearch),
             normalizeOrEmpty(variety),
             normalizeOrEmpty(grade),
-            status,
             stage,
             Boolean.TRUE.equals(reviewOnly),
             Boolean.TRUE.equals(returnOnly),
@@ -154,27 +152,6 @@ public class AuctionTrackingService {
         summary.getReturnedQuantity().intValue(),
         summary.getReviewRequiredCount().intValue(),
         summary.getTotalAmount().intValue());
-  }
-
-  @Transactional
-  public AuctionLotResponse confirmReturn(Long id, AuctionLotReturnRequest request) {
-    var lot = findLotForUpdate(id);
-    String fingerprint = fingerprint(request.idempotencyKey(), request);
-    var replay = replay(id, "RETURN", request.idempotencyKey(), fingerprint);
-    if (replay.isPresent()) return replay.get();
-    lot.requireReturnConfirmable();
-    loadWriteResponseDetails(lot);
-    int quantity =
-        request.returnedQuantity() == null
-            ? lot.getReturnConfirmableQuantity()
-            : request.returnedQuantity();
-    lot.confirmReturn(
-        quantity,
-        request.returnDate(),
-        requestActorProvider.resolve(request.worker()),
-        normalize(request.memo()),
-        TimeConfig.utcNow(clock));
-    return recordReceipt(lot, "RETURN", request.idempotencyKey(), fingerprint);
   }
 
   @Transactional
@@ -307,20 +284,6 @@ public class AuctionTrackingService {
       throw new IllegalStateException("경매 요청의 응답을 저장할 수 없습니다.", exception);
     }
     return response;
-  }
-
-  @Transactional
-  public AuctionLotResponse changeStatus(Long id, AuctionLotStatusRequest request) {
-    var lot = findLotForUpdate(id);
-    loadWriteResponseDetails(lot);
-    lot.changeStatus(
-        request.status(),
-        request.reason().trim(),
-        requestActorProvider.resolve(request.worker()),
-        normalize(request.memo()),
-        TimeConfig.utcNow(clock));
-    lotRepository.flush();
-    return writeResponse(lot);
   }
 
   private AuctionLotResponse writeResponse(AuctionShipmentLot lot) {

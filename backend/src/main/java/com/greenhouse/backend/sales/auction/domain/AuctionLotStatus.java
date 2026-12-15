@@ -1,9 +1,9 @@
 package com.greenhouse.backend.sales.auction.domain;
 
-import java.util.List;
-
-// TODO: lot 현재 상태, 경매 시도 결과, 검수/정합성 플래그가 섞여 있다.
-// SHIPPED/FAILED/IN_PROGRESS는 실제 전이 기준으로 정리하고, attempt/inspection 상태와 분리한다.
+/**
+ * Former lot status. Only status history rows written before ADR-005 P4 carry it; the stage,
+ * quantities and review items replaced it. Values stay so that old rows keep loading.
+ */
 public enum AuctionLotStatus {
   SHIPPED,
   WAITING,
@@ -18,10 +18,5 @@ public enum AuctionLotStatus {
   QUANTITY_MISMATCH,
   REVIEW_REQUIRED,
   CANCELLED,
-  DISPOSED;
-
-  /** Statuses that stood for a review before review items (ADR-005 3.3). */
-  public static List<AuctionLotStatus> reviewStatuses() {
-    return List.of(RETURN_INFERRED, QUANTITY_MISMATCH, REVIEW_REQUIRED);
-  }
+  DISPOSED
 }

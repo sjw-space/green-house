@@ -14,13 +14,18 @@ class AuctionQuantityHistoryPolicyTest {
   private static final LocalDateTime AT = DATE.atStartOfDay();
 
   @Test
-  void secondPartialReturnKeepsItsOwnHistoryEvenWhenStatusStaysTheSame() {
+  void eachPartialArrivalKeepsItsOwnQuantityHistory() {
     var lot = lot();
     lot.recordResult(DATE, null, AuctionAttemptStatus.FAILED, null, null, null, AT);
-    lot.confirmReturn(10, DATE, "작업자", "첫 반환", AT);
-    lot.confirmReturn(10, DATE, "작업자", "두 번째 반환", AT.plusSeconds(1));
-    assertThat(lot.getStatusHistory()).hasSize(3);
-    assertThat(lot.getStatusHistory().getLast().getMemo()).isEqualTo("두 번째 반환");
+    lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "농장 반환", AT);
+    lot.recordActualArrival(10, DATE, "작업자", AT);
+    lot.recordActualArrival(10, DATE, "작업자", AT.plusSeconds(1));
+
+    // A failure or a decision moves no quantity, so only the two arrivals are history.
+    assertThat(lot.getStatusHistory()).hasSize(2);
+    var last = lot.getStatusHistory().getLast();
+    assertThat(last.getNewReturnedQuantity()).isEqualTo(20);
+    assertThat(last.getNewStatus()).isNull();
   }
 
   @Test
@@ -49,21 +54,9 @@ class AuctionQuantityHistoryPolicyTest {
   }
 
   @Test
-  void directCorrectionCannotReplaceConfirmedReturnsWithoutAttempts() {
-    var lot = lot();
-    lot.changeStatus(AuctionLotStatus.REAUCTION_WAITING, "운영 확인", null, null, AT);
-    lot.confirmReturn(10, DATE, "작업자", "확인 반환", AT);
-    assertThatThrownBy(() -> lot.adjustQuantities(0, 40, 0, "작업자", "반환 삭제", AT))
-        .isInstanceOf(ConflictException.class);
-    assertThat(lot.getReturnedQuantity()).isEqualTo(10);
-  }
-
-  @Test
   void unchangedCorrectionAndUnchangedStatusDoNotCreateDuplicateHistory() {
     var lot = lot();
-    lot.changeStatus(AuctionLotStatus.WAITING, "무변경", null, null, AT);
     lot.adjustQuantities(0, 40, 0, null, null, AT);
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
     assertThat(lot.getStatusHistory()).isEmpty();
     lot.recordResult(
         DATE,

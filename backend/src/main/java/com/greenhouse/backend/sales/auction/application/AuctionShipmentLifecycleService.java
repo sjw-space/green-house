@@ -1,6 +1,5 @@
 package com.greenhouse.backend.sales.auction.application;
 
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import java.util.Collection;
@@ -37,8 +36,6 @@ public class AuctionShipmentLifecycleService {
     if (shipmentIds.isEmpty()) {
       return Set.of();
     }
-    return Set.copyOf(
-        auctionShipmentLotRepository.findNonCancelableShipmentIds(
-            shipmentIds, AuctionLotStatus.WAITING));
+    return Set.copyOf(auctionShipmentLotRepository.findNonCancelableShipmentIds(shipmentIds));
   }
 }

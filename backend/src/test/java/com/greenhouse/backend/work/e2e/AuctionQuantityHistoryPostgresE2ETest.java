@@ -11,14 +11,12 @@ import com.greenhouse.backend.sales.auction.application.AuctionProceedsService;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.application.RecordAuctionResultCommand;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotAction;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionStatusHistoryResponse;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
@@ -83,38 +81,13 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
-  void everyPartialReturnHasQuantitiesActorReasonAndCommittedHistoryId() throws Exception {
-    auctions.addResult(lotId, result("failed", AuctionAttemptStatus.FAILED));
-    auctions.confirmReturn(lotId, returned("first"));
-    var second = auctions.confirmReturn(lotId, returned("second"));
-    assertThat(second.statusHistory()).hasSize(3);
-    var history = second.statusHistory().getLast();
-    assertThat(history.previousStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_RETURNED);
-    assertThat(history.newStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_RETURNED);
-    assertQuantities(history, 0, 30, 10, 0, 20, 20);
-    assertThat(history.worker()).isEqualTo("작업자");
-    assertThat(history.memo()).isEqualTo("second 반환");
-    assertThat(history.reason()).isEqualTo("부분반환 확인");
-    assertThat(history.id()).isPositive();
-    var detail = get("/api/auction-lots/" + lotId + "/timeline");
-    assertThat(detail.status()).isEqualTo(200);
-    assertThat(detail.data().path("statusHistory").get(2).path("previousReturnedQuantity").asInt())
-        .isEqualTo(10);
-    assertThat(detail.data().path("quantityAdjustmentAllowed").asBoolean()).isFalse();
-    var before = snapshot();
-    var replay = auctions.confirmReturn(lotId, returned("second"));
-    assertThat(replay).isEqualTo(second);
-    assertThat(snapshot()).isEqualTo(before);
-  }
-
-  @Test
   void sameStatusAdjustmentsPersistSnapshotsAndNoOpCreatesNoFact() {
     auctions.adjust(lotId, adjustment(0, 30, 10));
     var second = auctions.adjust(lotId, adjustment(0, 20, 20));
     assertThat(second.statusHistory()).hasSize(2);
     assertQuantities(second.statusHistory().getLast(), 0, 30, 10, 0, 20, 20);
     assertThat(second.statusHistory().getLast().id()).isPositive();
-    assertThat(second.quantityAdjustmentAllowed()).isTrue();
+    assertThat(second.availableActions()).contains(AuctionLotAction.ADJUST_QUANTITY);
     var before = snapshot();
     auctions.adjust(lotId, adjustment(0, 20, 20));
     assertThat(snapshot()).isEqualTo(before);
@@ -126,8 +99,7 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
     var second = auctions.addResult(lotId, result("second", AuctionAttemptStatus.PARTIALLY_SOLD));
     assertThat(second.statusHistory()).hasSize(2);
     assertQuantities(second.statusHistory().getLast(), 10, 30, 0, 20, 20, 0);
-    assertThat(second.statusHistory().getLast().previousStatus())
-        .isEqualTo(AuctionLotStatus.PARTIALLY_SOLD);
+    assertThat(second.statusHistory().getLast().newStatus()).isNull();
     assertThat(second.attempts()).hasSize(2);
   }
 
@@ -149,12 +121,8 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
 
   @ParameterizedTest
   @EnumSource(AuctionAttemptStatus.class)
-  void allRecordedAttemptKindsBlockDirectChangesEvenAfterManualStatusCorrection(
-      AuctionAttemptStatus status) throws Exception {
+  void allRecordedAttemptKindsBlockDirectChanges(AuctionAttemptStatus status) throws Exception {
     auctions.addResult(lotId, result("result", status));
-    auctions.changeStatus(
-        lotId,
-        new AuctionLotStatusRequest(AuctionLotStatus.REAUCTION_WAITING, "상태만 정정", "작업자", null));
     var before = snapshot();
     var response =
         post(
@@ -163,21 +131,9 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
     assertThat(response.status()).isEqualTo(409);
     assertThat(response.body().path("error").path("code").asText())
         .isEqualTo("AUCTION_QUANTITY_ADJUSTMENT_LOCKED");
-    assertThat(auctions.getLot(lotId).quantityAdjustmentAllowed()).isFalse();
+    assertThat(auctions.getLot(lotId).availableActions())
+        .doesNotContain(AuctionLotAction.ADJUST_QUANTITY);
     assertThat(snapshot()).isEqualTo(before);
-  }
-
-  @Test
-  void confirmedReturnWithoutAnAttemptCannotBeDeletedByQuantityCorrection() {
-    auctions.changeStatus(
-        lotId,
-        new AuctionLotStatusRequest(AuctionLotStatus.REAUCTION_WAITING, "운영 확인", "작업자", null));
-    auctions.confirmReturn(lotId, returned("return"));
-    var before = snapshot();
-    assertThatThrownBy(() -> auctions.adjust(lotId, adjustment(0, 40, 0)))
-        .isInstanceOf(ConflictException.class);
-    assertThat(snapshot()).isEqualTo(before);
-    assertThat(auctions.getLot(lotId).returnedQuantity()).isEqualTo(10);
   }
 
   @ParameterizedTest
@@ -206,38 +162,6 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
     assertThat(rebuilt.paidAmount()).isEqualByComparingTo(paid ? "40000" : "0");
   }
 
-  @Test
-  void historyInsertFailureRollsBackReturnAndReceiptThenTheSameKeyCanSucceed() {
-    auctions.addResult(lotId, result("failed", AuctionAttemptStatus.FAILED));
-    auctions.confirmReturn(lotId, returned("first"));
-    var before = snapshot();
-    jdbc.execute(
-        "ALTER TABLE auction_lot_status_history ADD CONSTRAINT test_block_return CHECK (memo IS DISTINCT FROM 'second 반환')");
-    try {
-      assertThatThrownBy(() -> auctions.confirmReturn(lotId, returned("second")))
-          .isInstanceOf(DataIntegrityViolationException.class);
-      assertThat(snapshot()).isEqualTo(before);
-    } finally {
-      jdbc.execute("ALTER TABLE auction_lot_status_history DROP CONSTRAINT test_block_return");
-    }
-    assertThat(auctions.confirmReturn(lotId, returned("second")).returnedQuantity()).isEqualTo(20);
-  }
-
-  @Test
-  void concurrentPartialReturnsSerializeAndCaptureCommittedPreviousQuantities() throws Exception {
-    auctions.addResult(lotId, result("failed", AuctionAttemptStatus.FAILED));
-    var race =
-        compete(
-            () -> auctions.confirmReturn(lotId, returned("first")),
-            () -> auctions.confirmReturn(lotId, returned("second")));
-    assertThat(race.firstFailure()).isNull();
-    assertThat(race.secondFailure()).isNull();
-    var lot = auctions.getLot(lotId);
-    assertThat(lot.returnedQuantity()).isEqualTo(20);
-    assertThat(lot.statusHistory()).hasSize(3);
-    assertQuantities(lot.statusHistory().getLast(), 0, 30, 10, 0, 20, 20);
-  }
-
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void resultAndAdjustmentRecheckFactsAfterWaitingForTheLotRoot(boolean resultWins)
@@ -262,13 +186,12 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
-  void legacyReceiptWithoutNewFieldsReplaysWithoutInventingSnapshots() {
-    auctions.addResult(lotId, result("old", AuctionAttemptStatus.FAILED));
+  void legacyReceiptReplaysWithoutInventingOrRequiringFields() {
+    auctions.addResult(lotId, result("old", AuctionAttemptStatus.PARTIALLY_SOLD));
     jdbc.execute(
-        "UPDATE auction_command_receipts SET response_snapshot = jsonb_set(response_snapshot - 'quantityAdjustmentAllowed', '{statusHistory}', (SELECT jsonb_agg(h - 'previousSoldQuantity' - 'newSoldQuantity' - 'previousWaitingQuantity' - 'newWaitingQuantity' - 'previousReturnedQuantity' - 'newReturnedQuantity') FROM jsonb_array_elements(response_snapshot->'statusHistory') h))");
+        "UPDATE auction_command_receipts SET response_snapshot = jsonb_set(response_snapshot || '{\"currentStatus\":\"REAUCTION_WAITING\",\"returnConfirmableQuantity\":40,\"inspectionStatus\":\"NORMAL\",\"quantityAdjustmentAllowed\":false}'::jsonb, '{statusHistory}', (SELECT jsonb_agg(h - 'previousSoldQuantity' - 'newSoldQuantity' - 'previousWaitingQuantity' - 'newWaitingQuantity' - 'previousReturnedQuantity' - 'newReturnedQuantity') FROM jsonb_array_elements(response_snapshot->'statusHistory') h))");
     var before = snapshot();
-    var replay = auctions.addResult(lotId, result("old", AuctionAttemptStatus.FAILED));
-    assertThat(replay.quantityAdjustmentAllowed()).isNull();
+    var replay = auctions.addResult(lotId, result("old", AuctionAttemptStatus.PARTIALLY_SOLD));
     assertThat(replay.statusHistory().getFirst().previousSoldQuantity()).isNull();
     assertThat(snapshot()).isEqualTo(before);
     assertThat(auctions.getLot(lotId).statusHistory().getFirst().previousSoldQuantity()).isZero();
@@ -276,10 +199,6 @@ class AuctionQuantityHistoryPostgresE2ETest extends WorkE2ETestBase {
 
   private AuctionLotAdjustmentRequest adjustment(int sold, int waiting, int returned) {
     return new AuctionLotAdjustmentRequest(sold, waiting, returned, " 작업자 ", " 수량 확인 ");
-  }
-
-  private AuctionLotReturnRequest returned(String key) {
-    return new AuctionLotReturnRequest(key, 10, DATE, " 작업자 ", " " + key + " 반환 ");
   }
 
   private RecordAuctionResultCommand result(String key, AuctionAttemptStatus status) {

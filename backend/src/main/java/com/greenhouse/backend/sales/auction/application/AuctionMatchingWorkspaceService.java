@@ -6,7 +6,6 @@ import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
@@ -16,7 +15,6 @@ import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRep
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.WorkspaceConnection;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.WorkspaceRow;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,7 +49,6 @@ public class AuctionMatchingWorkspaceService {
       int sold,
       int waiting,
       int returned,
-      @Schema(deprecated = true, description = "전환 기간에만 제공한다. stage를 쓴다") AuctionLotStatus status,
       AuctionLotStage stage,
       boolean selectable,
       LocalDate firstAuctionDate,
@@ -399,7 +396,6 @@ public class AuctionMatchingWorkspaceService {
         lot.getSoldQuantity(),
         lot.getWaitingQuantity(),
         lot.getReturnedQuantity(),
-        lot.getCurrentStatus(),
         AuctionLotStage.of(lot.getWaitingQuantity(), lot.getFollowUpMethod(), hasResult),
         AuctionMatchingSelectionPolicy.lotSelectable(lot, hasSlip),
         shipmentDate,

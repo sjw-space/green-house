@@ -136,15 +136,6 @@ class AuctionLotStageTest {
                 assertThat(exception.getCode()).isEqualTo("AUCTION_REVIEW_ALREADY_CLOSED"));
   }
 
-  @Test
-  void theStatusApiDoesNotCancelLots() {
-    var lot = lot(10);
-
-    assertThatThrownBy(() -> lot.changeStatus(AuctionLotStatus.CANCELLED, "취소", "작업자", null, AT))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
-  }
-
   private static AuctionShipmentLot lot(int quantity) {
     var shipment = new AuctionShipment(SHIPMENT, 1L, PartnerType.AUCTION_HOUSE);
     var lot = new AuctionShipmentLot("난", "품종", "A", null, quantity);

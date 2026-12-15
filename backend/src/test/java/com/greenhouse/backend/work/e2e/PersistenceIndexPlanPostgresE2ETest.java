@@ -258,8 +258,8 @@ class PersistenceIndexPlanPostgresE2ETest extends WorkE2ETestBase {
             new Object[0]));
     cases.add(
         new Scenario(
-            "auction-status-broad",
-            "select id from auction_shipment_lots where current_status='SOLD' order by id desc limit 20",
+            "auction-waiting-broad",
+            "select id from auction_shipment_lots where waiting_quantity > 0 order by id desc limit 20",
             new Object[0]));
     cases.add(
         new Scenario(

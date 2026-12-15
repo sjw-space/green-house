@@ -15,6 +15,7 @@ import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.application.RecordAuctionResultCommand;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,10 +103,10 @@ class ClockPersistenceIntegrationTest extends AbstractBackendIntegrationTest {
             UUID.randomUUID().toString(),
             LocalDate.of(2041, 1, 1),
             null,
-            AuctionAttemptStatus.FAILED,
+            AuctionAttemptStatus.SOLD,
             null,
             null,
-            null));
+            List.of(new AuctionResultLineInput("A", 10, 1000, null, null))));
     assertThat(lot.getStatusHistory())
         .singleElement()
         .satisfies(
