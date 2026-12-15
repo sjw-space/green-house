@@ -84,9 +84,9 @@ final class PersistencePlanFixtures {
         roots);
     jdbc.update(
         """
-        insert into auction_shipment_lots (id, created_at, updated_at, current_status, item_name,
+        insert into auction_shipment_lots (id, created_at, updated_at, item_name,
           shipped_quantity, sold_quantity, waiting_quantity, returned_quantity, variety_name, shipment_id, version)
-        select id, now(), now(), 'SOLD', 'Plan lot', 1, 1, 0, 0, 'Plan variety', sales_slip_id, 0 from sales_slip_items
+        select id, now(), now(), 'Plan lot', 1, 1, 0, 0, 'Plan variety', sales_slip_id, 0 from sales_slip_items
         """);
     jdbc.update(
         """

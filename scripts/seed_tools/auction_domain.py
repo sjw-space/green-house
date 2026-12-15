@@ -900,10 +900,10 @@ def generate_sql(
 
     # lots
     if lots:
-        lines.append(f"INSERT INTO {TABLE_LOTS} (id, shipment_id, item_name, variety_name, shipment_grade, boxes, shipped_quantity, sold_quantity, waiting_quantity, returned_quantity, current_status, memo, created_at, updated_at) VALUES")
+        lines.append(f"INSERT INTO {TABLE_LOTS} (id, shipment_id, item_name, variety_name, shipment_grade, boxes, shipped_quantity, sold_quantity, waiting_quantity, returned_quantity, memo, created_at, updated_at) VALUES")
         lines.append(",\n".join(
             f"  ({lot.id}, {lot.shipment.id}, {sql_literal(lot.item_name)}, {sql_literal(lot.variety_name)}, {sql_literal(lot.grade)}, {sql_literal(lot.boxes)}, "
-            f"{lot.shipped_quantity}, {lot.sold_quantity}, {lot.waiting_quantity}, {lot.returned_quantity}, {sql_literal(lot.current_status)}, {sql_literal(lot.memo)}, {now_expr}, {now_expr})"
+            f"{lot.shipped_quantity}, {lot.sold_quantity}, {lot.waiting_quantity}, {lot.returned_quantity}, {sql_literal(lot.memo)}, {now_expr}, {now_expr})"
             for lot in lots
         ) + ";")
         lines.append("")
