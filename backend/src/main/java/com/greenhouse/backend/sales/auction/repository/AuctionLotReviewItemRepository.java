@@ -35,5 +35,4 @@ public interface AuctionLotReviewItemRepository extends JpaRepository<AuctionLot
     return findReviewBlockedResultLineIds(
         ids, AuctionLotReviewStatus.OPEN, AuctionLotReviewType.lotProceedsBlockers());
   }
-
 }
