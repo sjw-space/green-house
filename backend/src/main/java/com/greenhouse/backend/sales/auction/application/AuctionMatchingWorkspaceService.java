@@ -5,7 +5,7 @@ import com.greenhouse.backend.common.exception.NotFoundException;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
@@ -49,7 +49,7 @@ public class AuctionMatchingWorkspaceService {
       int sold,
       int waiting,
       int returned,
-      AuctionLotStatus status,
+      AuctionLotStage stage,
       boolean selectable,
       LocalDate firstAuctionDate,
       LocalDate lastAuctionDate) {}
@@ -331,6 +331,8 @@ public class AuctionMatchingWorkspaceService {
                 Collectors.groupingBy(
                     lot -> lot.getShipment().getId(), LinkedHashMap::new, Collectors.toList()));
     var slipIds = documents.findDocumentIdsByShipmentIds(List.copyOf(byShipment.keySet()));
+    var withResults =
+        lots.findLotIdsWithResults(shipments.stream().map(AuctionShipmentLot::getId).toList());
     return byShipment.entrySet().stream()
         .map(
             entry -> {
@@ -341,7 +343,11 @@ public class AuctionMatchingWorkspaceService {
                   slipId,
                   rows.getFirst().getShipment().getShipmentDate(),
                   (int) rows.stream().filter(lot -> lot.getWaitingQuantity() == 0).count(),
-                  rows.stream().map(lot -> matchingLot(lot, slipId != null)).toList());
+                  rows.stream()
+                      .map(
+                          lot ->
+                              matchingLot(lot, slipId != null, withResults.contains(lot.getId())))
+                      .toList());
             })
         .toList();
   }
@@ -378,7 +384,8 @@ public class AuctionMatchingWorkspaceService {
         .toList();
   }
 
-  private static MatchingLot matchingLot(AuctionShipmentLot lot, boolean hasSlip) {
+  private static MatchingLot matchingLot(
+      AuctionShipmentLot lot, boolean hasSlip, boolean hasResult) {
     var shipmentDate = lot.getShipment().getShipmentDate();
     return new MatchingLot(
         lot.getId(),
@@ -389,7 +396,7 @@ public class AuctionMatchingWorkspaceService {
         lot.getSoldQuantity(),
         lot.getWaitingQuantity(),
         lot.getReturnedQuantity(),
-        lot.getCurrentStatus(),
+        AuctionLotStage.of(lot.getWaitingQuantity(), lot.getFollowUpMethod(), hasResult),
         AuctionMatchingSelectionPolicy.lotSelectable(lot, hasSlip),
         shipmentDate,
         shipmentDate.plusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS));
@@ -398,7 +405,6 @@ public class AuctionMatchingWorkspaceService {
   private static MatchingResult matchingResult(WorkspaceRow row) {
     var values = row.values();
     var current = row.current();
-    var grade = values.quality() == null ? values.grade() : values.quality();
     var state = state(current, values, row.correctionId());
     return new MatchingResult(
         current.id(),
@@ -406,7 +412,7 @@ public class AuctionMatchingWorkspaceService {
         row.correctionId(),
         values.auctionNumber(),
         values.itemName(),
-        grade,
+        values.grade(),
         values.memo(),
         values.quantity(),
         values.unitPrice(),

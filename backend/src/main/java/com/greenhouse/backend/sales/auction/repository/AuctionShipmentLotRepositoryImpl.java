@@ -1,14 +1,15 @@
 package com.greenhouse.backend.sales.auction.repository;
 
-import static com.greenhouse.backend.sales.auction.domain.QAuctionAttempt.auctionAttempt;
+import static com.greenhouse.backend.sales.auction.domain.QAuctionLotReviewItem.auctionLotReviewItem;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionResultLine.auctionResultLine;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionShipment.auctionShipment;
 import static com.greenhouse.backend.sales.auction.domain.QAuctionShipmentLot.auctionShipmentLot;
 
 import com.greenhouse.backend.common.persistence.LongIdMembership;
-import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotReviewStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotSearchCriteria;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -19,8 +20,10 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -113,9 +116,7 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         queryFactory
             .select(auctionShipmentLot.id.count())
             .from(auctionShipmentLot)
-            .where(
-                reviewRequired(
-                    AuctionLotStatus.reviewStatuses(), AuctionInspectionStatus.reviewStatuses()))
+            .where(reviewRequired())
             .fetchOne();
     Integer totalAmount =
         queryFactory.select(auctionResultLine.amount.sum()).from(auctionResultLine).fetchOne();
@@ -130,6 +131,43 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
         totalAmount == null ? 0 : totalAmount);
   }
 
+  @Override
+  public AuctionBacklogRow summarizeBacklog() {
+    Integer waitingQuantity =
+        queryFactory
+            .select(auctionShipmentLot.waitingQuantity.sum())
+            .from(auctionShipmentLot)
+            .where(atMarket())
+            .fetchOne();
+    Long reviewRequiredCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(reviewRequired())
+            .fetchOne();
+    Long returnPendingCount =
+        queryFactory
+            .select(auctionShipmentLot.id.count())
+            .from(auctionShipmentLot)
+            .where(stageEq(AuctionLotStage.RETURN_PENDING))
+            .fetchOne();
+    return new AuctionBacklogRow(
+        waitingQuantity == null ? 0 : waitingQuantity,
+        reviewRequiredCount == null ? 0 : reviewRequiredCount,
+        returnPendingCount == null ? 0 : returnPendingCount);
+  }
+
+  @Override
+  public Set<Long> findLotIdsWithResults(Collection<Long> lotIds) {
+    if (lotIds.isEmpty()) return Set.of();
+    return Set.copyOf(
+        queryFactory
+            .select(auctionShipmentLot.id)
+            .from(auctionShipmentLot)
+            .where(LongIdMembership.contains(auctionShipmentLot.id, lotIds), hasResult())
+            .fetch());
+  }
+
   private BooleanBuilder conditions(AuctionLotSearchCriteria criteria) {
     return new BooleanBuilder()
         .and(shipmentDateGoe(criteria.from()))
@@ -140,20 +178,10 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
                 : LongIdMembership.contains(auctionShipment.auctionHouseId, criteria.marketIds()))
         .and(varietyContains(criteria.variety()))
         .and(gradeEq(criteria.grade()))
-        .and(statusEq(criteria.status()))
-        .and(
-            criteria.returnOnly()
-                ? auctionShipmentLot.currentStatus.in(AuctionLotStatus.returnStatuses())
-                : null)
-        .and(
-            criteria.waitingOnly()
-                ? auctionShipmentLot.currentStatus.in(AuctionLotStatus.waitingStatuses())
-                : null)
-        .and(
-            criteria.reviewOnly()
-                ? reviewRequired(
-                    AuctionLotStatus.reviewStatuses(), AuctionInspectionStatus.reviewStatuses())
-                : null)
+        .and(criteria.stage() == null ? null : stageEq(criteria.stage()))
+        .and(criteria.returnOnly() ? stageEq(AuctionLotStage.RETURN_PENDING) : null)
+        .and(criteria.waitingOnly() ? atMarket() : null)
+        .and(criteria.reviewOnly() ? reviewRequired() : null)
         .and(keywordContains(criteria));
   }
 
@@ -175,23 +203,53 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
     return isBlank(grade) ? null : auctionShipmentLot.shipmentGrade.eq(grade);
   }
 
-  private BooleanExpression statusEq(AuctionLotStatus status) {
-    return status == null ? null : auctionShipmentLot.currentStatus.eq(status);
+  /**
+   * Mirrors {@link AuctionShipmentLot#stage(List)}; {@code AuctionLotStageQueryTest} checks the two
+   * agree.
+   */
+  private BooleanExpression stageEq(AuctionLotStage stage) {
+    var waiting = auctionShipmentLot.waitingQuantity;
+    return switch (stage) {
+      case CLOSED -> waiting.eq(0);
+      case RETURN_PENDING ->
+          waiting
+              .gt(0)
+              .and(auctionShipmentLot.followUpMethod.eq(AuctionFollowUpMethod.FARM_RETURN));
+      case REAUCTION_WAITING -> atMarket().and(hasResult());
+      case AWAITING_AUCTION -> atMarket().and(hasResult().not());
+    };
   }
 
-  private BooleanExpression reviewRequired(
-      List<AuctionLotStatus> reviewStatuses, List<AuctionInspectionStatus> reviewInspections) {
+  /** Remainder still at the market: the awaiting-auction and re-auction-waiting stages. */
+  private BooleanExpression atMarket() {
+    var followUp = auctionShipmentLot.followUpMethod;
     return auctionShipmentLot
-        .currentStatus
-        .in(reviewStatuses)
-        .or(
-            JPAExpressions.selectOne()
-                .from(auctionResultLine)
-                .join(auctionResultLine.auctionAttempt, auctionAttempt)
-                .where(
-                    auctionAttempt.shipmentLot.eq(auctionShipmentLot),
-                    auctionResultLine.inspectionStatus.in(reviewInspections))
-                .exists());
+        .waitingQuantity
+        .gt(0)
+        .and(followUp.isNull().or(followUp.ne(AuctionFollowUpMethod.FARM_RETURN)));
+  }
+
+  /** A result line other than an unconfirmed failure inference. */
+  private BooleanExpression hasResult() {
+    return JPAExpressions.selectOne()
+        .from(auctionResultLine)
+        .where(
+            auctionResultLine.auctionAttempt.shipmentLot.eq(auctionShipmentLot),
+            auctionResultLine
+                .inferredFailureInitialQuantity
+                .isNull()
+                .or(auctionResultLine.inferredFailureConfirmedAt.isNotNull()))
+        .exists();
+  }
+
+  /** A lot needs review while it has an open review item (ADR-005 3.3). */
+  private BooleanExpression reviewRequired() {
+    return JPAExpressions.selectOne()
+        .from(auctionLotReviewItem)
+        .where(
+            auctionLotReviewItem.lot.eq(auctionShipmentLot),
+            auctionLotReviewItem.status.eq(AuctionLotReviewStatus.OPEN))
+        .exists();
   }
 
   private BooleanBuilder keywordContains(AuctionLotSearchCriteria criteria) {

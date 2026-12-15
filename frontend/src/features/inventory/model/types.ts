@@ -106,6 +106,8 @@ export interface InboundRecord {
   editable: boolean;
   availableActions: InboundRecordAction[];
   createdOrchidGroups: InboundOrchidGroup[];
+  /** 이 입고로 배치된 난 묶음 수량 합계 (서버 집계) */
+  placedQuantity: number;
   worker: string | null;
   memo: string | null;
   createdAt: string;

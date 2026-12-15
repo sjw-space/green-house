@@ -1,4 +1,4 @@
-import type { AuctionLotStatus, PartnerType } from "@/entities/farm/types";
+import type { AuctionLotStage, PartnerType } from "@/entities/farm/types";
 import type { components } from "@/shared/api/generated/openapi";
 import type { SalesTab } from "@/shared/config/routes";
 
@@ -72,7 +72,7 @@ export type AuctionFilterState = {
   market: string;
   variety: string;
   grade: string;
-  status: AuctionLotStatus | "";
+  stage: AuctionLotStage | "";
   keyword: string;
   reviewOnly: boolean;
   returnOnly: boolean;

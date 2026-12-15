@@ -2097,6 +2097,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseMatchingWorkspaceConfirmation'
+  /api/auction-lots/{id}/review-items/{itemId}/dismiss:
+    post:
+      tags:
+      - auction-tracking-controller
+      description: 열린 검토 항목을 사유와 함께 닫습니다. 수량과 진행 단계는 바뀌지 않습니다. 이미 닫힌 항목이면 409 AUCTION_REVIEW_ALREADY_CLOSED를 반환합니다.
+      operationId: dismissReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuctionReviewDismissalRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
   /api/auction-lots/{id}/results:
     post:
       tags:
@@ -2254,31 +2286,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionFollowUpResult'
-  /api/auction-lots/{id}/confirm-return:
-    post:
-      tags:
-      - auction-tracking-controller
-      operationId: confirmReturn
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuctionLotReturnRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
   /api/auction-lots/{id}/arrivals:
     get:
       tags:
@@ -2911,31 +2918,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseInboundRecordResponse'
-  /api/auction-lots/{id}/status:
-    patch:
-      tags:
-      - auction-tracking-controller
-      operationId: changeStatus
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuctionLotStatusRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
   /api/work-types/metadata:
     get:
       tags:
@@ -4201,6 +4183,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseDashboardSummaryResponse'
+  /api/dashboard/overview:
+    get:
+      tags:
+      - dashboard-controller
+      operationId: getOverview
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseDashboardOverviewResponse'
   /api/business-partners/{partnerId}/payment-receipts/{receiptId}:
     get:
       tags:
@@ -4902,26 +4896,16 @@ paths:
         required: false
         schema:
           type: string
-      - name: status
+      - name: stage
         in: query
         required: false
         schema:
           type: string
           enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
+          - AWAITING_AUCTION
           - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
+          - RETURN_PENDING
+          - CLOSED
       - name: reviewOnly
         in: query
         required: false
@@ -5491,14 +5475,17 @@ components:
     SalesSlipAuctionLotResponse:
       type: object
       properties:
-        currentStatus:
-          type: string
         returnedQuantity:
           type: integer
           format: int32
         soldQuantity:
           type: integer
           format: int32
+        stage:
+          type:
+          - string
+          - 'null'
+          description: 진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다
         waitingQuantity:
           type: integer
           format: int32
@@ -5946,10 +5933,9 @@ components:
             type: string
             enum:
             - VARIETY_SUFFIX
-            - QUALITY
             - GRADE
             - MEMO
-          maxItems: 4
+          maxItems: 3
           minItems: 1
         ignoredPrintedGrades:
           type: array
@@ -6091,7 +6077,6 @@ components:
             type: string
             enum:
             - VARIETY_SUFFIX
-            - QUALITY
             - GRADE
             - MEMO
         ignoredPrintedGrades:
@@ -8217,6 +8202,9 @@ components:
           type: string
         memo:
           type: string
+        placedQuantity:
+          type: integer
+          format: int32
         pottingDate:
           type: string
           format: date
@@ -8570,10 +8558,6 @@ components:
         observationId:
           type: integer
           format: int64
-        quality:
-          type: string
-          maxLength: 100
-          minLength: 0
         quantity:
           type: integer
           format: int32
@@ -8742,8 +8726,6 @@ components:
         marketOriginal:
           type: string
         memo:
-          type: string
-        quality:
           type: string
         quantity:
           type: integer
@@ -8960,6 +8942,289 @@ components:
         confirmedCount:
           type: integer
           format: int32
+    AuctionReviewDismissalRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
+    ApiResponseAuctionLotResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuctionLotResponse'
+        message:
+          type: string
+    AuctionAttemptResponse:
+      type: object
+      properties:
+        attemptNo:
+          type: integer
+          format: int32
+        attemptStatus:
+          type: string
+          enum:
+          - SOLD
+          - FAILED
+          - PARTIALLY_SOLD
+          - RETURN_INFERRED
+        auctionDate:
+          type: string
+          format: date
+        failedReason:
+          type: string
+        id:
+          type: integer
+          format: int64
+        memo:
+          type: string
+        resultLines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionResultLineResponse'
+    AuctionLotResponse:
+      type: object
+      properties:
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionAttemptResponse'
+        auctionMarket:
+          type: string
+        availableActions:
+          type: array
+          items:
+            type: string
+            enum:
+            - DECIDE_FOLLOW_UP
+            - RECORD_ARRIVAL
+            - ADJUST_QUANTITY
+            - DISMISS_REVIEW
+        boxes:
+          type: integer
+          format: int32
+        failedCount:
+          type: integer
+          format: int32
+        followUpAttemptId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 현재 유찰 잔량에 대응하는 최신 경매 시도 식별자
+        id:
+          type: integer
+          format: int64
+        itemName:
+          type: string
+        latestAuctionDate:
+          type: string
+          format: date
+        memo:
+          type: string
+        openReviews:
+          type: array
+          description: 열린 검토 항목. 비어 있으면 검토가 필요 없다
+          items:
+            $ref: '#/components/schemas/AuctionLotReviewResponse'
+        returnConfirmedDate:
+          type: string
+          format: date
+        returnedQuantity:
+          type: integer
+          format: int32
+        shipmentDate:
+          type: string
+          format: date
+        shipmentGrade:
+          type: string
+        shippedQuantity:
+          type: integer
+          format: int32
+        soldQuantity:
+          type: integer
+          format: int32
+        stage:
+          type: string
+          description: 수량·결과·후속 결정에서 계산한 진행 단계
+          enum:
+          - AWAITING_AUCTION
+          - REAUCTION_WAITING
+          - RETURN_PENDING
+          - CLOSED
+        statusHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionStatusHistoryResponse'
+        totalAmount:
+          type: integer
+          format: int32
+        varietyName:
+          type: string
+        waitingQuantity:
+          type: integer
+          format: int32
+    AuctionLotReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        openedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        resultLineId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 검토 대상 결과 행. 출하 품목 전체 검토는 null
+        reviewType:
+          type: string
+          enum:
+          - QUANTITY_MISMATCH
+          - RESULT_INSPECTION
+          - INFERRED_RETURN
+          - WINDOW_EXPIRED
+          - MANUAL_REVIEW
+        windowEndDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 경매 기간 만료 검토의 기간 종료일
+    AuctionResultLineResponse:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int32
+        auctionDate:
+          type: string
+          format: date
+        auctionGrade:
+          type: string
+        failureConfirmationAllowed:
+          type: boolean
+        failureDismissalAllowed:
+          type: boolean
+        id:
+          type: integer
+          format: int64
+        inferredFailure:
+          type: boolean
+        inferredFailureConfirmedAt:
+          type: string
+          format: date-time
+        inspectionStatus:
+          type: string
+          enum:
+          - NORMAL
+          - AUTO_MATCHED
+          - CORRECTED_MATCH
+          - MANUAL_REVIEW
+          - MATCH_FAILED
+          - QUANTITY_MISMATCH
+          - RETURN_INFERRED
+          - SOURCE_ERROR
+        note:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        unitPrice:
+          type: integer
+          format: int32
+    AuctionStatusHistoryResponse:
+      type: object
+      properties:
+        changedAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        memo:
+          type: string
+        newReturnedQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        newSoldQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        newStatus:
+          type:
+          - string
+          - 'null'
+          description: ADR-005 P4 이전 이력에만 있다
+          enum:
+          - SHIPPED
+          - WAITING
+          - IN_PROGRESS
+          - SOLD
+          - PARTIALLY_SOLD
+          - FAILED
+          - REAUCTION_WAITING
+          - RETURN_INFERRED
+          - PARTIALLY_RETURNED
+          - RETURNED
+          - QUANTITY_MISMATCH
+          - REVIEW_REQUIRED
+          - CANCELLED
+          - DISPOSED
+        newWaitingQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        previousReturnedQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        previousSoldQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        previousStatus:
+          type:
+          - string
+          - 'null'
+          description: ADR-005 P4 이전 이력에만 있다
+          enum:
+          - SHIPPED
+          - WAITING
+          - IN_PROGRESS
+          - SOLD
+          - PARTIALLY_SOLD
+          - FAILED
+          - REAUCTION_WAITING
+          - RETURN_INFERRED
+          - PARTIALLY_RETURNED
+          - RETURNED
+          - QUANTITY_MISMATCH
+          - REVIEW_REQUIRED
+          - CANCELLED
+          - DISPOSED
+        previousWaitingQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        reason:
+          type: string
+        worker:
+          type: string
     AuctionLotResultLineRequest:
       type: object
       properties:
@@ -9030,256 +9295,6 @@ components:
       - attemptStatus
       - auctionDate
       - idempotencyKey
-    ApiResponseAuctionLotResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/AuctionLotResponse'
-        message:
-          type: string
-    AuctionAttemptResponse:
-      type: object
-      properties:
-        attemptNo:
-          type: integer
-          format: int32
-        attemptStatus:
-          type: string
-          enum:
-          - SOLD
-          - FAILED
-          - PARTIALLY_SOLD
-          - RETURN_INFERRED
-        auctionDate:
-          type: string
-          format: date
-        failedReason:
-          type: string
-        id:
-          type: integer
-          format: int64
-        memo:
-          type: string
-        resultLines:
-          type: array
-          items:
-            $ref: '#/components/schemas/AuctionResultLineResponse'
-    AuctionLotResponse:
-      type: object
-      properties:
-        attempts:
-          type: array
-          items:
-            $ref: '#/components/schemas/AuctionAttemptResponse'
-        auctionMarket:
-          type: string
-        boxes:
-          type: integer
-          format: int32
-        currentStatus:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
-        failedCount:
-          type: integer
-          format: int32
-        followUpAttemptId:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: 현재 유찰 잔량에 대응하는 최신 경매 시도 식별자
-        id:
-          type: integer
-          format: int64
-        inspectionStatus:
-          type: string
-          enum:
-          - NORMAL
-          - AUTO_MATCHED
-          - CORRECTED_MATCH
-          - MANUAL_REVIEW
-          - MATCH_FAILED
-          - QUANTITY_MISMATCH
-          - RETURN_INFERRED
-          - SOURCE_ERROR
-        itemName:
-          type: string
-        latestAuctionDate:
-          type: string
-          format: date
-        memo:
-          type: string
-        quantityAdjustmentAllowed:
-          type:
-          - boolean
-          - 'null'
-        returnConfirmableQuantity:
-          type: integer
-          format: int32
-        returnConfirmedDate:
-          type: string
-          format: date
-        returnedQuantity:
-          type: integer
-          format: int32
-        shipmentDate:
-          type: string
-          format: date
-        shipmentGrade:
-          type: string
-        shippedQuantity:
-          type: integer
-          format: int32
-        soldQuantity:
-          type: integer
-          format: int32
-        statusHistory:
-          type: array
-          items:
-            $ref: '#/components/schemas/AuctionStatusHistoryResponse'
-        totalAmount:
-          type: integer
-          format: int32
-        varietyName:
-          type: string
-        waitingQuantity:
-          type: integer
-          format: int32
-    AuctionResultLineResponse:
-      type: object
-      properties:
-        amount:
-          type: integer
-          format: int32
-        auctionDate:
-          type: string
-          format: date
-        auctionGrade:
-          type: string
-        failureConfirmationAllowed:
-          type: boolean
-        failureDismissalAllowed:
-          type: boolean
-        id:
-          type: integer
-          format: int64
-        inferredFailure:
-          type: boolean
-        inferredFailureConfirmedAt:
-          type: string
-          format: date-time
-        inspectionStatus:
-          type: string
-          enum:
-          - NORMAL
-          - AUTO_MATCHED
-          - CORRECTED_MATCH
-          - MANUAL_REVIEW
-          - MATCH_FAILED
-          - QUANTITY_MISMATCH
-          - RETURN_INFERRED
-          - SOURCE_ERROR
-        note:
-          type: string
-        quantity:
-          type: integer
-          format: int32
-        unitPrice:
-          type: integer
-          format: int32
-    AuctionStatusHistoryResponse:
-      type: object
-      properties:
-        changedAt:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        memo:
-          type: string
-        newReturnedQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        newSoldQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        newStatus:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
-        newWaitingQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        previousReturnedQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        previousSoldQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        previousStatus:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
-        previousWaitingQuantity:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        reason:
-          type: string
-        worker:
-          type: string
     AuctionFailureDismissalRequest:
       type: object
       properties:
@@ -9435,31 +9450,6 @@ components:
           $ref: '#/components/schemas/AuctionArrivalResponse'
         followUp:
           $ref: '#/components/schemas/AuctionFollowUpResponse'
-    AuctionLotReturnRequest:
-      type: object
-      properties:
-        idempotencyKey:
-          type: string
-          maxLength: 100
-          minLength: 1
-        memo:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        returnDate:
-          type: string
-          format: date
-        returnedQuantity:
-          type: integer
-          format: int32
-          minimum: 1
-        worker:
-          type: string
-          maxLength: 100
-          minLength: 0
-      required:
-      - idempotencyKey
-      - returnDate
     AuctionArrivalCommand:
       type: object
       properties:
@@ -9975,41 +9965,6 @@ components:
           minLength: 0
       required:
       - inboundDate
-    AuctionLotStatusRequest:
-      type: object
-      properties:
-        memo:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        reason:
-          type: string
-          maxLength: 200
-          minLength: 0
-        status:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
-        worker:
-          type: string
-          maxLength: 100
-          minLength: 0
-      required:
-      - reason
-      - status
     ApiResponseWorkTypeMetadataResponse:
       type: object
       properties:
@@ -12491,6 +12446,193 @@ components:
         warningCount:
           type: integer
           format: int64
+    ApiResponseDashboardOverviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DashboardOverviewResponse'
+        message:
+          type: string
+    DashboardAttentionResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int64
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        type:
+          type: string
+          enum:
+          - ABNORMAL_ORCHID_GROUPS
+          - AUCTION_REVIEW_REQUIRED
+          - WARNING_ORCHID_GROUPS
+          - AUCTION_RETURN_PENDING
+          - DRAFT_SALES_SLIPS
+          - OPEN_WORK_OPERATIONS
+    DashboardAuctionResponse:
+      type: object
+      properties:
+        returnPendingLotCount:
+          type: integer
+          format: int64
+        reviewRequiredLotCount:
+          type: integer
+          format: int64
+        waitingQuantity:
+          type: integer
+          format: int64
+    DashboardFarmResponse:
+      type: object
+      properties:
+        abnormalGroupCount:
+          type: integer
+          format: int64
+        bedZoneCount:
+          type: integer
+          format: int64
+        houseCount:
+          type: integer
+          format: int64
+        normalGroupCount:
+          type: integer
+          format: int64
+        orchidGroupCount:
+          type: integer
+          format: int64
+        physicalBedCount:
+          type: integer
+          format: int64
+        totalQuantity:
+          type: integer
+          format: int64
+        warningGroupCount:
+          type: integer
+          format: int64
+    DashboardHouseResponse:
+      type: object
+      properties:
+        abnormalGroupCount:
+          type: integer
+          format: int64
+        firstPhysicalBedId:
+          type: integer
+          format: int64
+        houseId:
+          type: integer
+          format: int64
+        houseName:
+          type: string
+        houseNumber:
+          type: integer
+          format: int32
+        orchidGroupCount:
+          type: integer
+          format: int64
+        warningGroupCount:
+          type: integer
+          format: int64
+    DashboardOverviewResponse:
+      type: object
+      properties:
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardAttentionResponse'
+        auction:
+          $ref: '#/components/schemas/DashboardAuctionResponse'
+        businessDate:
+          type: string
+          format: date
+        farm:
+          $ref: '#/components/schemas/DashboardFarmResponse'
+        houses:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardHouseResponse'
+        periodFrom:
+          type: string
+          format: date
+        periodTo:
+          type: string
+          format: date
+        sales:
+          $ref: '#/components/schemas/DashboardSalesResponse'
+        work:
+          $ref: '#/components/schemas/DashboardWorkResponse'
+    DashboardSalesResponse:
+      type: object
+      properties:
+        completedSlipCount:
+          type: integer
+          format: int64
+        draftSlipCount:
+          type: integer
+          format: int64
+        salesAmount:
+          type: integer
+          format: int64
+        unpaidAmount:
+          type: integer
+          format: int64
+        unpaidSlipCount:
+          type: integer
+          format: int64
+    DashboardWorkOperationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PLANNED
+          - IN_PROGRESS
+          - PAUSED
+          - COMPLETED
+          - STOPPED
+          - CANCELED
+          - VOIDED
+        title:
+          type: string
+        workDate:
+          type: string
+          format: date
+        workType:
+          type: string
+        workTypeTemplate:
+          type: string
+          enum:
+          - PESTICIDE
+          - FERTILIZER
+          - REPOT
+          - CLEANUP
+          - DISCARD
+          - STATUS
+          - MEMO
+          - MOVEMENT
+          - RECONCILIATION
+    DashboardWorkResponse:
+      type: object
+      properties:
+        inProgressCount:
+          type: integer
+          format: int64
+        latestCompletedWorkDate:
+          type: string
+          format: date
+        plannedCount:
+          type: integer
+          format: int64
+        recentOperations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardWorkOperationResponse'
     ApiResponseListBusinessPartnerResponse:
       type: object
       properties:
@@ -12928,8 +13070,6 @@ components:
         pageNumber:
           type: integer
           format: int32
-        quality:
-          type: string
         quantity:
           type: integer
           format: int64
@@ -13104,23 +13244,13 @@ components:
         sold:
           type: integer
           format: int32
-        status:
+        stage:
           type: string
           enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
+          - AWAITING_AUCTION
           - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
+          - RETURN_PENDING
+          - CLOSED
         variety:
           type: string
         waiting:

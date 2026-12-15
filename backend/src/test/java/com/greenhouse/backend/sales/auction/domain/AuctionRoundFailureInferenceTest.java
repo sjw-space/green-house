@@ -25,7 +25,7 @@ class AuctionRoundFailureInferenceTest {
 
     lot.inferRoundFailure(DATE, 10);
 
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
     assertThat(lot.getWaitingQuantity()).isEqualTo(10);
     assertThat(lot.getStatusHistory()).isEmpty();
     assertThat(lot.getAttempts())
@@ -94,7 +94,7 @@ class AuctionRoundFailureInferenceTest {
     assertThat(line.isFailureDismissalAllowed()).isFalse();
     assertThat(lot.getAttempts().getFirst().isCancelledInference()).isTrue();
     assertThat(lot.unknownRoundQuantity(DATE)).isZero();
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.AWAITING_AUCTION);
 
     lot.recordCollectedResult(DATE, 4, 1000, null, null, AT);
     assertThat(line.getQuantity()).isZero();
@@ -110,14 +110,12 @@ class AuctionRoundFailureInferenceTest {
     lot.confirmInferredRoundFailure(1L, 10, AT, "operator");
 
     assertThat(line.isUnconfirmedInferredFailure()).isFalse();
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.REAUCTION_WAITING);
-    assertThat(lot.getStatusHistory())
-        .singleElement()
-        .satisfies(history -> assertThat(history.getReason()).isEqualTo("유찰 추정 확인"));
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(lot.getStatusHistory()).isEmpty();
   }
 
   @Test
-  void confirmedEarlierFailureLeavesTheStatusALaterSaleDecided() {
+  void confirmedEarlierFailureLeavesTheQuantitiesALaterSaleDecided() {
     var lot = lot(10);
     lot.inferRoundFailure(DATE, 10);
     var line = identified(lot.getAttempts().getFirst().getResultLines().getFirst(), 1L);
@@ -126,7 +124,8 @@ class AuctionRoundFailureInferenceTest {
 
     lot.confirmInferredRoundFailure(1L, line.getQuantity(), AT, "operator");
 
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_SOLD);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
+    assertThat(lot.getSoldQuantity()).isEqualTo(4);
     assertThat(lot.getStatusHistory()).hasSize(history);
   }
 

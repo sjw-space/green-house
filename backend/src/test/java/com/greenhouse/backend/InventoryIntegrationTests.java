@@ -151,6 +151,7 @@ class InventoryIntegrationTests extends FarmFixtureIntegrationTest {
             .andExpect(jsonPath("$.data.status").value("POTTING_PENDING"))
             .andExpect(jsonPath("$.data.editable").value(true))
             .andExpect(jsonPath("$.data.createdOrchidGroups").isEmpty())
+            .andExpect(jsonPath("$.data.placedQuantity").value(0))
             .andReturn();
     var flaskRecordId =
         Long.valueOf(
@@ -180,6 +181,7 @@ class InventoryIntegrationTests extends FarmFixtureIntegrationTest {
         .andExpect(jsonPath("$.data.worker").value("관리자"))
         .andExpect(jsonPath("$.data.memo").value("유리병 입고"))
         .andExpect(jsonPath("$.data.createdOrchidGroups[0].quantity").value(210))
+        .andExpect(jsonPath("$.data.placedQuantity").value(210))
         .andExpect(jsonPath("$.data.createdOrchidGroups[0].id").isNumber());
 
     mockMvc

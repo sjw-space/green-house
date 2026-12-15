@@ -1,10 +1,7 @@
 import { salesDispatchLabel, salesPaymentLabel } from "../../lib/salesDisplay";
 import type { SalesSlip } from "@/entities/farm/types";
 import { StatusBadge, type StatusBadgeSize } from "@/shared/ui/StatusBadge";
-import {
-  auctionStatusLabel,
-  auctionStatusTone,
-} from "../../lib/auctionDisplay";
+import { auctionStageLabel, auctionStageTone } from "../../lib/auctionDisplay";
 
 export function SalesSlipStatusBadge({
   size = "default",
@@ -31,16 +28,32 @@ export function SalesSlipStatusBadge({
   );
 }
 
-export function AuctionLotStatusBadge({
+export function AuctionLotStageBadge({
   size = "default",
-  status,
+  stage,
 }: {
   size?: StatusBadgeSize;
-  status: string;
+  stage: string;
 }) {
   return (
-    <StatusBadge size={size} tone={auctionStatusTone(status)}>
-      {auctionStatusLabel(status)}
+    <StatusBadge size={size} tone={auctionStageTone(stage)}>
+      {auctionStageLabel(stage)}
+    </StatusBadge>
+  );
+}
+
+/** 열린 검토가 있으면 단계와 별도로 확인 필요를 표시한다. */
+export function AuctionLotReviewBadge({
+  size = "default",
+  count,
+}: {
+  size?: StatusBadgeSize;
+  count: number;
+}) {
+  if (count === 0) return null;
+  return (
+    <StatusBadge size={size} tone="red">
+      확인 필요{count > 1 ? ` ${count}` : ""}
     </StatusBadge>
   );
 }

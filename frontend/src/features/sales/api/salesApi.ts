@@ -31,9 +31,8 @@ import type {
   SalesFilterState,
 } from "../model/types";
 import type {
-  AuctionLotStatusPayload,
   AuctionQuantityAdjustmentPayload,
-  AuctionReturnPayload,
+  AuctionReviewDismissalPayload,
   CreateAuctionResultPayload,
   CreateBusinessPartnerPayload,
   CreateSalesSlipPayload,
@@ -235,21 +234,6 @@ export function getTargetPaymentHistoryPage(
   );
 }
 
-export function confirmAuctionReturn(
-  lotId: number,
-  payload: AuctionReturnPayload,
-) {
-  return requestJson<AuctionLot>(
-    `/auction-lots/${lotId}/confirm-return`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    "반환 상태를 확정하지 못했습니다.",
-  );
-}
-
 export function confirmAuctionFailure(
   lotId: number,
   lineId: number,
@@ -297,6 +281,22 @@ export function adjustAuctionQuantity(
   );
 }
 
+export function dismissAuctionLotReview(
+  lotId: number,
+  reviewItemId: number,
+  payload: AuctionReviewDismissalPayload,
+) {
+  return requestJson<AuctionLot>(
+    `/auction-lots/${lotId}/review-items/${reviewItemId}/dismiss`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "검토를 닫지 못했습니다.",
+  );
+}
+
 export function createAuctionResult(
   lotId: number,
   payload: CreateAuctionResultPayload,
@@ -309,21 +309,6 @@ export function createAuctionResult(
       body: JSON.stringify(payload),
     },
     "경매 결과를 저장하지 못했습니다.",
-  );
-}
-
-export function changeAuctionLotStatus(
-  lotId: number,
-  payload: AuctionLotStatusPayload,
-) {
-  return requestJson<AuctionLot>(
-    `/auction-lots/${lotId}/status`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    "상태를 변경하지 못했습니다.",
   );
 }
 

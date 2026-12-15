@@ -204,6 +204,18 @@ public interface OrchidGroupRepository extends JpaRepository<OrchidGroup, Long> 
 
   @Query(
       """
+			select new com.greenhouse.backend.farm.orchid.repository.OrchidGroupHouseStatusRow(
+				b.house.id, g.status, count(g), sum(g.quantity))
+			from OrchidGroup g
+			join g.bedZone z
+			join z.physicalBed b
+			where g.quantity > 0
+			group by b.house.id, g.status
+			""")
+  List<OrchidGroupHouseStatusRow> summarizeByHouseAndStatus();
+
+  @Query(
+      """
 			select count(g) from OrchidGroup g
 			where g.status in :warningStatuses
 			  and g.quantity > 0

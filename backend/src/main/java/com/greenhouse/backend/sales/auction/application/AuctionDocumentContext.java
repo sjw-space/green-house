@@ -57,7 +57,6 @@ record AuctionDocumentContext(List<DocumentRow> rows, Map<Long, String> correcte
         continue;
       }
       var grade = AuctionGrade.parse(values.grade());
-      if (grade == null) grade = AuctionGrade.parse(values.quality());
       if (previous == null
           || !follows(previous, row)
           || !effectiveName(previous).equals(effectiveName(row))

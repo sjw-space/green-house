@@ -74,8 +74,17 @@ class PrepareDeployPrTest(unittest.TestCase):
         self.assertTrue(changed)
         self.assertEqual("v2026.12.14.1", previous)
         self.assertEqual(3, self.overlay().count("newTag: v2026.12.15"))
+        self.assertEqual(OVERLAY_TEMPLATE.format(tag="v2026.12.15"), self.overlay())
         self.assertIn("compare/v2026.12.14.1...v2026.12.15", body)
         self.assertIn("migration·매니페스트·호스트 파일 변경 없음", body)
+
+    def test_restores_missing_final_newline(self) -> None:
+        self.write(OVERLAY, OVERLAY_TEMPLATE.format(tag="v2026.12.14").rstrip("\n"))
+        self.commit_and_tag("v2026.12.15")
+
+        prepare(self.repo, "v2026.12.15")
+
+        self.assertEqual(OVERLAY_TEMPLATE.format(tag="v2026.12.15"), self.overlay())
 
     def test_flags_migration_manifest_endpoint_and_host_changes(self) -> None:
         self.write("backend/src/main/resources/db/migration/V99__x.sql", "select 1;\n")

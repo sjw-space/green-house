@@ -16,6 +16,8 @@ import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepos
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.MarketDay;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
@@ -35,6 +37,8 @@ class AuctionRoundFailureInferenceJobTest {
   private final BusinessPartnerQueryApi partners = mock(BusinessPartnerQueryApi.class);
   private final AtAuctionObservationRepository auctionDays =
       mock(AtAuctionObservationRepository.class);
+  private final CollectedAuctionResultRepository collected =
+      mock(CollectedAuctionResultRepository.class);
 
   @Test
   void plansHeldDaysUntilYesterdayWithACommonRoundLimit() {
@@ -44,12 +48,13 @@ class AuctionRoundFailureInferenceJobTest {
             .toList();
     var through = TODAY.minusDays(1);
     var from = through.minusDays(AuctionRoundFailureInferenceService.LOOKBACK_DAYS - 1);
-    when(auctionDays.confirmedDays(from.minusDays(30), through))
-        .thenReturn(
-            Stream.concat(
-                    held.stream(),
-                    Stream.of(new AuctionDay(2L, through), new AuctionDay(3L, through)))
-                .toList());
+    var all =
+        Stream.concat(
+                held.stream(), Stream.of(new AuctionDay(2L, through), new AuctionDay(3L, through)))
+            .toList();
+    when(auctionDays.confirmedDays(from.minusDays(30), through)).thenReturn(all);
+    when(auctionDays.confirmedDays(from, through))
+        .thenReturn(all.stream().filter(day -> !day.auctionDate().isBefore(from)).toList());
     when(partners.getIdentities(any()))
         .thenReturn(
             Map.of(
@@ -58,7 +63,7 @@ class AuctionRoundFailureInferenceJobTest {
 
     var service =
         new AuctionRoundFailureInferenceService(
-            partners,
+            new AuctionRoundWindowReader(partners, auctionDays, collected),
             auctionDays,
             mock(AuctionShipmentLotRepository.class),
             mock(AuctionAttemptRepository.class),
@@ -69,6 +74,67 @@ class AuctionRoundFailureInferenceJobTest {
             new Round(1L, LocalDate.of(2026, 9, 13), LocalDate.of(2026, 9, 1)),
             new Round(1L, LocalDate.of(2026, 9, 16), LocalDate.of(2026, 9, 5)),
             new Round(1L, LocalDate.of(2026, 9, 19), LocalDate.of(2026, 9, 10)));
+  }
+
+  @Test
+  void resultSheetDaysCountAsRoundsOfTheSameWindow() {
+    var through = TODAY.minusDays(1);
+    var from = through.minusDays(AuctionRoundFailureInferenceService.LOOKBACK_DAYS - 1);
+    var held =
+        Stream.of("09-10", "09-19").map(day -> new AuctionDay(1L, LocalDate.parse("2026-" + day)));
+    when(auctionDays.confirmedDays(from.minusDays(30), through)).thenReturn(held.toList());
+    when(auctionDays.confirmedDays(from, through))
+        .thenReturn(List.of(new AuctionDay(1L, LocalDate.of(2026, 9, 19))));
+    when(partners.getIdentities(any()))
+        .thenReturn(Map.of(1L, new Identity(1L, "음성", PartnerType.AUCTION_HOUSE)));
+    // 09-13 and 09-16 appear only on result sheets; 09-19 is aT-confirmed and on a sheet.
+    when(collected.resultDays(Set.of("음성"), from.minusDays(30), through))
+        .thenReturn(
+            Stream.of("09-13", "09-16", "09-19")
+                .map(day -> new MarketDay("음성", LocalDate.parse("2026-" + day)))
+                .toList());
+
+    var service =
+        new AuctionRoundFailureInferenceService(
+            new AuctionRoundWindowReader(partners, auctionDays, collected),
+            auctionDays,
+            mock(AuctionShipmentLotRepository.class),
+            mock(AuctionAttemptRepository.class),
+            clock);
+
+    assertThat(service.pendingRounds(3))
+        .containsExactly(new Round(1L, LocalDate.of(2026, 9, 19), LocalDate.of(2026, 9, 10)));
+  }
+
+  @Test
+  void recordsAFailedExpiryRunAsAPartialFailure() {
+    var inference = mock(AuctionRoundFailureInferenceService.class);
+    var expiry = mock(AuctionWindowExpiryService.class);
+    var rules = mock(AuctionMatchingRulesService.class);
+    when(rules.current())
+        .thenReturn(
+            new AuctionMatchingRules(7, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
+    // Inference still runs; only the expiry step fails.
+    when(inference.pendingRounds(6))
+        .thenReturn(List.of(new Round(1L, TODAY.minusDays(1), TODAY.minusDays(7))));
+    when(expiry.expire(6, 7L)).thenThrow(new IllegalStateException("lock timeout"));
+
+    var registry = new SimpleMeterRegistry();
+    new AuctionRoundFailureInferenceJob(
+            inference, expiry, rules, new ScheduledTaskMetrics(registry, clock))
+        .infer();
+
+    assertThat(
+            registry
+                .get("greenhouse.scheduled.task.runs")
+                .tags(
+                    "task",
+                    AuctionRoundFailureInferenceJob.METRIC_TASK,
+                    "outcome",
+                    "partial_failure")
+                .counter()
+                .count())
+        .isEqualTo(1);
   }
 
   @Test
@@ -85,7 +151,11 @@ class AuctionRoundFailureInferenceJobTest {
     when(service.infer(failing)).thenThrow(new IllegalStateException("lock timeout"));
 
     var registry = new SimpleMeterRegistry();
-    new AuctionRoundFailureInferenceJob(service, rules, new ScheduledTaskMetrics(registry, clock))
+    new AuctionRoundFailureInferenceJob(
+            service,
+            mock(AuctionWindowExpiryService.class),
+            rules,
+            new ScheduledTaskMetrics(registry, clock))
         .infer();
 
     verify(service).infer(next);
@@ -110,6 +180,8 @@ class AuctionRoundFailureInferenceJobTest {
             .withBean(
                 AuctionRoundFailureInferenceService.class,
                 () -> mock(AuctionRoundFailureInferenceService.class))
+            .withBean(
+                AuctionWindowExpiryService.class, () -> mock(AuctionWindowExpiryService.class))
             .withBean(
                 AuctionMatchingRulesService.class, () -> mock(AuctionMatchingRulesService.class))
             .withBean(

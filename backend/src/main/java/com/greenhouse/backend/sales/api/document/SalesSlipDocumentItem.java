@@ -23,7 +23,11 @@ public record SalesSlipDocumentItem(
         Long varietyId) {
   @Schema(name = "SalesSlipAuctionLotResponse")
   public record AuctionLot(
-      String currentStatus,
+      @Schema(
+              nullable = true,
+              description =
+                  "진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다")
+          String stage,
       Integer soldQuantity,
       Integer waitingQuantity,
       Integer returnedQuantity) {}

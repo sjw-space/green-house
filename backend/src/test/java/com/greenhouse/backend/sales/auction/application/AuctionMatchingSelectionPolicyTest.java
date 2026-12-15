@@ -96,7 +96,6 @@ class AuctionMatchingSelectionPolicyTest {
         "기타란",
         null,
         null,
-        null,
         quantity,
         unitPrice,
         saleAmount,

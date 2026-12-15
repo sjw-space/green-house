@@ -18,7 +18,7 @@ import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewSe
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.MatchingSelectionCheck;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.MatchingWorkspaceConfirmation;
 import com.greenhouse.backend.sales.auction.application.RecordAuctionResultCommand;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionArrivalResponse;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionFailureConfirmationRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionFailureDismissalRequest;
@@ -26,8 +26,7 @@ import com.greenhouse.backend.sales.auction.web.dto.AuctionFollowUpResponse;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionFollowUpResult;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotResponse;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotStatusRequest;
+import com.greenhouse.backend.sales.auction.web.dto.AuctionReviewDismissalRequest;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionTrackingSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -36,7 +35,6 @@ import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -145,7 +143,7 @@ public class AuctionTrackingController {
       @RequestParam(required = false) String market,
       @RequestParam(required = false) String variety,
       @RequestParam(required = false) String grade,
-      @RequestParam(required = false) AuctionLotStatus status,
+      @RequestParam(required = false) AuctionLotStage stage,
       @RequestParam(required = false) Boolean reviewOnly,
       @RequestParam(required = false) Boolean returnOnly,
       @RequestParam(required = false) Boolean waitingOnly,
@@ -159,7 +157,7 @@ public class AuctionTrackingController {
             market,
             variety,
             grade,
-            status,
+            stage,
             reviewOnly,
             returnOnly,
             waitingOnly,
@@ -181,12 +179,6 @@ public class AuctionTrackingController {
   @GetMapping("/auction-tracking/summary")
   public ApiResponse<AuctionTrackingSummaryResponse> getSummary() {
     return ApiResponse.ok(trackingService.getSummary());
-  }
-
-  @PostMapping("/auction-lots/{id}/confirm-return")
-  public ApiResponse<AuctionLotResponse> confirmReturn(
-      @PathVariable Long id, @Valid @RequestBody AuctionLotReturnRequest request) {
-    return ApiResponse.ok(trackingService.confirmReturn(id, request));
   }
 
   @PostMapping("/auction-lots/{id}/adjust-quantity")
@@ -227,9 +219,18 @@ public class AuctionTrackingController {
             id, lineId, request.quantity(), principal == null ? null : principal.getName()));
   }
 
-  @PatchMapping("/auction-lots/{id}/status")
-  public ApiResponse<AuctionLotResponse> changeStatus(
-      @PathVariable Long id, @Valid @RequestBody AuctionLotStatusRequest request) {
-    return ApiResponse.ok(trackingService.changeStatus(id, request));
+  @Operation(
+      description =
+          "열린 검토 항목을 사유와 함께 닫습니다. 수량과 진행 단계는 바뀌지 않습니다. "
+              + "이미 닫힌 항목이면 409 AUCTION_REVIEW_ALREADY_CLOSED를 반환합니다.")
+  @PostMapping("/auction-lots/{id}/review-items/{itemId}/dismiss")
+  public ApiResponse<AuctionLotResponse> dismissReview(
+      @PathVariable Long id,
+      @PathVariable long itemId,
+      @Valid @RequestBody AuctionReviewDismissalRequest request,
+      Principal principal) {
+    return ApiResponse.ok(
+        trackingService.dismissReview(
+            id, itemId, request, principal == null ? null : principal.getName()));
   }
 }

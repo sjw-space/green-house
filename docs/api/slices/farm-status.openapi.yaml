@@ -130,8 +130,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseDashboardSummaryResponse'
+  /api/dashboard/overview:
+    get:
+      tags:
+      - dashboard-controller
+      operationId: getOverview
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseDashboardOverviewResponse'
 components:
   schemas:
+    ApiResponseDashboardOverviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/DashboardOverviewResponse'
+        message:
+          type: string
     ApiResponseDashboardSummaryResponse:
       type: object
       properties:
@@ -222,6 +241,135 @@ components:
           - HANGING
           - TRAY
           - GRID
+    DashboardAttentionResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int64
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        type:
+          type: string
+          enum:
+          - ABNORMAL_ORCHID_GROUPS
+          - AUCTION_REVIEW_REQUIRED
+          - WARNING_ORCHID_GROUPS
+          - AUCTION_RETURN_PENDING
+          - DRAFT_SALES_SLIPS
+          - OPEN_WORK_OPERATIONS
+    DashboardAuctionResponse:
+      type: object
+      properties:
+        returnPendingLotCount:
+          type: integer
+          format: int64
+        reviewRequiredLotCount:
+          type: integer
+          format: int64
+        waitingQuantity:
+          type: integer
+          format: int64
+    DashboardFarmResponse:
+      type: object
+      properties:
+        abnormalGroupCount:
+          type: integer
+          format: int64
+        bedZoneCount:
+          type: integer
+          format: int64
+        houseCount:
+          type: integer
+          format: int64
+        normalGroupCount:
+          type: integer
+          format: int64
+        orchidGroupCount:
+          type: integer
+          format: int64
+        physicalBedCount:
+          type: integer
+          format: int64
+        totalQuantity:
+          type: integer
+          format: int64
+        warningGroupCount:
+          type: integer
+          format: int64
+    DashboardHouseResponse:
+      type: object
+      properties:
+        abnormalGroupCount:
+          type: integer
+          format: int64
+        firstPhysicalBedId:
+          type: integer
+          format: int64
+        houseId:
+          type: integer
+          format: int64
+        houseName:
+          type: string
+        houseNumber:
+          type: integer
+          format: int32
+        orchidGroupCount:
+          type: integer
+          format: int64
+        warningGroupCount:
+          type: integer
+          format: int64
+    DashboardOverviewResponse:
+      type: object
+      properties:
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardAttentionResponse'
+        auction:
+          $ref: '#/components/schemas/DashboardAuctionResponse'
+        businessDate:
+          type: string
+          format: date
+        farm:
+          $ref: '#/components/schemas/DashboardFarmResponse'
+        houses:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardHouseResponse'
+        periodFrom:
+          type: string
+          format: date
+        periodTo:
+          type: string
+          format: date
+        sales:
+          $ref: '#/components/schemas/DashboardSalesResponse'
+        work:
+          $ref: '#/components/schemas/DashboardWorkResponse'
+    DashboardSalesResponse:
+      type: object
+      properties:
+        completedSlipCount:
+          type: integer
+          format: int64
+        draftSlipCount:
+          type: integer
+          format: int64
+        salesAmount:
+          type: integer
+          format: int64
+        unpaidAmount:
+          type: integer
+          format: int64
+        unpaidSlipCount:
+          type: integer
+          format: int64
     DashboardSummaryResponse:
       type: object
       properties:
@@ -245,6 +393,57 @@ components:
         warningCount:
           type: integer
           format: int64
+    DashboardWorkOperationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PLANNED
+          - IN_PROGRESS
+          - PAUSED
+          - COMPLETED
+          - STOPPED
+          - CANCELED
+          - VOIDED
+        title:
+          type: string
+        workDate:
+          type: string
+          format: date
+        workType:
+          type: string
+        workTypeTemplate:
+          type: string
+          enum:
+          - PESTICIDE
+          - FERTILIZER
+          - REPOT
+          - CLEANUP
+          - DISCARD
+          - STATUS
+          - MEMO
+          - MOVEMENT
+          - RECONCILIATION
+    DashboardWorkResponse:
+      type: object
+      properties:
+        inProgressCount:
+          type: integer
+          format: int64
+        latestCompletedWorkDate:
+          type: string
+          format: date
+        plannedCount:
+          type: integer
+          format: int64
+        recentOperations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardWorkOperationResponse'
     FarmStatusMapBedZoneResponse:
       type: object
       properties:

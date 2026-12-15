@@ -5,7 +5,13 @@ import Link from "next/link";
 import type { Route } from "next";
 import { DataTable } from "@/shared/ui/DataTable";
 import { TabSplit } from "@/shared/ui/TabLayout";
-import { DetailCard, DetailEmpty, DetailHeader } from "@/shared/ui/DetailCard";
+import {
+  DetailCard,
+  DetailEmpty,
+  DetailHeader,
+  DetailStats,
+} from "@/shared/ui/DetailCard";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { Button } from "@/shared/ui/primitives/button";
 import { salesHref } from "@/shared/config/routes";
 import { formatShortDate } from "@/shared/lib/dateFormat";
@@ -213,10 +219,35 @@ export function PaymentAllocationPanels({
         ) : (
           <DetailCard className="flex flex-col">
             <DetailHeader
+              meta={[`수납 #${receiptId}`]}
               title={
                 <span ref={headingRef} tabIndex={-1}>
-                  선택 수납 #{receiptId}의 배분 내역
+                  배분 내역
                 </span>
+              }
+              status={
+                receipt.data?.reviewRequired ? (
+                  <StatusBadge tone="orange">원장 검토 필요</StatusBadge>
+                ) : null
+              }
+              summary={
+                receipt.data ? (
+                  <DetailStats
+                    items={[
+                      {
+                        label: "미배분",
+                        value: receipt.data.availableAmount.toLocaleString(),
+                        unit: "원",
+                        emphasis: "primary",
+                      },
+                      {
+                        label: "수납",
+                        value: receipt.data.amount.toLocaleString(),
+                        unit: "원",
+                      },
+                    ]}
+                  />
+                ) : null
               }
               actions={
                 <>
@@ -238,7 +269,7 @@ export function PaymentAllocationPanels({
                 </>
               }
             />
-            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 py-2">
               {receipt.isError ? (
                 <p role="alert" className="text-sm text-[#a64835]">
                   선택 수납을 불러오지 못했습니다.{" "}
@@ -250,15 +281,7 @@ export function PaymentAllocationPanels({
                     다시 조회
                   </Button>
                 </p>
-              ) : receipt.data ? (
-                <p className="text-sm font-semibold text-foreground-subtle">
-                  수납 {receipt.data.amount.toLocaleString()}원 / 미배분{" "}
-                  {receipt.data.availableAmount.toLocaleString()}원
-                  {receipt.data.reviewRequired
-                    ? " · 원장 검토가 필요합니다."
-                    : ""}
-                </p>
-              ) : (
+              ) : receipt.data ? null : (
                 <p className="text-sm text-muted-foreground">수납 확인 중</p>
               )}
               <DataTable

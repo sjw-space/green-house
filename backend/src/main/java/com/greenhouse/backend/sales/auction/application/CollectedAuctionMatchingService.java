@@ -9,8 +9,8 @@ import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Candidate;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Reason;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionRoundWindow;
 import com.greenhouse.backend.sales.auction.domain.matching.AutomaticReviewReason;
-import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepositoryCustom.ShipmentWindow;
@@ -19,13 +19,11 @@ import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRep
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.MatchingRow;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,7 +35,7 @@ class CollectedAuctionMatchingService {
   static final int DOCUMENT_CONTEXT_LIMIT = 16_000;
   private static final int HISTORY_LOAD_BATCH = 500;
   private final CollectedAuctionResultRepository collected;
-  private final AtAuctionObservationRepository auctionDays;
+  private final AuctionRoundWindowReader windows;
   private final AuctionShipmentLotRepository lots;
   private final AuctionAttemptRepository attempts;
   private final VarietySearchApi varieties;
@@ -93,15 +91,16 @@ class CollectedAuctionMatchingService {
           Map.of(),
           configuration.version());
     }
-    var confirmedDates = new TreeSet<>(collected.matchingDates(market));
     var dateRange =
         matching.stream().map(row -> row.current().raw().auctionDate()).sorted().toList();
-    confirmedDates.addAll(
-        auctionDays.confirmedDates(
-            partnerId,
-            dateRange.getFirst().minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS),
-            dateRange.getLast()));
-    var dates = List.copyOf(confirmedDates);
+    // Days before the earliest row's 30-day reach cannot change any round of these rows.
+    var window =
+        windows
+            .read(
+                List.of(partnerId),
+                dateRange.getFirst().minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS),
+                dateRange.getLast())
+            .getOrDefault(partnerId, AuctionRoundWindow.of(List.of()));
     var originals =
         collected.documentRows(
             matching.stream().map(row -> row.current().observationId()).toList(),
@@ -116,7 +115,9 @@ class CollectedAuctionMatchingService {
             .toList();
     var candidates =
         lots.findMatchingLots(
-            partnerId, shipmentWindows(rows, dates, configuration.maxRounds()), SNAPSHOT_LIMIT + 1);
+            partnerId,
+            shipmentWindows(rows, window, configuration.maxRounds()),
+            SNAPSHOT_LIMIT + 1);
     if (candidates.size() > SNAPSHOT_LIMIT) return null;
     var ids = candidates.stream().map(AuctionShipmentLot::getId).toList();
     var histories = new HashMap<Long, List<AuctionAttempt>>();
@@ -153,7 +154,7 @@ class CollectedAuctionMatchingService {
         AuctionLotMatcher.plan(
             rows,
             plans,
-            dates,
+            window.days(),
             varieties.findGenera(),
             varieties.findRegisteredNames(),
             () -> {
@@ -180,16 +181,12 @@ class CollectedAuctionMatchingService {
   }
 
   private static List<ShipmentWindow> shipmentWindows(
-      List<AuctionLotMatcher.Row> rows, List<LocalDate> dates, int maxRounds) {
+      List<AuctionLotMatcher.Row> rows, AuctionRoundWindow window, int maxRounds) {
     var starts = new TreeMap<LocalDate, LocalDate>();
     for (var row : rows) {
-      int round = Collections.binarySearch(dates, row.date());
-      if (round < 0 || row.dispatch() != null && row.dispatch().isAfter(row.date())) continue;
-      var from = row.date().minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS);
-      if (round >= maxRounds) {
-        var previous = dates.get(round - maxRounds);
-        if (previous.isAfter(from)) from = previous;
-      }
+      if (!window.isAuctionDay(row.date())
+          || row.dispatch() != null && row.dispatch().isAfter(row.date())) continue;
+      var from = window.earliestShipment(row.date(), maxRounds);
       var before =
           row.dispatch() != null && row.dispatch().isBefore(row.date())
               ? row.dispatch().plusDays(1)
@@ -307,7 +304,6 @@ class CollectedAuctionMatchingService {
         values.itemName(),
         corrected ? null : match.printedVariety(),
         values.grade(),
-        values.quality(),
         memo,
         false,
         corrected ? null : ocrNameCandidate,

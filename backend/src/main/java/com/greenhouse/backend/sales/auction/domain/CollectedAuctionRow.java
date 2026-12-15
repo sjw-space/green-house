@@ -11,7 +11,6 @@ public record CollectedAuctionRow(
     String auctionNumber,
     String itemName,
     String grade,
-    String quality,
     String memo,
     Long quantity,
     Long unitPrice,

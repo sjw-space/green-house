@@ -1,6 +1,6 @@
 package com.greenhouse.backend.sales.auction.repository;
 
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
@@ -19,8 +19,8 @@ public interface AuctionShipmentLotRepository
 
   @Query(
       """
-      select lot.id as id, lot.currentStatus as currentStatus,
-             lot.soldQuantity as soldQuantity, lot.waitingQuantity as waitingQuantity,
+      select lot.id as id,
+             lot.followUpMethod as followUpMethod, lot.soldQuantity as soldQuantity, lot.waitingQuantity as waitingQuantity,
              lot.returnedQuantity as returnedQuantity
       from AuctionShipmentLot lot where lot.id in :ids
       """)
@@ -29,7 +29,7 @@ public interface AuctionShipmentLotRepository
   interface LotSummaryRow {
     Long getId();
 
-    AuctionLotStatus getCurrentStatus();
+    AuctionFollowUpMethod getFollowUpMethod();
 
     Integer getSoldQuantity();
 
@@ -60,7 +60,8 @@ public interface AuctionShipmentLotRepository
       """
 			select distinct lot.shipment.id from AuctionShipmentLot lot
 			where lot.shipment.id in :shipmentIds
-			  and (lot.currentStatus <> :waitingStatus
+			  and (lot.followUpMethod is not null
+			       or lot.disposedQuantity <> 0
 			       or lot.soldQuantity <> 0
 			       or lot.returnedQuantity <> 0
 			       or exists (
@@ -75,9 +76,7 @@ public interface AuctionShipmentLotRepository
 			                         or line.quantity > 0))))
 			       or lot.statusHistory is not empty)
 			""")
-  List<Long> findNonCancelableShipmentIds(
-      @Param("shipmentIds") Collection<Long> shipmentIds,
-      @Param("waitingStatus") AuctionLotStatus waitingStatus);
+  List<Long> findNonCancelableShipmentIds(@Param("shipmentIds") Collection<Long> shipmentIds);
 
   @EntityGraph(attributePaths = {"shipment"})
   @Query(
@@ -117,7 +116,6 @@ public interface AuctionShipmentLotRepository
       select lot.id from AuctionShipmentLot lot join lot.shipment shipment
       where shipment.auctionHouseId = :partnerId
         and shipment.shipmentDate >= :from and shipment.shipmentDate < :before
-        and lot.currentStatus <> com.greenhouse.backend.sales.auction.domain.AuctionLotStatus.CANCELLED
       order by lot.id
       """)
   List<Long> findRoundLotIds(long partnerId, LocalDate from, LocalDate before, Pageable page);
@@ -133,6 +131,43 @@ public interface AuctionShipmentLotRepository
       where lot.id in :ids order by lot.id
       """)
   List<AuctionShipmentLot> findRoundLotsWithAttempts(Collection<Long> ids);
+
+  /**
+   * Lots that may have outlived their auction window: a remainder is waiting, no farm return or
+   * disposal was decided and no expiry item exists yet.
+   */
+  @Query(
+      """
+      select lot.id as lotId, shipment.auctionHouseId as partnerId,
+             shipment.shipmentDate as shipmentDate
+      from AuctionShipmentLot lot join lot.shipment shipment
+      where lot.waitingQuantity > 0
+        and shipment.shipmentDate <= :shippedOnOrBefore
+        and (lot.followUpMethod is null
+             or lot.followUpMethod = com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod.REAUCTION)
+        and not exists (
+          select item.id from AuctionLotReviewItem item
+          where item.lot = lot
+            and item.reviewType = com.greenhouse.backend.sales.auction.domain.AuctionLotReviewType.WINDOW_EXPIRED)
+      order by lot.id
+      """)
+  List<WindowExpiryCandidate> findWindowExpiryCandidates(
+      @Param("shippedOnOrBefore") LocalDate shippedOnOrBefore, Pageable page);
+
+  interface WindowExpiryCandidate {
+    Long getLotId();
+
+    Long getPartnerId();
+
+    LocalDate getShipmentDate();
+  }
+
+  @Query(
+      """
+      select distinct lot from AuctionShipmentLot lot left join fetch lot.reviewItems
+      where lot.id in :ids order by lot.id
+      """)
+  List<AuctionShipmentLot> findWithReviewItemsByIdIn(@Param("ids") Collection<Long> ids);
 
   @EntityGraph(attributePaths = {"shipment"})
   List<AuctionShipmentLot> findAllByOrderByIdDesc();

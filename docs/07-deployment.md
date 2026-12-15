@@ -92,7 +92,7 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 
 fax-backup의 OCR 워커 배포와 `fax_ingest` 스키마 설치를 먼저 완료한다. Green House 백엔드에 `SALES_AUCTION_FAX_JDBC_URL`(PostgreSQL JDBC URL), `SALES_AUCTION_FAX_USERNAME`, `SALES_AUCTION_FAX_PASSWORD`를 설정한다. 전용 로그인에는 fax-backup의 `fax_ingest_reader` 역할을 부여하고 자격 증명은 백엔드 Secret에 보관한다. 연결 설정은 선택 사항이며, 데모 모드에서는 팩스 조회 연결을 열지 않는다. 백엔드는 `fax_ingest.fax_ocr_latest`에서 새 결과를 주기적으로 가져온다. 수집 기본 간격은 30초이며, 가져온 행은 Green House DB의 V46 원장에 보존한다.
 
-경매 결과 화면에서 팩스 원본 사진을 열려면 fax-backup과 동일한 원본을 Green House 백엔드에 읽기 전용으로 마운트하고 `SALES_AUCTION_FAX_ORIGINALS_ROOT`에 마운트 경로를 설정한다. 로컬 개발에서 `/mnt/fax-originals`를 사용하면 먼저 `findmnt -M /mnt/fax-originals`로 실제 마운트를 확인한다. 디렉터리 구조는 `<문서 ID>/fax.tif` 또는 `<문서 ID>/fax.tiff`다. 결과 수집은 원본 마운트와 독립적이며 마운트가 없으면 원본 결과지 창에서 조회 안내를 표시한다. 운영 k3s는 `k8s/base/fax-originals-volume.yaml`의 정적 PV로 `green-house-ingestion`의 `enfax-backups-nfs` 경로를 `/mnt/fax-originals`에 읽기 전용으로 마운트한다. NFS 서버가 `manage-gids`로 클라이언트 보조 그룹을 무시하므로 원본 디렉터리에 backend 기본 그룹 10001의 읽기 ACL을 둔다(`sudo setfacl -R -m g:10001:rX <경로>`, 새 팩스 상속용 `sudo setfacl -R -d -m g:10001:rX <경로>`). 백필 원본을 추가하면 기존 팩스와 같은 uid 1000, 디렉터리 2770, 파일 660으로 맞춘다. 원본 PVC를 다시 만들면 PV의 `subDir`과 `volumeHandle`을 새 경로로 갱신한다.
+경매 결과 화면에서 팩스 원본 사진을 열려면 fax-backup과 동일한 원본을 Green House 백엔드에 읽기 전용으로 마운트하고 `SALES_AUCTION_FAX_ORIGINALS_ROOT`에 마운트 경로를 설정한다. 로컬 개발에서 `/mnt/fax-originals`를 사용하면 먼저 `findmnt -M /mnt/fax-originals`로 실제 마운트를 확인한다. 디렉터리 구조는 `<문서 ID>/fax.tif` 또는 `<문서 ID>/fax.tiff`다. 결과 수집은 원본 마운트와 독립적이며 마운트가 없으면 원본 결과지 보기에서 조회 안내를 표시한다. 운영 k3s는 `k8s/base/fax-originals-volume.yaml`의 정적 PV로 `green-house-ingestion`의 `enfax-backups-nfs` 경로를 `/mnt/fax-originals`에 읽기 전용으로 마운트한다. NFS 서버가 `manage-gids`로 클라이언트 보조 그룹을 무시하므로 원본 디렉터리에 backend 기본 그룹 10001의 읽기 ACL을 둔다(`sudo setfacl -R -m g:10001:rX <경로>`, 새 팩스 상속용 `sudo setfacl -R -d -m g:10001:rX <경로>`). 백필 원본을 추가하면 기존 팩스와 같은 uid 1000, 디렉터리 2770, 파일 660으로 맞춘다. 원본 PVC를 다시 만들면 PV의 `subDir`과 `volumeHandle`을 새 경로로 갱신한다.
 
 ### aT 난 경매 실적 수집
 
@@ -165,27 +165,11 @@ Next.js의 `NODE_ENV=development`일 때만 `dev`로 보정하며 그 외에는 
 PR 검증과 중복되는 실행을 줄인다. 같은 PR 또는 같은 push 대상 ref에 새 검증이 시작되면
 이전 실행을 취소하며, 서로 다른 PR과 `main` push 검증은 별도 그룹으로 유지한다.
 
-초기 운영 후보:
-
-- 농장 내부 미니 PC
-- 개인 서버
-- 소형 클라우드 VM
-
-권장 구성:
-
-```text
-Nginx
- ├─ frontend
- └─ backend
-
-PostgreSQL
-```
-
-외부 접속이 필요하면 HTTPS를 적용한다. 내부망 전용으로 쓸 경우에도 DB 백업은 반드시 분리 보관한다.
+운영은 미니 PC 2대(mini-pc, sub-pc)로 구성한 k3s 클러스터에서 실행한다. 노드, 스토리지, 모니터링, Argo CD는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다. 외부 접속은 Traefik에서 HTTPS로 받고, DB와 전표 사진 백업은 클러스터와 분리된 Google Drive에 보관한다.
 
 ### mini-pc k3s 배포
 
-mini-pc k3s 운영 환경은 `k8s/base/`를 사용한다. 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
+운영은 `k8s/base/`를 기반으로 한 `k8s/overlays/prod/`를 Argo CD로 배포한다([매니페스트 적용과 이미지 배포](#매니페스트-적용과-이미지-배포)). 운영 사진과 Codex 저장소는 `nfs-csi` PVC를 사용한다. 데모는 `k8s/overlays/demo/`에서 기본 StorageClass의 사진 PVC를 사용하고 운영 AI 설정과 인증키 연결을 제외한다.
 
 ```text
 Traefik Ingress
@@ -315,7 +299,7 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
 
-이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 엔팩스 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
+이 저장소의 워크로드는 PVC에 `storageClassName: nfs-csi`를 지정해 사용한다. 운영 전표 사진과 Codex 저장소가 `nfs-csi` PVC를 쓰고, 기본 StorageClass는 `local-path`로 유지한다. `k8s/base/fax-originals-volume.yaml`은 `green-house-ingestion`의 팩스 원본 백업 경로를 읽기 전용으로 가리키는 정적 PV이며 이 저장소에 둔다.
 
 호스트 백업은 PV 경로에 대응하는 `/srv/storage/<namespace>/<pvc>-<pv>`를 직접 읽는다. 운영 백업 환경 파일에 이 사진 볼륨 경로를 지정한다. 전환 후 사진 서비스 UID/GID로 생성한 `640` 검증 파일을 기존 `sjw` 백업 계정으로 읽을 수 있음을 확인했다. 백업 계정에는 상위 디렉터리 탐색과 원본 파일 읽기 권한이 필요하다.
 
@@ -773,6 +757,10 @@ WHERE (mutation_id IS NULL) <> (correlation_id IS NULL);
 ### 전표 품종 연결 V45
 
 V45는 전표 품목에 품종 ID 연결을 추가하고 과거 명칭·속은 유지한다. 2026-10-21 운영 백업(Flyway V41)을 별도 PostgreSQL 18에 복원해 V42~V44 선행 SQL과 V45를 검증했다. 품목 1,434건이 모두 연결됐고, 새 품종 ID를 제외한 59개 테이블의 데이터 지문이 일치했다. 기존 생성 receipt도 변경되지 않았다. 운영·개발 DB에는 적용하지 않았으며 다음 배포 때 일반 Flyway 순서로 적용한다. 실제 배포 자료가 검증 백업 이후라면 미연결·복수 후보를 다시 점검하며 이름만으로 추측 연결하지 않는다.
+
+### 경매 출하 품목 상태 정리 V57
+
+V57(ADR-005 P4)은 확정일 없는 반환 수량을 확인된 반환 또는 대기 수량으로 나누고, 수량 원장 CHECK를 추가하며, 출하 품목 상태와 상태 이력의 새 상태 값을 nullable로 바꾼다. 2026-12 운영 DB 읽기 전용 조회에서 수량이 맞지 않는 출하 품목은 없었고, 확정일 없는 반환은 모두 반환 완료 상태로 반환 이력이 있었다. 수량이 맞지 않는 출하 품목이 있으면 V57이 중단되므로 그 경우 원인을 확인해 보정한 뒤 다시 배포한다. 배포 중 이전 pod가 상태 값을 계속 쓸 수 있도록 `current_status` 컬럼은 남겨 두고, 이 릴리스가 운영에 반영된 뒤 다음 릴리스에서 삭제한다.
 
 ### 운영 백업 복원 후 기동 검증
 

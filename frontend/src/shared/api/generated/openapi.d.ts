@@ -1054,6 +1054,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-lots/{id}/review-items/{itemId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 열린 검토 항목을 사유와 함께 닫습니다. 수량과 진행 단계는 바뀌지 않습니다. 이미 닫힌 항목이면 409 AUCTION_REVIEW_ALREADY_CLOSED를 반환합니다. */
+        post: operations["dismissReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-lots/{id}/results": {
         parameters: {
             query?: never;
@@ -1129,22 +1146,6 @@ export interface paths {
         get: operations["getFollowUp"];
         put?: never;
         post: operations["decideFollowUp"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auction-lots/{id}/confirm-return": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirmReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1457,22 +1458,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["update_7"];
-        trace?: never;
-    };
-    "/api/auction-lots/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["changeStatus"];
         trace?: never;
     };
     "/api/work-types/metadata": {
@@ -2212,6 +2197,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/business-partners/{partnerId}/payment-receipts/{receiptId}": {
         parameters: {
             query?: never;
@@ -2919,11 +2920,12 @@ export interface components {
             varietyName?: string;
         };
         SalesSlipAuctionLotResponse: {
-            currentStatus?: string;
             /** Format: int32 */
             returnedQuantity?: number;
             /** Format: int32 */
             soldQuantity?: number;
+            /** @description 진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다 */
+            stage?: string | null;
             /** Format: int32 */
             waitingQuantity?: number;
         };
@@ -3138,7 +3140,7 @@ export interface components {
             positionUnitLabel?: string;
         };
         MarketSettings: {
-            gradeOrder: ("VARIETY_SUFFIX" | "QUALITY" | "GRADE" | "MEMO")[];
+            gradeOrder: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
             ignoredPrintedGrades: string[];
             inheritMemo?: boolean;
             market: string;
@@ -3185,7 +3187,7 @@ export interface components {
             version?: number;
         };
         MarketRule: {
-            gradeOrder?: ("VARIETY_SUFFIX" | "QUALITY" | "GRADE" | "MEMO")[];
+            gradeOrder?: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
             ignoredPrintedGrades?: string[];
             inheritMemo?: boolean;
             market?: string;
@@ -4093,6 +4095,8 @@ export interface components {
             inboundDate?: string;
             inboundType?: string;
             memo?: string;
+            /** Format: int32 */
+            placedQuantity?: number;
             /** Format: date */
             pottingDate?: string;
             /** Format: date */
@@ -4226,7 +4230,6 @@ export interface components {
             memo?: string;
             /** Format: int64 */
             observationId?: number;
-            quality?: string;
             /** Format: int32 */
             quantity?: number;
             reason: string;
@@ -4307,7 +4310,6 @@ export interface components {
             market?: string;
             marketOriginal?: string;
             memo?: string;
-            quality?: string;
             /** Format: int64 */
             quantity?: number;
             reviewFields?: string[];
@@ -4416,27 +4418,8 @@ export interface components {
             /** Format: int32 */
             confirmedCount?: number;
         };
-        AuctionLotResultLineRequest: {
-            auctionGrade?: string;
-            /** @enum {string} */
-            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
-            note?: string;
-            /** Format: int32 */
-            quantity: number;
-            /** Format: int32 */
-            unitPrice: number;
-        };
-        AuctionLotResultRequest: {
-            /** Format: int32 */
-            attemptNo?: number;
-            /** @enum {string} */
-            attemptStatus: "SOLD" | "FAILED" | "PARTIALLY_SOLD" | "RETURN_INFERRED";
-            /** Format: date */
-            auctionDate: string;
-            failedReason?: string;
-            idempotencyKey: string;
-            memo?: string;
-            resultLines?: components["schemas"]["AuctionLotResultLineRequest"][];
+        AuctionReviewDismissalRequest: {
+            reason: string;
         };
         ApiResponseAuctionLotResponse: {
             data?: components["schemas"]["AuctionLotResponse"];
@@ -4458,10 +4441,9 @@ export interface components {
         AuctionLotResponse: {
             attempts?: components["schemas"]["AuctionAttemptResponse"][];
             auctionMarket?: string;
+            availableActions?: ("DECIDE_FOLLOW_UP" | "RECORD_ARRIVAL" | "ADJUST_QUANTITY" | "DISMISS_REVIEW")[];
             /** Format: int32 */
             boxes?: number;
-            /** @enum {string} */
-            currentStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             /** Format: int32 */
             failedCount?: number;
             /**
@@ -4471,15 +4453,12 @@ export interface components {
             followUpAttemptId?: number | null;
             /** Format: int64 */
             id?: number;
-            /** @enum {string} */
-            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
             itemName?: string;
             /** Format: date */
             latestAuctionDate?: string;
             memo?: string;
-            quantityAdjustmentAllowed?: boolean | null;
-            /** Format: int32 */
-            returnConfirmableQuantity?: number;
+            /** @description 열린 검토 항목. 비어 있으면 검토가 필요 없다 */
+            openReviews?: components["schemas"]["AuctionLotReviewResponse"][];
             /** Format: date */
             returnConfirmedDate?: string;
             /** Format: int32 */
@@ -4491,12 +4470,36 @@ export interface components {
             shippedQuantity?: number;
             /** Format: int32 */
             soldQuantity?: number;
+            /**
+             * @description 수량·결과·후속 결정에서 계산한 진행 단계
+             * @enum {string}
+             */
+            stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
             statusHistory?: components["schemas"]["AuctionStatusHistoryResponse"][];
             /** Format: int32 */
             totalAmount?: number;
             varietyName?: string;
             /** Format: int32 */
             waitingQuantity?: number;
+        };
+        AuctionLotReviewResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            openedAt?: string;
+            reason?: string;
+            /**
+             * Format: int64
+             * @description 검토 대상 결과 행. 출하 품목 전체 검토는 null
+             */
+            resultLineId?: number | null;
+            /** @enum {string} */
+            reviewType?: "QUANTITY_MISMATCH" | "RESULT_INSPECTION" | "INFERRED_RETURN" | "WINDOW_EXPIRED" | "MANUAL_REVIEW";
+            /**
+             * Format: date
+             * @description 경매 기간 만료 검토의 기간 종료일
+             */
+            windowEndDate?: string | null;
         };
         AuctionResultLineResponse: {
             /** Format: int32 */
@@ -4529,20 +4532,48 @@ export interface components {
             newReturnedQuantity?: number | null;
             /** Format: int32 */
             newSoldQuantity?: number | null;
-            /** @enum {string} */
-            newStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+            /**
+             * @description ADR-005 P4 이전 이력에만 있다
+             * @enum {string|null}
+             */
+            newStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED" | null;
             /** Format: int32 */
             newWaitingQuantity?: number | null;
             /** Format: int32 */
             previousReturnedQuantity?: number | null;
             /** Format: int32 */
             previousSoldQuantity?: number | null;
-            /** @enum {string} */
-            previousStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+            /**
+             * @description ADR-005 P4 이전 이력에만 있다
+             * @enum {string|null}
+             */
+            previousStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED" | null;
             /** Format: int32 */
             previousWaitingQuantity?: number | null;
             reason?: string;
             worker?: string;
+        };
+        AuctionLotResultLineRequest: {
+            auctionGrade?: string;
+            /** @enum {string} */
+            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
+            note?: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            unitPrice: number;
+        };
+        AuctionLotResultRequest: {
+            /** Format: int32 */
+            attemptNo?: number;
+            /** @enum {string} */
+            attemptStatus: "SOLD" | "FAILED" | "PARTIALLY_SOLD" | "RETURN_INFERRED";
+            /** Format: date */
+            auctionDate: string;
+            failedReason?: string;
+            idempotencyKey: string;
+            memo?: string;
+            resultLines?: components["schemas"]["AuctionLotResultLineRequest"][];
         };
         AuctionFailureDismissalRequest: {
             /** Format: int32 */
@@ -4611,15 +4642,6 @@ export interface components {
         AuctionFollowUpResult: {
             arrival?: components["schemas"]["AuctionArrivalResponse"];
             followUp?: components["schemas"]["AuctionFollowUpResponse"];
-        };
-        AuctionLotReturnRequest: {
-            idempotencyKey: string;
-            memo?: string;
-            /** Format: date */
-            returnDate: string;
-            /** Format: int32 */
-            returnedQuantity?: number;
-            worker?: string;
         };
         AuctionArrivalCommand: {
             /** Format: date */
@@ -4820,13 +4842,6 @@ export interface components {
             /** Format: date */
             pottingDueDate?: string;
             tempLocation?: string;
-            worker?: string;
-        };
-        AuctionLotStatusRequest: {
-            memo?: string;
-            reason: string;
-            /** @enum {string} */
-            status: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             worker?: string;
         };
         ApiResponseWorkTypeMetadataResponse: {
@@ -6118,6 +6133,106 @@ export interface components {
             /** Format: int64 */
             warningCount?: number;
         };
+        ApiResponseDashboardOverviewResponse: {
+            data?: components["schemas"]["DashboardOverviewResponse"];
+            message?: string;
+        };
+        DashboardAttentionResponse: {
+            /** Format: int64 */
+            count?: number;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            type?: "ABNORMAL_ORCHID_GROUPS" | "AUCTION_REVIEW_REQUIRED" | "WARNING_ORCHID_GROUPS" | "AUCTION_RETURN_PENDING" | "DRAFT_SALES_SLIPS" | "OPEN_WORK_OPERATIONS";
+        };
+        DashboardAuctionResponse: {
+            /** Format: int64 */
+            returnPendingLotCount?: number;
+            /** Format: int64 */
+            reviewRequiredLotCount?: number;
+            /** Format: int64 */
+            waitingQuantity?: number;
+        };
+        DashboardFarmResponse: {
+            /** Format: int64 */
+            abnormalGroupCount?: number;
+            /** Format: int64 */
+            bedZoneCount?: number;
+            /** Format: int64 */
+            houseCount?: number;
+            /** Format: int64 */
+            normalGroupCount?: number;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            physicalBedCount?: number;
+            /** Format: int64 */
+            totalQuantity?: number;
+            /** Format: int64 */
+            warningGroupCount?: number;
+        };
+        DashboardHouseResponse: {
+            /** Format: int64 */
+            abnormalGroupCount?: number;
+            /** Format: int64 */
+            firstPhysicalBedId?: number;
+            /** Format: int64 */
+            houseId?: number;
+            houseName?: string;
+            /** Format: int32 */
+            houseNumber?: number;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            warningGroupCount?: number;
+        };
+        DashboardOverviewResponse: {
+            attention?: components["schemas"]["DashboardAttentionResponse"][];
+            auction?: components["schemas"]["DashboardAuctionResponse"];
+            /** Format: date */
+            businessDate?: string;
+            farm?: components["schemas"]["DashboardFarmResponse"];
+            houses?: components["schemas"]["DashboardHouseResponse"][];
+            /** Format: date */
+            periodFrom?: string;
+            /** Format: date */
+            periodTo?: string;
+            sales?: components["schemas"]["DashboardSalesResponse"];
+            work?: components["schemas"]["DashboardWorkResponse"];
+        };
+        DashboardSalesResponse: {
+            /** Format: int64 */
+            completedSlipCount?: number;
+            /** Format: int64 */
+            draftSlipCount?: number;
+            /** Format: int64 */
+            salesAmount?: number;
+            /** Format: int64 */
+            unpaidAmount?: number;
+            /** Format: int64 */
+            unpaidSlipCount?: number;
+        };
+        DashboardWorkOperationResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            status?: "PLANNED" | "IN_PROGRESS" | "PAUSED" | "COMPLETED" | "STOPPED" | "CANCELED" | "VOIDED";
+            title?: string;
+            /** Format: date */
+            workDate?: string;
+            workType?: string;
+            /** @enum {string} */
+            workTypeTemplate?: "PESTICIDE" | "FERTILIZER" | "REPOT" | "CLEANUP" | "DISCARD" | "STATUS" | "MEMO" | "MOVEMENT" | "RECONCILIATION";
+        };
+        DashboardWorkResponse: {
+            /** Format: int64 */
+            inProgressCount?: number;
+            /** Format: date */
+            latestCompletedWorkDate?: string;
+            /** Format: int64 */
+            plannedCount?: number;
+            recentOperations?: components["schemas"]["DashboardWorkOperationResponse"][];
+        };
         ApiResponseListBusinessPartnerResponse: {
             data?: components["schemas"]["BusinessPartnerResponse"][];
             message?: string;
@@ -6349,7 +6464,6 @@ export interface components {
             originalPath?: string;
             /** Format: int32 */
             pageNumber?: number;
-            quality?: string;
             /** Format: int64 */
             quantity?: number;
             /** Format: int64 */
@@ -6453,7 +6567,7 @@ export interface components {
             /** Format: int32 */
             sold?: number;
             /** @enum {string} */
-            status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+            stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
             variety?: string;
             /** Format: int32 */
             waiting?: number;
@@ -8857,6 +8971,33 @@ export interface operations {
             };
         };
     };
+    dismissReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuctionReviewDismissalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
+                };
+            };
+        };
+    };
     addResult: {
         parameters: {
             query?: never;
@@ -9007,32 +9148,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseAuctionFollowUpResult"];
-                };
-            };
-        };
-    };
-    confirmReturn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuctionLotReturnRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
                 };
             };
         };
@@ -9714,32 +9829,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseInboundRecordResponse"];
-                };
-            };
-        };
-    };
-    changeStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuctionLotStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
                 };
             };
         };
@@ -10817,6 +10906,26 @@ export interface operations {
             };
         };
     };
+    getOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDashboardOverviewResponse"];
+                };
+            };
+        };
+    };
     receipt: {
         parameters: {
             query?: never;
@@ -11372,7 +11481,7 @@ export interface operations {
                 market?: string;
                 variety?: string;
                 grade?: string;
-                status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+                stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
                 reviewOnly?: boolean;
                 returnOnly?: boolean;
                 waitingOnly?: boolean;

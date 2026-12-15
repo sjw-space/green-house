@@ -210,7 +210,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 경매 시도
 - 경매 결과 행
 - 결과 입력의 대기 수량·차수 중복·낙찰/부분 낙찰/유찰/반환 추정 계산과 반환 가능 조건은 lot 도메인이 소유한다. application은 행 잠금과 입력 전달·응답 조회를 조율한다. 조회 필터와 요약의 검토 대상 분류도 같은 도메인 정의를 사용한다.
-- 반환 확인
+- 후속 결정·실제 도착
 - 수량 보정
 
 ### Sales Payment와 경매 대금
@@ -311,7 +311,7 @@ Persistence 조회 규칙:
 | farm | common, work, audit |
 | work | common |
 | sales | common, audit, farm |
-| dashboard | common, farm |
+| dashboard | common, farm, sales, work |
 | print | common, sales |
 | analytics | common, farm, sales, work |
 | ai | common, farm, sales |
@@ -355,6 +355,8 @@ Document의 Payment 접근은 기존 인터페이스 제한을 유지한다. Doc
 Farm에서 필요한 구조 변경 참조·과거 수량 수지 조회와 보정 검증은 `work/api/correction`의 공개 API를 직접 호출한다. Work 저장소를 사용하는 구현은 application에 남아 API를 직접 구현하며, Farm은 구현 클래스에 의존하지 않는다. 보정 기능의 활성화 여부 조회는 Work 내부에서 유지하고 외부에는 실제 필요한 활성화 검증만 공개한다.
 
 판매 집계는 `sales/api/document`의 API·중첩 결과 값·집계 분류 enum을 통해 Analytics에 제공한다. 기존 readOnly Reader가 QueryDSL·저장 상태 분류·집계/정렬/상한을 유지하며 Repository projection과 Entity를 외부에 제공하지 않는다.
+
+대시보드 overview는 Farm·Sales(Document·Auction)·Work의 지표 API가 제공하는 값만 조합한다. 각 집계의 상태 분류(난 묶음 상태 분류, 완료·작성중 전표, 경매 검수·반환 lot, 진행·예정 작업)는 소유 모듈의 Reader에 두고, Dashboard는 확인 항목의 종류·중요도·표시 순서만 정한다. 집계 쿼리 수는 동·난 묶음 수와 무관하게 고정한다.
 
 거래처 잔액 집계는 `sales/api/payment`의 공개 조회 계약으로 Analytics에 제공한다. 잔액 변경·입금 이력·유효 배분·단건 입금 조율은 `sales/payment/api`의 내부 기능 계약으로 연결하며 기존 구현이 직접 수행한다. 대상 확장 SPI는 Payment가 소유하고 Direct·Auction이 구현한다. 대상 옵션과 경매 대금/결과 참조는 순수 값이며 HTTP DTO와 Repository projection을 노출하지 않는다. Entity·projection 변환은 내부에 유지한다.
 
@@ -460,9 +462,9 @@ Farm 원장 대사는 Work 공개 조회 API와 결과 값을 직접 사용한�
 - Sales의 키가 있는 생성은 Sales 소유 접수 PK의 원자 claim → 접수 root 잠금 → 기존 거래처·일별 번호·난 묶음 순으로 처리한다. 최초 응답을 보존하고 완료 접수는 최신 상태 조회나 Mutation을 재실행하지 않는다. 접수·전표·예약·출고/출하·snapshot·잔액·감사는 최상위 생성 application 트랜잭션에서 함께 확정/rollback한다. 키 없는 기존 생성은 이 접수를 만들지 않는다. Work의 접수·membership을 공유하지 않으며, 영속 요청 지문·응답 schema 변경은 과거 replay 호환을 검토한다.
 - 판매 수정은 이전·신규 거래처 ID 순 → 전표 → 기존·신규 allocation 묶음 합집합 ID 순으로 잠근 뒤 기존 예약을 해제한다. Farm application의 잠금 API가 전체 ID를 중복 제거·정렬한 다음 500개씩 취득하고 호출자의 트랜잭션 종료까지 유지한다. 사전 잠금에서 DTO·연관 상태 snapshot을 만들지 않으며 새 allocation의 `CREATION` snapshot은 기존 예약 해제 후, 새 예약 전 값으로 저장한다. 후속 Mutation이 자기 대상만 정렬하는 것으로 유스케이스 전체 잠금 순서를 대체하지 않는다.
 - 신규 판매 예약은 난 묶음 잠금 안에서 Farm 상태 정책을 검증한다. 판매 선택 조회와 집계는 그 정책의 상태 목록을 DB 조건으로 전달하고, Work·자동 그룹 조회는 같은 정책의 비활성 목록을 사용한다. 경고 상태와 전량 예약을 Work 대상으로 유지하며 판매 제한을 작업 제한으로 복제하지 않는다. 기존 예약 해제·출고·복구와 이미 적용한 Mutation replay는 신규 예약 자격 검증과 구분한다.
-- 경매 전표 취소는 Auction의 실제 시도·처리 이력과 수량을 기준으로 판정하며 현재 lot 상태만으로 과거 기록의 존재를 대체하지 않는다. Auction은 출하의 lot를 ID 순서로 잠근 뒤 삭제 가능 여부를 재검증한다. 결과·반환·보정·상태 writer도 shipment fetch graph 없이 lot root를 먼저 잠그며, 이력이 없는 출하의 삭제·Sales 연결 해제·재고 복구·취소 감사는 Sales의 최상위 트랜잭션에서 함께 반영하거나 rollback한다.
-- Auction의 결과·반환 접수는 lot root 잠금 후 같은 lot·업무·요청 키의 receipt를 먼저 확인한다. 최초 요청은 시도·결과·상태 이력을 flush해 ID를 확정하고 최초 응답·입력 지문과 함께 같은 트랜잭션에 저장한다. replay는 현재 상태 전이를 다시 실행하지 않는다. 요청/응답 schema 변경 시 영속 지문과 기존 응답 snapshot 호환을 함께 검토하며 receipt를 임의 만료시키지 않는다.
-- Auction의 상태 이력은 수량 전후값도 보존하며 같은 상태의 수량 변경에도 생성한다. 최초 응답의 이력 ID는 flush 후 확정한다. 직접 수량 보정의 자격은 lot domain이 경매 시도·반환 확인 사실로 판단하고, 목록은 이미 일괄 조회한 시도를 정책에 전달해 lazy collection 조회를 추가하지 않는다. V39 이전 이력·Receipt에 없는 수량·capability는 추정하지 않는다.
+- 경매 전표 취소는 Auction의 실제 시도·처리 이력과 수량을 기준으로 판정하며 현재 lot 상태만으로 과거 기록의 존재를 대체하지 않는다. Auction은 출하의 lot를 ID 순서로 잠근 뒤 삭제 가능 여부를 재검증한다. 결과·도착·보정 writer도 shipment fetch graph 없이 lot root를 먼저 잠그며, 이력이 없는 출하의 삭제·Sales 연결 해제·재고 복구·취소 감사는 Sales의 최상위 트랜잭션에서 함께 반영하거나 rollback한다.
+- Auction의 결과 접수는 lot root 잠금 후 같은 lot·업무·요청 키의 receipt를 먼저 확인한다. 최초 요청은 시도·결과·수량 이력을 flush해 ID를 확정하고 최초 응답·입력 지문과 함께 같은 트랜잭션에 저장한다. replay는 현재 상태 전이를 다시 실행하지 않는다. 요청/응답 schema 변경 시 영속 지문과 기존 응답 snapshot 호환을 함께 검토하며(응답 snapshot은 제거된 필드를 무시하고 읽는다) receipt를 임의 만료시키지 않는다.
+- Auction의 수량 이력은 수량이 바뀐 변경마다 전후값을 보존한다. 출하 품목은 상태 값을 저장하지 않으며(ADR-005 P4) 수량 원장은 DB CHECK로 맞춘다. 최초 응답의 이력 ID는 flush 후 확정한다. 직접 수량 보정의 자격은 lot domain이 경매 시도·반환 확인 사실로 판단하고, 목록은 이미 일괄 조회한 시도를 정책에 전달해 lazy collection 조회를 추가하지 않는다. V39 이전 이력·Receipt에 없는 수량·capability는 추정하지 않는다.
 - 구조 변환의 application 실행기는 원본 잠금 후 변경 전 속성과 결과 목적을 계획하고 상태 변경을 Mutation Engine에 요청한다. 결과·계보 조립의 기존 의미와 입력 경로별 정규화는 유지하되 Legacy writer나 writer 선택 분기는 사용하지 않는다. Engine은 잠금·상태 변경·revision을, 내부 recorder는 header·쓰기 context·Entry·Relation 기록을 담당한다. 새 그룹은 header와 트랜잭션 context 설정 후 저장하며, 잠금 전후의 재실행 확인과 최상위 트랜잭션은 유지한다.
 - Mutation 명령은 닫힌 타입 집합으로 선언하고 fingerprint 계산은 모든 명령을 다루는 switch로 검사한다. 명령 추가 시 지문 처리가 누락되면 컴파일에 실패한다. 기존 payload와 저장 지문은 호환 fixture로 검사한다. Transform의 제외 ID 집합은 정렬하여 JVM의 집합 순회 순서와 무관한 지문을 만든다. 이번 전환은 Mutation 원장이 없는 V20 백업에서 원장을 재구성한다. 이전 실험용 Engine 원장의 지문을 수정하거나 그대로 재사용하지 않는다.
 - Mutation 지문의 기존 v1 입력은 중첩 값까지 전용 projection으로 고정한다. 현재 application record에 필드를 추가해도 기존 지문에 자동 편입하지 않는다. 명령·중첩 값·snapshot의 필드 변경은 저장 계약 fixture가 검출하며, 의미 있는 새 값을 v1에서 무시한 채 fixture만 갱신하지 않는다. 새 의미는 명시적인 version/판별 계약과 구형 replay 시험을 마련한 뒤 반영한다. 여기서 v1은 현재 V20 cutover 이후 형식이며 이전 실험 원장의 호환 보증이 아니다.
@@ -634,6 +636,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - page나 section이 조회 상태, form state, dialog state, 도메인 변환을 모두 소유하면 응집된 feature hook 또는 하위 section으로 나눈다. hook 하나가 모든 화면 상태와 callback을 반환하는 God Object가 되지 않게 한다.
 - 동일한 변경 이유가 두 feature 이상에서 반복될 때만 `shared`로 이동한다. 농장 도메인 공통 타입·UI는 `entities/farm`, 한 feature에만 필요한 추상화는 해당 feature에 유지한다.
 - 작업 등록과 판매 전표의 위치별 난 묶음 다중 선택은 `entities/farm`의 공통 선택 화면을 사용한다. 작업의 자동·사용자 그룹 조회와 선택 계약은 Work feature가 제공하고, 판매는 판매 대상 API의 허용 묶음·가용 수량을 위치 자료에 연결한다. 공통 화면은 선택과 배치 표현만 담당하며 업무 API·예약·배분 처리를 소유하지 않는다.
+- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 `actions`에 두면 오른쪽 정렬되고 폭이 부족할 때 뒤에서부터 `⋯` 메뉴로 모이며, 항상 보여야 하는 주요 작업만 `primaryAction`에 둔다.
 - 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다.
 - `useMemo`, `useCallback`, `memo`는 큰 목록·지도 또는 identity 안정성이 실제 dependency와 렌더 범위를 줄이는 경우에만 사용한다. 성능 판단이 불명확하면 Profiler나 기존 map E2E로 측정한다.
 

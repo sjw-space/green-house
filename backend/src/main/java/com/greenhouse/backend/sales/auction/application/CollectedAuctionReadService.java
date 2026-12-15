@@ -90,8 +90,7 @@ public class CollectedAuctionReadService {
                       row.reviewFields(),
                       row.checks(),
                       item.id(),
-                      row.shipmentDate(),
-                      row.quality());
+                      row.shipmentDate());
                 })
             .toList(),
         items.size() > size);
@@ -157,6 +156,5 @@ public class CollectedAuctionReadService {
       List<String> reviewFields,
       List<String> checks,
       Long resultId,
-      LocalDate shipmentDate,
-      String quality) {}
+      LocalDate shipmentDate) {}
 }

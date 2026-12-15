@@ -17,6 +17,7 @@ import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotAction;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -199,7 +200,7 @@ class CoreQueryRegressionTest {
               null,
               AuctionInspectionStatus.NORMAL));
       lot.addAttempt(attempt);
-      lot.applyResult(10, 0, false, false, LocalDateTime.of(2026, 9, 8, 1, 2));
+      lot.applyResult(10, false, LocalDateTime.of(2026, 9, 8, 1, 2));
       shipment.addLot(lot);
     }
     auctionShipmentRepository.save(shipment);
@@ -214,14 +215,16 @@ class CoreQueryRegressionTest {
               assertThat(page.content())
                   .allSatisfy(
                       lot -> {
-                        assertThat(lot.quantityAdjustmentAllowed()).isFalse();
+                        assertThat(lot.availableActions())
+                            .doesNotContain(AuctionLotAction.ADJUST_QUANTITY);
                         assertThat(lot.statusHistory().getFirst().previousSoldQuantity()).isZero();
                         assertThat(lot.statusHistory().getFirst().newSoldQuantity()).isEqualTo(10);
                       });
             });
 
-    // One bulk lookup supplies current auction house names.
-    assertThat(queryCount).isLessThanOrEqualTo(5L);
+    // One bulk lookup supplies current auction house names; review items and valid arrivals
+    // for stage, review and action fields are one page-wide query each.
+    assertThat(queryCount).isLessThanOrEqualTo(7L);
   }
 
   @ParameterizedTest
@@ -234,7 +237,7 @@ class CoreQueryRegressionTest {
         new AuctionShipment(LocalDate.of(2030, 2, 1), partner.getId(), partner.getPartnerType());
     for (int index = 0; index < count; index++) {
       var lot = new AuctionShipmentLot("난", "품종 " + index, "특", 1, 10);
-      lot.applyResult(2, 1, false, false, LocalDateTime.of(2030, 2, 2, 1, 0));
+      lot.applyResult(2, false, LocalDateTime.of(2030, 2, 2, 1, 0));
       shipment.addLot(lot);
     }
     auctionShipmentRepository.saveAndFlush(shipment);
@@ -262,13 +265,14 @@ class CoreQueryRegressionTest {
                       item -> {
                         assertThat(item.auctionShipmentLotId()).isNotNull();
                         assertThat(item.auctionLot()).isNotNull();
-                        assertThat(item.auctionLot().currentStatus()).isEqualTo("PARTIALLY_SOLD");
+                        assertThat(item.auctionLot().stage()).isEqualTo("AWAITING_AUCTION");
                         assertThat(item.auctionLot().soldQuantity()).isEqualTo(2);
-                        assertThat(item.auctionLot().waitingQuantity()).isEqualTo(7);
-                        assertThat(item.auctionLot().returnedQuantity()).isEqualTo(1);
+                        assertThat(item.auctionLot().waitingQuantity()).isEqualTo(8);
+                        assertThat(item.auctionLot().returnedQuantity()).isZero();
                       });
             });
-    assertThat(queries).isLessThanOrEqualTo(8L);
+    // The stage adds one batch lookup of lots with results, whatever the lot count.
+    assertThat(queries).isLessThanOrEqualTo(9L);
   }
 
   @ParameterizedTest
@@ -398,8 +402,8 @@ class CoreQueryRegressionTest {
               }
             });
     // Two scalar Partner matches preserve this phrase across the market-name
-    // separator.
-    assertThat(queries).isLessThanOrEqualTo(6);
+    // separator. Review items and valid arrivals add one page-wide query each.
+    assertThat(queries).isLessThanOrEqualTo(8);
   }
 
   @Test

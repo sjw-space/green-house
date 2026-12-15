@@ -1,11 +1,13 @@
-import { SalesSlipPhotoPreview } from "./SalesSlipPhotoPreview";
+import { useSalesSlipItemView } from "./SalesSlipPhotoPreview";
 import type { DirectPricePortion } from "../../api/directChangeTypes";
 import { useDirectSaleChangeActions } from "./DirectSaleChangeActions";
-import { salesDispatchLabel } from "../../lib/salesDisplay";
 import { useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { AuctionLotStatusBadge } from "../common/SalesStatusBadge";
+import {
+  AuctionLotStageBadge,
+  SalesSlipStatusBadge,
+} from "../common/SalesStatusBadge";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, Pencil, Printer, Truck } from "lucide-react";
 import type { SalesSlip, SalesSlipItem } from "@/entities/farm/types";
@@ -17,7 +19,8 @@ import {
   DetailActionButton,
   DetailEmpty,
   DetailHeader,
-  DetailSummary,
+  DetailNote,
+  DetailStats,
 } from "@/shared/ui/DetailCard";
 import { useConfirm } from "@/shared/ui/ConfirmDialog";
 const salesSlipItemColumns: ColumnDef<SalesSlipItem, unknown>[] = [
@@ -26,10 +29,12 @@ const salesSlipItemColumns: ColumnDef<SalesSlipItem, unknown>[] = [
     header: "품종명 / 속",
     cell: ({ row }) => (
       <>
-        <strong className="block">{row.original.itemName}</strong>
-        <span className="text-muted-foreground">
-          {row.original.genus ?? "-"}
-        </span>
+        <strong>{row.original.itemName}</strong>
+        {row.original.genus ? (
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+            {row.original.genus}
+          </span>
+        ) : null}
       </>
     ),
     size: 180,
@@ -202,8 +207,8 @@ function auctionItemColumns(): ColumnDef<SalesSlipItem, unknown>[] {
       header: "경매",
       cell: ({ row }) =>
         row.original.auctionLot ? (
-          <AuctionLotStatusBadge
-            status={row.original.auctionLot.currentStatus ?? "미상"}
+          <AuctionLotStageBadge
+            stage={row.original.auctionLot.stage ?? "미상"}
           />
         ) : row.original.auctionShipmentLotId == null ? (
           "출하 전"
@@ -297,46 +302,46 @@ function SalesSlipLoadedDetail({
   const canComplete = salesSlip.availableActions.includes("COMPLETE");
   const canEdit = salesSlip.availableActions.includes("EDIT");
   const canCancel = salesSlip.availableActions.includes("CANCEL");
+  const itemView = useSalesSlipItemView(salesSlip.id);
   // TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정.
   return (
     <>
-      <DetailCard>
+      <DetailCard className="flex flex-col">
         {salesSlip.financialReviewRequired === true ? (
           <p
             role="status"
-            className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
           >
             금액 확인이 필요합니다. 검토가 끝날 때까지 금액 수정을 할 수
             없습니다.
           </p>
         ) : null}
         <DetailHeader
-          eyebrow={`전표 #${salesSlip.id}`}
-          title="전표 상세"
+          meta={[
+            `전표 #${salesSlip.id}`,
+            salesSlip.salesType === "AUCTION" ? "경매" : "일반 판매",
+            formatShortDate(salesSlip.saleDate),
+          ]}
+          title={salesSlip.partner.name}
+          status={
+            <SalesSlipStatusBadge
+              value={salesSlip.salesStatus}
+              salesType={salesSlip.salesType}
+            />
+          }
           summary={
-            <DetailSummary
-              align="left"
-              columns="lg:grid-cols-4"
+            <DetailStats
               items={[
                 {
-                  label: "판매 유형",
-                  value:
-                    salesSlip.salesType === "AUCTION" ? "경매" : "일반 판매",
+                  label: "총 금액",
+                  value: salesSlip.totalAmount.toLocaleString(),
+                  unit: "원",
+                  emphasis: "primary",
                 },
                 {
-                  label: "판매일자",
-                  value: formatShortDate(salesSlip.saleDate),
-                },
-                {
-                  label: "출고·출하",
-                  value: salesDispatchLabel(
-                    salesSlip.salesStatus,
-                    salesSlip.salesType,
-                  ),
-                },
-                {
-                  label: "거래처",
-                  value: salesSlip.partner.name,
+                  label: "품목",
+                  value: salesSlip.items.length.toLocaleString(),
+                  unit: "건",
                 },
               ]}
             />
@@ -396,18 +401,16 @@ function SalesSlipLoadedDetail({
           }
         />
 
-        <dl className="border-b border-[#e7ebe5] bg-background px-4 py-3">
-          <dt className="text-xs font-semibold text-muted-foreground">
-            전표 메모
-          </dt>
-          <dd className="mt-1 text-sm break-words whitespace-pre-wrap text-foreground-subtle">
-            {salesSlip.memo?.trim() ? salesSlip.memo : "-"}
-          </dd>
-        </dl>
-
-        <SalesSlipPhotoPreview salesSlipId={salesSlip.id} />
-        <div className="p-4">
-          <div className="mt-4">
+        {itemView.infoError}
+        <DetailNote label="메모" value={salesSlip.memo} />
+        {/* 품목 영역은 패널의 남은 높이를 모두 차지하고, 표·사진은 그 안에서 스크롤한다. */}
+        <div className="flex min-h-[22rem] flex-1 flex-col px-3 py-2">
+          {itemView.photoPanel}
+          <div
+            className={
+              itemView.showingPhoto ? "hidden" : "flex min-h-0 flex-1 flex-col"
+            }
+          >
             {salesSlip.salesType === "DIRECT" &&
             changes.priceQuery.isPending ? (
               <p className="mb-2 text-xs text-muted-foreground">
@@ -432,38 +435,25 @@ function SalesSlipLoadedDetail({
                 </button>
               </div>
             ) : null}
-            <DataTable
-              columns={
-                salesSlip.salesType === "AUCTION"
-                  ? auctionItemColumns()
-                  : directColumns
-              }
-              data={salesSlip.items}
-              emptyMessage="품목이 없습니다."
-              getRowId={(row) => String(row.id)}
-              settingsKey={
-                salesSlip.salesType === "AUCTION"
-                  ? "sales.slipDetail.auctionItems"
-                  : "sales.slipDetail.items"
-              }
-              title="품목"
-              totalLabel={`총 ${salesSlip.items.length.toLocaleString()}건`}
-            />
-          </div>
-
-          <div className="mt-3 flex justify-end rounded-md border border-border bg-white p-4 text-sm">
-            <div className="text-right">
-              <p className="font-semibold text-foreground-subtle">
-                {"총 금액"}
-              </p>
-              <p className="mt-1 text-3xl font-bold text-primary">
-                {
-                  <>
-                    {salesSlip.totalAmount.toLocaleString()}
-                    <span className="ml-1 text-sm text-foreground">원</span>
-                  </>
+            <div className="min-h-0 flex-1">
+              <DataTable
+                columns={
+                  salesSlip.salesType === "AUCTION"
+                    ? auctionItemColumns()
+                    : directColumns
                 }
-              </p>
+                data={salesSlip.items}
+                emptyMessage="품목이 없습니다."
+                getRowId={(row) => String(row.id)}
+                settingsKey={
+                  salesSlip.salesType === "AUCTION"
+                    ? "sales.slipDetail.auctionItems"
+                    : "sales.slipDetail.items"
+                }
+                actions={itemView.toggle}
+                title="품목"
+                totalLabel={`총 ${salesSlip.items.length.toLocaleString()}건`}
+              />
             </div>
           </div>
 

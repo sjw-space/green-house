@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.auction.application;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.auction.api.AuctionResultReference;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultReadRow;
@@ -37,14 +38,21 @@ public class AuctionDataReader {
 
   public Map<Long, SalesSlipDocumentItem.AuctionLot> getLotSummaries(Collection<Long> lotIds) {
     if (lotIds.isEmpty()) return Map.of();
+    var withResults = lotRepository.findLotIdsWithResults(lotIds);
     return lotRepository.findSummariesByIdIn(lotIds).stream()
         .collect(
             Collectors.toMap(
                 row -> row.getId(),
                 row ->
                     new SalesSlipDocumentItem.AuctionLot(
-                        row.getCurrentStatus().name(), row.getSoldQuantity(),
-                        row.getWaitingQuantity(), row.getReturnedQuantity())));
+                        AuctionLotStage.of(
+                                row.getWaitingQuantity(),
+                                row.getFollowUpMethod(),
+                                withResults.contains(row.getId()))
+                            .name(),
+                        row.getSoldQuantity(),
+                        row.getWaitingQuantity(),
+                        row.getReturnedQuantity())));
   }
 
   public Map<Long, String> getMarketNames(Collection<Long> shipmentIds) {

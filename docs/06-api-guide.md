@@ -37,7 +37,7 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 |---|---|
 | `auth.openapi.yaml` | 로그인, 로그아웃, 현재 사용자, 농장 업무일자·시간대 조회 |
 | `farm-structure.openapi.yaml` | 하우스, 물리 배드, 논리 구역, 난 묶음 조회 |
-| `farm-status.openapi.yaml` | 농장 현황 맵, 선택 범위 조회, 대시보드 요약 |
+| `farm-status.openapi.yaml` | 농장 현황 맵, 선택 범위 조회, 대시보드 요약·overview |
 | `orchid-command.openapi.yaml` | 난 묶음 생성, 분갈이 작업, 수정, 배치 |
 | `orchid-mutation.openapi.yaml` | 난 묶음 Mutation 원장의 헤더, Entry 전후 상태와 관계 조회 |
 | `inventory.openapi.yaml` | 품종 CRUD/삭제, 자재 CRUD/삭제, 입고 기록 생성/수정/포트작업/취소, 목록 페이지네이션 |
@@ -108,9 +108,9 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 - `SOLD`, `PARTIALLY_SOLD`는 `resultLines` 필요
 - `FAILED`, `RETURN_INFERRED`는 서버가 대기 수량 기준 결과 행을 자동 생성
 
-경매 결과 입력·반환 확인의 재전송은 같은 lot·endpoint의 `idempotencyKey`와 입력을 그대로 보낸다. 같은 키·같은 입력은 최초 처리 응답을 반환하고, 다른 입력은 `409 / AUCTION_REQUEST_KEY_CONFLICT`로 거절한다. 전량 처리 후에도 원래 요청을 재전송할 수 있다. 실제 다음 경매·추가 반환에는 새 키를 사용한다. 응답 유실 뒤 입력을 바꿔 새 키로 전송하기 전에는 현재 상세와 이전 처리 결과를 확인해야 한다. 최초 응답은 당시 상태이므로 후속 업무가 있으면 상세를 다시 조회한다.
+경매 결과 입력의 재전송은 같은 lot·endpoint의 `idempotencyKey`와 입력을 그대로 보낸다. 같은 키·같은 입력은 최초 처리 응답을 반환하고, 다른 입력은 `409 / AUCTION_REQUEST_KEY_CONFLICT`로 거절한다. 전량 처리 후에도 원래 요청을 재전송할 수 있다. 실제 다음 경매에는 새 키를 사용한다. 응답 유실 뒤 입력을 바꿔 새 키로 전송하기 전에는 현재 상세와 이전 처리 결과를 확인해야 한다. 최초 응답은 당시 상태이므로 후속 업무가 있으면 상세를 다시 조회한다.
 
-경매 lot의 직접 수량 보정은 응답 capability를 기준으로 표시하고 서버가 잠금 후 재검증한다. 경매 결과·반환 확인 뒤 실제 수량 변경은 `409 / AUCTION_QUANTITY_ADJUSTMENT_LOCKED`다. V39 이전 이력·Receipt에 없는 수량 snapshot이나 capability는 현재 lot 값으로 추정하지 않으며, replay 후 현재 판단에는 상세를 다시 조회한다.
+경매 lot의 직접 수량 보정은 응답 `availableActions`를 기준으로 표시하고 서버가 잠금 후 재검증한다. 경매 결과·실제 도착 뒤 실제 수량 변경은 `409 / AUCTION_QUANTITY_ADJUSTMENT_LOCKED`다. V39 이전 이력·Receipt에 없는 수량 snapshot이나 capability는 현재 lot 값으로 추정하지 않으며, replay 후 현재 판단에는 상세를 다시 조회한다.
 
 수동 입금 확인:
 

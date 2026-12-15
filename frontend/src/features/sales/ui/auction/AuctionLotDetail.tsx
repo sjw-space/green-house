@@ -18,7 +18,7 @@ import {
   DetailActionButton,
   DetailEmpty,
   DetailHeader,
-  DetailSummary,
+  DetailStats,
 } from "@/shared/ui/DetailCard";
 import {
   Dialog,
@@ -27,7 +27,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
-import { AuctionLotStatusBadge } from "@/features/sales/ui/common/SalesStatusBadge";
+import {
+  AuctionLotReviewBadge,
+  AuctionLotStageBadge,
+} from "@/features/sales/ui/common/SalesStatusBadge";
+import { AuctionLotReviewPanel } from "./AuctionLotReviewPanel";
 import { AuctionQuantityAdjustDialog } from "./AuctionQuantityAdjustDialog";
 import { AuctionFollowUpPanel } from "./AuctionFollowUpPanel";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
@@ -130,6 +134,8 @@ export function AuctionLotDetail({
 
   const currentLot = lot;
   const failure = findInferredFailure(currentLot, failureTarget);
+  const canAdjustQuantity =
+    currentLot.availableActions.includes("ADJUST_QUANTITY");
   const soldResultLines = currentLot.attempts
     .flatMap((attempt) => attempt.resultLines)
     .filter((line) => line.amount > 0);
@@ -148,33 +154,37 @@ export function AuctionLotDetail({
     <>
       <DetailCard>
         <DetailHeader
-          eyebrow={`출하 품목 #${currentLot.id}`}
-          eyebrowAside={
-            <AuctionLotStatusBadge
-              size="compact"
-              status={currentLot.currentStatus}
-            />
-          }
+          meta={[`출하 품목 #${currentLot.id}`, currentLot.shipmentDate]}
           title={`${currentLot.varietyName} · ${currentLot.auctionMarket}`}
+          status={
+            <span className="inline-flex items-center gap-1">
+              <AuctionLotStageBadge stage={currentLot.stage} />
+              <AuctionLotReviewBadge count={currentLot.openReviews.length} />
+            </span>
+          }
           summary={
-            <DetailSummary
-              align="left"
+            <DetailStats
               items={[
                 {
-                  label: "출하",
-                  value: `${currentLot.shippedQuantity.toLocaleString()}분`,
-                },
-                {
                   label: "낙찰",
-                  value: `${currentLot.soldQuantity.toLocaleString()}분`,
+                  value: currentLot.soldQuantity.toLocaleString(),
+                  unit: "분",
+                  sub: `/ 출하 ${currentLot.shippedQuantity.toLocaleString()}분`,
+                  emphasis: "primary",
+                  ratio: {
+                    value: currentLot.soldQuantity,
+                    total: currentLot.shippedQuantity,
+                  },
                 },
                 {
                   label: "대기",
-                  value: `${currentLot.waitingQuantity.toLocaleString()}분`,
+                  value: currentLot.waitingQuantity.toLocaleString(),
+                  unit: "분",
                 },
                 {
                   label: "반환",
-                  value: `${currentLot.returnedQuantity.toLocaleString()}분`,
+                  value: currentLot.returnedQuantity.toLocaleString(),
+                  unit: "분",
                 },
               ]}
             />
@@ -192,9 +202,7 @@ export function AuctionLotDetail({
               </DetailActionButton>
               <DetailActionButton
                 icon={SlidersHorizontal}
-                disabled={
-                  loading || currentLot.quantityAdjustmentAllowed !== true
-                }
+                disabled={loading || !canAdjustQuantity}
                 onClick={() => setShowQuantityAdjustment(true)}
               >
                 수량 보정
@@ -203,9 +211,11 @@ export function AuctionLotDetail({
           }
         />
 
+        <AuctionLotReviewPanel lot={currentLot} />
+
         <AuctionFollowUpPanel lot={currentLot} arrivalPage={arrivalPage}>
           {({ openDecision, openReturn, decisionBlocked, selectedMethod }) => (
-            <div className="grid gap-3 p-4">
+            <div className="grid gap-3 px-3 py-2">
               <div>
                 <h3
                   ref={timelineHeading}
@@ -443,8 +453,7 @@ export function AuctionLotDetail({
         />
       )}
 
-      {showQuantityAdjustment &&
-      currentLot.quantityAdjustmentAllowed === true ? (
+      {showQuantityAdjustment && canAdjustQuantity ? (
         <AuctionQuantityAdjustDialog
           key={currentLot.id}
           lot={currentLot}

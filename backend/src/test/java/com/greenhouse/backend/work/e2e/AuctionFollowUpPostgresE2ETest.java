@@ -154,10 +154,10 @@ class AuctionFollowUpPostgresE2ETest extends WorkE2ETestBase {
     assertThat(followUp.decide(lotId, command)).isEqualTo(disposed);
     assertThat(
             jdbc.queryForObject(
-                "SELECT current_status FROM auction_shipment_lots WHERE id = ?",
-                String.class,
+                "SELECT waiting_quantity FROM auction_shipment_lots WHERE id = ?",
+                Integer.class,
                 lotId))
-        .isEqualTo("DISPOSED");
+        .isZero();
   }
 
   @Test

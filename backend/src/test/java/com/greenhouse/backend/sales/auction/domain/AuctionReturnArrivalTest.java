@@ -13,36 +13,25 @@ class AuctionReturnArrivalTest {
   private static final LocalDateTime AT = DATE.atStartOfDay();
 
   @Test
-  void actualPartialArrivalBlocksDecisionChangesWhileInferredReturnDoesNot() {
+  void actualPartialArrivalBlocksDecisionChanges() {
     var lot = new AuctionShipmentLot("난", "품종", null, null, 40);
-    lot.applyResult(0, 40, false, true, AT);
+    lot.recordResult(DATE, null, AuctionAttemptStatus.FAILED, null, null, null, AT);
+    lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "농장 반환", AT);
     lot.requireFollowUpDecisionChangeAllowed();
-    lot.confirmReturn(30, DATE, "확인자", null, AT);
+    lot.recordActualArrival(30, DATE, "확인자", AT);
     assertThat(lot.getWaitingQuantity()).isEqualTo(10);
     assertThatThrownBy(lot::requireFollowUpDecisionChangeAllowed)
         .isInstanceOf(ConflictException.class);
   }
 
   @Test
-  void unclassifiedLegacyReturnQuantityDoesNotBecomeANewReturnDecision() {
+  void aManualReturnInferenceLeavesTheRemainderForTheFollowUp() {
     var lot = new AuctionShipmentLot("난", "품종", null, null, 40);
-    lot.applyResult(10, 5, false, false, AT);
-    assertThat(lot.getReturnConfirmedDate()).isNull();
-    assertThat(lot.isFollowUpDecisionChangeAllowed(false)).isFalse();
-    assertThatThrownBy(
-            () -> lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "결정", AT))
-        .isInstanceOf(ConflictException.class);
-    assertThat(lot.getReturnedQuantity()).isEqualTo(5);
-  }
-
-  @Test
-  void selectingFarmReturnSeparatesInferredQuantityFromActualArrivals() {
-    var lot = new AuctionShipmentLot("난", "품종", null, null, 40);
-    lot.applyResult(0, 40, false, true, AT);
-    assertThat(lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "과거 추정 확인", AT))
-        .isEqualTo(40);
-    assertThat(lot.getInferredReturnQuantity()).isEqualTo(40);
+    lot.recordResult(DATE, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, AT);
     assertThat(lot.getReturnedQuantity()).isZero();
+    assertThat(lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "작업자", "반환 추정 확인", AT))
+        .isEqualTo(40);
+    assertThat(lot.getInferredReturnQuantity()).isZero();
     assertThat(lot.getWaitingQuantity()).isEqualTo(40);
     assertThat(lot.isActualArrivalAllowed()).isTrue();
   }

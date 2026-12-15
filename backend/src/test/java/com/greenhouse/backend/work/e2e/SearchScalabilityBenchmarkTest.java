@@ -154,8 +154,9 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         long auctionParameters = QueryShapeCapture.maxParameters(capture.stop());
         assertThat(lots.totalElements()).isEqualTo(count);
         assertThat(lots.content()).hasSize(1);
-        // Last page: the total comes from the page itself, without a count query.
-        assertThat(auctionQueries).isEqualTo(count / 500 + 5);
+        // Last page: the total comes from the page itself, without a count query. Review items
+        // and valid arrivals for the page add one query each.
+        assertThat(auctionQueries).isEqualTo(count / 500 + 7);
         assertThat(auctionParameters).isLessThanOrEqualTo(500);
         var sample = new LinkedHashMap<String, Object>();
         sample.put("matchingPartners", count);

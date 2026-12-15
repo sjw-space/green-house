@@ -1,7 +1,7 @@
 package com.greenhouse.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
@@ -17,15 +16,13 @@ import com.greenhouse.backend.sales.auction.application.RecordAuctionResultComma
 import com.greenhouse.backend.sales.auction.domain.AuctionAttempt;
 import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotAdjustmentRequest;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
 import java.time.LocalDate;
@@ -90,16 +87,16 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
   void tracksFailedThenSoldAuctionsWithPagination() throws Exception {
     var lot = createLot(LocalDate.of(2026, 6, 1), "태성", "카틀레야 A", "특", 100);
     addResult(lot, LocalDate.of(2026, 6, 3), 1, 100, 0, "유찰", AuctionAttemptStatus.FAILED);
-    lot.applyResult(0, 0, true, false, LocalDateTime.of(2026, 9, 8, 1, 2));
+    lot.applyResult(0, false, LocalDateTime.of(2026, 9, 8, 1, 2));
     addResult(lot, LocalDate.of(2026, 6, 6), 2, 100, 10_000, null, AuctionAttemptStatus.SOLD);
-    lot.applyResult(100, 0, false, false, LocalDateTime.of(2026, 9, 8, 1, 2));
+    lot.applyResult(100, false, LocalDateTime.of(2026, 9, 8, 1, 2));
     lotRepository.flush();
 
     var response =
         trackingService.getLots(null, null, null, null, null, null, null, null, null, null, 0, 20);
     var tracked = response.content().getFirst();
     assertThat(response.totalElements()).isEqualTo(1);
-    assertThat(tracked.currentStatus()).isEqualTo(AuctionLotStatus.SOLD);
+    assertThat(tracked.stage()).isEqualTo(AuctionLotStage.CLOSED);
     assertThat(tracked.soldQuantity()).isEqualTo(100);
     assertThat(tracked.failedCount()).isEqualTo(1);
     assertThat(tracked.totalAmount()).isEqualTo(1_000_000);
@@ -115,57 +112,6 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.lotCount").value(1))
         .andExpect(jsonPath("$.data.totalAmount").value(1_000_000));
-  }
-
-  @Test
-  void confirmsReturnAndAdjustsQuantitiesWithHistory() {
-    var lot = createLot(LocalDate.of(2026, 6, 1), "양재", "심비디움 A", "A", 50);
-    lot.applyResult(0, 50, false, true, LocalDateTime.of(2026, 9, 8, 1, 2));
-    lotRepository.flush();
-
-    var partial =
-        trackingService.confirmReturn(
-            lot.getId(),
-            new AuctionLotReturnRequest(
-                UUID.randomUUID().toString(), 20, LocalDate.of(2026, 6, 8), "관리자", "일부 반환"));
-    assertThat(partial.currentStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_RETURNED);
-    assertThat(partial.returnedQuantity()).isEqualTo(20);
-    assertThat(partial.waitingQuantity()).isEqualTo(30);
-    assertThat(partial.returnConfirmableQuantity()).isEqualTo(30);
-    assertThat(partial.returnConfirmedDate()).isEqualTo(LocalDate.of(2026, 6, 8));
-
-    var returned =
-        trackingService.confirmReturn(
-            lot.getId(),
-            new AuctionLotReturnRequest(
-                UUID.randomUUID().toString(), null, LocalDate.of(2026, 6, 9), "관리자", "나머지 반환"));
-    assertThat(returned.currentStatus()).isEqualTo(AuctionLotStatus.RETURNED);
-    assertThat(returned.returnedQuantity()).isEqualTo(50);
-
-    assertThatThrownBy(
-            () ->
-                trackingService.adjust(
-                    lot.getId(), new AuctionLotAdjustmentRequest(10, 0, 40, "관리자", "수량 보정")))
-        .isInstanceOf(ConflictException.class);
-    assertThat(returned.quantityAdjustmentAllowed()).isFalse();
-  }
-
-  @Test
-  void confirmsReturnFromReauctionWaiting() {
-    var lot = createLot(LocalDate.of(2026, 6, 1), "수원", "카틀레야 B", "A", 30);
-    lot.applyResult(0, 0, true, false, LocalDateTime.of(2026, 9, 8, 1, 2));
-    lotRepository.flush();
-
-    var returned =
-        trackingService.confirmReturn(
-            lot.getId(),
-            new AuctionLotReturnRequest(
-                UUID.randomUUID().toString(), 30, LocalDate.of(2026, 6, 10), "관리자", "재경매 없이 반환"));
-
-    assertThat(returned.currentStatus()).isEqualTo(AuctionLotStatus.RETURNED);
-    assertThat(returned.returnedQuantity()).isEqualTo(30);
-    assertThat(returned.waitingQuantity()).isZero();
-    assertThat(returned.returnConfirmedDate()).isEqualTo(LocalDate.of(2026, 6, 10));
   }
 
   @Test
@@ -482,7 +428,7 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
                         "특", 60, 12000, null, AuctionInspectionStatus.NORMAL),
                     new AuctionResultLineInput(
                         "특", 40, 11500, null, AuctionInspectionStatus.NORMAL))));
-    assertThat(soldResponse.currentStatus()).isEqualTo(AuctionLotStatus.SOLD);
+    assertThat(soldResponse.stage()).isEqualTo(AuctionLotStage.CLOSED);
     assertThat(soldResponse.totalAmount()).isEqualTo(1_180_000);
     assertThat(soldResponse.attempts()).hasSize(1);
 
@@ -499,7 +445,7 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
                 List.of(
                     new AuctionResultLineInput(
                         "A", 30, 9000, null, AuctionInspectionStatus.NORMAL))));
-    assertThat(partialResponse.currentStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_SOLD);
+    assertThat(partialResponse.stage()).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThat(partialResponse.waitingQuantity()).isEqualTo(50);
     assertThat(partialResponse.attempts().getFirst().attemptStatus())
         .isEqualTo(AuctionAttemptStatus.PARTIALLY_SOLD);
@@ -520,9 +466,13 @@ class AuctionTrackingTests extends FarmFixtureIntegrationTest {
 						}
 						"""))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.currentStatus").value("RETURN_INFERRED"))
-        .andExpect(jsonPath("$.data.returnedQuantity").value(30))
-        .andExpect(jsonPath("$.data.returnConfirmableQuantity").value(30))
+        .andExpect(jsonPath("$.data.currentStatus").doesNotExist())
+        .andExpect(jsonPath("$.data.returnedQuantity").value(0))
+        .andExpect(jsonPath("$.data.waitingQuantity").value(30))
+        .andExpect(jsonPath("$.data.stage").value("REAUCTION_WAITING"))
+        .andExpect(jsonPath("$.data.openReviews.length()").value(1))
+        .andExpect(jsonPath("$.data.openReviews[0].reviewType").value("INFERRED_RETURN"))
+        .andExpect(jsonPath("$.data.availableActions", hasItem("DECIDE_FOLLOW_UP")))
         .andExpect(jsonPath("$.data.attempts[0].attemptStatus").value("RETURN_INFERRED"));
   }
 

@@ -1,7 +1,6 @@
 import type {
   AuctionAttemptStatus,
   AuctionInspectionStatus,
-  AuctionLotStatus,
   PartnerSettlementSettings,
   PartnerType,
 } from "@/entities/farm/types";
@@ -79,16 +78,6 @@ export type CreateAuctionResultPayload = AuctionResultFormPayload &
     attemptNo: number | null;
   };
 
-export type AuctionReturnPayload = Pick<
-  components["schemas"]["AuctionLotReturnRequest"],
-  "idempotencyKey"
-> & {
-  returnedQuantity: number;
-  returnDate: string;
-  worker: string | null;
-  memo: string | null;
-};
-
 export type AuctionQuantityAdjustmentPayload = {
   soldQuantity: number;
   waitingQuantity: number;
@@ -97,12 +86,8 @@ export type AuctionQuantityAdjustmentPayload = {
   memo: string | null;
 };
 
-export type AuctionLotStatusPayload = {
-  status: AuctionLotStatus;
-  reason: string;
-  worker: string | null;
-  memo: string | null;
-};
+export type AuctionReviewDismissalPayload =
+  components["schemas"]["AuctionReviewDismissalRequest"];
 
 export type ManualPaymentPayload = {
   amount: number;

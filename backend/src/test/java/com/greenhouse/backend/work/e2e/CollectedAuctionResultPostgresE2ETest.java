@@ -28,7 +28,6 @@ import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewSe
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.MatchingResultSelection;
 import com.greenhouse.backend.sales.auction.application.MatchingSelectionReason;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource.Document;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.domain.matching.AutomaticReviewReason;
@@ -99,10 +98,9 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(roundLines(noSale)).containsExactly(7);
     assertThat(roundLines(otherHouse)).isEmpty();
     var unsold = lots.findById(noSale).orElseThrow();
-    assertThat(unsold.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
     assertThat(unsold.getWaitingQuantity()).isEqualTo(7);
-    assertThat(lots.findById(soldLot).orElseThrow().getCurrentStatus())
-        .isEqualTo(AuctionLotStatus.PARTIALLY_SOLD);
+    assertThat(unsold.getSoldQuantity()).isZero();
+    assertThat(lots.findById(soldLot).orElseThrow().getSoldQuantity()).isEqualTo(6);
 
     confirmRoundSale(importRoundSale(AUCTION, "241-11", 4), soldLot, 4);
     assertThat(roundLines(soldLot)).containsExactly(0, 6, 4);
@@ -195,7 +193,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(attempts.get(0).path("attemptNo").asInt()).isEqualTo(1);
     assertThat(attempts.get(1).path("auctionDate").asText()).isEqualTo(third.toString());
     assertThat(attempts.get(1).path("attemptNo").asInt()).isEqualTo(2);
-    assertThat(dismissed.data().path("currentStatus").asText()).isEqualTo("WAITING");
+    assertThat(dismissed.data().path("stage").asText()).isEqualTo("AWAITING_AUCTION");
     assertThat(
             jdbc.queryForMap(
                 """
@@ -223,8 +221,8 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         jdbc.queryForObject(
             "SELECT shipment_id FROM auction_shipment_lots WHERE id = ?", Long.class, lot);
     assertThat(lifecycle.findNonCancelableShipmentIds(List.of(shipmentId))).isNotEmpty();
-    assertThat(get("/api/auction-lots/" + lot).data().path("quantityAdjustmentAllowed").asBoolean())
-        .isFalse();
+    assertThat(get("/api/auction-lots/" + lot).data().path("availableActions").toString())
+        .doesNotContain("ADJUST_QUANTITY");
 
     var detail = get("/api/auction-lots/" + lot).data();
     for (var attempt : detail.path("attempts")) {
@@ -235,8 +233,8 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     }
 
     assertThat(lifecycle.findNonCancelableShipmentIds(List.of(shipmentId))).isEmpty();
-    assertThat(get("/api/auction-lots/" + lot).data().path("quantityAdjustmentAllowed").asBoolean())
-        .isTrue();
+    assertThat(get("/api/auction-lots/" + lot).data().path("availableActions").toString())
+        .contains("ADJUST_QUANTITY");
   }
 
   @Test
@@ -256,13 +254,14 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             "{\"quantity\":10}");
 
     assertThat(confirmed.status()).isEqualTo(200);
-    assertThat(confirmed.data().path("currentStatus").asText()).isEqualTo("REAUCTION_WAITING");
+    assertThat(confirmed.data().path("stage").asText()).isEqualTo("REAUCTION_WAITING");
+    // A confirmation moves no quantity, so it writes no quantity history.
     assertThat(
             jdbc.queryForObject(
-                "SELECT reason FROM auction_lot_status_history WHERE shipment_lot_id = ?",
-                String.class,
+                "SELECT count(*) FROM auction_lot_status_history WHERE shipment_lot_id = ?",
+                Long.class,
                 lot))
-        .isEqualTo("유찰 추정 확인");
+        .isZero();
   }
 
   @Test
@@ -924,7 +923,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             weak.id(),
             new CorrectCollectedAuctionResult(
-                weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, null, 15, 5000, 75000),
+                weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, 15, 5000, 75000),
             "reviewer");
     assertThat(corrected.automaticReviewReasons()).isEmpty();
     assertThat(results.rows(AUCTION, "음성", "244-10", "REVIEW_REQUIRED", 0, 1)).isEmpty();
@@ -1165,16 +1164,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             id,
             new CorrectCollectedAuctionResult(
-                before.observationId(),
-                "결과지 확인",
-                SHIPMENT,
-                "퍼플/02",
-                null,
-                "2송이",
-                null,
-                30,
-                5000,
-                150000),
+                before.observationId(), "결과지 확인", SHIPMENT, "퍼플/02", null, null, 30, 5000, 150000),
             "reviewer");
     assertThat(corrected.source().saleAmount()).isEqualTo(151000);
     assertThat(corrected.values().saleAmount()).isEqualTo(150000);
@@ -1348,7 +1338,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         {"schemaVersion":2,"auctionDate":"2026-06-21","shipmentDate":"2026-06-20","market":"양재",
          "rows":[
            {"page":1,"row":1,"auctionNumber":"233-10","itemName":"퍼플/02","quantity":30,"unitPrice":5000,"saleAmount":%d},
-           {"page":1,"row":2,"auctionNumber":"233-11","itemName":"퍼플","quality":"2송이","quantity":2,"saleAmount":0}
+           {"page":1,"row":2,"auctionNumber":"233-11","itemName":"퍼플","grade":"2송이","quantity":2,"saleAmount":0}
          ]}
         """
                     .formatted(amount));

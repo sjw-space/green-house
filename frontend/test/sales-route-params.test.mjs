@@ -117,7 +117,7 @@ test("partner and auction route state reject unsupported enum values", () => {
   const params = createServerSearchParamReader({
     partnerType: "INVALID",
     active: "INACTIVE",
-    status: "UNKNOWN",
+    stage: "UNKNOWN",
     reviewOnly: "true",
     returnOnly: "false",
     waitingOnly: "true",
@@ -143,7 +143,7 @@ test("partner and auction route state reject unsupported enum values", () => {
       market: "",
       variety: "",
       grade: "",
-      status: "",
+      stage: "",
       keyword: "",
       reviewOnly: true,
       returnOnly: false,
@@ -236,4 +236,12 @@ test("paused payment filters are ignored in both server and browser URLs", () =>
       assert.equal(state.selectedSlipId, 42);
     }
   }
+});
+
+test("auction route state reads stage and ignores the former status parameter", () => {
+  const state = readAuctionRouteState(
+    createServerSearchParamReader({ stage: "RETURN_PENDING", status: "SOLD" }),
+  );
+  assert.equal(state.filters.stage, "RETURN_PENDING");
+  assert.equal("status" in state.filters, false);
 });

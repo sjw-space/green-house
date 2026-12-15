@@ -25,6 +25,17 @@ public interface SalesMetricsApi {
 
   List<SlipSummary> unpaidSlips(LocalDate from, LocalDate to);
 
+  /** Completed direct-outbound and auction-shipment slips whose sale date is in the period. */
+  long countCompletedSlips(LocalDate from, LocalDate to);
+
+  /** Draft slips of any date; their quantities are reserved but not yet deducted. */
+  long countDraftSlips();
+
+  /** Completed slips of any date that still have a remaining amount. */
+  Outstanding outstanding();
+
+  public record Outstanding(long slipCount, long amount) {}
+
   public record NamedAmount(String name, long amount) {}
 
   public record PartnerSales(

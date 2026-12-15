@@ -26,7 +26,7 @@ class FaxOcrRowsTest {
          "issues":["market_unconfirmed"],"pages":[
           {"page":1,"market":{"state":"value","raw":"음성"},"tables":[
            {"table":1,"columns":[{"label":"순번","field":"sequenceNumber"},
-             {"label":"품명","field":"itemName"},{"label":"품질","field":"quality"},
+             {"label":"품명","field":"itemName"},{"label":"품질","field":"other"},
              {"label":"등급","field":"grade"},{"label":"금액","field":"saleAmount"},
              {"label":"메모","field":"memo"},{"label":"출하일","field":"shipmentDate"}],
             "rows":[
@@ -47,7 +47,7 @@ class FaxOcrRowsTest {
     var first = rows.get(0);
     var second = rows.get(1);
     assertThat(first.path("itemName").asText()).isEqualTo("퍼플/02");
-    assertThat(first.path("quality").asText()).isEqualTo("2송이");
+    assertThat(first.has("quality")).isFalse();
     assertThat(first.path("grade").isNull()).isTrue();
     assertThat(first.path("saleAmount").longValue()).isZero();
     assertThat(first.path("shipmentDate").asText()).isEqualTo("2026-10-24");
@@ -142,7 +142,6 @@ class FaxOcrRowsTest {
                           null,
                           row.path("itemName").asText(null),
                           row.path("grade").asText(null),
-                          row.path("quality").asText(null),
                           row.path("memo").asText(null),
                           null,
                           null,

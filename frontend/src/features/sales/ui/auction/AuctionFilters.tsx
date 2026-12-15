@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import type { AuctionTrackingSummary } from "@/entities/farm/types";
 import {
-  auctionStatusOptions,
-  auctionStatusLabel,
+  auctionStageLabel,
+  auctionStageOptions,
 } from "../../lib/auctionDisplay";
 import type { AuctionFilterState } from "../../model/types";
 import {
@@ -77,9 +77,9 @@ export function AuctionFilters({
       onRemove,
     ),
     ...valueFilterBadge(
-      "status",
-      `상태: ${auctionStatusLabel(appliedFilters.status)}`,
-      appliedFilters.status,
+      "stage",
+      `단계: ${auctionStageLabel(appliedFilters.stage)}`,
+      appliedFilters.stage,
       onRemove,
     ),
     ...valueFilterBadge(
@@ -90,13 +90,13 @@ export function AuctionFilters({
     ),
     ...valueFilterBadge(
       "waitingOnly",
-      "재경매 대기만",
+      "경매 대기만",
       appliedFilters.waitingOnly,
       onRemove,
     ),
     ...valueFilterBadge(
       "returnOnly",
-      "반환만",
+      "반환 대기만",
       appliedFilters.returnOnly,
       onRemove,
     ),
@@ -125,7 +125,7 @@ export function AuctionFilters({
             onChange={(checked) => onChange("reviewOnly", checked)}
           />
           <FilterCheck
-            label={`재경매 대기만 ${summary.waitingQuantity.toLocaleString()}분`}
+            label={`경매 대기만 ${summary.waitingQuantity.toLocaleString()}분`}
             checked={filters.waitingOnly}
             onChange={(checked) => onChange("waitingOnly", checked)}
           />
@@ -159,18 +159,17 @@ export function AuctionFilters({
       />
       <FilterSelect
         layout="row"
-        label="상태"
-        value={filters.status}
+        label="단계"
+        value={filters.stage}
         onChange={(value) =>
           onChange(
-            "status",
-            auctionStatusOptions.find(([status]) => status === value)?.[0] ??
-              "",
+            "stage",
+            auctionStageOptions.find(([stage]) => stage === value)?.[0] ?? "",
           )
         }
       >
         <option value="">전체</option>
-        {auctionStatusOptions.map(([value, label]) => (
+        {auctionStageOptions.map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>

@@ -1445,14 +1445,17 @@ components:
     SalesSlipAuctionLotResponse:
       type: object
       properties:
-        currentStatus:
-          type: string
         returnedQuantity:
           type: integer
           format: int32
         soldQuantity:
           type: integer
           format: int32
+        stage:
+          type:
+          - string
+          - 'null'
+          description: 진행 단계(AWAITING_AUCTION, REAUCTION_WAITING, RETURN_PENDING, CLOSED). 과거 생성 응답에는 없을 수 있다
         waitingQuantity:
           type: integer
           format: int32

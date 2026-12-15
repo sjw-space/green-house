@@ -15,7 +15,6 @@ import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.auction.web.dto.AuctionLotResponse;
-import com.greenhouse.backend.sales.auction.web.dto.AuctionLotReturnRequest;
 import com.greenhouse.backend.sales.document.application.SalesSlipCreationService;
 import com.greenhouse.backend.sales.document.application.command.SalesSlipAllocationInput;
 import com.greenhouse.backend.sales.document.application.command.SalesSlipCommand;
@@ -39,7 +38,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -129,20 +127,6 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     assertThat(first.data().path("statusHistory").get(0).path("id").isIntegralNumber()).isTrue();
   }
 
-  @Test
-  void retryOfPartialReturnDoesNotReturnAgain() throws Exception {
-    assertThat(post(resultsPath(), resultBody("failed", "FAILED", 1)).status()).isEqualTo(200);
-    String body = returnBody("partial-return", "10");
-    var first = post(returnsPath(), body);
-    assertThat(first.status()).isEqualTo(200);
-    var beforeRetry = snapshot();
-    var retry = post(returnsPath(), body);
-    assertThat(retry.status()).isEqualTo(200);
-    assertThat(auctions.getLot(lotId).returnedQuantity()).isEqualTo(10);
-    assertThat(retry.data()).isEqualTo(first.data());
-    assertThat(snapshot()).isEqualTo(beforeRetry);
-  }
-
   @ParameterizedTest
   @EnumSource(AuctionAttemptStatus.class)
   void allResultStatusesReplayAfterStateChanges(AuctionAttemptStatus status) throws Exception {
@@ -152,27 +136,6 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     assertThat(first.status()).isEqualTo(200);
     var before = snapshot();
     var retry = post(resultsPath(), body);
-    assertThat(retry.status()).isEqualTo(200);
-    assertThat(retry.data()).isEqualTo(first.data());
-    assertThat(snapshot()).isEqualTo(before);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "FAILED,10",
-    "FAILED,40",
-    "FAILED,null",
-    "RETURN_INFERRED,10",
-    "RETURN_INFERRED,null"
-  })
-  void partialAndFullReturnsReplayEvenWhenNoQuantityRemains(String status, String quantity)
-      throws Exception {
-    assertThat(post(resultsPath(), resultBody("setup", status, 1)).status()).isEqualTo(200);
-    String body = returnBody("return", quantity);
-    var first = post(returnsPath(), body);
-    assertThat(first.status()).isEqualTo(200);
-    var before = snapshot();
-    var retry = post(returnsPath(), body);
     assertThat(retry.status()).isEqualTo(200);
     assertThat(retry.data()).isEqualTo(first.data());
     assertThat(snapshot()).isEqualTo(before);
@@ -199,21 +162,6 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
         .containsExactly(1, 2);
     assertThat(snapshot()).isEqualTo(before);
     assertThat(jdbc.queryForObject(amountSql, Long.class, lotId)).isEqualTo(20000);
-  }
-
-  @Test
-  void oldPartialReturnReplaysOriginalResponseAfterAnotherRealReturn() throws Exception {
-    assertThat(post(resultsPath(), resultBody("setup", "FAILED", 1)).status()).isEqualTo(200);
-    String body = returnBody("first", "10");
-    var first = post(returnsPath(), body);
-    assertThat(first.status()).isEqualTo(200);
-    assertThat(post(returnsPath(), returnBody("second", "10")).status()).isEqualTo(200);
-    var before = snapshot();
-    var retry = post(returnsPath(), body);
-    assertThat(retry.status()).isEqualTo(200);
-    assertThat(retry.data()).isEqualTo(first.data());
-    assertThat(auctions.getLot(lotId).returnedQuantity()).isEqualTo(20);
-    assertThat(snapshot()).isEqualTo(before);
   }
 
   @Test
@@ -255,44 +203,15 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
-  void sameReturnKeyWithChangedContentConflictsBeforeCurrentStateValidation() throws Exception {
-    assertThat(post(resultsPath(), resultBody("setup", "FAILED", 1)).status()).isEqualTo(200);
-    String body = returnBody("conflict", "null");
-    assertThat(post(returnsPath(), body).status()).isEqualTo(200);
+  void missingBlankAndOversizedKeysAreRejectedBeforeAnyEffects() throws Exception {
     var before = snapshot();
-    for (String field : List.of("returnedQuantity", "returnDate", "worker", "memo")) {
-      ObjectNode changed = (ObjectNode) objectMapper.readTree(body);
-      if (field.equals("returnedQuantity")) changed.put(field, 40);
-      else changed.put(field, field.equals("returnDate") ? "2043-01-03" : "다른 값");
-      var conflict = post(returnsPath(), changed.toString());
-      assertThat(conflict.status()).as("field %s: %s", field, conflict.body()).isEqualTo(409);
-      assertThat(conflict.body().path("error").path("code").asText())
-          .isEqualTo("AUCTION_REQUEST_KEY_CONFLICT");
-      assertThat(snapshot()).as("unchanged facts after %s", field).isEqualTo(before);
-    }
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"RESULT", "RETURN"})
-  void missingBlankAndOversizedKeysAreRejectedBeforeAnyEffects(String type) throws Exception {
-    var before = snapshot();
-    for (String key : List.of("", " ", "k".repeat(101))) {
-      String body =
-          type.equals("RESULT") ? resultBody(key, "PARTIALLY_SOLD", 10) : returnBody(key, "10");
-      assertThat(post(type.equals("RESULT") ? resultsPath() : returnsPath(), body).status())
+    for (String key : List.of("", " ", "k".repeat(101)))
+      assertThat(post(resultsPath(), resultBody(key, "PARTIALLY_SOLD", 10)).status())
           .isEqualTo(400);
-    }
     ObjectNode missing =
-        (ObjectNode)
-            objectMapper.readTree(
-                type.equals("RESULT")
-                    ? resultBody("remove", "PARTIALLY_SOLD", 10)
-                    : returnBody("remove", "10"));
+        (ObjectNode) objectMapper.readTree(resultBody("remove", "PARTIALLY_SOLD", 10));
     missing.remove("idempotencyKey");
-    assertThat(
-            post(type.equals("RESULT") ? resultsPath() : returnsPath(), missing.toString())
-                .status())
-        .isEqualTo(400);
+    assertThat(post(resultsPath(), missing.toString()).status()).isEqualTo(400);
     assertThat(snapshot()).isEqualTo(before);
   }
 
@@ -343,10 +262,9 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
-  void requestKeysAreScopedToTheLotAndCommandType() throws Exception {
+  void requestKeysAreScopedToTheLot() throws Exception {
     String failed = resultBody("shared", "FAILED", 1);
     assertThat(post(resultsPath(), failed).status()).isEqualTo(200);
-    assertThat(post(returnsPath(), returnBody("shared", "10")).status()).isEqualTo(200);
     var shipment = new AuctionShipment(DATE, auctionHouseId, PartnerType.AUCTION_HOUSE);
     shipment.addLot(new AuctionShipmentLot("별도 lot", "품종", "A", null, 40));
     var otherLotId = shipments.saveAndFlush(shipment).getLots().getFirst().getId();
@@ -356,7 +274,7 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
             jdbc.queryForObject(
                 "SELECT count(*) FROM auction_command_receipts WHERE request_key = 'shared'",
                 Integer.class))
-        .isEqualTo(3);
+        .isEqualTo(2);
     var before = snapshot();
     assertThat(post(resultsPath(), failed).status()).isEqualTo(200);
     assertThat(snapshot()).isEqualTo(before);
@@ -397,46 +315,34 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     assertThat(snapshot()).isEqualTo(before);
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"RESULT", "RETURN"})
-  void receiptSaveFailureRollsBackAllFactsAndTheSameKeyCanBeRetried(String type) throws Exception {
-    if (type.equals("RETURN"))
-      assertThat(post(resultsPath(), resultBody("setup", "FAILED", 1)).status()).isEqualTo(200);
+  @Test
+  void receiptSaveFailureRollsBackAllFactsAndTheSameKeyCanBeRetried() throws Exception {
     var before = snapshot();
     jdbc.execute(
         "ALTER TABLE auction_command_receipts ADD CONSTRAINT test_reject_receipt CHECK (request_key <> 'rollback')");
     try {
-      assertThatThrownBy(() -> command(type, "rollback", 10))
+      assertThatThrownBy(() -> command("rollback", 10))
           .isInstanceOf(DataIntegrityViolationException.class);
       assertThat(snapshot()).isEqualTo(before);
     } finally {
       jdbc.execute("ALTER TABLE auction_command_receipts DROP CONSTRAINT test_reject_receipt");
     }
-    var first = command(type, "rollback", 10);
+    var first = command("rollback", 10);
     var committed = snapshot();
-    assertThat(command(type, "rollback", 10)).isEqualTo(first);
+    assertThat(command("rollback", 10)).isEqualTo(first);
     assertThat(snapshot()).isEqualTo(committed);
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"RESULT", "RETURN"})
-  void concurrentRetriesWaitForTheRootLockAndReplayTheWinner(String type) throws Exception {
-    if (type.equals("RETURN"))
-      assertThat(post(resultsPath(), resultBody("setup", "FAILED", 1)).status()).isEqualTo(200);
+  @Test
+  void concurrentRetriesWaitForTheRootLockAndReplayTheWinner() throws Exception {
     var first = new AtomicReference<AuctionLotResponse>();
     var retry = new AtomicReference<AuctionLotResponse>();
     assertThat(
             compete(
-                () -> first.set(command(type, "race", 10)),
-                () -> retry.set(command(type, "race", 10)),
-                false))
+                () -> first.set(command("race", 10)), () -> retry.set(command("race", 10)), false))
         .isNull();
     assertThat(retry.get()).isEqualTo(first.get());
-    assertThat(
-            type.equals("RESULT")
-                ? auctions.getLot(lotId).soldQuantity()
-                : auctions.getLot(lotId).returnedQuantity())
-        .isEqualTo(10);
+    assertThat(auctions.getLot(lotId).soldQuantity()).isEqualTo(10);
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM auction_command_receipts WHERE request_key = 'race'",
@@ -444,20 +350,17 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
         .isEqualTo(1);
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"RESULT", "RETURN"})
-  void concurrentChangedPayloadConflictsAfterTheWinnerCommits(String type) throws Exception {
-    if (type.equals("RETURN"))
-      assertThat(post(resultsPath(), resultBody("setup", "FAILED", 1)).status()).isEqualTo(200);
+  @Test
+  void concurrentChangedPayloadConflictsAfterTheWinnerCommits() throws Exception {
     var afterWinner = new AtomicReference<Map<String, List<String>>>();
     var failure =
         compete(
             () -> {
-              command(type, "race", 10);
+              command("race", 10);
               entityManager.flush();
               afterWinner.set(snapshot());
             },
-            () -> command(type, "race", 11),
+            () -> command("race", 11),
             false);
     assertThat(failure).isInstanceOf(ConflictException.class);
     assertThat(((ConflictException) failure).getCode()).isEqualTo("AUCTION_REQUEST_KEY_CONFLICT");
@@ -469,8 +372,8 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     var applied = new AtomicReference<AuctionLotResponse>();
     assertThat(
             compete(
-                () -> command("RESULT", "rollback-race", 10),
-                () -> applied.set(command("RESULT", "rollback-race", 10)),
+                () -> command("rollback-race", 10),
+                () -> applied.set(command("rollback-race", 10)),
                 true))
         .isNull();
     assertThat(applied.get().soldQuantity()).isEqualTo(10);
@@ -479,20 +382,17 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
         .isEqualTo(1);
   }
 
-  private AuctionLotResponse command(String type, String key, int quantity) {
-    return type.equals("RESULT")
-        ? auctions.addResult(
-            lotId,
-            new RecordAuctionResultCommand(
-                key,
-                DATE,
-                null,
-                AuctionAttemptStatus.PARTIALLY_SOLD,
-                null,
-                null,
-                List.of(new AuctionResultLineInput("A", quantity, 1000, null, null))))
-        : auctions.confirmReturn(
-            lotId, new AuctionLotReturnRequest(key, quantity, DATE.plusDays(1), null, null));
+  private AuctionLotResponse command(String key, int quantity) {
+    return auctions.addResult(
+        lotId,
+        new RecordAuctionResultCommand(
+            key,
+            DATE,
+            null,
+            AuctionAttemptStatus.PARTIALLY_SOLD,
+            null,
+            null,
+            List.of(new AuctionResultLineInput("A", quantity, 1000, null, null))));
   }
 
   private Map<String, List<String>> snapshot() {
@@ -601,10 +501,6 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
     return "/api/auction-lots/" + lotId + "/results";
   }
 
-  private String returnsPath() {
-    return "/api/auction-lots/" + lotId + "/confirm-return";
-  }
-
   private String resultBody(String key, String status, int quantity) {
     if (status.equals("FAILED") || status.equals("RETURN_INFERRED")) {
       return """
@@ -617,12 +513,5 @@ class AuctionCommandIdempotencyPostgresE2ETest extends WorkE2ETestBase {
          "resultLines":[{"auctionGrade":"A","quantity":%d,"unitPrice":1000}]}
         """
         .formatted(key, status, quantity);
-  }
-
-  private String returnBody(String key, String quantity) {
-    return """
-        {"idempotencyKey":"%s","returnedQuantity":%s,"returnDate":"2043-01-02"}
-        """
-        .formatted(key, quantity);
   }
 }
