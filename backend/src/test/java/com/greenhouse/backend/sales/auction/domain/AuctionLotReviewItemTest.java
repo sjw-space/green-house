@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -60,16 +61,14 @@ class AuctionLotReviewItemTest {
   }
 
   @Test
-  void reauctionDecisionResolvesInferredReturnAndLinksTheDecision() {
+  void reauctionDecisionResolvesInferredReturn() {
     var lot = lot();
     lot.recordResult(DATE, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, AT);
 
     lot.decideFollowUp(AuctionFollowUpMethod.REAUCTION, false, "결정자", "재경매", AT.plusDays(1));
-    lot.linkReviewResolution(AuctionLotReviewResolution.FOLLOW_UP_DECISION, 77L);
 
     var item = lot.getReviewItems().getFirst();
     assertThat(item.getResolution()).isEqualTo(AuctionLotReviewResolution.FOLLOW_UP_DECISION);
-    assertThat(item.getResolutionReferenceId()).isEqualTo(77L);
     assertThat(item.getResolutionNote()).isEqualTo("재경매");
   }
 
@@ -91,19 +90,14 @@ class AuctionLotReviewItemTest {
   }
 
   @Test
-  void manualStatusChangeOpensAndClosesTheItemTheStatusStandsFor() {
+  void manualStatusChangeCannotSetAReviewStatus() {
     var lot = lot();
-    lot.changeStatus(AuctionLotStatus.REVIEW_REQUIRED, "확인 필요", "작업자", null, AT);
-    assertThat(lot.getReviewItems())
-        .singleElement()
-        .satisfies(
-            item -> assertThat(item.getReviewType()).isEqualTo(AuctionLotReviewType.MANUAL_REVIEW));
-
-    lot.changeStatus(AuctionLotStatus.WAITING, "확인 완료", "작업자", null, AT.plusHours(1));
-
-    assertThat(lot.getReviewItems().getFirst().getResolution())
-        .isEqualTo(AuctionLotReviewResolution.STATUS_CHANGE);
-    assertThat(lot.hasOpenReview()).isFalse();
+    for (var status : AuctionLotStatus.reviewStatuses()) {
+      assertThatThrownBy(() -> lot.changeStatus(status, "확인 필요", "작업자", null, AT))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
+    assertThat(lot.getReviewItems()).isEmpty();
   }
 
   private static AuctionShipmentLot lot() {

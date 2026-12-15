@@ -19,13 +19,9 @@ public enum AuctionLotReviewType {
       Set.of(QUANTITY_MISMATCH, MANUAL_REVIEW);
 
   /**
-   * Whether an open item blocks confirming proceeds for every result of its lot. Other types block
+   * Types whose open item blocks confirming proceeds for every result of its lot. Other types block
    * only the result line they are linked to.
    */
-  public boolean blocksLotProceeds() {
-    return LOT_PROCEEDS_BLOCKERS.contains(this);
-  }
-
   public static Set<AuctionLotReviewType> lotProceedsBlockers() {
     return LOT_PROCEEDS_BLOCKERS;
   }
