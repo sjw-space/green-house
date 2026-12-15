@@ -20,7 +20,6 @@ import com.greenhouse.backend.sales.auction.domain.AuctionAttemptStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
 import com.greenhouse.backend.sales.auction.domain.AuctionInspectionStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLineInput;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipment;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -91,7 +90,7 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     var shipment = new AuctionShipment(today, auctionHouse.getId(), auctionHouse.getPartnerType());
     shipment.addLot(new AuctionShipmentLot("난", "대기 품종", "특", 1, 10));
     var partiallySold = new AuctionShipmentLot("난", "일부 낙찰 품종", "특", 1, 10);
-    partiallySold.applyResult(4, 0, false, false, LocalDateTime.of(2026, 1, 1, 0, 0));
+    partiallySold.applyResult(4, false, LocalDateTime.of(2026, 1, 1, 0, 0));
     shipment.addLot(partiallySold);
     fixtureEntityManager.persist(shipment);
     fixtureEntityManager.flush();
@@ -154,7 +153,8 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     inferred.recordResult(today, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, at);
     var confirmed = lot();
     confirmed.recordResult(today, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, at);
-    confirmed.confirmReturn(10, today, null, null, at);
+    confirmed.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, null, "농장 반환", at);
+    confirmed.recordActualArrival(10, today, null, at);
     var matchFailed = lot();
     matchFailed.recordResult(
         today,
@@ -174,7 +174,7 @@ class DashboardOverviewIntegrationTests extends FarmFixtureIntegrationTest {
     fixtureEntityManager.persist(shipment);
     fixtureEntityManager.flush();
 
-    assertThat(confirmed.getCurrentStatus()).isEqualTo(AuctionLotStatus.RETURNED);
+    assertThat(confirmed.getWaitingQuantity()).isZero();
     assertThat(confirmed.hasOpenReview()).isFalse();
     var backlog = auctionMetrics.getBacklog();
     assertThat(backlog.reviewRequiredLotCount()).isEqualTo(2);

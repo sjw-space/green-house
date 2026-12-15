@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.auction.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.greenhouse.backend.common.exception.ConflictException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,7 +40,7 @@ class AuctionLotReviewItemTest {
   }
 
   @Test
-  void confirmedReturnResolvesTheInferredReturnItem() {
+  void farmReturnDecisionResolvesTheInferredReturnItem() {
     var lot = lot();
     lot.recordResult(DATE, null, AuctionAttemptStatus.RETURN_INFERRED, null, null, null, AT);
     assertThat(lot.getReviewItems())
@@ -51,11 +52,11 @@ class AuctionLotReviewItemTest {
             });
     assertThat(lot.hasOpenReview()).isTrue();
 
-    lot.confirmReturn(10, DATE, "확인자", "도착", AT.plusDays(1));
+    lot.decideFollowUp(AuctionFollowUpMethod.FARM_RETURN, false, "확인자", "농장 반환", AT.plusDays(1));
 
     var item = lot.getReviewItems().getFirst();
     assertThat(item.getStatus()).isEqualTo(AuctionLotReviewStatus.RESOLVED);
-    assertThat(item.getResolution()).isEqualTo(AuctionLotReviewResolution.RETURN_CONFIRMATION);
+    assertThat(item.getResolution()).isEqualTo(AuctionLotReviewResolution.FOLLOW_UP_DECISION);
     assertThat(item.getResolvedBy()).isEqualTo("확인자");
     assertThat(lot.hasOpenReview()).isFalse();
   }
@@ -73,30 +74,15 @@ class AuctionLotReviewItemTest {
   }
 
   @Test
-  void repeatedQuantityMismatchKeepsOneOpenItem() {
+  void aResultBeyondTheRemainderIsRejectedWithoutChangingTheLedger() {
     var lot = lot();
-    lot.applyResult(8, 0, false, false, AT);
-    lot.applyResult(8, 0, false, false, AT);
-    lot.applyResult(1, 0, false, false, AT);
+    lot.applyResult(8, false, AT);
 
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.QUANTITY_MISMATCH);
-    assertThat(lot.getReviewItems())
-        .singleElement()
-        .satisfies(
-            item -> {
-              assertThat(item.getReviewType()).isEqualTo(AuctionLotReviewType.QUANTITY_MISMATCH);
-              assertThat(item.getResultLine()).isNull();
-            });
-  }
-
-  @Test
-  void manualStatusChangeCannotSetAReviewStatus() {
-    var lot = lot();
-    for (var status : AuctionLotStatus.reviewStatuses()) {
-      assertThatThrownBy(() -> lot.changeStatus(status, "확인 필요", "작업자", null, AT))
-          .isInstanceOf(IllegalArgumentException.class);
-    }
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
+    assertThatThrownBy(() -> lot.applyResult(8, false, AT))
+        .isInstanceOf(ConflictException.class)
+        .hasFieldOrPropertyWithValue("code", "AUCTION_RESULT_EXCEEDS_REMAINDER");
+    assertThat(lot.getSoldQuantity()).isEqualTo(8);
+    assertThat(lot.getWaitingQuantity()).isEqualTo(2);
     assertThat(lot.getReviewItems()).isEmpty();
   }
 
@@ -118,7 +104,6 @@ class AuctionLotReviewItemTest {
               assertThat(item.getRuleVersion()).isEqualTo(3L);
             });
     assertThat(lot.getWaitingQuantity()).isEqualTo(10);
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.WAITING);
     assertThat(lot.getStatusHistory()).isEmpty();
   }
 

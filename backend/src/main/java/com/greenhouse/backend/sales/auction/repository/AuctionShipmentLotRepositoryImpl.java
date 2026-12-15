@@ -10,7 +10,6 @@ import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotReviewStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotSearchCriteria;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
@@ -179,7 +178,6 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
                 : LongIdMembership.contains(auctionShipment.auctionHouseId, criteria.marketIds()))
         .and(varietyContains(criteria.variety()))
         .and(gradeEq(criteria.grade()))
-        .and(statusEq(criteria.status()))
         .and(criteria.stage() == null ? null : stageEq(criteria.stage()))
         .and(criteria.returnOnly() ? stageEq(AuctionLotStage.RETURN_PENDING) : null)
         .and(criteria.waitingOnly() ? atMarket() : null)
@@ -203,10 +201,6 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
 
   private BooleanExpression gradeEq(String grade) {
     return isBlank(grade) ? null : auctionShipmentLot.shipmentGrade.eq(grade);
-  }
-
-  private BooleanExpression statusEq(AuctionLotStatus status) {
-    return status == null ? null : auctionShipmentLot.currentStatus.eq(status);
   }
 
   /**

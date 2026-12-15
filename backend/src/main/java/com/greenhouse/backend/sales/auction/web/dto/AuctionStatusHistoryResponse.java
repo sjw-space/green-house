@@ -8,8 +8,8 @@ import java.time.LocalDateTime;
 
 public record AuctionStatusHistoryResponse(
     Long id,
-    AuctionLotStatus previousStatus,
-    AuctionLotStatus newStatus,
+    @Schema(nullable = true, description = "ADR-005 P4 이전 이력에만 있다") AuctionLotStatus previousStatus,
+    @Schema(nullable = true, description = "ADR-005 P4 이전 이력에만 있다") AuctionLotStatus newStatus,
     LocalDateTime changedAt,
     String reason,
     String worker,

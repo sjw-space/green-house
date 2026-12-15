@@ -10,7 +10,6 @@ public record AuctionLotSearchCriteria(
     List<Long> marketIds,
     String variety,
     String grade,
-    AuctionLotStatus status,
     AuctionLotStage stage,
     boolean reviewOnly,
     boolean returnOnly,

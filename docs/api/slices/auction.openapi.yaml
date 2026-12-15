@@ -337,31 +337,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionFollowUpResult'
-  /api/auction-lots/{id}/confirm-return:
-    post:
-      tags:
-      - auction-tracking-controller
-      operationId: confirmReturn
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuctionLotReturnRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
   /api/auction-lots/{id}/arrivals:
     get:
       tags:
@@ -467,32 +442,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AuctionLotAdjustmentRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
-  /api/auction-lots/{id}/status:
-    patch:
-      tags:
-      - auction-tracking-controller
-      description: 전환 기간에만 제공합니다. 출하 취소는 출하 전표 취소로 처리하며 CANCELLED는 받지 않습니다.
-      operationId: changeStatus
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuctionLotStatusRequest'
         required: true
       responses:
         '200':
@@ -893,28 +842,6 @@ paths:
         required: false
         schema:
           type: string
-      - name: status
-        in: query
-        description: 전환 기간에만 제공한다. stage를 쓴다
-        required: false
-        deprecated: true
-        schema:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
       - name: stage
         in: query
         required: false
@@ -1436,25 +1363,6 @@ components:
         boxes:
           type: integer
           format: int32
-        currentStatus:
-          type: string
-          deprecated: true
-          description: 전환 기간에만 제공한다. 진행 단계는 stage, 검토 여부는 openReviewCount를 쓴다
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
         failedCount:
           type: integer
           format: int32
@@ -1467,17 +1375,6 @@ components:
         id:
           type: integer
           format: int64
-        inspectionStatus:
-          type: string
-          enum:
-          - NORMAL
-          - AUTO_MATCHED
-          - CORRECTED_MATCH
-          - MANUAL_REVIEW
-          - MATCH_FAILED
-          - QUANTITY_MISMATCH
-          - RETURN_INFERRED
-          - SOURCE_ERROR
         itemName:
           type: string
         latestAuctionDate:
@@ -1490,13 +1387,6 @@ components:
           description: 열린 검토 항목. 비어 있으면 검토가 필요 없다
           items:
             $ref: '#/components/schemas/AuctionLotReviewResponse'
-        quantityAdjustmentAllowed:
-          type:
-          - boolean
-          - 'null'
-        returnConfirmableQuantity:
-          type: integer
-          format: int32
         returnConfirmedDate:
           type: string
           format: date
@@ -1604,31 +1494,6 @@ components:
       - attemptStatus
       - auctionDate
       - idempotencyKey
-    AuctionLotReturnRequest:
-      type: object
-      properties:
-        idempotencyKey:
-          type: string
-          maxLength: 100
-          minLength: 1
-        memo:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        returnDate:
-          type: string
-          format: date
-        returnedQuantity:
-          type: integer
-          format: int32
-          minimum: 1
-        worker:
-          type: string
-          maxLength: 100
-          minLength: 0
-      required:
-      - idempotencyKey
-      - returnDate
     AuctionLotReviewResponse:
       type: object
       properties:
@@ -1660,41 +1525,6 @@ components:
           - 'null'
           format: date
           description: 경매 기간 만료 검토의 기간 종료일
-    AuctionLotStatusRequest:
-      type: object
-      properties:
-        memo:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        reason:
-          type: string
-          maxLength: 200
-          minLength: 0
-        status:
-          type: string
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
-        worker:
-          type: string
-          maxLength: 100
-          minLength: 0
-      required:
-      - reason
-      - status
     AuctionMatchingRules:
       type: object
       properties:
@@ -1888,7 +1718,10 @@ components:
           - 'null'
           format: int32
         newStatus:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: ADR-005 P4 이전 이력에만 있다
           enum:
           - SHIPPED
           - WAITING
@@ -1920,7 +1753,10 @@ components:
           - 'null'
           format: int32
         previousStatus:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: ADR-005 P4 이전 이력에만 있다
           enum:
           - SHIPPED
           - WAITING
@@ -2629,25 +2465,6 @@ components:
           - REAUCTION_WAITING
           - RETURN_PENDING
           - CLOSED
-        status:
-          type: string
-          deprecated: true
-          description: 전환 기간에만 제공한다. stage를 쓴다
-          enum:
-          - SHIPPED
-          - WAITING
-          - IN_PROGRESS
-          - SOLD
-          - PARTIALLY_SOLD
-          - FAILED
-          - REAUCTION_WAITING
-          - RETURN_INFERRED
-          - PARTIALLY_RETURNED
-          - RETURNED
-          - QUANTITY_MISMATCH
-          - REVIEW_REQUIRED
-          - CANCELLED
-          - DISPOSED
         variety:
           type: string
         waiting:

@@ -118,8 +118,7 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
         List.of("Orchid Snow", "White Alpha%_", "Snow White Alpha%_ Market", "Alpha%_")) {
       assertThat(
               auctions
-                  .getLots(
-                      null, null, null, null, null, null, null, false, false, false, term, 0, 10)
+                  .getLots(null, null, null, null, null, null, false, false, false, term, 0, 10)
                   .content())
           .as(term)
           .singleElement()
@@ -134,7 +133,6 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
                     null,
                     null,
                     null,
-                    null,
                     false,
                     false,
                     false,
@@ -145,8 +143,7 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
         .isEqualTo(1);
     assertThat(
             auctions
-                .getLots(
-                    null, null, "Market", null, null, null, null, false, false, false, null, 0, 10)
+                .getLots(null, null, "Market", null, null, null, false, false, false, null, 0, 10)
                 .totalElements())
         .isZero();
   }

@@ -1445,10 +1445,6 @@ components:
     SalesSlipAuctionLotResponse:
       type: object
       properties:
-        currentStatus:
-          type: string
-          deprecated: true
-          description: 전환 기간에만 제공한다. stage를 쓴다
         returnedQuantity:
           type: integer
           format: int32

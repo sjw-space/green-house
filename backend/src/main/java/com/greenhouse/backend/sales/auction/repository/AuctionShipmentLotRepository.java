@@ -1,7 +1,6 @@
 package com.greenhouse.backend.sales.auction.repository;
 
 import com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod;
-import com.greenhouse.backend.sales.auction.domain.AuctionLotStatus;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
@@ -20,7 +19,7 @@ public interface AuctionShipmentLotRepository
 
   @Query(
       """
-      select lot.id as id, lot.currentStatus as currentStatus,
+      select lot.id as id,
              lot.followUpMethod as followUpMethod, lot.soldQuantity as soldQuantity, lot.waitingQuantity as waitingQuantity,
              lot.returnedQuantity as returnedQuantity
       from AuctionShipmentLot lot where lot.id in :ids
@@ -29,8 +28,6 @@ public interface AuctionShipmentLotRepository
 
   interface LotSummaryRow {
     Long getId();
-
-    AuctionLotStatus getCurrentStatus();
 
     AuctionFollowUpMethod getFollowUpMethod();
 
@@ -63,7 +60,8 @@ public interface AuctionShipmentLotRepository
       """
 			select distinct lot.shipment.id from AuctionShipmentLot lot
 			where lot.shipment.id in :shipmentIds
-			  and (lot.currentStatus <> :waitingStatus
+			  and (lot.followUpMethod is not null
+			       or lot.disposedQuantity <> 0
 			       or lot.soldQuantity <> 0
 			       or lot.returnedQuantity <> 0
 			       or exists (
@@ -78,9 +76,7 @@ public interface AuctionShipmentLotRepository
 			                         or line.quantity > 0))))
 			       or lot.statusHistory is not empty)
 			""")
-  List<Long> findNonCancelableShipmentIds(
-      @Param("shipmentIds") Collection<Long> shipmentIds,
-      @Param("waitingStatus") AuctionLotStatus waitingStatus);
+  List<Long> findNonCancelableShipmentIds(@Param("shipmentIds") Collection<Long> shipmentIds);
 
   @EntityGraph(attributePaths = {"shipment"})
   @Query(
@@ -120,7 +116,6 @@ public interface AuctionShipmentLotRepository
       select lot.id from AuctionShipmentLot lot join lot.shipment shipment
       where shipment.auctionHouseId = :partnerId
         and shipment.shipmentDate >= :from and shipment.shipmentDate < :before
-        and lot.currentStatus <> com.greenhouse.backend.sales.auction.domain.AuctionLotStatus.CANCELLED
       order by lot.id
       """)
   List<Long> findRoundLotIds(long partnerId, LocalDate from, LocalDate before, Pageable page);
@@ -148,7 +143,6 @@ public interface AuctionShipmentLotRepository
       from AuctionShipmentLot lot join lot.shipment shipment
       where lot.waitingQuantity > 0
         and shipment.shipmentDate <= :shippedOnOrBefore
-        and lot.currentStatus <> com.greenhouse.backend.sales.auction.domain.AuctionLotStatus.CANCELLED
         and (lot.followUpMethod is null
              or lot.followUpMethod = com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod.REAUCTION)
         and not exists (

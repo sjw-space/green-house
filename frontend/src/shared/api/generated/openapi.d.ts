@@ -1152,22 +1152,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auction-lots/{id}/confirm-return": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirmReturn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auction-lots/{id}/arrivals": {
         parameters: {
             query?: never;
@@ -1474,23 +1458,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["update_7"];
-        trace?: never;
-    };
-    "/api/auction-lots/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** @description 전환 기간에만 제공합니다. 출하 취소는 출하 전표 취소로 처리하며 CANCELLED는 받지 않습니다. */
-        patch: operations["changeStatus"];
         trace?: never;
     };
     "/api/work-types/metadata": {
@@ -2953,11 +2920,6 @@ export interface components {
             varietyName?: string;
         };
         SalesSlipAuctionLotResponse: {
-            /**
-             * @deprecated
-             * @description 전환 기간에만 제공한다. stage를 쓴다
-             */
-            currentStatus?: string;
             /** Format: int32 */
             returnedQuantity?: number;
             /** Format: int32 */
@@ -4482,12 +4444,6 @@ export interface components {
             availableActions?: ("DECIDE_FOLLOW_UP" | "RECORD_ARRIVAL" | "ADJUST_QUANTITY" | "DISMISS_REVIEW")[];
             /** Format: int32 */
             boxes?: number;
-            /**
-             * @deprecated
-             * @description 전환 기간에만 제공한다. 진행 단계는 stage, 검토 여부는 openReviewCount를 쓴다
-             * @enum {string}
-             */
-            currentStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             /** Format: int32 */
             failedCount?: number;
             /**
@@ -4497,17 +4453,12 @@ export interface components {
             followUpAttemptId?: number | null;
             /** Format: int64 */
             id?: number;
-            /** @enum {string} */
-            inspectionStatus?: "NORMAL" | "AUTO_MATCHED" | "CORRECTED_MATCH" | "MANUAL_REVIEW" | "MATCH_FAILED" | "QUANTITY_MISMATCH" | "RETURN_INFERRED" | "SOURCE_ERROR";
             itemName?: string;
             /** Format: date */
             latestAuctionDate?: string;
             memo?: string;
             /** @description 열린 검토 항목. 비어 있으면 검토가 필요 없다 */
             openReviews?: components["schemas"]["AuctionLotReviewResponse"][];
-            quantityAdjustmentAllowed?: boolean | null;
-            /** Format: int32 */
-            returnConfirmableQuantity?: number;
             /** Format: date */
             returnConfirmedDate?: string;
             /** Format: int32 */
@@ -4581,16 +4532,22 @@ export interface components {
             newReturnedQuantity?: number | null;
             /** Format: int32 */
             newSoldQuantity?: number | null;
-            /** @enum {string} */
-            newStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+            /**
+             * @description ADR-005 P4 이전 이력에만 있다
+             * @enum {string|null}
+             */
+            newStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED" | null;
             /** Format: int32 */
             newWaitingQuantity?: number | null;
             /** Format: int32 */
             previousReturnedQuantity?: number | null;
             /** Format: int32 */
             previousSoldQuantity?: number | null;
-            /** @enum {string} */
-            previousStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
+            /**
+             * @description ADR-005 P4 이전 이력에만 있다
+             * @enum {string|null}
+             */
+            previousStatus?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED" | null;
             /** Format: int32 */
             previousWaitingQuantity?: number | null;
             reason?: string;
@@ -4685,15 +4642,6 @@ export interface components {
         AuctionFollowUpResult: {
             arrival?: components["schemas"]["AuctionArrivalResponse"];
             followUp?: components["schemas"]["AuctionFollowUpResponse"];
-        };
-        AuctionLotReturnRequest: {
-            idempotencyKey: string;
-            memo?: string;
-            /** Format: date */
-            returnDate: string;
-            /** Format: int32 */
-            returnedQuantity?: number;
-            worker?: string;
         };
         AuctionArrivalCommand: {
             /** Format: date */
@@ -4894,13 +4842,6 @@ export interface components {
             /** Format: date */
             pottingDueDate?: string;
             tempLocation?: string;
-            worker?: string;
-        };
-        AuctionLotStatusRequest: {
-            memo?: string;
-            reason: string;
-            /** @enum {string} */
-            status: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             worker?: string;
         };
         ApiResponseWorkTypeMetadataResponse: {
@@ -6627,12 +6568,6 @@ export interface components {
             sold?: number;
             /** @enum {string} */
             stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
-            /**
-             * @deprecated
-             * @description 전환 기간에만 제공한다. stage를 쓴다
-             * @enum {string}
-             */
-            status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
             variety?: string;
             /** Format: int32 */
             waiting?: number;
@@ -9217,32 +9152,6 @@ export interface operations {
             };
         };
     };
-    confirmReturn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuctionLotReturnRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
-                };
-            };
-        };
-    };
     getArrivals: {
         parameters: {
             query?: {
@@ -9920,32 +9829,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseInboundRecordResponse"];
-                };
-            };
-        };
-    };
-    changeStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuctionLotStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
                 };
             };
         };
@@ -11598,11 +11481,6 @@ export interface operations {
                 market?: string;
                 variety?: string;
                 grade?: string;
-                /**
-                 * @deprecated
-                 * @description 전환 기간에만 제공한다. stage를 쓴다
-                 */
-                status?: "SHIPPED" | "WAITING" | "IN_PROGRESS" | "SOLD" | "PARTIALLY_SOLD" | "FAILED" | "REAUCTION_WAITING" | "RETURN_INFERRED" | "PARTIALLY_RETURNED" | "RETURNED" | "QUANTITY_MISMATCH" | "REVIEW_REQUIRED" | "CANCELLED" | "DISPOSED";
                 stage?: "AWAITING_AUCTION" | "REAUCTION_WAITING" | "RETURN_PENDING" | "CLOSED";
                 reviewOnly?: boolean;
                 returnOnly?: boolean;

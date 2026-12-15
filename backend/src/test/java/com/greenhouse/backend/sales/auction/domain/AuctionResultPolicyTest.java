@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.auction.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.greenhouse.backend.common.exception.ConflictException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,7 +57,8 @@ class AuctionResultPolicyTest {
                           .sum())
                   .isEqualTo(sold * 100);
             });
-    assertThat(lot.getStatusHistory()).hasSize(1);
+    // Only a sale moves quantity, so only a sale leaves quantity history.
+    assertThat(lot.getStatusHistory()).hasSize(sold > 0 ? 1 : 0);
   }
 
   @Test
@@ -64,14 +66,14 @@ class AuctionResultPolicyTest {
     var lot = new AuctionShipmentLot("난", "품종", "A", null, 210);
     var firstAuction = DATE.atStartOfDay();
     lot.recordCollectedResult(DATE, 165, 100, null, null, firstAuction);
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_SOLD);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.REAUCTION_WAITING);
     assertThat(lot.getWaitingQuantity()).isEqualTo(45);
 
     var nextAuction = DATE.plusDays(7);
     lot.recordCollectedResult(nextAuction, 45, 100, null, null, nextAuction.atStartOfDay());
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.SOLD);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.CLOSED);
     assertThat(lot.getWaitingQuantity()).isZero();
-    assertThat(lot.getStatusHistory().getLast().getNewStatus()).isEqualTo(AuctionLotStatus.SOLD);
+    assertThat(lot.getStatusHistory().getLast().getNewSoldQuantity()).isEqualTo(210);
   }
 
   @Test
@@ -192,7 +194,7 @@ class AuctionResultPolicyTest {
   }
 
   @Test
-  void rejectsOverflowAndKeepsPartialReturnRules() {
+  void rejectsOverflowAndReturnsOnlyThroughAFarmReturnDecision() {
     var lot = new AuctionShipmentLot("난", "품종", "A", null, 10);
     assertThatThrownBy(
             () ->
@@ -207,8 +209,14 @@ class AuctionResultPolicyTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(lot.getAttempts()).isEmpty();
     assertThatThrownBy(
-            () -> lot.confirmReturn(1, DATE, null, null, LocalDateTime.of(2026, 9, 8, 1, 2)))
-        .isInstanceOf(IllegalArgumentException.class);
+            () ->
+                lot.decideFollowUp(
+                    AuctionFollowUpMethod.FARM_RETURN,
+                    false,
+                    null,
+                    "반환",
+                    LocalDateTime.of(2026, 9, 8, 1, 2)))
+        .isInstanceOf(ConflictException.class);
     lot.recordResult(
         DATE,
         null,
@@ -217,10 +225,12 @@ class AuctionResultPolicyTest {
         null,
         null,
         LocalDateTime.of(2026, 9, 8, 1, 2));
-    lot.confirmReturn(4, DATE, "담당자", null, LocalDateTime.of(2026, 9, 8, 1, 2));
+    lot.decideFollowUp(
+        AuctionFollowUpMethod.FARM_RETURN, false, "담당자", "반환", LocalDateTime.of(2026, 9, 8, 1, 2));
+    lot.recordActualArrival(4, DATE, "담당자", LocalDateTime.of(2026, 9, 8, 1, 2));
     assertThat(lot.getReturnedQuantity()).isEqualTo(4);
     assertThat(lot.getWaitingQuantity()).isEqualTo(6);
-    assertThat(lot.getCurrentStatus()).isEqualTo(AuctionLotStatus.PARTIALLY_RETURNED);
+    assertThat(lot.stage(lot.getAttempts())).isEqualTo(AuctionLotStage.RETURN_PENDING);
   }
 
   private AuctionResultLineInput line(int quantity, int price) {

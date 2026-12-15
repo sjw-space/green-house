@@ -120,19 +120,7 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         jdbc.update(
             "update auction_shipment_lots set variety_name = ?", ("Snow White " + words).trim());
         auctions.getLots(
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            false,
-            false,
-            false,
-            keyword,
-            count / 100,
-            100);
+            null, null, null, null, null, null, false, false, false, keyword, count / 100, 100);
         stats.clear();
         capture.start();
         jdbcMeasurement.start();
@@ -143,7 +131,6 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
         try {
           lots =
               auctions.getLots(
-                  null,
                   null,
                   null,
                   null,

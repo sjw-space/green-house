@@ -1,7 +1,6 @@
 package com.greenhouse.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -151,8 +150,7 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
     assertThat(item.getResolutionNote()).isEqualTo("경매장에 재경매 확인");
     assertThat(
             trackingService
-                .getLots(
-                    null, null, MARKET, null, null, null, null, true, false, false, null, 0, 20)
+                .getLots(null, null, MARKET, null, null, null, true, false, false, null, 0, 20)
                 .content())
         .isEmpty();
   }
@@ -161,39 +159,10 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
     return "{\"reason\": \"%s\"}".formatted(reason);
   }
 
-  @Test
-  void theStatusApiRejectsCancellation() throws Exception {
-    var shipment = shipment();
-    var lot = lot(shipment, it -> {});
-    shipmentRepository.saveAndFlush(shipment);
-
-    mockMvc
-        .perform(
-            patch("/api/auction-lots/" + lot.getId() + "/status")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"status": "CANCELLED", "reason": "취소"}
-                    """))
-        .andExpect(status().isBadRequest());
-  }
-
   private Set<Long> ids(AuctionLotStage stage, boolean returnOnly, boolean waitingOnly) {
     return trackingService
         .getLots(
-            null,
-            null,
-            MARKET,
-            null,
-            null,
-            null,
-            stage,
-            false,
-            returnOnly,
-            waitingOnly,
-            null,
-            0,
-            100)
+            null, null, MARKET, null, null, stage, false, returnOnly, waitingOnly, null, 0, 100)
         .content()
         .stream()
         .map(AuctionLotResponse::id)

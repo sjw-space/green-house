@@ -23,7 +23,6 @@ public record SalesSlipDocumentItem(
         Long varietyId) {
   @Schema(name = "SalesSlipAuctionLotResponse")
   public record AuctionLot(
-      @Schema(deprecated = true, description = "전환 기간에만 제공한다. stage를 쓴다") String currentStatus,
       @Schema(
               nullable = true,
               description =

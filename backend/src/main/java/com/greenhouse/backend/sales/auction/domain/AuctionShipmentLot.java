@@ -89,10 +89,6 @@ public class AuctionShipmentLot extends BaseEntity {
   @Column(name = "return_confirmed_date")
   private LocalDate returnConfirmedDate;
 
-  @Enumerated(EnumType.STRING)
-  @Column(name = "current_status", nullable = false)
-  private AuctionLotStatus currentStatus;
-
   @Column(columnDefinition = "text")
   private String memo;
 
@@ -131,7 +127,6 @@ public class AuctionShipmentLot extends BaseEntity {
     this.soldQuantity = 0;
     this.waitingQuantity = quantity;
     this.returnedQuantity = 0;
-    this.currentStatus = AuctionLotStatus.WAITING;
   }
 
   void setShipment(AuctionShipment shipment) {
@@ -143,40 +138,20 @@ public class AuctionShipmentLot extends BaseEntity {
     attempt.setShipmentLot(this);
   }
 
-  public void applyResult(
-      Integer sold,
-      Integer returned,
-      boolean failed,
-      boolean returnInferred,
-      LocalDateTime changedAt) {
+  /**
+   * Moves sold quantity out of the remainder. A sale larger than the remainder is rejected: the
+   * quantity ledger must always balance (ADR-005 3.1, DB CHECK).
+   */
+  public void applyResult(int sold, boolean returnInferred, LocalDateTime changedAt) {
+    if (sold < 0 || sold > waitingQuantity)
+      throw new ConflictException("AUCTION_RESULT_EXCEEDS_REMAINDER", "경매 결과 수량이 남은 대기 수량을 넘습니다.");
     int previousSold = soldQuantity;
     int previousWaiting = waitingQuantity;
-    int previousReturned = returnedQuantity;
     soldQuantity += sold;
-    returnedQuantity += returned;
-    waitingQuantity = Math.max(0, shippedQuantity - soldQuantity - returnedQuantity);
-    AuctionLotStatus next;
-    if (soldQuantity + returnedQuantity > shippedQuantity) {
-      next = AuctionLotStatus.QUANTITY_MISMATCH;
-    } else if (returnInferred) {
-      next = AuctionLotStatus.RETURN_INFERRED;
-    } else if (returnedQuantity > 0 && waitingQuantity == 0) {
-      next = AuctionLotStatus.RETURNED;
-    } else if (soldQuantity.equals(shippedQuantity)) {
-      next = AuctionLotStatus.SOLD;
-    } else if (soldQuantity > 0) {
-      next = AuctionLotStatus.PARTIALLY_SOLD;
-    } else if (failed) {
-      next = AuctionLotStatus.REAUCTION_WAITING;
-    } else {
-      next = AuctionLotStatus.IN_PROGRESS;
-    }
+    waitingQuantity -= sold;
     recordChange(
-        next, "경매 결과 반영", null, null, changedAt, previousSold, previousWaiting, previousReturned);
-    if (next == AuctionLotStatus.QUANTITY_MISMATCH) {
-      openReview(
-          AuctionLotReviewType.QUANTITY_MISMATCH, null, "경매 결과 수량이 출하 수량을 넘음", null, changedAt);
-    } else if (waitingQuantity == 0 && !returnInferred) {
+        "경매 결과 반영", null, null, changedAt, previousSold, previousWaiting, returnedQuantity);
+    if (waitingQuantity == 0 && !returnInferred) {
       // A result that leaves no remainder disproves any return inference on it.
       resolveReviews(
           Set.of(AuctionLotReviewType.WINDOW_EXPIRED, AuctionLotReviewType.INFERRED_RETURN),
@@ -224,7 +199,7 @@ public class AuctionShipmentLot extends BaseEntity {
           throw new IllegalArgumentException("낙찰 상태에서는 남은 대기 수량 전체를 입력해야 합니다.");
         attempt.recalculateStatus();
         addAttempt(attempt);
-        applyResult(soldQuantity, 0, false, false, changedAt);
+        applyResult(soldQuantity, false, changedAt);
       }
       case PARTIALLY_SOLD -> {
         int soldQuantity = addSoldLines(attempt, resultLines);
@@ -241,7 +216,7 @@ public class AuctionShipmentLot extends BaseEntity {
                 AuctionInspectionStatus.NORMAL));
         attempt.recalculateStatus();
         addAttempt(attempt);
-        applyResult(soldQuantity, 0, false, false, changedAt);
+        applyResult(soldQuantity, false, changedAt);
       }
       case FAILED -> {
         attempt.addResultLine(
@@ -255,7 +230,7 @@ public class AuctionShipmentLot extends BaseEntity {
                 AuctionInspectionStatus.NORMAL));
         attempt.recalculateStatus();
         addAttempt(attempt);
-        applyResult(0, 0, true, false, changedAt);
+        applyResult(0, false, changedAt);
       }
       case RETURN_INFERRED -> {
         attempt.addResultLine(
@@ -271,7 +246,7 @@ public class AuctionShipmentLot extends BaseEntity {
         addAttempt(attempt);
         // A return inference is a review, not a return: the remainder stays waiting until the
         // follow-up decision or the arrival settles it (ADR-005 3.7).
-        applyResult(0, 0, false, true, changedAt);
+        applyResult(0, true, changedAt);
       }
       default -> throw new IllegalArgumentException("지원하지 않는 경매 결과 상태입니다.");
     }
@@ -386,7 +361,7 @@ public class AuctionShipmentLot extends BaseEntity {
     attempt.addResultLine(line);
     attempt.recalculateStatus();
     reconcileInferredFailures(date);
-    applyResult(unitPrice > 0 ? quantity : 0, 0, unitPrice == 0, false, at);
+    applyResult(unitPrice > 0 ? quantity : 0, false, at);
     return line;
   }
 
@@ -394,7 +369,6 @@ public class AuctionShipmentLot extends BaseEntity {
   public int unknownRoundQuantity(LocalDate date) {
     if (!shipment.getShipmentDate().isBefore(date)
         || !isCollectedMatchingAvailable()
-        || currentStatus == AuctionLotStatus.CANCELLED
         || returnedQuantity > 0
         || inferredReturnQuantity > 0
         || returnConfirmedDate != null
@@ -434,21 +408,8 @@ public class AuctionShipmentLot extends BaseEntity {
             .filter(result -> Objects.equals(result.getId(), resultLineId))
             .findFirst()
             .orElseThrow(() -> new NotFoundException("경매 결과 행을 찾을 수 없습니다."));
+    // The confirmed failure is a result, so the stage becomes re-auction waiting; quantities stay.
     line.confirmInferredFailure(quantity, at, actor);
-    // Sold or returned quantities keep deciding the status; only a lot with no outcome yet
-    // becomes a re-auction candidate, whichever round the confirmed failure belongs to.
-    if (soldQuantity == 0
-        && (currentStatus == AuctionLotStatus.WAITING
-            || currentStatus == AuctionLotStatus.IN_PROGRESS))
-      recordChange(
-          AuctionLotStatus.REAUCTION_WAITING,
-          "유찰 추정 확인",
-          actor,
-          null,
-          at,
-          soldQuantity,
-          waitingQuantity,
-          returnedQuantity);
   }
 
   /** Cancels an unconfirmed failure inference; the round leaves the lot's history. */
@@ -573,30 +534,24 @@ public class AuctionShipmentLot extends BaseEntity {
         == shippedQuantity;
   }
 
+  /** A remainder after an auction result may get a follow-up until a farm arrival is recorded. */
   public boolean isFollowUpDecisionChangeAllowed(boolean hasValidArrivals) {
+    return isFollowUpDecisionChangeAllowed(attempts, hasValidArrivals);
+  }
+
+  private boolean isFollowUpDecisionChangeAllowed(
+      List<AuctionAttempt> lotAttempts, boolean hasValidArrivals) {
     return isQuantityBalanced()
         && !hasValidArrivals
-        && !(returnedQuantity > 0
-            && returnConfirmedDate == null
-            && currentStatus != AuctionLotStatus.RETURN_INFERRED)
-        && !(returnConfirmedDate != null && returnedQuantity > 0)
-        && List.of(
-                AuctionLotStatus.REAUCTION_WAITING,
-                AuctionLotStatus.PARTIALLY_SOLD,
-                AuctionLotStatus.RETURN_INFERRED)
-            .contains(currentStatus)
-        && getReturnConfirmableQuantity() > 0;
+        && returnedQuantity == 0
+        && waitingQuantity > 0
+        && hasResult(lotAttempts);
   }
 
   public boolean isActualArrivalAllowed() {
     return isQuantityBalanced()
         && followUpMethod == AuctionFollowUpMethod.FARM_RETURN
-        && waitingQuantity > 0
-        && List.of(
-                AuctionLotStatus.REAUCTION_WAITING,
-                AuctionLotStatus.PARTIALLY_SOLD,
-                AuctionLotStatus.PARTIALLY_RETURNED)
-            .contains(currentStatus);
+        && waitingQuantity > 0;
   }
 
   public int decideFollowUp(
@@ -611,27 +566,14 @@ public class AuctionShipmentLot extends BaseEntity {
     if (!isFollowUpDecisionChangeAllowed(hasValidArrivals))
       throw new ConflictException(
           "AUCTION_FOLLOW_UP_NOT_AVAILABLE", "유찰 잔량을 확인한 뒤 후속 처리를 결정해야 합니다.");
-    int previousSold = soldQuantity;
     int previousWaiting = waitingQuantity;
-    int previousReturned = returnedQuantity;
-    if (currentStatus == AuctionLotStatus.RETURN_INFERRED && returnConfirmedDate == null) {
-      inferredReturnQuantity = returnedQuantity;
-      waitingQuantity = Math.addExact(waitingQuantity, returnedQuantity);
-      returnedQuantity = 0;
-    }
-    if (waitingQuantity <= 0)
-      throw new ConflictException("AUCTION_FOLLOW_UP_NO_REMAINDER", "처리할 유찰 잔량이 없습니다.");
     int quantity = waitingQuantity;
     followUpMethod = method;
-    var next =
-        soldQuantity > 0 ? AuctionLotStatus.PARTIALLY_SOLD : AuctionLotStatus.REAUCTION_WAITING;
     if (method == AuctionFollowUpMethod.AUCTION_DISPOSAL) {
       disposedQuantity = Math.addExact(disposedQuantity, waitingQuantity);
       waitingQuantity = 0;
-      next = AuctionLotStatus.DISPOSED;
     }
-    recordChange(
-        next, reason.trim(), worker, null, at, previousSold, previousWaiting, previousReturned);
+    recordChange(reason.trim(), worker, null, at, soldQuantity, previousWaiting, returnedQuantity);
     resolveReviews(
         method == AuctionFollowUpMethod.REAUCTION
             ? Set.of(AuctionLotReviewType.INFERRED_RETURN)
@@ -653,15 +595,7 @@ public class AuctionShipmentLot extends BaseEntity {
     waitingQuantity -= quantity;
     returnedQuantity = Math.addExact(returnedQuantity, quantity);
     returnConfirmedDate = date;
-    recordChange(
-        waitingQuantity == 0 ? AuctionLotStatus.RETURNED : AuctionLotStatus.PARTIALLY_RETURNED,
-        "실제 농장 도착",
-        worker,
-        null,
-        at,
-        soldQuantity,
-        previousWaiting,
-        previousReturned);
+    recordChange("실제 농장 도착", worker, null, at, soldQuantity, previousWaiting, previousReturned);
     resolveReviews(
         Set.of(AuctionLotReviewType.INFERRED_RETURN),
         AuctionLotReviewResolution.ACTUAL_ARRIVAL,
@@ -681,13 +615,7 @@ public class AuctionShipmentLot extends BaseEntity {
     returnedQuantity -= quantity;
     waitingQuantity = Math.addExact(waitingQuantity, quantity);
     returnConfirmedDate = latestValidDate;
-    var next =
-        returnedQuantity > 0
-            ? AuctionLotStatus.PARTIALLY_RETURNED
-            : soldQuantity > 0
-                ? AuctionLotStatus.PARTIALLY_SOLD
-                : AuctionLotStatus.REAUCTION_WAITING;
-    recordChange(next, reason, worker, null, at, soldQuantity, previousWaiting, previousReturned);
+    recordChange(reason, worker, null, at, soldQuantity, previousWaiting, previousReturned);
   }
 
   public void requireFollowUpDecisionChangeAllowed() {
@@ -698,70 +626,6 @@ public class AuctionShipmentLot extends BaseEntity {
     if (hasValidArrivals || (returnConfirmedDate != null && returnedQuantity > 0))
       throw new ConflictException(
           "AUCTION_FOLLOW_UP_ARRIVAL_EXISTS", "유효한 도착 기록을 먼저 취소한 뒤 후속 처리 결정을 변경해야 합니다.");
-  }
-
-  public void requireReturnConfirmable() {
-    if (followUpMethod != null)
-      throw new ConflictException(
-          "AUCTION_ACTUAL_ARRIVAL_REQUIRED", "후속 결정 이후 반환은 실제 도착·농장 배치 경로에서 확인해야 합니다.");
-    if (!List.of(
-            AuctionLotStatus.REAUCTION_WAITING,
-            AuctionLotStatus.RETURN_INFERRED,
-            AuctionLotStatus.PARTIALLY_RETURNED)
-        .contains(getCurrentStatus()))
-      throw new IllegalArgumentException("재경매대기, 반환추정 또는 부분반환 상태에서만 반환을 확인할 수 있습니다.");
-    if (getReturnConfirmableQuantity() <= 0) throw new IllegalArgumentException("확인할 반환 수량이 없습니다.");
-  }
-
-  public void confirmReturn(
-      Integer quantity, LocalDate returnDate, String worker, String memo, LocalDateTime changedAt) {
-    requireReturnConfirmable();
-    if (quantity == null || quantity < 1) {
-      throw new IllegalArgumentException("반환 확인 수량은 1 이상이어야 합니다.");
-    }
-    if (returnDate == null) {
-      throw new IllegalArgumentException("반환 확인 날짜는 필수입니다.");
-    }
-    int confirmableQuantity = getReturnConfirmableQuantity();
-    if (quantity > confirmableQuantity) {
-      throw new IllegalArgumentException("반환 확인 수량이 확인 가능한 수량보다 많습니다.");
-    }
-    int previousSold = soldQuantity;
-    int previousWaiting = waitingQuantity;
-    int previousReturned = returnedQuantity;
-    if (currentStatus == AuctionLotStatus.RETURN_INFERRED && returnedQuantity > 0) {
-      int unconfirmedQuantity = returnedQuantity - quantity;
-      returnedQuantity = quantity;
-      waitingQuantity += unconfirmedQuantity;
-    } else {
-      returnedQuantity += quantity;
-      waitingQuantity -= quantity;
-    }
-    returnConfirmedDate = returnDate;
-    AuctionLotStatus next =
-        waitingQuantity == 0 ? AuctionLotStatus.RETURNED : AuctionLotStatus.PARTIALLY_RETURNED;
-    recordChange(
-        next,
-        next == AuctionLotStatus.RETURNED ? "반환 완료" : "부분반환 확인",
-        worker,
-        memo,
-        changedAt,
-        previousSold,
-        previousWaiting,
-        previousReturned);
-    resolveReviews(
-        Set.of(AuctionLotReviewType.INFERRED_RETURN),
-        AuctionLotReviewResolution.RETURN_CONFIRMATION,
-        worker,
-        memo,
-        changedAt);
-  }
-
-  public Integer getReturnConfirmableQuantity() {
-    if (currentStatus == AuctionLotStatus.RETURN_INFERRED && returnedQuantity > 0) {
-      return returnedQuantity;
-    }
-    return waitingQuantity;
   }
 
   public void adjustQuantities(
@@ -797,12 +661,7 @@ public class AuctionShipmentLot extends BaseEntity {
     soldQuantity = sold;
     waitingQuantity = waiting;
     returnedQuantity = returned;
-    AuctionLotStatus next =
-        waiting > 0
-            ? (sold > 0 ? AuctionLotStatus.PARTIALLY_SOLD : AuctionLotStatus.REAUCTION_WAITING)
-            : returned > 0 ? AuctionLotStatus.RETURNED : AuctionLotStatus.SOLD;
-    recordChange(
-        next, "수량 보정", worker, memo, changedAt, previousSold, previousWaiting, previousReturned);
+    recordChange("수량 보정", worker, memo, changedAt, previousSold, previousWaiting, previousReturned);
     resolveReviews(
         Set.of(AuctionLotReviewType.QUANTITY_MISMATCH),
         AuctionLotReviewResolution.QUANTITY_ADJUSTMENT,
@@ -822,20 +681,6 @@ public class AuctionShipmentLot extends BaseEntity {
 
   public boolean isQuantityAdjustmentAllowed(boolean hasRecordedAttempts) {
     return !hasRecordedAttempts && returnConfirmedDate == null && followUpMethod == null;
-  }
-
-  public void changeStatus(
-      AuctionLotStatus next, String reason, String worker, String memo, LocalDateTime changedAt) {
-    if (next == AuctionLotStatus.CANCELLED)
-      throw new IllegalArgumentException("출하 취소는 출하 전표 취소로 처리해야 합니다.");
-    if (next == AuctionLotStatus.DISPOSED
-        && (followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL || disposedQuantity <= 0))
-      throw new ConflictException("AUCTION_DISPOSAL_DECISION_REQUIRED", "경매장 처리 결정을 먼저 기록해야 합니다.");
-    // Review is an item, not a status (ADR-005 3.3); this API, kept until P4, no longer sets one.
-    if (AuctionLotStatus.reviewStatuses().contains(next))
-      throw new IllegalArgumentException("검토 상태는 직접 지정할 수 없습니다.");
-    recordChange(
-        next, reason, worker, memo, changedAt, soldQuantity, waitingQuantity, returnedQuantity);
   }
 
   public boolean hasOpenReview() {
@@ -887,7 +732,7 @@ public class AuctionShipmentLot extends BaseEntity {
   public List<AuctionLotAction> availableActions(
       List<AuctionAttempt> lotAttempts, boolean hasValidArrivals) {
     var actions = new ArrayList<AuctionLotAction>();
-    if (isFollowUpDecisionChangeAllowed(hasValidArrivals))
+    if (isFollowUpDecisionChangeAllowed(lotAttempts, hasValidArrivals))
       actions.add(AuctionLotAction.DECIDE_FOLLOW_UP);
     if (isActualArrivalAllowed()) actions.add(AuctionLotAction.RECORD_ARRIVAL);
     if (isQuantityAdjustmentAllowed(hasRecordedAttempts(lotAttempts)))
@@ -901,8 +746,7 @@ public class AuctionShipmentLot extends BaseEntity {
    * the window ends once, so a closed item is never reopened.
    */
   public boolean isWindowExpiryCandidate() {
-    return currentStatus != AuctionLotStatus.CANCELLED
-        && waitingQuantity > 0
+    return waitingQuantity > 0
         && followUpMethod != AuctionFollowUpMethod.FARM_RETURN
         && followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL
         && reviewItems.stream()
@@ -948,8 +792,11 @@ public class AuctionShipmentLot extends BaseEntity {
     }
   }
 
+  /**
+   * Records a quantity change. Status values are no longer kept (ADR-005 P4); older rows keep
+   * theirs.
+   */
   private void recordChange(
-      AuctionLotStatus next,
       String reason,
       String worker,
       String memo,
@@ -957,25 +804,20 @@ public class AuctionShipmentLot extends BaseEntity {
       int previousSold,
       int previousWaiting,
       int previousReturned) {
-    if (currentStatus == next
-        && previousSold == soldQuantity
+    if (previousSold == soldQuantity
         && previousWaiting == waitingQuantity
         && previousReturned == returnedQuantity) {
       return;
     }
-    var history =
+    statusHistory.add(
         new AuctionLotStatusHistory(
             this,
-            currentStatus,
-            next,
             reason,
             worker,
             memo,
             changedAt,
             previousSold,
             previousWaiting,
-            previousReturned);
-    statusHistory.add(history);
-    currentStatus = next;
+            previousReturned));
   }
 }
