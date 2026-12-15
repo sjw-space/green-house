@@ -22,8 +22,9 @@ class AuctionRoundFailureInferenceConfiguration {
   @Bean
   AuctionRoundFailureInferenceJob auctionRoundFailureInferenceJob(
       AuctionRoundFailureInferenceService inference,
+      AuctionWindowExpiryService expiry,
       AuctionMatchingRulesService rules,
       ScheduledTaskMetrics metrics) {
-    return new AuctionRoundFailureInferenceJob(inference, rules, metrics);
+    return new AuctionRoundFailureInferenceJob(inference, expiry, rules, metrics);
   }
 }

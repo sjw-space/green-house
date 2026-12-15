@@ -134,6 +134,44 @@ public interface AuctionShipmentLotRepository
       """)
   List<AuctionShipmentLot> findRoundLotsWithAttempts(Collection<Long> ids);
 
+  /**
+   * Lots that may have outlived their auction window: a remainder is waiting, no farm return or
+   * disposal was decided and no expiry item exists yet.
+   */
+  @Query(
+      """
+      select lot.id as lotId, shipment.auctionHouseId as partnerId,
+             shipment.shipmentDate as shipmentDate
+      from AuctionShipmentLot lot join lot.shipment shipment
+      where lot.waitingQuantity > 0
+        and shipment.shipmentDate <= :shippedOnOrBefore
+        and lot.currentStatus <> com.greenhouse.backend.sales.auction.domain.AuctionLotStatus.CANCELLED
+        and (lot.followUpMethod is null
+             or lot.followUpMethod = com.greenhouse.backend.sales.auction.domain.AuctionFollowUpMethod.REAUCTION)
+        and not exists (
+          select item.id from AuctionLotReviewItem item
+          where item.lot = lot
+            and item.reviewType = com.greenhouse.backend.sales.auction.domain.AuctionLotReviewType.WINDOW_EXPIRED)
+      order by lot.id
+      """)
+  List<WindowExpiryCandidate> findWindowExpiryCandidates(
+      @Param("shippedOnOrBefore") LocalDate shippedOnOrBefore, Pageable page);
+
+  interface WindowExpiryCandidate {
+    Long getLotId();
+
+    Long getPartnerId();
+
+    LocalDate getShipmentDate();
+  }
+
+  @Query(
+      """
+      select distinct lot from AuctionShipmentLot lot left join fetch lot.reviewItems
+      where lot.id in :ids order by lot.id
+      """)
+  List<AuctionShipmentLot> findWithReviewItemsByIdIn(@Param("ids") Collection<Long> ids);
+
   @EntityGraph(attributePaths = {"shipment"})
   List<AuctionShipmentLot> findAllByOrderByIdDesc();
 

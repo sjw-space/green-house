@@ -181,16 +181,9 @@ public final class AuctionLotMatcher {
       var normalized = comparisonKey(name);
       if (!normalized.isEmpty()) genera.add(normalized);
     }
-    var dates = List.copyOf(new TreeSet<>(auctionDates));
-    var dateIndex = new HashMap<LocalDate, Integer>();
-    for (int index = 0; index < dates.size(); index++) dateIndex.put(dates.get(index), index);
-    var firstRounds = new HashMap<Long, Integer>();
+    var window = AuctionRoundWindow.of(auctionDates);
     var lotById = new LinkedHashMap<Long, Lot>();
-    for (Lot lot : lots) {
-      int index = Collections.binarySearch(dates, lot.shipmentDate());
-      firstRounds.put(lot.id(), index >= 0 ? index + 1 : -index - 1);
-      lotById.put(lot.id(), lot);
-    }
+    for (Lot lot : lots) lotById.put(lot.id(), lot);
 
     var searches = new LinkedHashMap<Long, SearchResult>();
     var printedVarieties = new HashMap<Long, String>();
@@ -204,9 +197,9 @@ public final class AuctionLotMatcher {
           source.ocrNameCandidate() == null ? source : source.withItem(source.ocrNameCandidate());
       var genus = evidence.requiredGenus(source, genera);
       if (genus.isEmpty()) genus = evidence.requiredGenus(row, genera);
-      var primary = search(row, genus, lotIndex, dateIndex, firstRounds);
+      var primary = search(row, genus, lotIndex, window);
       if (primary.candidates().isEmpty() && row != source) {
-        var original = search(source, genus, lotIndex, dateIndex, firstRounds);
+        var original = search(source, genus, lotIndex, window);
         if (!original.candidates().isEmpty()) primary = original;
       }
       searches.put(source.id(), primary);
@@ -221,7 +214,7 @@ public final class AuctionLotMatcher {
                   || primary.row().memo() != null
                   || conflictsWithGrade(primary.row(), memo)) return;
               var row = primary.row().withInheritedMemo(memo);
-              var inherited = search(row, primary.genus(), lotIndex, dateIndex, firstRounds);
+              var inherited = search(row, primary.genus(), lotIndex, window);
               if (inherited.candidates().isEmpty() && !primary.candidates().isEmpty()) return;
               if (row.variety() != null
                   && !primary.candidates().isEmpty()
@@ -294,8 +287,7 @@ public final class AuctionLotMatcher {
       Row row,
       String genus,
       LotIndex lots,
-      Map<LocalDate, Integer> dates,
-      Map<Long, Integer> firstRounds) {
+      AuctionRoundWindow window) {
     var reading = lots.evidence().read(row, genus);
     var result =
         candidates(
@@ -303,8 +295,7 @@ public final class AuctionLotMatcher {
             reading,
             genus,
             lots.candidates(row, reading, genus),
-            dates,
-            firstRounds,
+            window,
             lots.evidence());
     if (result.isEmpty() && !reading.memoNamed() && row.memo() != null) {
       var memo = lots.evidence().readMemoFallback(row, genus, lots.varieties().keySet());
@@ -315,8 +306,7 @@ public final class AuctionLotMatcher {
                 memo,
                 genus,
                 lots.candidates(row, memo, genus),
-                dates,
-                firstRounds,
+                window,
                 lots.evidence());
         if (!fallback.isEmpty()) return new SearchResult(row, genus, memo, fallback);
       }
@@ -333,17 +323,15 @@ public final class AuctionLotMatcher {
       Reading reading,
       String genus,
       List<Lot> lots,
-      Map<LocalDate, Integer> dates,
-      Map<Long, Integer> firstRounds,
+      AuctionRoundWindow window,
       AuctionMatchEvidence evidence) {
     if (row.dispatch() != null && row.dispatch().isAfter(row.date())) return List.of();
     var result = new ArrayList<Candidate>();
     int maxRounds = evidence.maxRounds();
     for (Lot lot : lots) {
+      if (!window.contains(lot.shipmentDate(), row.date(), maxRounds)) continue;
       long auctionGap = ChronoUnit.DAYS.between(lot.shipmentDate(), row.date());
-      if (auctionGap < 1 || auctionGap > MAX_SHIPMENT_AGE_DAYS) continue;
-      int round = dates.getOrDefault(row.date(), -1) - firstRounds.get(lot.id()) + 1;
-      if (round < 1 || round > maxRounds) continue;
+      int round = window.round(lot.shipmentDate(), row.date());
       LocalDate dispatch = row.dispatch() == null ? row.date() : row.dispatch();
       long gap = ChronoUnit.DAYS.between(lot.shipmentDate(), dispatch);
       if (gap < 0) continue;

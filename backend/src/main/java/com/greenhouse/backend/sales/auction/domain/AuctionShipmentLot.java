@@ -861,6 +861,31 @@ public class AuctionShipmentLot extends BaseEntity {
     return reviewItems.stream().anyMatch(AuctionLotReviewItem::isOpen);
   }
 
+  /**
+   * Whether the daily expiry check may open a {@code WINDOW_EXPIRED} item. An item is opened once:
+   * the window ends once, so a closed item is never reopened.
+   */
+  public boolean isWindowExpiryCandidate() {
+    return currentStatus != AuctionLotStatus.CANCELLED
+        && waitingQuantity > 0
+        && followUpMethod != AuctionFollowUpMethod.FARM_RETURN
+        && followUpMethod != AuctionFollowUpMethod.AUCTION_DISPOSAL
+        && reviewItems.stream()
+            .noneMatch(item -> item.getReviewType() == AuctionLotReviewType.WINDOW_EXPIRED);
+  }
+
+  /**
+   * Opens a return-inference review when the auction window ended before {@code today}. Quantities
+   * and status stay unchanged; the remainder stays waiting (ADR-005 3.6).
+   */
+  public boolean expireAuctionWindow(
+      LocalDate windowEndDate, long ruleVersion, LocalDate today, LocalDateTime at) {
+    if (windowEndDate == null || !windowEndDate.isBefore(today) || !isWindowExpiryCandidate())
+      return false;
+    reviewItems.add(AuctionLotReviewItem.windowExpired(this, windowEndDate, ruleVersion, at));
+    return true;
+  }
+
   /** Records the id of the business record that closed items in the current change. */
   public void linkReviewResolution(AuctionLotReviewResolution resolution, long referenceId) {
     for (var item : reviewItems) {
