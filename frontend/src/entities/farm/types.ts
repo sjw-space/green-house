@@ -604,7 +604,7 @@ export type AuctionShipmentOption = {
 };
 
 export type AuctionLotStatus = NonNullable<
-  ApiSchemas["AuctionLotResponse"]["currentStatus"]
+  ApiSchemas["AuctionStatusHistoryResponse"]["newStatus"]
 >;
 
 export type AuctionInspectionStatus = NonNullable<
@@ -660,6 +660,24 @@ export type AuctionStatusHistory = {
   | "newReturnedQuantity"
 >;
 
+export type AuctionLotStage = NonNullable<
+  ApiSchemas["AuctionLotResponse"]["stage"]
+>;
+export type AuctionLotAction = NonNullable<
+  ApiSchemas["AuctionLotResponse"]["availableActions"]
+>[number];
+export type AuctionLotReview = Required<
+  Pick<
+    ApiSchemas["AuctionLotReviewResponse"],
+    "id" | "reviewType" | "reason" | "openedAt"
+  >
+> &
+  Pick<
+    ApiSchemas["AuctionLotReviewResponse"],
+    "resultLineId" | "windowEndDate"
+  >;
+export type AuctionLotReviewType = AuctionLotReview["reviewType"];
+
 export type AuctionLot = {
   id: number;
   shipmentDate: string;
@@ -674,15 +692,15 @@ export type AuctionLot = {
   returnedQuantity: number;
   returnConfirmableQuantity: number;
   returnConfirmedDate: string | null;
-  currentStatus: AuctionLotStatus;
+  stage: AuctionLotStage;
   latestAuctionDate: string | null;
   failedCount: number;
   totalAmount: number;
-  inspectionStatus: AuctionInspectionStatus;
   memo: string | null;
   attempts: AuctionAttempt[];
   statusHistory: AuctionStatusHistory[];
-  quantityAdjustmentAllowed: ApiSchemas["AuctionLotResponse"]["quantityAdjustmentAllowed"];
+  openReviews: AuctionLotReview[];
+  availableActions: AuctionLotAction[];
   followUpAttemptId?: ApiSchemas["AuctionLotResponse"]["followUpAttemptId"];
 };
 

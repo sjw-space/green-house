@@ -1,7 +1,6 @@
 import type {
   AuctionAttemptStatus,
   AuctionInspectionStatus,
-  AuctionLotStatus,
   PartnerSettlementSettings,
   PartnerType,
 } from "@/entities/farm/types";
@@ -97,12 +96,8 @@ export type AuctionQuantityAdjustmentPayload = {
   memo: string | null;
 };
 
-export type AuctionLotStatusPayload = {
-  status: AuctionLotStatus;
-  reason: string;
-  worker: string | null;
-  memo: string | null;
-};
+export type AuctionReviewDismissalPayload =
+  components["schemas"]["AuctionReviewDismissalRequest"];
 
 export type ManualPaymentPayload = {
   amount: number;
