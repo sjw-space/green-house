@@ -32,7 +32,6 @@ import type {
 } from "../model/types";
 import type {
   AuctionQuantityAdjustmentPayload,
-  AuctionReturnPayload,
   AuctionReviewDismissalPayload,
   CreateAuctionResultPayload,
   CreateBusinessPartnerPayload,
@@ -232,21 +231,6 @@ export function getTargetPaymentHistoryPage(
   return fetchApi<PartnerPaymentEventPage>(
     `/payment-targets/${targetType}/${targetId}/history?${params}`,
     { signal },
-  );
-}
-
-export function confirmAuctionReturn(
-  lotId: number,
-  payload: AuctionReturnPayload,
-) {
-  return requestJson<AuctionLot>(
-    `/auction-lots/${lotId}/confirm-return`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    "반환 상태를 확정하지 못했습니다.",
   );
 }
 

@@ -644,8 +644,10 @@ export type AuctionAttempt = {
 
 export type AuctionStatusHistory = {
   id: number;
+  /** ADR-005 P4 이전 이력에만 있다. */
   previousStatus: AuctionLotStatus | null;
-  newStatus: AuctionLotStatus;
+  /** ADR-005 P4 이전 이력에만 있다. */
+  newStatus: AuctionLotStatus | null;
   changedAt: string;
   reason: string;
   worker: string | null;
@@ -690,7 +692,6 @@ export type AuctionLot = {
   soldQuantity: number;
   waitingQuantity: number;
   returnedQuantity: number;
-  returnConfirmableQuantity: number;
   returnConfirmedDate: string | null;
   stage: AuctionLotStage;
   latestAuctionDate: string | null;

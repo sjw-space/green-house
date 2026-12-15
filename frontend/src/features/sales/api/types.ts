@@ -78,16 +78,6 @@ export type CreateAuctionResultPayload = AuctionResultFormPayload &
     attemptNo: number | null;
   };
 
-export type AuctionReturnPayload = Pick<
-  components["schemas"]["AuctionLotReturnRequest"],
-  "idempotencyKey"
-> & {
-  returnedQuantity: number;
-  returnDate: string;
-  worker: string | null;
-  memo: string | null;
-};
-
 export type AuctionQuantityAdjustmentPayload = {
   soldQuantity: number;
   waitingQuantity: number;
