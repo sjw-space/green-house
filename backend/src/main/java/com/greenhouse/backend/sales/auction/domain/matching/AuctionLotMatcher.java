@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -284,30 +283,17 @@ public final class AuctionLotMatcher {
   private record SearchResult(Row row, String genus, Reading reading, List<Candidate> candidates) {}
 
   private static SearchResult search(
-      Row row,
-      String genus,
-      LotIndex lots,
-      AuctionRoundWindow window) {
+      Row row, String genus, LotIndex lots, AuctionRoundWindow window) {
     var reading = lots.evidence().read(row, genus);
     var result =
         candidates(
-            row,
-            reading,
-            genus,
-            lots.candidates(row, reading, genus),
-            window,
-            lots.evidence());
+            row, reading, genus, lots.candidates(row, reading, genus), window, lots.evidence());
     if (result.isEmpty() && !reading.memoNamed() && row.memo() != null) {
       var memo = lots.evidence().readMemoFallback(row, genus, lots.varieties().keySet());
       if (memo.memoNamed()) {
         var fallback =
             candidates(
-                row,
-                memo,
-                genus,
-                lots.candidates(row, memo, genus),
-                window,
-                lots.evidence());
+                row, memo, genus, lots.candidates(row, memo, genus), window, lots.evidence());
         if (!fallback.isEmpty()) return new SearchResult(row, genus, memo, fallback);
       }
     }

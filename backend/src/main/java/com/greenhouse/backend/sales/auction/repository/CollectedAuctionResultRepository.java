@@ -477,7 +477,8 @@ public class CollectedAuctionResultRepository {
         .param("through", through)
         .query(
             (rs, row) ->
-                new MarketDay(rs.getString("market"), rs.getObject("auction_date", LocalDate.class)))
+                new MarketDay(
+                    rs.getString("market"), rs.getObject("auction_date", LocalDate.class)))
         .list();
   }
 

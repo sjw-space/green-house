@@ -115,7 +115,9 @@ class CollectedAuctionMatchingService {
             .toList();
     var candidates =
         lots.findMatchingLots(
-            partnerId, shipmentWindows(rows, window, configuration.maxRounds()), SNAPSHOT_LIMIT + 1);
+            partnerId,
+            shipmentWindows(rows, window, configuration.maxRounds()),
+            SNAPSHOT_LIMIT + 1);
     if (candidates.size() > SNAPSHOT_LIMIT) return null;
     var ids = candidates.stream().map(AuctionShipmentLot::getId).toList();
     var histories = new HashMap<Long, List<AuctionAttempt>>();

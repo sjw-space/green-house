@@ -18,8 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Opens a return-inference review for lots whose auction window ended with a remainder still at
- * the auction house (ADR-005 3.6). Quantities and statuses stay unchanged.
+ * Opens a return-inference review for lots whose auction window ended with a remainder still at the
+ * auction house (ADR-005 3.6). Quantities and statuses stay unchanged.
  */
 @Slf4j
 @Service

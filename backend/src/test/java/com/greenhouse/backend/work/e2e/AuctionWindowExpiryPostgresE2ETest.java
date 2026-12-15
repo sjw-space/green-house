@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Tag;
@@ -94,9 +95,7 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
     long ageEnded = lot(unrecorded, today.minusDays(31), lot -> {});
     long ageOpen = lot(unrecorded, today.minusDays(30), lot -> {});
 
-    var mine =
-        java.util.Set.of(
-            roundsEnded, roundsOpen, reauctioned, farmReturn, sold, ageEnded, ageOpen);
+    var mine = Set.of(roundsEnded, roundsOpen, reauctioned, farmReturn, sold, ageEnded, ageOpen);
     var expiries =
         expiry.expiredWindows(6).stream().filter(item -> mine.contains(item.lotId())).toList();
 

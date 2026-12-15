@@ -27,6 +27,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -116,9 +117,7 @@ class AuctionRoundFailureInferenceJobTest {
         .thenReturn(
             new AuctionMatchingRules(7, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
     var expiries =
-        java.util.stream.LongStream.rangeClosed(1, 150)
-            .mapToObj(id -> new Expiry(id, TODAY.minusDays(3)))
-            .toList();
+        LongStream.rangeClosed(1, 150).mapToObj(id -> new Expiry(id, TODAY.minusDays(3))).toList();
     when(expiry.expiredWindows(6)).thenReturn(expiries);
     when(expiry.expire(expiries.subList(0, 100), 7L))
         .thenThrow(new IllegalStateException("lock timeout"));
