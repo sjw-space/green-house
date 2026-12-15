@@ -118,29 +118,6 @@ public interface OrchidGroupRepository extends JpaRepository<OrchidGroup, Long> 
     LocalDateTime getCreatedAt();
   }
 
-  @Query(
-      """
-			select g.varietyName as varietyName,
-			       sum(case when g.status not in :unavailableStatuses then g.quantity - g.reservedQuantity else 0 end) as saleableQuantity,
-			       sum(case when g.status in :warningStatuses then 1 else 0 end) as warningGroupCount
-			from OrchidGroup g
-			where g.quantity > 0
-			group by g.varietyName
-			order by saleableQuantity desc, g.varietyName asc
-			""")
-  List<VarietyInventory> summarizeInventory(
-      @Param("unavailableStatuses") Collection<String> unavailableStatuses,
-      @Param("warningStatuses") Collection<String> warningStatuses);
-
-  interface VarietyInventory {
-
-    String getVarietyName();
-
-    long getSaleableQuantity();
-
-    long getWarningGroupCount();
-  }
-
   @Query("select g.id from OrchidGroup g where g.id > :afterId order by g.id")
   List<Long> findIdsAfter(@Param("afterId") Long afterId, Pageable pageable);
 
@@ -213,14 +190,6 @@ public interface OrchidGroupRepository extends JpaRepository<OrchidGroup, Long> 
 			group by b.house.id, g.status
 			""")
   List<OrchidGroupHouseStatusRow> summarizeByHouseAndStatus();
-
-  @Query(
-      """
-			select count(g) from OrchidGroup g
-			where g.status in :warningStatuses
-			  and g.quantity > 0
-			""")
-  long countWarningStatus(@Param("warningStatuses") Collection<String> warningStatuses);
 
   @Query(
       """
