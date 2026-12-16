@@ -3162,11 +3162,15 @@ export interface components {
         };
         WorkTypeResponse: {
             active?: boolean;
+            /** @enum {string} */
+            category?: "GENERAL" | "STRUCTURE_CHANGE" | "NOT_REGISTERED";
             code?: string;
             defaultType?: boolean;
             /** Format: int64 */
             id?: number;
             name?: string;
+            /** Format: int64 */
+            openOperationCount?: number;
             registrationModes?: ("RECORD" | "PLAN")[];
             settingsEditable?: boolean;
             /** Format: int32 */
@@ -3176,6 +3180,7 @@ export interface components {
             targetSource?: "ORCHID_GROUP" | "INBOUND_RECORD";
             /** @enum {string} */
             template?: "PESTICIDE" | "FERTILIZER" | "REPOT" | "CLEANUP" | "DISCARD" | "STATUS" | "MEMO" | "MOVEMENT" | "RECONCILIATION";
+            templateEditable?: boolean;
             /** @enum {string} */
             workflow?: "GENERIC" | "MOVEMENT" | "DISCARD" | "POTTING" | "STRUCTURE_CHANGE";
         };
