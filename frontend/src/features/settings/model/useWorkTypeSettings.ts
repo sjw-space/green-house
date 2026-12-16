@@ -15,6 +15,7 @@ import {
   reorderSettingWorkTypes,
   updateSettingWorkType,
 } from "../api/workTypeSettingsApi";
+import { applyGeneralOrder, moveGeneralWorkType } from "../lib/workTypeGroups";
 import { settingsQueryKeys } from "./settingsQueryKeys";
 
 type WorkTypePatch = Partial<Pick<WorkType, "name" | "template" | "active">>;
@@ -72,13 +73,17 @@ export function useWorkTypeSettings() {
   });
 
   const reorder = useMutation({
-    mutationFn: (ordered: WorkType[]) =>
-      reorderSettingWorkTypes(ordered.map((item) => item.id)),
-    onMutate: async (ordered) => {
+    mutationFn: (orderedGeneralIds: number[]) =>
+      reorderSettingWorkTypes(orderedGeneralIds),
+    onMutate: async (orderedGeneralIds) => {
       await client.cancelQueries({
         queryKey: settingsQueryKeys.workTypes.list,
       });
-      client.setQueryData(settingsQueryKeys.workTypes.list, ordered);
+      client.setQueryData<WorkType[]>(
+        settingsQueryKeys.workTypes.list,
+        (current) =>
+          current ? applyGeneralOrder(current, orderedGeneralIds) : current,
+      );
     },
     onSuccess: (saved) => {
       client.setQueryData(settingsQueryKeys.workTypes.list, saved);
@@ -89,15 +94,8 @@ export function useWorkTypeSettings() {
   const list = workTypes.data ?? EMPTY_WORK_TYPES;
 
   function move(workType: WorkType, direction: -1 | 1) {
-    const index = list.findIndex((candidate) => candidate.id === workType.id);
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= list.length) return;
-    const reordered = [...list];
-    [reordered[index], reordered[nextIndex]] = [
-      reordered[nextIndex],
-      reordered[index],
-    ];
-    reorder.mutate(reordered);
+    const orderedGeneralIds = moveGeneralWorkType(list, workType.id, direction);
+    if (orderedGeneralIds) reorder.mutate(orderedGeneralIds);
   }
 
   const mutationError = create.error ?? update.error ?? reorder.error;

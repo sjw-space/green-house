@@ -241,10 +241,17 @@ export type WorkType = {
   active: boolean;
   sortOrder: number;
   settingsEditable: boolean;
+  category: WorkTypeCategory;
+  templateEditable: boolean;
+  openOperationCount: number;
   registrationModes: WorkRegistrationMode[];
   workflow: WorkTypeWorkflow;
   targetSource: NonNullable<ApiSchemas["WorkTypeResponse"]["targetSource"]>;
 };
+
+export type WorkTypeCategory = NonNullable<
+  ApiSchemas["WorkTypeResponse"]["category"]
+>;
 
 export type WorkRegistrationMode = NonNullable<
   ApiSchemas["WorkTypeResponse"]["registrationModes"]
