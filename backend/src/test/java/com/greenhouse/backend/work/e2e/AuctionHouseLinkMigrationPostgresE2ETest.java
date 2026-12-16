@@ -61,6 +61,47 @@ class AuctionHouseLinkMigrationPostgresE2ETest extends WorkE2ETestBase {
     }
   }
 
+  @Test
+  void movesTheConfiguredAtMarketsToTheHousesWithThoseNames() {
+    String database = "auction_at_market_" + UUID.randomUUID().toString().replace("-", "");
+    var admin =
+        new JdbcTemplate(
+            new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    admin.execute("CREATE DATABASE " + database);
+    var source =
+        new DriverManagerDataSource(
+            POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database),
+            POSTGRES.getUsername(),
+            POSTGRES.getPassword());
+    try {
+      Flyway.configure().dataSource(source).target("59").load().migrate();
+      var jdbc = new JdbcTemplate(source);
+      partner(jdbc, 1, "고양", "AUCTION_HOUSE");
+      partner(jdbc, 2, "부산", "AUCTION_HOUSE");
+      partner(jdbc, 3, "유통(양재)", "AUCTION_HOUSE");
+      partner(jdbc, 4, "음성", "AUCTION_HOUSE");
+      partner(jdbc, 5, "음성", "AUCTION_HOUSE");
+      partner(jdbc, 6, "부산", "WHOLESALE");
+
+      var upgrade = Flyway.configure().dataSource(source).target("60").load();
+      assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
+
+      // 음성 is ambiguous here, so it is left for the settings screen.
+      assertThat(
+              jdbc.queryForList(
+                  """
+                  SELECT at_market || ':' || auction_house_id FROM auction_house_at_markets
+                  ORDER BY auction_house_id
+                  """,
+                  String.class))
+          .containsExactly("GOYANG:1", "BUSAN:2", "YANGJAE:3");
+      upgrade.validate();
+    } finally {
+      admin.execute("DROP DATABASE " + database + " WITH (FORCE)");
+    }
+  }
+
   private static void partner(JdbcTemplate jdbc, long id, String name, String type) {
     jdbc.update(
         """
