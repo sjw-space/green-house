@@ -364,6 +364,7 @@ class SanitizationPostgresTest(unittest.TestCase):
                     (result_id,observation_id,corrected_at,corrected_by,reason,corrected)
                 VALUES (9401,9401,now(),'개인작업자','팩스정정사유','{"memo":"팩스원문"}');
                 INSERT INTO auction_collected_allocations(result_id,lot_id,line_id,quantity) VALUES (9401,9301,9301,6);
+                INSERT INTO auction_house_fax_senders (sender_number,auction_house_id) VALUES ('0000009002',9002);
                 INSERT INTO sales_slips (id,created_at,updated_at,sale_date,sales_type,sales_status,payment_status,total_amount,paid_amount,remaining_amount,partner_id,auction_shipment_id)
                 VALUES (9301,now(),now(),'2026-09-02','AUCTION','출하 완료','정산 대기',1199,0,0,9002,9301);
                 INSERT INTO sales_slip_items (id,sales_slip_id,item_name,genus,quantity,unit_price,amount,auction_shipment_lot_id,boxes)
@@ -427,6 +428,8 @@ class SanitizationPostgresTest(unittest.TestCase):
             cursor.execute("SELECT count(*) FROM sales_slip_photos")
             self.assertEqual(cursor.fetchone()[0], 0)
             cursor.execute("SELECT count(*) FROM auction_at_orchid_observations")
+            self.assertEqual(cursor.fetchone()[0], 0)
+            cursor.execute("SELECT count(*) FROM auction_house_fax_senders")
             self.assertEqual(cursor.fetchone()[0], 0)
             cursor.execute("SELECT details->'nested' FROM work_operations")
             self.assertEqual(cursor.fetchone()[0], [{'source_photo': None}])
