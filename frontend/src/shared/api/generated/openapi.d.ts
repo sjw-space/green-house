@@ -85,6 +85,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-house-settings/{auctionHouseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAuctionHouseSettings"];
+        put: operations["updateAuctionHouseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work-types": {
         parameters: {
             query?: never;
@@ -3158,6 +3174,22 @@ export interface components {
             market?: string;
             source?: string;
             varieties?: string[];
+        };
+        UpdateHouseSettings: {
+            /** @enum {string} */
+            atMarket?: "GOYANG" | "BUSAN" | "YANGJAE" | "EUMSEONG";
+            senderNumbers: string[];
+        };
+        ApiResponseHouseSettings: {
+            data?: components["schemas"]["HouseSettings"];
+            message?: string;
+        };
+        HouseSettings: {
+            /** @enum {string} */
+            atMarket?: "GOYANG" | "BUSAN" | "YANGJAE" | "EUMSEONG";
+            /** Format: int64 */
+            auctionHouseId?: number;
+            senderNumbers?: string[];
         };
         WorkTypeCreateRequest: {
             name: string;
@@ -6441,9 +6473,15 @@ export interface components {
         FaxAuctionResultGroup: {
             /** Format: date */
             auctionDate?: string;
+            /**
+             * Format: int64
+             * @description 결과가 연결된 경매장 거래처. 연결되지 않은 기존 결과는 null
+             */
+            auctionHouseId?: number | null;
+            /** @description 경매장 거래처 이름 */
+            auctionHouseName?: string | null;
             /** Format: int64 */
             confirmedCount?: number;
-            market?: string;
             /** Format: int64 */
             pendingCount?: number;
             /** Format: int64 */
@@ -7025,6 +7063,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseAuctionMatchingRulesResponse"];
+                };
+            };
+        };
+    };
+    getAuctionHouseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auctionHouseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseHouseSettings"];
+                };
+            };
+        };
+    };
+    updateAuctionHouseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auctionHouseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHouseSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseHouseSettings"];
                 };
             };
         };
@@ -11132,7 +11218,7 @@ export interface operations {
         parameters: {
             query?: {
                 auctionDate?: string;
-                market?: string;
+                auctionHouseId?: number;
                 auctionNumber?: string;
                 status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
                 page?: number;
@@ -11160,7 +11246,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
-                market?: string;
+                auctionHouseId?: number;
                 auctionNumber?: string;
                 reviewOnly?: boolean;
                 page?: number;

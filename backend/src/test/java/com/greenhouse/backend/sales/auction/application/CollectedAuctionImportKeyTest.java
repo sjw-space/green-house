@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource.Document;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
+import com.greenhouse.backend.sales.auction.domain.FaxSenderNumber;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,10 +29,9 @@ class CollectedAuctionImportKeyTest {
 
   @Test
   void senderNumbersKeepDigitsOnly() {
-    assertThat(CollectedAuctionImportService.senderNumber("0503-888-0000"))
-        .isEqualTo("05038880000");
-    assertThat(CollectedAuctionImportService.senderNumber("12-34")).isNull();
-    assertThat(CollectedAuctionImportService.senderNumber(null)).isNull();
+    assertThat(FaxSenderNumber.normalize("0503-888-0000")).isEqualTo("05038880000");
+    assertThat(FaxSenderNumber.normalize("12-34")).isNull();
+    assertThat(FaxSenderNumber.normalize(null)).isNull();
   }
 
   private static CollectedAuctionRow row(String market, String number) {

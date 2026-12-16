@@ -203,6 +203,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
+  /api/auction-house-settings/{auctionHouseId}:
+    get:
+      tags:
+      - auction-house-settings-controller
+      operationId: getAuctionHouseSettings
+      parameters:
+      - name: auctionHouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseHouseSettings'
+    put:
+      tags:
+      - auction-house-settings-controller
+      operationId: updateAuctionHouseSettings
+      parameters:
+      - name: auctionHouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHouseSettings'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseHouseSettings'
   /api/work-types:
     get:
       tags:
@@ -4566,11 +4609,12 @@ paths:
         schema:
           type: string
           format: date
-      - name: market
+      - name: auctionHouseId
         in: query
         required: false
         schema:
-          type: string
+          type: integer
+          format: int64
       - name: auctionNumber
         in: query
         required: false
@@ -4625,11 +4669,12 @@ paths:
         schema:
           type: string
           format: date
-      - name: market
+      - name: auctionHouseId
         in: query
         required: false
         schema:
-          type: string
+          type: integer
+          format: int64
       - name: auctionNumber
         in: query
         required: false
@@ -6111,6 +6156,50 @@ components:
           items:
             type: string
           uniqueItems: true
+    UpdateHouseSettings:
+      type: object
+      properties:
+        atMarket:
+          type: string
+          enum:
+          - GOYANG
+          - BUSAN
+          - YANGJAE
+          - EUMSEONG
+        senderNumbers:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+            minLength: 0
+          maxItems: 10
+          minItems: 0
+      required:
+      - senderNumbers
+    ApiResponseHouseSettings:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/HouseSettings'
+        message:
+          type: string
+    HouseSettings:
+      type: object
+      properties:
+        atMarket:
+          type: string
+          enum:
+          - GOYANG
+          - BUSAN
+          - YANGJAE
+          - EUMSEONG
+        auctionHouseId:
+          type: integer
+          format: int64
+        senderNumbers:
+          type: array
+          items:
+            type: string
     WorkTypeCreateRequest:
       type: object
       properties:
@@ -13116,11 +13205,20 @@ components:
         auctionDate:
           type: string
           format: date
+        auctionHouseId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 결과가 연결된 경매장 거래처. 연결되지 않은 기존 결과는 null
+        auctionHouseName:
+          type:
+          - string
+          - 'null'
+          description: 경매장 거래처 이름
         confirmedCount:
           type: integer
           format: int64
-        market:
-          type: string
         pendingCount:
           type: integer
           format: int64

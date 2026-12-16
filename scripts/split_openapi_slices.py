@@ -42,6 +42,7 @@ DOMAIN_MAP = dict(
                 "auction-proceeds-controller",
                 "fax-auction-result-controller",
                 "auction-matching-rules-controller",
+                "auction-house-settings-controller",
             ],
         ),
         ("payment", ["payment-controller"]),

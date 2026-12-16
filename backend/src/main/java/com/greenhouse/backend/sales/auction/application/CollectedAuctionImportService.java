@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource.Document;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionNormalization;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
+import com.greenhouse.backend.sales.auction.domain.FaxSenderNumber;
 import com.greenhouse.backend.sales.auction.repository.AuctionHouseFaxSenderRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Source;
@@ -89,15 +90,9 @@ public class CollectedAuctionImportService {
   }
 
   private Optional<Long> auctionHouse(Document document) {
-    String sender = senderNumber(text(document.payload(), "senderFaxNumber"));
+    String sender = FaxSenderNumber.normalize(text(document.payload(), "senderFaxNumber"));
     var registered = sender == null ? Optional.<Long>empty() : senders.houseOf(sender);
     return registered.isPresent() ? registered : repository.documentHouse(document.id());
-  }
-
-  static String senderNumber(String value) {
-    if (value == null) return null;
-    String digits = value.replaceAll("[^0-9]", "");
-    return digits.length() >= 7 && digits.length() <= 20 ? digits : null;
   }
 
   /**

@@ -22,6 +22,7 @@ import {
   MarketRulesPanel,
   UnsupportedHouseNote,
 } from "./auction-rules/AuctionRulePanels";
+import { AuctionHouseLinksPanel } from "./auction-rules/AuctionHouseLinksPanel";
 
 const RULES_CHANGED = "AUCTION_MATCHING_RULES_CHANGED";
 
@@ -161,6 +162,11 @@ function RulesEditor({
             </p>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            {house?.partnerId != null ? (
+              <div className="mb-5">
+                <AuctionHouseLinksPanel auctionHouseId={house.partnerId} />
+              </div>
+            ) : null}
             {!house ? (
               <CommonRulesPanel draft={draft} onChange={setDraft} />
             ) : house.market && market ? (
