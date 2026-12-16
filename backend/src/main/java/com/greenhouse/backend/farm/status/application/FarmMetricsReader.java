@@ -30,35 +30,6 @@ public class FarmMetricsReader implements FarmMetricsApi {
   private final OrchidGroupRepository orchidGroupRepository;
 
   @Override
-  public InventorySummary getInventorySummary() {
-    var varieties =
-        orchidGroupRepository
-            .summarizeInventory(
-                OrchidGroupStatusPolicy.unavailableForSaleStatuses(),
-                OrchidGroupStatusPolicy.warningStatuses())
-            .stream()
-            .map(
-                row ->
-                    new VarietyInventory(
-                        row.getVarietyName(),
-                        row.getSaleableQuantity(),
-                        row.getWarningGroupCount()))
-            .toList();
-    return new InventorySummary(
-        varieties.stream().mapToLong(VarietyInventory::saleableQuantity).sum(), varieties);
-  }
-
-  @Override
-  public Snapshot getSnapshot() {
-    return new Snapshot(
-        houseRepository.count(),
-        physicalBedRepository.count(),
-        bedZoneRepository.count(),
-        orchidGroupRepository.count(),
-        orchidGroupRepository.countWarningStatus(OrchidGroupStatusPolicy.warningStatuses()));
-  }
-
-  @Override
   public Overview getOverview() {
     var countsByHouseId = new HashMap<Long, Map<OrchidGroupStatusCategory, Long>>();
     var totals = new EnumMap<OrchidGroupStatusCategory, Long>(OrchidGroupStatusCategory.class);

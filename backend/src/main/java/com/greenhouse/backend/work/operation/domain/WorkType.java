@@ -95,6 +95,14 @@ public class WorkType extends BaseEntity {
         && effectKind() == WorkEffectKind.RECORD_ONLY;
   }
 
+  public WorkTypeCategory category() {
+    WorkTypeDefinition definition = definition();
+    if (definition.hasDedicatedRegistration()) return WorkTypeCategory.STRUCTURE_CHANGE;
+    return definition.allowsManualRegistration()
+        ? WorkTypeCategory.GENERAL
+        : WorkTypeCategory.NOT_REGISTERED;
+  }
+
   public boolean isSettingsEditable() {
     return !systemType && definition().allowsManualRegistration();
   }

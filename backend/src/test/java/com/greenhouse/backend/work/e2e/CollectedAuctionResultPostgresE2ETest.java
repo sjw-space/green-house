@@ -713,8 +713,8 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(before.auctionTo()).isEqualTo(SHIPMENT.plusMonths(1));
     assertThat(before.shipmentGroups()).hasSize(2);
     assertThat(before.auctionGroups())
-        .extracting(AuctionMatchingWorkspaceService.MatchingAuctionGroup::round)
-        .containsExactly("206", "208");
+        .extracting(AuctionMatchingWorkspaceService.MatchingAuctionGroup::auctionDate)
+        .containsExactly(LocalDate.parse("2026-06-21"), LocalDate.parse("2026-06-22"));
     var dayOne = before.auctionGroups().getFirst().results();
     assertThat(dayOne.getLast().state())
         .isEqualTo(AuctionMatchingWorkspaceService.MatchingResultState.FAILED);
@@ -784,7 +784,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(review.confirmWorkspace(request, "reviewer").confirmedCount()).isEqualTo(1);
     var mode = AuctionMatchingWorkspaceService.BatchDirection.INITIAL;
     var shipmentPage = workspace.shipmentBatch(market, SHIPMENT + "/", mode);
-    var auctionPage = workspace.auctionBatch(market, auctionDate + "/241", mode);
+    var auctionPage = workspace.auctionBatch(market, auctionDate + "/", mode);
     var relation =
         new AuctionMatchingWorkspaceService.MatchingRelation(
             target.lot(),
@@ -792,7 +792,6 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             shipmentPage.shipmentGroups().getFirst().shipmentId(),
             SHIPMENT,
             resultId,
-            "241",
             auctionDate,
             10);
     assertThat(shipmentPage.connections()).containsExactly(relation);
@@ -802,28 +801,38 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
-  void matchingBatchesPageTenGroupsOnTheSameAuctionDateWithoutOverlap() throws Exception {
+  void matchingBatchesGroupResultsByAuctionDateAndPageTenDatesWithoutOverlap() throws Exception {
     long market = auctionHouse("음성");
-    for (int round = 101; round <= 113; round++) {
-      importRoundSale(AUCTION, round + "-10", 1);
+    for (int day = 0; day < 13; day++) {
+      importRoundSale(AUCTION.plusDays(day), (101 + day) + "-10", 1);
     }
+    // Numbers whose prefix differs on every row (e.g. A0230-01) still share the date's group.
+    importRoundSale(AUCTION, "A0230-01", 1);
+    importRoundSale(AUCTION, "A0231-01", 1);
     var first =
         workspace.auctionBatch(
             market, AUCTION + "/", AuctionMatchingWorkspaceService.BatchDirection.INITIAL);
     assertThat(first.auctionGroups()).hasSize(10);
-    assertThat(first.auctionGroups().getLast().round()).isEqualTo("110");
+    assertThat(first.auctionGroups().getFirst().results())
+        .extracting(AuctionMatchingWorkspaceService.MatchingResult::auctionNumber)
+        .containsExactlyInAnyOrder("101-10", "A0230-01", "A0231-01");
+    assertThat(first.auctionGroups().getLast().auctionDate()).isEqualTo(AUCTION.plusDays(9));
     assertThat(first.hasNext()).isTrue();
 
     var next =
         workspace.auctionBatch(
-            market, AUCTION + "/110", AuctionMatchingWorkspaceService.BatchDirection.AFTER);
+            market,
+            AUCTION.plusDays(9) + "/",
+            AuctionMatchingWorkspaceService.BatchDirection.AFTER);
     assertThat(next.auctionGroups())
-        .extracting(AuctionMatchingWorkspaceService.MatchingAuctionGroup::round)
-        .containsExactly("111", "112", "113");
+        .extracting(AuctionMatchingWorkspaceService.MatchingAuctionGroup::auctionDate)
+        .containsExactly(AUCTION.plusDays(10), AUCTION.plusDays(11), AUCTION.plusDays(12));
     assertThat(next.hasNext()).isFalse();
     var previous =
         workspace.auctionBatch(
-            market, AUCTION + "/111", AuctionMatchingWorkspaceService.BatchDirection.BEFORE);
+            market,
+            AUCTION.plusDays(10) + "/",
+            AuctionMatchingWorkspaceService.BatchDirection.BEFORE);
     assertThat(previous.auctionGroups()).isEqualTo(first.auctionGroups());
     assertThat(previous.hasPrevious()).isFalse();
   }
@@ -1308,8 +1317,13 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     imports.store(
         new Document(
             "cultivar", "cultivar/fax.tif", 3, Instant.parse("2026-06-21T01:00:00Z"), payload));
-    long resultId = results.rows(AUCTION, "음성", "241-10", null, 0, 1).getFirst().id();
+    var printed = results.rows(AUCTION, "음성", "241-10", null, 0, 1).getFirst();
+    long resultId = printed.id();
     long unclearId = results.rows(AUCTION, "음성", "241-20", null, 0, 1).getFirst().id();
+    // The display reads the same printed column; it never replaces the item reading.
+    assertThat(printed.printedVariety()).isEqualTo("미니퍼플");
+    assertThat(printed.raw().itemName()).isEqualTo("카틀레야");
+    assertThat(results.get(unclearId).printedVariety()).isNull();
     var result = review.detail(resultId);
     assertThat(result.comparison().name()).isEqualTo("미니퍼플");
     assertThat(result.suggested())

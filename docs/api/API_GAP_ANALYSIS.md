@@ -29,7 +29,6 @@
 
 ### 농장 현황
 
-- `GET /api/dashboard/summary`
 - `GET /api/farm-status/map`
 - `GET /api/farm-status/orchid-management`
 - `GET /api/farm-status/orchid-groups`

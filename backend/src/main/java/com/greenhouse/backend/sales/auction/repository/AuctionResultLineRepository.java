@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.repository;
 
 import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,6 +19,25 @@ public interface AuctionResultLineRepository extends JpaRepository<AuctionResult
       "select coalesce(sum(line.amount), 0) from AuctionResultLine line "
           + "where line.auctionAttempt.shipmentLot.id in :lotIds")
   long sumGrossAmountByLotIds(@Param("lotIds") Collection<Long> lotIds);
+
+  String LOT_RESULTS =
+      """
+      select attempt.shipmentLot.id, line.auctionDate, coalesce(sum(line.amount), 0),
+          coalesce(sum(case when line.amount > 0 then line.quantity else 0 end), 0)
+      from AuctionResultLine line
+      join line.auctionAttempt attempt
+      """;
+
+  @Query(
+      LOT_RESULTS
+          + "where attempt.shipmentLot.id in :lotIds group by attempt.shipmentLot.id, line.auctionDate")
+  List<Object[]> sumResultsByLotIds(@Param("lotIds") Collection<Long> lotIds);
+
+  @Query(
+      LOT_RESULTS
+          + "where line.auctionDate >= :from and line.auctionDate <= :to "
+          + "group by attempt.shipmentLot.id, line.auctionDate")
+  List<Object[]> sumResultsByAuctionDate(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
   String READ_ROWS =
       """

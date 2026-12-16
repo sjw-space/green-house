@@ -17,11 +17,9 @@ import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRep
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map.Entry;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -75,6 +73,7 @@ public class AuctionMatchingWorkspaceService {
       Long correctionId,
       String auctionNumber,
       String item,
+      String variety,
       String grade,
       String memo,
       Long quantity,
@@ -85,7 +84,7 @@ public class AuctionMatchingWorkspaceService {
       boolean selectable) {}
 
   public record MatchingAuctionGroup(
-      LocalDate auctionDate, String round, int linkedCount, List<MatchingResult> results) {}
+      LocalDate auctionDate, int linkedCount, List<MatchingResult> results) {}
 
   public record MatchingConnection(long lotId, long collectedResultId, int quantity) {}
 
@@ -164,7 +163,6 @@ public class AuctionMatchingWorkspaceService {
       long shipmentId,
       LocalDate shipmentDate,
       long resultId,
-      String auctionRound,
       LocalDate auctionDate,
       int quantity) {}
 
@@ -226,7 +224,7 @@ public class AuctionMatchingWorkspaceService {
         null,
         null,
         resultId,
-        Objects.toString(round(result.auctionNumber()), ""),
+        "",
         CollectedAuctionReviewService.WORKSPACE_BATCH_LIMIT);
   }
 
@@ -318,7 +316,6 @@ public class AuctionMatchingWorkspaceService {
                     row.shipmentId(),
                     row.shipmentDate(),
                     row.resultId(),
-                    round(row.auctionNumber()),
                     row.auctionDate(),
                     row.quantity()))
         .toList();
@@ -358,22 +355,15 @@ public class AuctionMatchingWorkspaceService {
         results.stream()
             .collect(
                 Collectors.groupingBy(
-                    row ->
-                        new AuctionGroupKey(
-                            row.current().raw().auctionDate(),
-                            round(row.current().raw().auctionNumber())),
+                    row -> row.current().raw().auctionDate(),
                     LinkedHashMap::new,
                     Collectors.toList()));
     return byAuction.entrySet().stream()
-        .sorted(
-            Comparator.comparing(
-                    (Entry<AuctionGroupKey, List<WorkspaceRow>> entry) -> entry.getKey().date())
-                .thenComparing(entry -> Objects.toString(entry.getKey().round(), "")))
+        .sorted(Entry.comparingByKey())
         .map(
             entry ->
                 new MatchingAuctionGroup(
-                    entry.getKey().date(),
-                    entry.getKey().round(),
+                    entry.getKey(),
                     (int)
                         entry.getValue().stream()
                             .filter(row -> linked.contains(row.current().id()))
@@ -412,6 +402,7 @@ public class AuctionMatchingWorkspaceService {
         row.correctionId(),
         values.auctionNumber(),
         values.itemName(),
+        row.correctionId() == null ? current.printedVariety() : null,
         values.grade(),
         values.memo(),
         values.quantity(),
@@ -424,13 +415,5 @@ public class AuctionMatchingWorkspaceService {
 
   static MatchingResultState state(Current current, CollectedAuctionRow values, Long correctionId) {
     return AuctionMatchingSelectionPolicy.state(current, values, correctionId);
-  }
-
-  private record AuctionGroupKey(LocalDate date, String round) {}
-
-  private static String round(String number) {
-    if (number == null) return null;
-    int separator = number.lastIndexOf('-');
-    return separator > 0 ? number.substring(0, separator) : null;
   }
 }

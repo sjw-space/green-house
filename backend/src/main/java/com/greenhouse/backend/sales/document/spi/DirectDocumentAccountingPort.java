@@ -33,6 +33,9 @@ public interface DirectDocumentAccountingPort {
 
   Map<Long, Long> findItemAmountChanges(LocalDate from, LocalDate to);
 
+  /** Active (not canceled) returned quantity by document item for direct sales in the period. */
+  Map<Long, Long> findItemReturnedQuantities(LocalDate from, LocalDate to);
+
   Map<Long, FinancialSnapshot> findFinancials(Collection<Long> documentIds);
 
   record FinancialSnapshot(

@@ -8,7 +8,6 @@ import com.greenhouse.backend.dashboard.dto.DashboardFarmResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardHouseResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardOverviewResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardSalesResponse;
-import com.greenhouse.backend.dashboard.dto.DashboardSummaryResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardWorkOperationResponse;
 import com.greenhouse.backend.dashboard.dto.DashboardWorkResponse;
 import com.greenhouse.backend.farm.api.status.FarmMetricsApi;
@@ -38,18 +37,6 @@ public class DashboardQueryService {
   private final WorkOperationMetricsApi workMetrics;
 
   private final Clock clock;
-
-  public DashboardSummaryResponse getSummary() {
-    var snapshot = farmMetricsReader.getSnapshot();
-    return new DashboardSummaryResponse(
-        snapshot.houseCount(),
-        snapshot.physicalBedCount(),
-        snapshot.bedZoneCount(),
-        snapshot.orchidGroupCount(),
-        snapshot.warningCount(),
-        0,
-        null);
-  }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public DashboardOverviewResponse getOverview() {

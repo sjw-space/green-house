@@ -14,7 +14,6 @@ import com.greenhouse.backend.farm.orchid.application.DerivedOrchidGroupService;
 import com.greenhouse.backend.farm.orchid.application.OrchidGroupReader;
 import com.greenhouse.backend.farm.orchid.integration.FarmWorkTargetResolver;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
-import com.greenhouse.backend.farm.status.application.FarmMetricsReader;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.document.application.SalesOrchidGroupQueryService;
@@ -75,7 +74,6 @@ class SalesSaleabilityPostgresE2ETest extends WorkE2ETestBase {
   @Autowired private SalesSlipStatusService statuses;
   @Autowired private SalesQueryService queries;
   @Autowired private SalesOrchidGroupQueryService search;
-  @Autowired private FarmMetricsReader metrics;
   @Autowired private FarmWorkTargetResolver workTargets;
   @Autowired private DerivedOrchidGroupService derivedGroups;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -129,7 +127,6 @@ class SalesSaleabilityPostgresE2ETest extends WorkE2ETestBase {
     assertThat(filtered.data().size()).isZero();
     var varietyId = reader.getStates(List.of(firstId)).get(firstId).varietyId();
     assertThat(search.search("E2E 난", varietyId, status)).isEmpty();
-    assertThat(metrics.getInventorySummary().saleableQuantity()).isEqualTo(100);
     assertWorkMembership(status);
     assertThat(snapshot()).isEqualTo(before);
   }
@@ -270,15 +267,12 @@ class SalesSaleabilityPostgresE2ETest extends WorkE2ETestBase {
     legacyStatus(secondId, "분갈이 완료");
     activate();
     assertThat(search.search(null, null, null)).hasSize(2);
-    assertThat(metrics.getInventorySummary().saleableQuantity()).isEqualTo(200);
     creation.create(request(100, 0));
     assertThat(search.search(null, null, null))
         .extracting(row -> row.id())
         .containsExactly(secondId);
-    assertThat(metrics.getInventorySummary().saleableQuantity()).isEqualTo(100);
     creation.create(request(0, 100));
     assertThat(search.search(null, null, null)).isEmpty();
-    assertThat(metrics.getInventorySummary().saleableQuantity()).isZero();
     assertThat(
             workTargets.resolve(
                 WorkTargetSelection.identifiedScope(WorkSourceScopeType.FARM, null)))

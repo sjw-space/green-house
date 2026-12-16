@@ -38,8 +38,8 @@ export function shipmentKey(date: string, shipmentId: string | number) {
   return `${date}/${String(shipmentId).padStart(19, "0")}`;
 }
 
-export function resultKey(date: string, round?: string | null) {
-  return `${date}/${round ?? ""}`;
+export function resultKey(date: string) {
+  return `${date}/`;
 }
 
 export function batchGroups(
@@ -52,7 +52,7 @@ export function batchGroups(
       shipmentKey(group.shipmentDate ?? "", group.shipmentId ?? 0),
     );
   return ((batch as MatchingBatch<"result">).auctionGroups ?? []).map((group) =>
-    resultKey(group.auctionDate ?? "", group.round),
+    resultKey(group.auctionDate ?? ""),
   );
 }
 

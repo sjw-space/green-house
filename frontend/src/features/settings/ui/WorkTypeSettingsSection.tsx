@@ -1,257 +1,393 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Lock, Plus } from "lucide-react";
+import { useState } from "react";
 import type { WorkType, WorkTypeTemplate } from "@/entities/farm/types";
 import { getWorkTypeTemplateLabel } from "@/entities/farm/workTypes";
-import {
-  createSettingWorkType,
-  getSettingWorkTypes,
-  getWorkTypeMetadata,
-  reorderSettingWorkTypes,
-  updateSettingWorkType,
-} from "../api/workTypeSettingsApi";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
+import { Input } from "@/shared/ui/primitives/input";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
+import { groupWorkTypes } from "../lib/workTypeGroups";
+import { useWorkTypeSettings } from "../model/useWorkTypeSettings";
+
+type WorkTypePatch = Partial<Pick<WorkType, "name" | "template" | "active">>;
+type CreateWorkType = (payload: {
+  name: string;
+  template: WorkTypeTemplate;
+}) => Promise<unknown>;
+
+const GENERAL_ROW_COLUMNS =
+  "grid items-center gap-2 lg:grid-cols-[minmax(0,1fr)_15rem_6.5rem_5.75rem]";
 
 export function WorkTypeSettingsSection() {
-  const [workTypes, setWorkTypes] = useState<WorkType[]>([]);
-  const [customTypeTemplates, setCustomTypeTemplates] = useState<
-    WorkTypeTemplate[]
-  >([]);
-  const [newName, setNewName] = useState("");
-  const [newTemplate, setNewTemplate] = useState<WorkTypeTemplate>("MEMO");
-  const [saving, setSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  async function load() {
-    try {
-      const [nextWorkTypes, metadata] = await Promise.all([
-        getSettingWorkTypes(),
-        getWorkTypeMetadata(),
-      ]);
-      setWorkTypes(nextWorkTypes);
-      setCustomTypeTemplates(metadata.customTypeTemplates);
-      setErrorMessage(null);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "작업 유형을 불러오지 못했습니다.",
-      );
-    }
-  }
-
-  async function createWorkType() {
-    if (!newName.trim()) return;
-    await run(async () => {
-      const created = await createSettingWorkType({
-        name: newName.trim(),
-        template: newTemplate,
-      });
-      setWorkTypes((current) => [...current, created]);
-      setNewName("");
-      setNewTemplate("MEMO");
-    });
-  }
-
-  async function updateWorkType(
-    workType: WorkType,
-    patch: Partial<Pick<WorkType, "name" | "template" | "active">>,
-  ) {
-    await run(async () => {
-      const updated = await updateSettingWorkType(workType, {
-        name: patch.name ?? workType.name,
-        template: patch.template ?? workType.template,
-        active: patch.active ?? workType.active,
-      });
-      setWorkTypes((current) =>
-        current.map((candidate) =>
-          candidate.id === updated.id ? updated : candidate,
-        ),
-      );
-    });
-  }
-
-  async function move(workType: WorkType, direction: -1 | 1) {
-    const index = workTypes.findIndex(
-      (candidate) => candidate.id === workType.id,
-    );
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= workTypes.length) return;
-
-    const reordered = [...workTypes];
-    [reordered[index], reordered[nextIndex]] = [
-      reordered[nextIndex],
-      reordered[index],
-    ];
-    setWorkTypes(reordered);
-    await run(async () => {
-      setWorkTypes(
-        await reorderSettingWorkTypes(reordered.map((item) => item.id)),
-      );
-    });
-  }
-
-  async function run(action: () => Promise<void>) {
-    setSaving(true);
-    setErrorMessage(null);
-    try {
-      await action();
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "저장하지 못했습니다.",
-      );
-      await load();
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    workTypes,
+    customTypeTemplates,
+    loading,
+    saving,
+    errorMessage,
+    createWorkType,
+    updateWorkType,
+    move,
+  } = useWorkTypeSettings();
+  const groups = groupWorkTypes(workTypes);
+  const activeCount = workTypes.filter((workType) => workType.active).length;
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#d7ddd4] bg-white p-5 shadow-sm">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#d7ddd4] bg-white shadow-sm">
+      <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
         <div>
-          <h2 className="text-xl font-semibold">작업 유형 관리</h2>
+          <h2 className="text-xl font-semibold">작업 유형</h2>
           <p className="mt-1 text-sm text-[#5c6a60]">
-            작업 기록 입력 항목은 선택한 유형 템플릿에 따라 바뀝니다.
+            작업 등록 화면과 같은 구분으로 보여 줍니다. 바꾸면 바로 저장되고
+            작업 등록 화면에 반영됩니다.
           </p>
         </div>
-        <div className="rounded-md bg-secondary px-3 py-2 text-sm font-semibold text-[#246b38]">
-          {workTypes.filter((workType) => workType.active).length}개 사용 중
+        <div className="shrink-0 rounded-md bg-secondary px-3 py-2 text-sm font-semibold text-[#246b38]">
+          {activeCount}개 사용 중
         </div>
-      </div>
-
-      <div className="mt-5 grid gap-2 lg:grid-cols-[minmax(0,1fr)_180px_auto]">
-        <input
-          aria-label="새 작업 유형 이름"
-          className="rounded-md border border-input px-3 py-2 text-sm"
-          placeholder="새 작업 유형 이름"
-          value={newName}
-          onChange={(event) => setNewName(event.target.value)}
-        />
-        <TemplateSelect
-          label="새 작업 유형 입력 양식"
-          templates={customTypeTemplates}
-          value={newTemplate}
-          onChange={setNewTemplate}
-        />
-        <Button
-          type="button"
-          disabled={saving || !newName.trim()}
-          onClick={createWorkType}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          추가
-        </Button>
-      </div>
+      </header>
 
       {errorMessage ? (
-        <p className="mt-3 rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
+        <p
+          role="alert"
+          className="mx-5 mt-3 rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]"
+        >
           {errorMessage}
         </p>
       ) : null}
 
-      <div className="mt-5 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-        {workTypes.map((workType, index) => {
-          const editable = isEditableWorkType(workType);
-
-          return (
-            <div
-              key={getWorkTypeKey(workType, index)}
-              className="grid gap-2 rounded-md border border-border-subtle bg-background p-3 lg:grid-cols-[minmax(0,1fr)_180px_110px_100px]"
-            >
-              <div>
-                <input
-                  aria-label={`${workType.name} 작업 유형 이름`}
-                  className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm font-semibold disabled:bg-neutral-soft disabled:text-muted-foreground"
-                  disabled={saving || !editable}
-                  value={workType.name}
-                  onChange={(event) =>
-                    setWorkTypes((current) =>
-                      current.map((candidate) =>
-                        candidate.id === workType.id
-                          ? { ...candidate, name: event.target.value }
-                          : candidate,
-                      ),
-                    )
-                  }
-                  onBlur={(event) =>
-                    editable
-                      ? updateWorkType(workType, {
-                          name: event.target.value.trim(),
-                        })
-                      : undefined
-                  }
-                />
-                {!editable ? (
-                  <p className="mt-1 text-xs font-semibold text-[#7a8680]">
-                    자동 생성 작업 유형
-                  </p>
-                ) : null}
-              </div>
-              <TemplateSelect
-                disabled={saving || !editable}
-                label={`${workType.name} 입력 양식`}
-                templates={customTypeTemplates}
-                value={workType.template}
-                onChange={(template) => updateWorkType(workType, { template })}
-              />
-              <button
-                className={`rounded-md border px-3 py-2 text-sm font-semibold ${
-                  workType.active
-                    ? "border-[#94c49a] bg-secondary text-[#246b38]"
-                    : "border-[#d7ddd4] bg-white text-muted-foreground"
-                } disabled:opacity-50`}
-                type="button"
-                disabled={saving || !editable}
-                onClick={() =>
-                  updateWorkType(workType, { active: !workType.active })
-                }
-              >
-                {workType.active ? "사용" : "미사용"}
-              </button>
-              <div className="flex gap-1">
-                <Button
-                  aria-label={`${workType.name} 위로 이동`}
-                  variant="outline"
-                  className="h-10 flex-1"
-                  type="button"
-                  disabled={saving || !editable || index === 0}
-                  onClick={() => move(workType, -1)}
-                >
-                  <ArrowUp className="mx-auto h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  aria-label={`${workType.name} 아래로 이동`}
-                  variant="outline"
-                  className="h-10 flex-1"
-                  type="button"
-                  disabled={
-                    saving || !editable || index === workTypes.length - 1
-                  }
-                  onClick={() => move(workType, 1)}
-                >
-                  <ArrowDown className="mx-auto h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
-          );
-        })}
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4">
+        {loading ? (
+          <p className="text-sm text-muted-foreground">불러오는 중입니다.</p>
+        ) : (
+          <>
+            <GeneralWorkTypes
+              workTypes={groups.GENERAL}
+              templates={customTypeTemplates}
+              saving={saving}
+              onCreate={createWorkType}
+              onUpdate={updateWorkType}
+              onMove={move}
+            />
+            <FixedWorkTypes
+              id="structure-change-work-types"
+              title="구조 변경 작업"
+              description="난 묶음의 수량·위치를 바꾸는 작업이라 이름·양식·사용 여부를 바꿀 수 없습니다."
+              workTypes={groups.STRUCTURE_CHANGE}
+            />
+            <FixedWorkTypes
+              id="not-registered-work-types"
+              title="직접 등록하지 않는 유형"
+              description="작업 등록 화면에 나오지 않습니다. 다른 화면의 처리 결과로 기록됩니다."
+              workTypes={groups.NOT_REGISTERED}
+            />
+          </>
+        )}
       </div>
     </section>
   );
 }
 
-function isEditableWorkType(workType: WorkType) {
-  return workType.settingsEditable;
+function GeneralWorkTypes({
+  workTypes,
+  templates,
+  saving,
+  onCreate,
+  onUpdate,
+  onMove,
+}: {
+  workTypes: WorkType[];
+  templates: WorkTypeTemplate[];
+  saving: boolean;
+  onCreate: CreateWorkType;
+  onUpdate: (workType: WorkType, patch: WorkTypePatch) => void;
+  onMove: (workType: WorkType, direction: -1 | 1) => void;
+}) {
+  const [nameDrafts, setNameDrafts] = useState<Record<number, string>>({});
+
+  function commitName(workType: WorkType) {
+    const draft = nameDrafts[workType.id];
+    setNameDrafts(({ [workType.id]: _dropped, ...rest }) => rest);
+    const name = draft?.trim();
+    if (!name || name === workType.name) return;
+    onUpdate(workType, { name });
+  }
+
+  return (
+    <section aria-labelledby="general-work-types">
+      <GroupHeading
+        id="general-work-types"
+        title="일반 작업"
+        description="이름·입력 양식·사용 여부·순서를 바꿀 수 있습니다. 순서는 이 구분 안에서만 바뀝니다."
+      />
+      <div
+        className={cn(
+          GENERAL_ROW_COLUMNS,
+          "mt-3 hidden px-3 text-xs font-semibold text-muted-foreground lg:grid",
+        )}
+        aria-hidden="true"
+      >
+        <span>이름</span>
+        <span>입력 양식</span>
+        <span>사용</span>
+        <span>순서</span>
+      </div>
+      <ul className="mt-1 space-y-2">
+        {workTypes.map((workType, index) => {
+          const editable = workType.settingsEditable;
+          const openPlans = workType.active ? 0 : workType.openOperationCount;
+          return (
+            <li
+              key={workType.id}
+              className="rounded-md border border-border-subtle bg-background p-3"
+            >
+              <div className={GENERAL_ROW_COLUMNS}>
+                <Input
+                  aria-label={`${workType.name} 이름`}
+                  className="bg-white font-semibold"
+                  disabled={saving || !editable}
+                  value={nameDrafts[workType.id] ?? workType.name}
+                  onChange={(event) =>
+                    setNameDrafts((current) => ({
+                      ...current,
+                      [workType.id]: event.target.value,
+                    }))
+                  }
+                  onBlur={() => (editable ? commitName(workType) : undefined)}
+                />
+                {editable && workType.templateEditable ? (
+                  <TemplateSelect
+                    disabled={saving}
+                    label={`${workType.name} 입력 양식`}
+                    templates={templates}
+                    value={workType.template}
+                    onChange={(template) => onUpdate(workType, { template })}
+                  />
+                ) : (
+                  <LockedTemplate workType={workType} />
+                )}
+                <ActiveSwitch
+                  checked={workType.active}
+                  disabled={saving || !editable}
+                  label={`${workType.name} 사용`}
+                  onChange={(active) => onUpdate(workType, { active })}
+                />
+                <div className="flex gap-1">
+                  <Button
+                    aria-label={`${workType.name} 위로 이동`}
+                    variant="outline"
+                    className="h-10 flex-1 px-0"
+                    type="button"
+                    disabled={saving || !editable || index === 0}
+                    onClick={() => onMove(workType, -1)}
+                  >
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    aria-label={`${workType.name} 아래로 이동`}
+                    variant="outline"
+                    className="h-10 flex-1 px-0"
+                    type="button"
+                    disabled={
+                      saving || !editable || index === workTypes.length - 1
+                    }
+                    onClick={() => onMove(workType, 1)}
+                  >
+                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+              {openPlans > 0 ? (
+                <p className="mt-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-[#7a4b00]">
+                  진행 중인 계획 {openPlans}건이 있습니다. 새 계획·기록에서는
+                  빠지고, 이미 만든 계획은 그대로 실행할 수 있습니다.
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <NewGeneralWorkType
+        templates={templates}
+        saving={saving}
+        onCreate={onCreate}
+      />
+    </section>
+  );
 }
 
-function getWorkTypeKey(workType: WorkType, index: number) {
-  return `${workType.id ?? workType.code ?? workType.name ?? "work-type"}-${index}`;
+function NewGeneralWorkType({
+  templates,
+  saving,
+  onCreate,
+}: {
+  templates: WorkTypeTemplate[];
+  saving: boolean;
+  onCreate: CreateWorkType;
+}) {
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState<WorkTypeTemplate>("MEMO");
+
+  async function submit() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      await onCreate({ name: trimmed, template });
+      setName("");
+      setTemplate("MEMO");
+    } catch {
+      // The hook exposes the error message; keep the typed name for a retry.
+    }
+  }
+
+  return (
+    <form
+      className="mt-3 grid gap-2 rounded-md border border-dashed border-input p-3 lg:grid-cols-[minmax(0,1fr)_15rem_12.75rem]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <Input
+        aria-label="새 일반 작업 이름"
+        className="bg-white"
+        placeholder="새 일반 작업 이름"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <TemplateSelect
+        label="새 일반 작업 입력 양식"
+        templates={templates}
+        value={template}
+        onChange={setTemplate}
+      />
+      <Button type="submit" className="h-10" disabled={saving || !name.trim()}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        일반 작업 추가
+      </Button>
+    </form>
+  );
+}
+
+function FixedWorkTypes({
+  id,
+  title,
+  description,
+  workTypes,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  workTypes: WorkType[];
+}) {
+  if (workTypes.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <GroupHeading id={id} title={title} description={description} />
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {workTypes.map((workType) => (
+          <li
+            key={workType.id}
+            className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-background px-3 py-2 text-sm"
+          >
+            <Lock
+              className="h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="font-semibold">{workType.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {getWorkTypeTemplateLabel(workType.template)}
+            </span>
+            {!workType.active ? (
+              <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-xs text-muted-foreground">
+                미사용
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function GroupHeading({
+  id,
+  title,
+  description,
+}: {
+  id: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div>
+      <h3 id={id} className="text-base font-semibold">
+        {title}
+      </h3>
+      <p className="mt-0.5 text-sm text-[#5c6a60]">{description}</p>
+    </div>
+  );
+}
+
+function LockedTemplate({ workType }: { workType: WorkType }) {
+  const label = getWorkTypeTemplateLabel(workType.template);
+  return (
+    <div
+      role="group"
+      aria-label={`${workType.name} 입력 양식 ${label}, 작업 기록이 있어 바꿀 수 없음`}
+      className="flex h-10 items-center justify-between gap-2 rounded-md border border-input bg-neutral-soft px-3 text-sm"
+    >
+      <span>{label}</span>
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+        <Lock className="h-3 w-3" aria-hidden="true" />
+        기록 있음 · 고정
+      </span>
+    </div>
+  );
+}
+
+function ActiveSwitch({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      aria-checked={checked}
+      aria-label={label}
+      className="inline-flex h-10 items-center gap-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+      disabled={disabled}
+      role="switch"
+      type="button"
+      onClick={() => onChange(!checked)}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative inline-block h-6 w-11 rounded-full transition-colors",
+          checked ? "bg-primary" : "bg-neutral-soft ring-1 ring-input",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-[left]",
+            checked ? "left-[1.375rem]" : "left-0.5",
+          )}
+        />
+      </span>
+      <span className={checked ? "text-[#246b38]" : "text-muted-foreground"}>
+        {checked ? "사용" : "미사용"}
+      </span>
+    </button>
+  );
 }
 
 function TemplateSelect({
@@ -268,9 +404,9 @@ function TemplateSelect({
   onChange: (value: WorkTypeTemplate) => void;
 }) {
   return (
-    <select
+    <NativeSelect
       aria-label={label}
-      className="rounded-md border border-input bg-white px-3 py-2 text-sm disabled:bg-neutral-soft"
+      className="bg-white"
       disabled={disabled}
       value={value}
       onChange={(event) => onChange(event.target.value as WorkTypeTemplate)}
@@ -283,6 +419,6 @@ function TemplateSelect({
       {!templates.includes(value) ? (
         <option value={value}>{getWorkTypeTemplateLabel(value)}</option>
       ) : null}
-    </select>
+    </NativeSelect>
   );
 }

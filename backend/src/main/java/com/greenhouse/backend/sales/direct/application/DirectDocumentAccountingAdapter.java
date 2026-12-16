@@ -49,6 +49,11 @@ public class DirectDocumentAccountingAdapter implements DirectDocumentAccounting
         .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Number) row[1]).longValue()));
   }
 
+  public Map<Long, Long> findItemReturnedQuantities(LocalDate from, LocalDate to) {
+    return changes.sumActiveReturnedQuantities(from, to).stream()
+        .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Number) row[1]).longValue()));
+  }
+
   public Map<Long, FinancialSnapshot> findFinancials(Collection<Long> documentIds) {
     return financials.findAll(documentIds);
   }

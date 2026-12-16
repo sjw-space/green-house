@@ -1,5 +1,6 @@
-import { SettingsPage } from "@/features/settings";
+import { redirect } from "next/navigation";
+import { DEFAULT_SETTINGS_TAB, SETTINGS_ROUTE } from "@/shared/config/routes";
 
 export default function Page() {
-  return <SettingsPage demoMode={process.env.DEMO_MODE === "true"} />;
+  redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
 }

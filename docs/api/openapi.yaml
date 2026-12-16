@@ -185,7 +185,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
     put:
       tags:
       - auction-matching-rules-controller
@@ -202,7 +202,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
   /api/work-types:
     get:
       tags:
@@ -4171,18 +4171,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFarmStatusMapResponse'
-  /api/dashboard/summary:
-    get:
-      tags:
-      - dashboard-controller
-      operationId: getSummary
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseDashboardSummaryResponse'
   /api/dashboard/overview:
     get:
       tags:
@@ -4508,7 +4496,7 @@ paths:
     get:
       tags:
       - auction-tracking-controller
-      operationId: getSummary_1
+      operationId: getSummary
       responses:
         '200':
           description: OK
@@ -5004,11 +4992,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseMatchingContext'
-  /api/analytics/work:
+  /api/analytics/sales-performance:
     get:
       tags:
       - analytics-controller
-      operationId: getWorkAnalytics
+      operationId: getSalesPerformance
       parameters:
       - name: from
         in: query
@@ -5022,63 +5010,66 @@ paths:
         schema:
           type: string
           format: date
+      - name: groupBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MONTH
+          - VARIETY
+          - GENUS
+          - GENUS_SPEC
+          - PARTNER
+          - SALES_TYPE
+      - name: auctionDateBasis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SHIPMENT
+          - AUCTION
+      - name: auctionAmount
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GROSS
+          - NET_OF_COMMISSION
+      - name: salesType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+      - name: partnerId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: varietyId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: genus
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseWorkAnalyticsResponse'
-  /api/analytics/sales:
-    get:
-      tags:
-      - analytics-controller
-      operationId: getSalesAnalytics
-      parameters:
-      - name: from
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseSalesAnalyticsResponse'
-  /api/analytics/partners:
-    get:
-      tags:
-      - analytics-controller
-      operationId: getPartnerAnalytics
-      parameters:
-      - name: from
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponsePartnerAnalyticsResponse'
+                $ref: '#/components/schemas/ApiResponseSalesPerformanceResponse'
   /api/ai/slips/sessions/{sessionId}/requests/{requestId}/progress:
     get:
       tags:
@@ -6031,16 +6022,32 @@ components:
       - memoAliases
       - printedNamesAllowMemo
       - varietyAliases
-    ApiResponseAuctionMatchingRules:
+    ApiResponseAuctionMatchingRulesResponse:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/AuctionMatchingRules'
+          $ref: '#/components/schemas/AuctionMatchingRulesResponse'
         message:
           type: string
-    AuctionMatchingRules:
+    AuctionHouseScope:
       type: object
       properties:
+        autoMatching:
+          type: boolean
+        market:
+          type: string
+        name:
+          type: string
+        partnerId:
+          type: integer
+          format: int64
+    AuctionMatchingRulesResponse:
+      type: object
+      properties:
+        auctionHouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionHouseScope'
         genusAliases:
           type: object
           additionalProperties:
@@ -6138,6 +6145,12 @@ components:
       properties:
         active:
           type: boolean
+        category:
+          type: string
+          enum:
+          - GENERAL
+          - STRUCTURE_CHANGE
+          - NOT_REGISTERED
         code:
           type: string
         defaultType:
@@ -6147,6 +6160,9 @@ components:
           format: int64
         name:
           type: string
+        openOperationCount:
+          type: integer
+          format: int64
         registrationModes:
           type: array
           items:
@@ -6178,6 +6194,8 @@ components:
           - MEMO
           - MOVEMENT
           - RECONCILIATION
+        templateEditable:
+          type: boolean
         workflow:
           type: string
           enum:
@@ -12416,36 +12434,6 @@ components:
         warningCount:
           type: integer
           format: int64
-    ApiResponseDashboardSummaryResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/DashboardSummaryResponse'
-        message:
-          type: string
-    DashboardSummaryResponse:
-      type: object
-      properties:
-        bedZoneCount:
-          type: integer
-          format: int64
-        houseCount:
-          type: integer
-          format: int64
-        latestWorkDate:
-          type: string
-        orchidGroupCount:
-          type: integer
-          format: int64
-        physicalBedCount:
-          type: integer
-          format: int64
-        repotDueCount:
-          type: integer
-          format: int64
-        warningCount:
-          type: integer
-          format: int64
     ApiResponseDashboardOverviewResponse:
       type: object
       properties:
@@ -13099,6 +13087,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
         version:
           type: integer
           format: int32
@@ -13262,8 +13252,6 @@ components:
         auctionDate:
           type: string
           format: date
-        auctionRound:
-          type: string
         lotId:
           type: integer
           format: int64
@@ -13351,8 +13339,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MatchingResult'
-        round:
-          type: string
     MatchingResult:
       type: object
       properties:
@@ -13395,6 +13381,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
     ApiResponseMatchingEntry:
       type: object
       properties:
@@ -13589,264 +13577,135 @@ components:
         totalPages:
           type: integer
           format: int32
-    AnalyticsRankedValueResponse:
-      type: object
-      properties:
-        label:
-          type: string
-        secondary:
-          type: string
-        value:
-          type: integer
-          format: int64
-    ApiResponseWorkAnalyticsResponse:
+    ApiResponseSalesPerformanceResponse:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/WorkAnalyticsResponse'
+          $ref: '#/components/schemas/SalesPerformanceResponse'
         message:
           type: string
-    WorkAnalyticsItemResponse:
+    SalesPerformanceRange:
       type: object
       properties:
-        id:
-          type: integer
-          format: int64
-        memo:
-          type: string
-        sourceScopeType:
-          type: string
-          enum:
-          - NONE
-          - FARM
-          - HOUSE
-          - PHYSICAL_BED
-          - BED_ZONE
-          - ORCHID_GROUP
-          - DERIVED_GROUP
-          - USER_COLLECTION
-          - MANUAL_SELECTION
-          - INBOUND_RECORD_SELECTION
-        status:
-          type: string
-          enum:
-          - PLANNED
-          - IN_PROGRESS
-          - PAUSED
-          - COMPLETED
-          - STOPPED
-          - CANCELED
-          - VOIDED
-        title:
-          type: string
-        workDate:
+        businessDate:
           type: string
           format: date
-        workType:
+        from:
           type: string
-        workTypeTemplate:
+          format: date
+        to:
+          type: string
+          format: date
+    SalesPerformanceResponse:
+      type: object
+      properties:
+        auctionAmount:
           type: string
           enum:
-          - PESTICIDE
-          - FERTILIZER
-          - REPOT
-          - CLEANUP
-          - DISCARD
-          - STATUS
-          - MEMO
-          - MOVEMENT
-          - RECONCILIATION
-        worker:
-          type: string
-    WorkAnalyticsResponse:
-      type: object
-      properties:
-        latestWorkDate:
-          type: string
-          format: date
-        movementCount:
-          type: integer
-          format: int64
-        recentRecords:
-          type: array
-          items:
-            $ref: '#/components/schemas/WorkAnalyticsItemResponse'
-        statusCount:
-          type: integer
-          format: int64
-        totalCount:
-          type: integer
-          format: int64
-        workTypeCounts:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-    AnalyticsInsightResponse:
-      type: object
-      properties:
-        actionHref:
-          type: string
-        actionLabel:
-          type: string
-        text:
-          type: string
-        tone:
-          type: string
-    AnalyticsSlipSummaryResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        paidAmount:
-          type: integer
-          format: int64
-        partnerName:
-          type: string
-        paymentCategory:
+          - GROSS
+          - NET_OF_COMMISSION
+        auctionCommissionRate:
+          type: number
+        auctionDateBasis:
           type: string
           enum:
-          - PAID
-          - PARTIAL
-          - UNPAID
-        paymentStatus:
+          - SHIPMENT
+          - AUCTION
+        genusSubtotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceRow'
+        groupBy:
           type: string
-        remainingAmount:
-          type: integer
-          format: int64
-        saleDate:
-          type: string
-          format: date
-        salesStatus:
-          type: string
-        totalAmount:
-          type: integer
-          format: int32
-    ApiResponseSalesAnalyticsResponse:
+          enum:
+          - MONTH
+          - VARIETY
+          - GENUS
+          - GENUS_SPEC
+          - PARTNER
+          - SALES_TYPE
+        range:
+          $ref: '#/components/schemas/SalesPerformanceRange'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceRow'
+        total:
+          $ref: '#/components/schemas/SalesPerformanceTotal'
+        truncated:
+          type: boolean
+    SalesPerformanceRow:
       type: object
       properties:
-        data:
-          $ref: '#/components/schemas/SalesAnalyticsResponse'
-        message:
+        amount:
+          type: integer
+          format: int64
+        averageUnitPrice:
+          type: integer
+          format: int64
+        genus:
           type: string
-    SalesAnalyticsResponse:
-      type: object
-      properties:
-        currentMonthSales:
-          type: integer
-          format: int64
-        monthlySales:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-        partnerSales:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-        paymentBreakdown:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-        previousMonthSales:
-          type: integer
-          format: int64
-        previousMonthShippedQuantity:
-          type: integer
-          format: int64
-        recentSlips:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsSlipSummaryResponse'
-        saleableQuantity:
-          type: integer
-          format: int64
-        salesInsights:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsInsightResponse'
-        shippedQuantity:
-          type: integer
-          format: int64
-        unpaidAmount:
-          type: integer
-          format: int64
-        unpaidSlips:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsSlipSummaryResponse'
-        varietyInventory:
-          type: array
-          items:
-            $ref: '#/components/schemas/VarietyInventoryAnalyticsResponse'
-        varietySales:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-    VarietyInventoryAnalyticsResponse:
-      type: object
-      properties:
-        saleableQuantity:
-          type: integer
-          format: int64
-        varietyName:
+        month:
           type: string
-        warningGroupCount:
-          type: integer
-          format: int64
-    ApiResponsePartnerAnalyticsResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/PartnerAnalyticsResponse'
-        message:
-          type: string
-    PartnerAnalyticsResponse:
-      type: object
-      properties:
-        partnerSales:
-          type: array
-          items:
-            $ref: '#/components/schemas/AnalyticsRankedValueResponse'
-        partnerStats:
-          type: array
-          items:
-            $ref: '#/components/schemas/PartnerAnalyticsStatResponse'
-    PartnerAnalyticsStatResponse:
-      type: object
-      properties:
-        creditBalance:
-          type: integer
-          format: int64
-        latestSaleDate:
-          type: string
-          format: date
-        paidAmount:
-          type: integer
-          format: int64
+        partialPeriod:
+          type: boolean
         partnerId:
           type: integer
           format: int64
         partnerName:
           type: string
-        partnerType:
+        quantity:
+          type: integer
+          format: int64
+        salesType:
           type: string
           enum:
-          - WHOLESALE
-          - RETAIL
-          - AUCTION_HOUSE
-        receivableBalance:
+          - DIRECT
+          - AUCTION
+        slipCount:
           type: integer
           format: int64
-        totalSales:
+        spec:
+          type: string
+        varietyId:
           type: integer
           format: int64
-        transactionCount:
+        varietyName:
+          type: string
+    SalesPerformanceSalesTypeTotal:
+      type: object
+      properties:
+        amount:
           type: integer
           format: int64
-        unappliedPaymentAmount:
+        quantity:
           type: integer
           format: int64
-        unpaidAmount:
+        salesType:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+        slipCount:
+          type: integer
+          format: int64
+    SalesPerformanceTotal:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        averageUnitPrice:
+          type: integer
+          format: int64
+        bySalesType:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceSalesTypeTotal'
+        quantity:
+          type: integer
+          format: int64
+        slipCount:
           type: integer
           format: int64
     Activity:

@@ -118,18 +118,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFarmStatusMapResponse'
-  /api/dashboard/summary:
-    get:
-      tags:
-      - dashboard-controller
-      operationId: getSummary
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseDashboardSummaryResponse'
   /api/dashboard/overview:
     get:
       tags:
@@ -149,13 +137,6 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/DashboardOverviewResponse'
-        message:
-          type: string
-    ApiResponseDashboardSummaryResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/DashboardSummaryResponse'
         message:
           type: string
     ApiResponseFarmStatusMapResponse:
@@ -368,29 +349,6 @@ components:
           type: integer
           format: int64
         unpaidSlipCount:
-          type: integer
-          format: int64
-    DashboardSummaryResponse:
-      type: object
-      properties:
-        bedZoneCount:
-          type: integer
-          format: int64
-        houseCount:
-          type: integer
-          format: int64
-        latestWorkDate:
-          type: string
-        orchidGroupCount:
-          type: integer
-          format: int64
-        physicalBedCount:
-          type: integer
-          format: int64
-        repotDueCount:
-          type: integer
-          format: int64
-        warningCount:
           type: integer
           format: int64
     DashboardWorkOperationResponse:

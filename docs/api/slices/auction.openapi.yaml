@@ -17,7 +17,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
     put:
       tags:
       - auction-matching-rules-controller
@@ -34,7 +34,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
   /api/auction-results/{id}/corrections:
     post:
       tags:
@@ -454,7 +454,7 @@ paths:
     get:
       tags:
       - auction-tracking-controller
-      operationId: getSummary_1
+      operationId: getSummary
       responses:
         '200':
           description: OK
@@ -973,11 +973,11 @@ components:
           $ref: '#/components/schemas/AuctionLotResponse'
         message:
           type: string
-    ApiResponseAuctionMatchingRules:
+    ApiResponseAuctionMatchingRulesResponse:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/AuctionMatchingRules'
+          $ref: '#/components/schemas/AuctionMatchingRulesResponse'
         message:
           type: string
     ApiResponseAuctionProceedsResponse:
@@ -1315,6 +1315,18 @@ components:
           $ref: '#/components/schemas/AuctionArrivalResponse'
         followUp:
           $ref: '#/components/schemas/AuctionFollowUpResponse'
+    AuctionHouseScope:
+      type: object
+      properties:
+        autoMatching:
+          type: boolean
+        market:
+          type: string
+        name:
+          type: string
+        partnerId:
+          type: integer
+          format: int64
     AuctionLotAdjustmentRequest:
       type: object
       properties:
@@ -1525,9 +1537,13 @@ components:
           - 'null'
           format: date
           description: 경매 기간 만료 검토의 기간 종료일
-    AuctionMatchingRules:
+    AuctionMatchingRulesResponse:
       type: object
       properties:
+        auctionHouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionHouseScope'
         genusAliases:
           type: object
           additionalProperties:
@@ -2200,6 +2216,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
         version:
           type: integer
           format: int32
@@ -2357,8 +2375,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MatchingResult'
-        round:
-          type: string
     MatchingConnection:
       type: object
       properties:
@@ -2476,8 +2492,6 @@ components:
         auctionDate:
           type: string
           format: date
-        auctionRound:
-          type: string
         lotId:
           type: integer
           format: int64
@@ -2538,6 +2552,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
     MatchingResultSelection:
       type: object
       properties:

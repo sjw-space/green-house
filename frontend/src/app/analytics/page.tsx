@@ -1,6 +1,13 @@
-import { redirect } from "next/navigation";
-import { ANALYTICS_ROUTE, DEFAULT_ANALYTICS_TAB } from "@/shared/config/routes";
+import { SalesPerformanceRoutePage } from "@/features/analytics";
 
-export default function Page() {
-  redirect(ANALYTICS_ROUTE.tab(DEFAULT_ANALYTICS_TAB));
+export const dynamic = "force-dynamic";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <SalesPerformanceRoutePage resolvedSearchParams={await searchParams} />
+  );
 }

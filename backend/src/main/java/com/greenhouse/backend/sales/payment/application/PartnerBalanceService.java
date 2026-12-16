@@ -1,8 +1,6 @@
 package com.greenhouse.backend.sales.payment.application;
 
 import com.greenhouse.backend.common.exception.ConflictException;
-import com.greenhouse.backend.sales.api.payment.PartnerBalanceQueryApi;
-import com.greenhouse.backend.sales.api.payment.PartnerBalanceQueryApi.Balance;
 import com.greenhouse.backend.sales.partner.api.BusinessPartnerLockApi;
 import com.greenhouse.backend.sales.payment.api.PartnerBalanceOperationsApi;
 import com.greenhouse.backend.sales.payment.domain.PartnerBalanceSummary;
@@ -12,8 +10,6 @@ import com.greenhouse.backend.sales.payment.repository.PartnerPaymentEventReposi
 import com.greenhouse.backend.sales.payment.web.dto.PartnerBalanceSummaryResponse;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,26 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class PartnerBalanceService implements PartnerBalanceOperationsApi, PartnerBalanceQueryApi {
+public class PartnerBalanceService implements PartnerBalanceOperationsApi {
 
   private final PartnerBalanceSummaryRepository balanceRepository;
 
   private final PartnerPaymentEventRepository eventRepository;
 
   private final BusinessPartnerLockApi partnerLock;
-
-  @Transactional(readOnly = true)
-  public Map<Long, Balance> getNonzeroBalances() {
-    return balanceRepository.findNonzeroBalances().stream()
-        .collect(
-            Collectors.toUnmodifiableMap(
-                row -> row.getPartnerId(),
-                row ->
-                    new Balance(
-                        row.getReceivableBalance(),
-                        row.getCreditBalance(),
-                        row.getUnappliedPaymentAmount())));
-  }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void lockPartners(Collection<Long> partnerIds) {

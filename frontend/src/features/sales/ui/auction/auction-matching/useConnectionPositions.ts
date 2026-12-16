@@ -146,7 +146,7 @@ export function useConnectionPositions(
           resultOutside: outside(
             "result",
             endId,
-            edge?.auctionDate && resultKey(edge.auctionDate, edge.auctionRound),
+            edge?.auctionDate && resultKey(edge.auctionDate),
           ),
         });
       }

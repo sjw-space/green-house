@@ -122,16 +122,6 @@ export type FarmStatusTargetType = NonNullable<
   ApiSchemas["FarmStatusOrchidGroupListResponse"]["targetType"]
 >;
 
-export type DashboardSummary = {
-  houseCount: number;
-  physicalBedCount: number;
-  bedZoneCount: number;
-  orchidGroupCount: number;
-  warningCount: number;
-  repotDueCount: number;
-  latestWorkDate: string | null;
-};
-
 export type HouseStatusSummary = {
   houseId: number;
   houseNumber: number;
@@ -251,10 +241,17 @@ export type WorkType = {
   active: boolean;
   sortOrder: number;
   settingsEditable: boolean;
+  category: WorkTypeCategory;
+  templateEditable: boolean;
+  openOperationCount: number;
   registrationModes: WorkRegistrationMode[];
   workflow: WorkTypeWorkflow;
   targetSource: NonNullable<ApiSchemas["WorkTypeResponse"]["targetSource"]>;
 };
+
+export type WorkTypeCategory = NonNullable<
+  ApiSchemas["WorkTypeResponse"]["category"]
+>;
 
 export type WorkRegistrationMode = NonNullable<
   ApiSchemas["WorkTypeResponse"]["registrationModes"]
@@ -730,11 +727,3 @@ export type PartnerPaymentEvent = Required<
   ApiSchemas["PartnerPaymentEventResponse"]
 >;
 export type PartnerPaymentEventPage = Page<PartnerPaymentEvent>;
-
-export type PartnerBalanceSummary = {
-  partnerId: number;
-  partnerName: string;
-  creditBalance: number;
-  unappliedPaymentAmount: number;
-  receivableBalance: number;
-};

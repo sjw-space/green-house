@@ -18,6 +18,12 @@ export function normalizeFontScale(value: number) {
   return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, value));
 }
 
+/** A missing or unreadable stored value means the default, not the minimum. */
+export function readStoredFontScale(raw: string | null) {
+  if (raw == null || raw.trim() === "") return DEFAULT_FONT_SCALE;
+  return normalizeFontScale(Number(raw));
+}
+
 export function formatFontScale(value: number) {
   return `${Math.round(value * 100)}%`;
 }

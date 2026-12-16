@@ -1,24 +1,19 @@
-import { notFound } from "next/navigation";
-import { AnalyticsRoutePage } from "@/features/analytics";
-import { isAnalyticsTab } from "@/shared/config/routes";
+import { redirect } from "next/navigation";
+import { ANALYTICS_ROUTE } from "@/shared/config/routes";
 
-export const dynamic = "force-dynamic";
-
+/** 이전 분석 탭 주소는 판매 실적 한 화면으로 옮긴다. 기간 조건만 이어받는다. */
 export default async function Page({
-  params,
   searchParams,
 }: {
-  params: Promise<{ tab: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { tab } = await params;
-  if (!isAnalyticsTab(tab)) notFound();
-  const resolvedSearchParams = await searchParams;
-
-  return (
-    <AnalyticsRoutePage
-      activeTab={tab}
-      resolvedSearchParams={resolvedSearchParams}
-    />
-  );
+  const resolved = await searchParams;
+  const params = new URLSearchParams();
+  for (const name of ["from", "to"]) {
+    const value = resolved[name];
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first) params.set(name, first);
+  }
+  const query = params.toString();
+  redirect(query ? `${ANALYTICS_ROUTE.root}?${query}` : ANALYTICS_ROUTE.root);
 }
