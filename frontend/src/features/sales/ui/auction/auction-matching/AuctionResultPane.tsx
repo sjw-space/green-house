@@ -82,7 +82,7 @@ export function AuctionResultPane({
       return (
         (!unlinkedOnly || linked.length === 0) &&
         searchKey(
-          `${row.auctionNumber} ${row.item} ${row.grade ?? ""} ${row.memo ?? ""} ${linked.map((edge) => edge.lotId).join(" ")}`,
+          `${row.auctionNumber} ${row.item} ${row.variety ?? ""} ${row.grade ?? ""} ${row.memo ?? ""} ${linked.map((edge) => edge.lotId).join(" ")}`,
         ).includes(query)
       );
     });
@@ -131,7 +131,7 @@ export function AuctionResultPane({
           }}
           className={`${input} w-full`}
           aria-label="경매 결과 검색"
-          placeholder="경매번호, 품목, 메모 검색"
+          placeholder="경매번호, 품목·품종, 메모 검색"
         />
       </div>
       <div
@@ -248,9 +248,19 @@ export function AuctionResultPane({
                         </button>
                       </th>
                       <td className={cell}>
-                        <span className="block truncate" title={row.item}>
-                          {row.item || "미확인"}
+                        <span
+                          className="block truncate"
+                          title={[row.item, row.variety]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        >
+                          {row.variety || row.item || "미확인"}
                         </span>
+                        {row.variety && row.item && (
+                          <span className="block truncate text-[11px] text-[#5c6960]">
+                            {row.item}
+                          </span>
+                        )}
                         {row.memo?.trim() && (
                           <span
                             className="block truncate text-[11px] text-[#5c6960]"

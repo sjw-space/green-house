@@ -1317,8 +1317,13 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     imports.store(
         new Document(
             "cultivar", "cultivar/fax.tif", 3, Instant.parse("2026-06-21T01:00:00Z"), payload));
-    long resultId = results.rows(AUCTION, "음성", "241-10", null, 0, 1).getFirst().id();
+    var printed = results.rows(AUCTION, "음성", "241-10", null, 0, 1).getFirst();
+    long resultId = printed.id();
     long unclearId = results.rows(AUCTION, "음성", "241-20", null, 0, 1).getFirst().id();
+    // The display reads the same printed column; it never replaces the item reading.
+    assertThat(printed.printedVariety()).isEqualTo("미니퍼플");
+    assertThat(printed.raw().itemName()).isEqualTo("카틀레야");
+    assertThat(results.get(unclearId).printedVariety()).isNull();
     var result = review.detail(resultId);
     assertThat(result.comparison().name()).isEqualTo("미니퍼플");
     assertThat(result.suggested())

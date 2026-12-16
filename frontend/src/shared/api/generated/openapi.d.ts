@@ -6425,6 +6425,7 @@ export interface components {
             status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
             /** Format: int64 */
             unitPrice?: number;
+            variety?: string;
             /** Format: int32 */
             version?: number;
         };
@@ -6590,6 +6591,7 @@ export interface components {
             state?: "UNLINKED" | "REVIEW_REQUIRED" | "FAILED" | "LINKED" | "CORRECTION_REQUIRED";
             /** Format: int64 */
             unitPrice?: number;
+            variety?: string;
         };
         ApiResponseMatchingEntry: {
             data?: components["schemas"]["MatchingEntry"];

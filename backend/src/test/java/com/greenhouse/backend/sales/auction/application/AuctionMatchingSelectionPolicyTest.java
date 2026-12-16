@@ -105,6 +105,6 @@ class AuctionMatchingSelectionPolicyTest {
 
   private static Current current(String status, Long confirmed, CollectedAuctionRow raw) {
     return new Current(
-        1L, 1L, confirmed, "doc", "doc/fax.tif", 1, 1, 1, raw, status, false, List.of());
+        1L, 1L, confirmed, "doc", "doc/fax.tif", 1, 1, 1, raw, status, false, List.of(), null);
   }
 }

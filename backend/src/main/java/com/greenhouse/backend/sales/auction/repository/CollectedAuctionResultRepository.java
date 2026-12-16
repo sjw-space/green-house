@@ -51,7 +51,23 @@ public class CollectedAuctionResultRepository {
                           SELECT max(id) FROM auction_collected_corrections WHERE observation_id = source.id
                       )
                     THEN NULLIF((r.automatic_match_review -> 'reasons') - 'INHERITED_MEMO', '[]'::jsonb)
-               END AS automatic_review_reasons
+               END AS automatic_review_reasons,
+               -- Display only: the printed variety cell (e.g. 양재 `CA15/03`). Matching reads it
+               -- separately in matchingRows, so this column never feeds fingerprints or rules.
+               CASE WHEN jsonb_exists(source.original_row, 'table') THEN (
+                      SELECT CASE WHEN count(*) = 1 THEN
+                               min(cell ->> 'raw') FILTER (WHERE cell ->> 'state' = 'value')
+                             END
+                      FROM jsonb_array_elements(coalesce(source.original_row -> 'columns', '[]'::jsonb))
+                           WITH ORDINALITY AS raw_column(definition, column_number)
+                      CROSS JOIN LATERAL (
+                        SELECT source.original_row -> 'cells'
+                               -> CAST(raw_column.column_number - 1 AS integer) AS cell
+                      ) reading
+                      WHERE raw_column.definition ->> 'field' = 'variety'
+                         OR regexp_replace(raw_column.definition ->> 'label', '[[:space:]]+', '', 'g')
+                            IN ('품종','품종명'))
+                    ELSE NULLIF(source.original_row ->> 'variety', '') END AS printed_variety
           FROM auction_collected_results r
           CROSS JOIN LATERAL (
             SELECT * FROM auction_collected_observations o WHERE o.result_id = r.id
@@ -105,7 +121,8 @@ public class CollectedAuctionResultRepository {
       CollectedAuctionRow raw,
       String status,
       boolean identityChanged,
-      List<AutomaticReviewReason> automaticReviewReasons) {}
+      List<AutomaticReviewReason> automaticReviewReasons,
+      String printedVariety) {}
 
   public record Allocation(long lotId, int quantity) {}
 
@@ -676,7 +693,8 @@ public class CollectedAuctionResultRepository {
         decode(rs.getString("raw")),
         rs.getString(statusColumn),
         rs.getBoolean("identity_changed"),
-        List.copyOf(reasons));
+        List.copyOf(reasons),
+        rs.getString("printed_variety"));
   }
 
   private String encode(Object value) {
