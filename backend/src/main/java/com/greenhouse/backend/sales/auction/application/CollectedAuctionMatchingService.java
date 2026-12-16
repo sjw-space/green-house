@@ -65,7 +65,7 @@ class CollectedAuctionMatchingService {
       long rulesVersion) {}
 
   Recommendation recommend(Current current, Long correctionId, long partnerId) {
-    var snapshot = snapshot(current.raw().market(), partnerId, rules.current());
+    var snapshot = snapshot(partnerId, rules.current());
     if (snapshot == null) return incomplete();
     return snapshot.rows().stream()
         .filter(
@@ -79,7 +79,8 @@ class CollectedAuctionMatchingService {
         .orElseGet(CollectedAuctionMatchingService::incomplete);
   }
 
-  Snapshot snapshot(String market, long partnerId, AuctionMatchingRules configuration) {
+  Snapshot snapshot(long partnerId, AuctionMatchingRules configuration) {
+    boolean varietySuffix = configuration.readsVarietySuffix(partnerId);
     var matching = collected.matchingRows(partnerId, SNAPSHOT_LIMIT + 1);
     if (matching.size() > SNAPSHOT_LIMIT) return null;
     if (matching.isEmpty()) {
@@ -111,7 +112,11 @@ class CollectedAuctionMatchingService {
         matching.stream()
             .map(
                 row ->
-                    row(row, market, context.correctedNames().get(row.current().observationId())))
+                    row(
+                        row,
+                        partnerId,
+                        context.correctedNames().get(row.current().observationId()),
+                        varietySuffix))
             .toList();
     var candidates =
         lots.findMatchingLots(
@@ -158,7 +163,7 @@ class CollectedAuctionMatchingService {
             varieties.findGenera(),
             varieties.findRegisteredNames(),
             () -> {
-              appliedContext.putAll(context.inheritedMemos(configuration::inheritsMemo));
+              appliedContext.putAll(context.inheritedMemos(configuration.inheritsMemo(partnerId)));
               var memosByResult = new HashMap<Long, String>();
               for (var target : matching) {
                 var memo = appliedContext.get(target.current().observationId());
@@ -281,7 +286,7 @@ class CollectedAuctionMatchingService {
   }
 
   private static AuctionLotMatcher.Row row(
-      MatchingRow match, String market, String ocrNameCandidate) {
+      MatchingRow match, long auctionHouseId, String ocrNameCandidate, boolean varietySuffix) {
     var source = match.current();
     boolean corrected = match.correction() != null;
     var values = corrected ? match.correction().values() : source.raw();
@@ -291,10 +296,11 @@ class CollectedAuctionMatchingService {
             && values.hasBusinessIdentity()
             && values.hasUsableQuantityAndAmount()
             && (corrected || "MATCH_PENDING".equals(source.status()) && !match.varietyUnreadable())
-            && !CollectedAuctionNormalization.compare(values, memo).conflictingGrade();
+            && !CollectedAuctionNormalization.compare(values, memo, varietySuffix)
+                .conflictingGrade();
     return new AuctionLotMatcher.Row(
         source.id(),
-        market,
+        auctionHouseId,
         values.auctionDate(),
         values.shipmentDate(),
         values.auctionNumber(),

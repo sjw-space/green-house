@@ -36,6 +36,7 @@ public class AuctionMatchingWorkspaceService {
   private final AuctionDocumentAmountApi documents;
   private final BusinessPartnerQueryApi partners;
   private final CollectedAuctionResultRepository collected;
+  private final AuctionMatchingRulesService rules;
 
   public record MatchingLot(
       long lotId,
@@ -123,7 +124,9 @@ public class AuctionMatchingWorkspaceService {
         connections.stream()
             .map(WorkspaceConnection::collectedResultId)
             .collect(Collectors.toSet());
-    var auctionGroups = auctionGroups(results, linked);
+    var auctionGroups =
+        auctionGroups(
+            results, linked, rules.current().readsVarietySuffix(shipment.getAuctionHouseId()));
     return new MatchingContext(
         referenceLotId,
         shipmentGroups.stream()
@@ -247,7 +250,10 @@ public class AuctionMatchingWorkspaceService {
     var connections = relations(rows.stream().map(row -> row.current().id()).toList(), false);
     var linked = connections.stream().map(MatchingRelation::resultId).collect(Collectors.toSet());
     return new MatchingAuctionBatch(
-        auctionGroups(rows, linked), connections, batch.hasPrevious(), batch.hasNext());
+        auctionGroups(rows, linked, rules.current().readsVarietySuffix(marketId)),
+        connections,
+        batch.hasPrevious(),
+        batch.hasNext());
   }
 
   private GroupBatch groups(
@@ -332,7 +338,7 @@ public class AuctionMatchingWorkspaceService {
   }
 
   private static List<MatchingAuctionGroup> auctionGroups(
-      List<WorkspaceRow> results, Set<Long> linked) {
+      List<WorkspaceRow> results, Set<Long> linked, boolean varietySuffix) {
     var byAuction =
         results.stream()
             .collect(
@@ -351,7 +357,7 @@ public class AuctionMatchingWorkspaceService {
                             .filter(row -> linked.contains(row.current().id()))
                             .count(),
                     entry.getValue().stream()
-                        .map(AuctionMatchingWorkspaceService::matchingResult)
+                        .map(row -> matchingResult(row, varietySuffix))
                         .toList()))
         .toList();
   }
@@ -374,10 +380,10 @@ public class AuctionMatchingWorkspaceService {
         shipmentDate.plusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS));
   }
 
-  private static MatchingResult matchingResult(WorkspaceRow row) {
+  private static MatchingResult matchingResult(WorkspaceRow row, boolean varietySuffix) {
     var values = row.values();
     var current = row.current();
-    var state = state(current, values, row.correctionId());
+    var state = state(current, values, row.correctionId(), varietySuffix);
     return new MatchingResult(
         current.id(),
         current.observationId(),
@@ -395,7 +401,8 @@ public class AuctionMatchingWorkspaceService {
         AuctionMatchingSelectionPolicy.resultSelectable(state));
   }
 
-  static MatchingResultState state(Current current, CollectedAuctionRow values, Long correctionId) {
-    return AuctionMatchingSelectionPolicy.state(current, values, correctionId);
+  static MatchingResultState state(
+      Current current, CollectedAuctionRow values, Long correctionId, boolean varietySuffix) {
+    return AuctionMatchingSelectionPolicy.state(current, values, correctionId, varietySuffix);
   }
 }

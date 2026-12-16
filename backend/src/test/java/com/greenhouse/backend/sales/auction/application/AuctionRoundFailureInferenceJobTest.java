@@ -113,7 +113,7 @@ class AuctionRoundFailureInferenceJobTest {
     var rules = mock(AuctionMatchingRulesService.class);
     when(rules.current())
         .thenReturn(
-            new AuctionMatchingRules(7, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
+            new AuctionMatchingRules(7, List.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
     // Inference still runs; only the expiry step fails.
     when(inference.pendingRounds(6))
         .thenReturn(List.of(new Round(1L, TODAY.minusDays(1), TODAY.minusDays(7))));
@@ -146,7 +146,7 @@ class AuctionRoundFailureInferenceJobTest {
     // The job takes the round limit from the active matching rules shared with matching.
     when(rules.current())
         .thenReturn(
-            new AuctionMatchingRules(1, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 4));
+            new AuctionMatchingRules(1, List.of(), Map.of(), List.of(), List.of(), Set.of(), 4));
     when(service.pendingRounds(4)).thenReturn(List.of(failing, next));
     when(service.infer(failing)).thenThrow(new IllegalStateException("lock timeout"));
 

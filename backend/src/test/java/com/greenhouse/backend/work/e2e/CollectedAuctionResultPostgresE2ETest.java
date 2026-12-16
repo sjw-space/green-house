@@ -11,9 +11,10 @@ import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService;
-import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.MarketSettings;
+import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.HouseRuleSettings;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.MemoRule;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.UpdateRules;
+import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.VarietyAliasRule;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService.Round;
@@ -45,7 +46,7 @@ import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository
 import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -305,21 +306,25 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(lots.findById(lot).orElseThrow().getWaitingQuantity()).isEqualTo(10);
   }
 
-  /** The auction house named {@code name}, created on first use with a registered fax sender. */
+  /**
+   * The auction house named {@code name}, created on first use with a registered fax sender. 음성 and
+   * 유통(양재) also get the matching rules V61 gives the production houses of those names.
+   */
   private long auctionHouse(String name) {
-    long id =
+    var existing =
         partners.findAll().stream()
             .filter(
                 partner ->
                     partner.getPartnerType() == PartnerType.AUCTION_HOUSE
                         && partner.getName().equals(name))
-            .findFirst()
-            .orElseGet(
-                () ->
-                    partners.saveAndFlush(
-                        new BusinessPartner(
-                            name, PartnerType.AUCTION_HOUSE, null, null, null, null)))
+            .findFirst();
+    if (existing.isPresent()) return existing.get().getId();
+    long id =
+        partners
+            .saveAndFlush(
+                new BusinessPartner(name, PartnerType.AUCTION_HOUSE, null, null, null, null))
             .getId();
+    registerProductionRule(id, name);
     jdbc.update(
         """
         INSERT INTO auction_house_fax_senders (sender_number, auction_house_id) VALUES (?, ?)
@@ -328,6 +333,47 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         senderNumber(id),
         id);
     return id;
+  }
+
+  private void registerProductionRule(long id, String name) {
+    String rule =
+        switch (name) {
+          case "음성" ->
+              """
+              {"auctionHouseId":%d,"form":"EUMSEONG","inheritMemo":true,"readMemoVariety":true,
+               "groupByNumberPrefix":true,"gradeOrder":["GRADE","MEMO"],"relativeGrades":["특","특상"]}
+              """;
+          case "유통(양재)" ->
+              """
+              {"auctionHouseId":%d,"form":"YANGJAE","inheritMemo":false,"readMemoVariety":false,
+               "groupByNumberPrefix":false,"gradeOrder":["VARIETY_SUFFIX","GRADE","MEMO"],
+               "relativeGrades":[]}
+              """;
+          default -> null;
+        };
+    if (rule == null) return;
+    String memoAliases =
+        name.equals("음성")
+            ? """
+              [{"auctionHouseId":%1$d,"genus":"온시디움","source":"레이디","varieties":["트리포라레이디"]},
+               {"auctionHouseId":%1$d,"genus":"카틀레야","source":"레이디","varieties":["핑크레이디"]},
+               {"auctionHouseId":%1$d,"genus":null,"source":"퍼플","varieties":["미니퍼플"]},
+               {"auctionHouseId":%1$d,"genus":"온시디움","source":"퍼플","varieties":[]},
+               {"auctionHouseId":%1$d,"genus":"카틀레야","source":"아리송,핑크",
+                "varieties":["핑크러브","미니퍼플","아리송","핑크러브·미니퍼플·아리송"]}]
+              """
+                .formatted(id)
+            : "[]";
+    jdbc.update(
+        """
+        UPDATE auction_matching_rules
+           SET rules = jsonb_set(jsonb_set(rules, '{houseRules}',
+                   (rules -> 'houseRules') || jsonb_build_array(CAST(? AS jsonb))),
+                 '{memoAliases}', (rules -> 'memoAliases') || CAST(? AS jsonb))
+         WHERE version = (SELECT max(version) FROM auction_matching_rules)
+        """,
+        rule.formatted(id),
+        memoAliases);
   }
 
   private static String senderNumber(long auctionHouseId) {
@@ -429,8 +475,12 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         new Document("rules", "rules/fax.tif", 1, Instant.parse("2026-06-21T01:00:00Z"), payload));
     var old = matchingRules.current();
     assertThat(autoMatch.preview().proposedCount()).isZero();
-    var aliases = new HashMap<>(old.varietyAliases());
-    aliases.put("시험 별칭", "미니퍼플");
+    var aliases =
+        new ArrayList<>(
+            old.varietyAliases().stream()
+                .map(alias -> new VarietyAliasRule(alias.source(), alias.target(), alias.genus()))
+                .toList());
+    aliases.add(new VarietyAliasRule("시험 별칭", "미니퍼플", null));
     var command =
         new UpdateRules(
             old.version(),
@@ -439,17 +489,20 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             old.memoAliases().stream()
                 .map(
                     rule ->
-                        new MemoRule(rule.market(), rule.genus(), rule.source(), rule.varieties()))
+                        new MemoRule(
+                            rule.auctionHouseId(), rule.genus(), rule.source(), rule.varieties()))
                 .toList(),
-            old.markets().stream()
+            old.houseRules().stream()
                 .map(
                     rule ->
-                        new MarketSettings(
-                            rule.market(),
+                        new HouseRuleSettings(
+                            rule.auctionHouseId(),
+                            rule.form(),
                             rule.inheritMemo(),
                             rule.readMemoVariety(),
+                            rule.groupByNumberPrefix(),
                             rule.gradeOrder(),
-                            rule.ignoredPrintedGrades()))
+                            rule.relativeGrades()))
                 .toList(),
             old.printedNamesAllowMemo(),
             old.maxRounds());
@@ -880,7 +933,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
            "grade":"2송이","memo":"CA15","quantity":15,"unitPrice":5000,"saleAmount":75000},
           {"page":1,"row":2,"auctionNumber":"241-70","itemName":"미니퍼플",
            "grade":"2송이","quantity":15,"unitPrice":5000,"saleAmount":75000},
-          {"page":1,"row":3,"auctionNumber":"244-10","itemName":"퍼플",
+          {"page":1,"row":3,"auctionNumber":"244-10","itemName":"카틀레야",
            "grade":"특상","quantity":15,"unitPrice":5000,"saleAmount":75000},
           {"page":1,"row":4,"auctionNumber":"244-20","itemName":"기타란",
            "grade":"상","memo":"레니마커스","quantity":15,"unitPrice":5000,"saleAmount":75000},
@@ -973,7 +1026,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         objectMapper.readTree(
             """
         {"schemaVersion":2,"auctionDate":"2026-06-21","market":"음성","rows":[
-          {"page":1,"row":1,"auctionNumber":"244-10","itemName":"퍼플",
+          {"page":1,"row":1,"auctionNumber":"244-10","itemName":"카틀레야",
            "grade":"특상","quantity":15,"unitPrice":5000,"saleAmount":75000}]}
         """);
     store(new Document("earlier", "earlier/fax.tif", 1, Instant.EPOCH, payload));

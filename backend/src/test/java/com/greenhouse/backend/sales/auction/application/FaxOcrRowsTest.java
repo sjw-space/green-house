@@ -58,7 +58,7 @@ class FaxOcrRowsTest {
     assertThat(second.path("shipmentDate").isNull()).isTrue();
     assertThat(second.has("inheritedMemo")).isFalse();
     var context = context(rows, "음성");
-    assertThat(context.inheritedMemos("음성"::equals))
+    assertThat(context.inheritedMemos(true))
         .containsExactlyEntriesOf(
             Map.of(2L, new AuctionDocumentContext.InheritedMemo("CA15", 1, "1", 1)));
     assertThat(rows.getLast().path("row").asInt()).isEqualTo(3);
@@ -81,11 +81,11 @@ class FaxOcrRowsTest {
         """;
     var mapper = new ObjectMapper();
     var eumseong = FaxOcrRows.project(mapper.readTree(payload.formatted("음성")));
-    assertThat(context(eumseong, "음성").inheritedMemos("음성"::equals).keySet()).containsExactly(2L);
+    assertThat(context(eumseong, "음성").inheritedMemos(true).keySet()).containsExactly(2L);
 
     var yangjae = FaxOcrRows.project(mapper.readTree(payload.formatted("유통(양재)")));
     assertThat(yangjae.getFirst().path("memo").asText()).isEqualTo("CA15");
-    assertThat(context(yangjae, "유통(양재)").inheritedMemos("음성"::equals)).isEmpty();
+    assertThat(context(yangjae, "유통(양재)").inheritedMemos(false)).isEmpty();
   }
 
   @Test
@@ -112,7 +112,7 @@ class FaxOcrRowsTest {
             .toList();
     var context = context(rows, "음성");
     assertThat(context.correctedNames()).containsEntry(2L, "카틀레야");
-    assertThat(context.inheritedMemos("음성"::equals))
+    assertThat(context.inheritedMemos(true))
         .containsExactlyInAnyOrderEntriesOf(
             Map.of(
                 2L, new AuctionDocumentContext.InheritedMemo("CA15", 1, "1", 1),

@@ -4,11 +4,14 @@ import static com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchi
 
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
-import com.greenhouse.backend.sales.auction.domain.CollectedAuctionNormalization;
+import com.greenhouse.backend.sales.api.partner.PartnerType;
+import com.greenhouse.backend.sales.auction.domain.AuctionGrade;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.GradeField;
-import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.MarketRule;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.HouseRule;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.MemoAlias;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.ResultForm;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.VarietyAlias;
 import com.greenhouse.backend.sales.auction.repository.AuctionMatchingRulesRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -21,9 +24,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,35 +40,39 @@ public class AuctionMatchingRulesService {
   private final BusinessPartnerQueryApi partners;
 
   /**
-   * A place the rules apply to: an {@code AUCTION_HOUSE} partner, or a rule market no partner maps
-   * to ({@code partnerId} null), so every rule market stays editable. {@code market} is null when
-   * the partner has no rule, which means automatic matching is unsupported.
+   * An auction house the rules can apply to. {@code autoMatching} is true when the house has a rule
+   * (a result sheet form); otherwise automatic matching is unsupported.
    */
-  public record AuctionHouseScope(
-      Long partnerId, String name, boolean autoMatching, String market) {}
+  public record AuctionHouseScope(long partnerId, String name, boolean autoMatching) {}
 
   public record RulesView(AuctionMatchingRules rules, List<AuctionHouseScope> auctionHouses) {}
 
   public record UpdateRules(
       @Positive long version,
-      @NotNull @Size(max = 200)
-          Map<@NotBlank @Size(max = 150) String, @NotBlank @Size(max = 150) String> varietyAliases,
+      @NotNull @Size(max = 200) List<@NotNull @Valid VarietyAliasRule> varietyAliases,
       @NotNull @Size(max = 200)
           Map<@NotBlank @Size(max = 150) String, @NotBlank @Size(max = 150) String> genusAliases,
       @NotNull @Size(max = 200) List<@NotNull @Valid MemoRule> memoAliases,
-      @NotNull @Size(min = 2, max = 2) List<@NotNull @Valid MarketSettings> markets,
+      @NotNull @Size(max = AUCTION_HOUSE_LIMIT) List<@NotNull @Valid HouseRuleSettings> houseRules,
       @NotNull @Size(max = 300) Set<@NotBlank @Size(max = 150) String> printedNamesAllowMemo,
       @Min(1) @Max(30) int maxRounds) {}
 
-  public record MarketSettings(
-      @NotBlank String market,
+  public record VarietyAliasRule(
+      @NotBlank @Size(max = 150) String source,
+      @NotBlank @Size(max = 150) String target,
+      @Size(max = 150) String genus) {}
+
+  public record HouseRuleSettings(
+      @Positive long auctionHouseId,
+      @NotNull ResultForm form,
       boolean inheritMemo,
       boolean readMemoVariety,
+      boolean groupByNumberPrefix,
       @NotNull @Size(min = 1, max = 3) List<@NotNull GradeField> gradeOrder,
-      @NotNull @Size(max = 5) Set<@NotBlank @Size(max = 10) String> ignoredPrintedGrades) {}
+      @NotNull @Size(max = 5) List<@NotBlank @Size(max = 10) String> relativeGrades) {}
 
   public record MemoRule(
-      @NotBlank @Size(max = 150) String market,
+      @Positive long auctionHouseId,
       @Size(max = 150) String genus,
       @NotBlank @Size(max = 150) String source,
       @NotNull @Size(max = 20) Set<@NotBlank @Size(max = 150) String> varieties) {}
@@ -87,30 +92,25 @@ public class AuctionMatchingRulesService {
     return view(update(request));
   }
 
-  /**
-   * Pairs auction house partners with rule markets. This is the only place partner names are
-   * compared with rule market names; clients use the returned market key.
-   */
+  /** Active auction houses, plus inactive ones that still have a rule, supported houses first. */
   private RulesView view(AuctionMatchingRules rules) {
-    var ruleMarkets = rules.markets().stream().map(MarketRule::market).collect(Collectors.toSet());
+    var active = partners.listActiveAuctionHouses(AUCTION_HOUSE_LIMIT);
+    var listed = active.stream().map(BusinessPartnerQueryApi.Identity::id).toList();
+    var inactive =
+        partners
+            .getIdentities(
+                rules.houseRules().stream()
+                    .map(HouseRule::auctionHouseId)
+                    .filter(id -> !listed.contains(id))
+                    .toList())
+            .values()
+            .stream()
+            .sorted(Comparator.comparing(BusinessPartnerQueryApi.Identity::name));
     var houses =
-        partners.listActiveAuctionHouses(AUCTION_HOUSE_LIMIT).stream()
+        Stream.concat(active.stream(), inactive)
             .map(
-                house -> {
-                  var market = CollectedAuctionNormalization.market(house.name());
-                  var supported = market != null && ruleMarkets.contains(market);
-                  return new AuctionHouseScope(
-                      house.id(), house.name(), supported, supported ? market : null);
-                })
-            .toList();
-    var mapped = houses.stream().map(AuctionHouseScope::market).filter(Objects::nonNull).toList();
-    var unmapped =
-        rules.markets().stream()
-            .map(MarketRule::market)
-            .filter(market -> !mapped.contains(market))
-            .map(market -> new AuctionHouseScope(null, market, true, market));
-    houses =
-        Stream.concat(houses.stream(), unmapped)
+                house ->
+                    new AuctionHouseScope(house.id(), house.name(), rules.supports(house.id())))
             .sorted(Comparator.comparing(AuctionHouseScope::autoMatching).reversed())
             .toList();
     return new RulesView(rules, houses);
@@ -118,59 +118,101 @@ public class AuctionMatchingRulesService {
 
   @Transactional
   public AuctionMatchingRules update(UpdateRules request) {
-    validateAliases(request.varietyAliases());
+    if (request.version() == Long.MAX_VALUE)
+      throw new IllegalArgumentException("경매 매칭 규칙 버전을 확인해주세요.");
+    var houseIds = new HashSet<Long>();
+    for (var house : request.houseRules()) {
+      if (!houseIds.add(house.auctionHouseId())
+          || house.gradeOrder().size() != new HashSet<>(house.gradeOrder()).size())
+        throw new IllegalArgumentException("경매장과 규격 비교 순서를 확인해주세요.");
+      var grades = house.relativeGrades().stream().map(AuctionMatchingRulesService::gradeKey);
+      if (grades.distinct().count() != house.relativeGrades().size()
+          || house.relativeGrades().stream().map(String::strip).anyMatch(String::isEmpty))
+        throw new IllegalArgumentException("상대 등급은 서로 다른 값으로 입력해주세요.");
+    }
+    var identities = partners.getIdentities(houseIds);
+    if (houseIds.stream()
+        .anyMatch(
+            id ->
+                identities.get(id) == null
+                    || identities.get(id).partnerType() != PartnerType.AUCTION_HOUSE))
+      throw new IllegalArgumentException("경매장 거래처를 확인해주세요.");
+    var houseRules =
+        request.houseRules().stream()
+            .map(
+                house ->
+                    new HouseRule(
+                        house.auctionHouseId(),
+                        house.form(),
+                        house.inheritMemo(),
+                        house.readMemoVariety(),
+                        house.groupByNumberPrefix(),
+                        house.gradeOrder(),
+                        house.relativeGrades().stream().map(String::strip).toList()))
+            .toList();
+
+    var aliasKeys = new HashSet<List<String>>();
+    var varietyAliases =
+        request.varietyAliases().stream()
+            .map(
+                alias -> {
+                  var key = List.of(comparisonKey(alias.source()), comparisonKey(alias.genus()));
+                  if (key.getFirst().isEmpty()
+                      || !aliasKeys.add(key)
+                      || comparisonKey(alias.target()).isEmpty())
+                    throw new IllegalArgumentException("같은 표기가 여러 번 등록됐거나 별칭이 비어 있습니다.");
+                  return new VarietyAlias(
+                      alias.source().strip(), alias.target().strip(), clean(alias.genus()));
+                })
+            .toList();
     validateAliases(request.genusAliases());
-    var memoKeys = new HashSet<List<String>>();
+
+    var memoKeys = new HashSet<List<Object>>();
     var memoAliases =
         request.memoAliases().stream()
             .map(
                 alias -> {
-                  var market = CollectedAuctionNormalization.market(alias.market());
                   var key =
-                      List.of(market, comparisonKey(alias.genus()), comparisonKey(alias.source()));
-                  if (key.getLast().isEmpty()
+                      List.<Object>of(
+                          alias.auctionHouseId(),
+                          comparisonKey(alias.genus()),
+                          comparisonKey(alias.source()));
+                  if (!houseIds.contains(alias.auctionHouseId())
+                      || comparisonKey(alias.source()).isEmpty()
                       || !memoKeys.add(key)
                       || alias.varieties().stream()
                           .map(AuctionMatchingRules::comparisonKey)
                           .anyMatch(String::isEmpty))
                     throw new IllegalArgumentException("메모 별칭의 경매장·속·입력값과 대상 품종을 확인해주세요.");
                   return new MemoAlias(
-                      market, alias.genus(), alias.source(), Set.copyOf(alias.varieties()));
-                })
-            .toList();
-    if (request.version() == Long.MAX_VALUE)
-      throw new IllegalArgumentException("경매 매칭 규칙 버전을 확인해주세요.");
-    var marketNames = new HashSet<String>();
-    var markets =
-        request.markets().stream()
-            .map(
-                market -> {
-                  var name = CollectedAuctionNormalization.market(market.market());
-                  if (!Set.of("음성", "유통(양재)").contains(name)
-                      || !marketNames.add(name)
-                      || market.gradeOrder().size() != new HashSet<>(market.gradeOrder()).size())
-                    throw new IllegalArgumentException("경매장과 규격 비교 순서를 확인해주세요.");
-                  return new MarketRule(
-                      name,
-                      market.inheritMemo(),
-                      market.readMemoVariety(),
-                      List.copyOf(market.gradeOrder()),
-                      Set.copyOf(market.ignoredPrintedGrades()));
+                      alias.auctionHouseId(),
+                      clean(alias.genus()),
+                      alias.source(),
+                      Set.copyOf(alias.varieties()));
                 })
             .toList();
     var updated =
         new AuctionMatchingRules(
             request.version() + 1,
-            request.varietyAliases(),
+            varietyAliases,
             request.genusAliases(),
             memoAliases,
-            markets,
+            houseRules,
             request.printedNamesAllowMemo(),
             request.maxRounds());
     if (!repository.append(updated))
       throw new ConflictException(
           "AUCTION_MATCHING_RULES_CHANGED", "매칭 규칙이 변경됐습니다. 최신 규칙을 다시 확인해주세요.");
     return updated;
+  }
+
+  private static String gradeKey(String value) {
+    var grade = AuctionGrade.parse(value);
+    return grade == null ? comparisonKey(value) : grade.normalized();
+  }
+
+  private static String clean(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 
   private static void validateAliases(Map<String, String> aliases) {

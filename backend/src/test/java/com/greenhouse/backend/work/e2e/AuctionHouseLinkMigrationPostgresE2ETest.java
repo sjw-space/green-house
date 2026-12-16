@@ -2,6 +2,13 @@ package com.greenhouse.backend.work.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.GradeField;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.HouseRule;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.ResultForm;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.VarietyAlias;
+import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
@@ -96,6 +103,69 @@ class AuctionHouseLinkMigrationPostgresE2ETest extends WorkE2ETestBase {
                   """,
                   String.class))
           .containsExactly("GOYANG:1", "BUSAN:2", "YANGJAE:3");
+      upgrade.validate();
+    } finally {
+      admin.execute("DROP DATABASE " + database + " WITH (FORCE)");
+    }
+  }
+
+  @Test
+  void keysEveryMatchingRulesVersionByTheAuctionHouseWithTheMarketName() throws Exception {
+    String database = "auction_rule_houses_" + UUID.randomUUID().toString().replace("-", "");
+    var admin =
+        new JdbcTemplate(
+            new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    admin.execute("CREATE DATABASE " + database);
+    var source =
+        new DriverManagerDataSource(
+            POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database),
+            POSTGRES.getUsername(),
+            POSTGRES.getPassword());
+    try {
+      Flyway.configure().dataSource(source).target("60").load().migrate();
+      var jdbc = new JdbcTemplate(source);
+      partner(jdbc, 4, "음성", "AUCTION_HOUSE");
+      // 유통(양재) is ambiguous here, so its rule is dropped until a form is chosen in settings.
+      partner(jdbc, 3, "유통(양재)", "AUCTION_HOUSE");
+      partner(jdbc, 7, "유통(양재)", "AUCTION_HOUSE");
+      jdbc.update(
+          """
+          INSERT INTO auction_matching_rules (version, rules)
+          SELECT 2, jsonb_set(jsonb_set(rules, '{version}', '2'),
+                              '{markets,0,ignoredPrintedGrades}', '["특상", "특"]')
+            FROM auction_matching_rules WHERE version = 1
+          """);
+
+      var upgrade = Flyway.configure().dataSource(source).target("61").load();
+      assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
+
+      var mapper = new ObjectMapper();
+      for (long version : List.of(1L, 2L)) {
+        var rules =
+            mapper.readValue(
+                jdbc.queryForObject(
+                    "SELECT rules::text FROM auction_matching_rules WHERE version = ?",
+                    String.class,
+                    version),
+                AuctionMatchingRules.class);
+        assertThat(rules.houseRules())
+            .containsExactly(
+                new HouseRule(
+                    4,
+                    ResultForm.EUMSEONG,
+                    true,
+                    true,
+                    true,
+                    List.of(GradeField.GRADE, GradeField.MEMO),
+                    List.of("특", "특상")));
+        assertThat(rules.memoAliases()).hasSize(5).allMatch(alias -> alias.auctionHouseId() == 4);
+        assertThat(rules.varietyAliases())
+            .contains(new VarietyAlias("기타", "혼합", null), new VarietyAlias("퍼플", "미니퍼플", "카틀레야"))
+            .hasSize(5);
+        assertThat(rules.maxRounds()).isEqualTo(6);
+      }
+      assertThat(upgrade.migrate().migrationsExecuted).isZero();
       upgrade.validate();
     } finally {
       admin.execute("DROP DATABASE " + database + " WITH (FORCE)");

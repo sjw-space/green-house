@@ -231,7 +231,8 @@ class SanitizationPostgresTest(unittest.TestCase):
                 VALUES (9001, 'VAR-DEMO-TEST', '개인속이름', '개인품종이름', true, now(), now());
                 -- Matching rules version 1 names real varieties (production: V47 seed).
                 UPDATE auction_matching_rules
-                   SET rules = jsonb_set(rules, '{varietyAliases,개인품종이름1}', '"개인품종이름"')
+                   SET rules = jsonb_set(rules, '{varietyAliases}', rules -> 'varietyAliases'
+                       || '[{"source": "개인품종이름1", "target": "개인품종이름", "genus": null}]')
                  WHERE version = 1;
                 INSERT INTO inbound_records (id, variety_id, inbound_date, inbound_type, status,
                     estimated_quantity, worker, memo, created_at, updated_at)

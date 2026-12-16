@@ -17,9 +17,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -520,25 +518,6 @@ public class CollectedAuctionResultRepository {
                 new HouseDay(
                     rs.getLong("auction_house_id"), rs.getObject("auction_date", LocalDate.class)))
         .list();
-  }
-
-  /**
-   * Auction houses of the unconfirmed results printed with the given market names. Rules are still
-   * keyed by printed market until they are keyed by auction house.
-   */
-  public Map<String, Long> marketHouses(Collection<String> markets) {
-    var houses = new HashMap<String, Long>();
-    jdbc.sql(
-            """
-        SELECT market, min(auction_house_id) AS house FROM auction_collected_results
-        WHERE market IN (:markets) AND auction_house_id IS NOT NULL
-        GROUP BY market HAVING count(DISTINCT auction_house_id) = 1
-        """)
-        .param("markets", List.copyOf(markets))
-        .query((rs, index) -> Map.entry(rs.getString("market"), rs.getLong("house")))
-        .list()
-        .forEach(entry -> houses.put(entry.getKey(), entry.getValue()));
-    return houses;
   }
 
   public List<MatchingRow> matchingRows(long auctionHouseId, int limit) {
