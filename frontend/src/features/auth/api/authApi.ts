@@ -3,6 +3,7 @@ import {
   API_BASE_URL,
   createApiError,
   fetchWithClientInstance as fetch,
+  requestApi,
   type ApiErrorResponse,
   type ApiResponse,
 } from "@/shared/api/client";
@@ -61,4 +62,9 @@ export async function getCurrentUser() {
   const payload =
     (await response.json()) as ApiResponse<AuthenticatedUser | null>;
   return payload.data;
+}
+
+/** Server components read the signed-in user with the incoming request's cookies. */
+export function getRequestUser() {
+  return requestApi<AuthenticatedUser | null>("/auth/me");
 }

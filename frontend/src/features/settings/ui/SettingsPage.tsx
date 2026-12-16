@@ -11,7 +11,13 @@ import { AuctionMatchingRulesSection } from "./AuctionMatchingRulesSection";
 import { WorkTypeSettingsSection } from "./WorkTypeSettingsSection";
 import { Button } from "@/shared/ui/primitives/button";
 
-export function SettingsPage({ demoMode = false }: { demoMode?: boolean }) {
+export function SettingsPage({
+  demoMode = false,
+  canManageOperations = true,
+}: {
+  demoMode?: boolean;
+  canManageOperations?: boolean;
+}) {
   const { fontScale, resetFontScale, updateFontScale } = useFontScaleSetting();
 
   return (
@@ -75,7 +81,7 @@ export function SettingsPage({ demoMode = false }: { demoMode?: boolean }) {
         <section className="rounded-md border border-[#ead6b8] bg-[#fff8ed] p-5 text-sm text-[#75430a]">
           작업 유형과 운영 설정 변경은 데모 환경에서 사용할 수 없습니다.
         </section>
-      ) : (
+      ) : !canManageOperations ? null : (
         <>
           <div className="flex min-h-[24rem] flex-1">
             <WorkTypeSettingsSection />
