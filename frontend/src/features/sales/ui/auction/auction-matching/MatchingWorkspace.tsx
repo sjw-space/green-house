@@ -124,8 +124,8 @@ export function MatchingWorkspace({
   const cachedAuctionGroups =
     resultWindow.pages?.flatMap(({ auctionGroups }) => auctionGroups ?? []) ??
     [];
-  const auctionGroups = cachedAuctionGroups.filter(({ auctionDate, round }) =>
-    auctionKeys.has(resultKey(auctionDate ?? "", round)),
+  const auctionGroups = cachedAuctionGroups.filter(({ auctionDate }) =>
+    auctionKeys.has(resultKey(auctionDate ?? "")),
   );
   if (initialResultId != null) {
     const initialGroup = cachedAuctionGroups.find(({ results }) =>
@@ -142,7 +142,7 @@ export function MatchingWorkspace({
           new Map(picked).set(initialResultId, {
             row,
             date,
-            key: resultKey(date, initialGroup?.round),
+            key: resultKey(date),
           }),
         );
     }
@@ -264,10 +264,7 @@ export function MatchingWorkspace({
         boundary.targetId,
       );
     if (boundary.side === "result" && edge.auctionDate)
-      resultWindow.jump(
-        resultKey(edge.auctionDate, edge.auctionRound),
-        boundary.targetId,
-      );
+      resultWindow.jump(resultKey(edge.auctionDate), boundary.targetId);
   }
 
   const lotDetailId = directId ?? lotId;

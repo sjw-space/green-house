@@ -2357,8 +2357,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MatchingResult'
-        round:
-          type: string
     MatchingConnection:
       type: object
       properties:
@@ -2476,8 +2474,6 @@ components:
         auctionDate:
           type: string
           format: date
-        auctionRound:
-          type: string
         lotId:
           type: integer
           format: int64

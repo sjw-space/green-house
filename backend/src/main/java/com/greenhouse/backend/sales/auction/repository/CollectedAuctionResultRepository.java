@@ -149,8 +149,8 @@ public class CollectedAuctionResultRepository {
         .list();
   }
 
-  private static final String RESULT_GROUP_KEY =
-      "CAST(auction_date AS text) || '/' || coalesce(substring(auction_number from '^(.+)-[^-]*$'), '')";
+  // One matching group per auction date and market, regardless of the house's numbering scheme.
+  private static final String RESULT_GROUP_KEY = "CAST(auction_date AS text) || '/'";
 
   public List<String> workspaceGroupKeys(
       long marketId,
@@ -191,9 +191,7 @@ public class CollectedAuctionResultRepository {
     if (groups.isEmpty()) return List.of();
     return workspaceRowsQuery(
             "c.market = :market AND ("
-                + RESULT_GROUP_KEY
-                    .replace("auction_date", "c.auction_date")
-                    .replace("auction_number", "c.auction_number")
+                + RESULT_GROUP_KEY.replace("auction_date", "c.auction_date")
                 + ") IN (:groups)")
         .param("market", market)
         .param("groups", groups)
