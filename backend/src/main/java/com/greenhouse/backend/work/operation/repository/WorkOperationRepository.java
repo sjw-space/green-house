@@ -1,6 +1,7 @@
 package com.greenhouse.backend.work.operation.repository;
 
 import com.greenhouse.backend.work.api.operation.WorkOperationRelationType;
+import com.greenhouse.backend.work.api.operation.WorkOperationStatus;
 import com.greenhouse.backend.work.operation.domain.WorkOperation;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -25,6 +26,24 @@ public interface WorkOperationRepository
       group by o.parentOperation.id
       """)
   List<WorkOperationChildCount> countChildrenByParentIds(Collection<Long> parentIds);
+
+  boolean existsByWorkType_Id(Long workTypeId);
+
+  long countByWorkType_IdAndStatusIn(Long workTypeId, Collection<WorkOperationStatus> statuses);
+
+  @Query("select distinct o.workType.id from WorkOperation o")
+  List<Long> findUsedWorkTypeIds();
+
+  @Query(
+      """
+      select new com.greenhouse.backend.work.operation.repository.WorkTypeOperationCount(
+          o.workType.id, count(o))
+      from WorkOperation o
+      where o.status in :statuses
+      group by o.workType.id
+      """)
+  List<WorkTypeOperationCount> countByWorkTypeAndStatusIn(
+      Collection<WorkOperationStatus> statuses);
 
   @org.springframework.data.jpa.repository.Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select o from WorkOperation o where o.id = :id")

@@ -6129,6 +6129,12 @@ components:
       properties:
         active:
           type: boolean
+        category:
+          type: string
+          enum:
+          - GENERAL
+          - STRUCTURE_CHANGE
+          - NOT_REGISTERED
         code:
           type: string
         defaultType:
@@ -6138,6 +6144,9 @@ components:
           format: int64
         name:
           type: string
+        openOperationCount:
+          type: integer
+          format: int64
         registrationModes:
           type: array
           items:
@@ -6169,6 +6178,8 @@ components:
           - MEMO
           - MOVEMENT
           - RECONCILIATION
+        templateEditable:
+          type: boolean
         workflow:
           type: string
           enum:

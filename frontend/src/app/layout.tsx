@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Suspense } from "react";
 import { Geist } from "next/font/google";
+import { canManageOperations, getRequestUser } from "@/features/auth";
 import { DEFAULT_FONT_SCALE, FontScaleInitializer } from "@/features/settings";
 import { QueryProvider } from "@/shared/api/QueryProvider";
 import { ConfirmProvider } from "@/shared/ui/ConfirmDialog";
@@ -42,7 +43,10 @@ export default async function RootLayout({
   const imagePreparationConcurrency = resolveImagePreparationConcurrency(
     process.env.SALES_DOCUMENT_IMAGE_WORKERS,
   );
-  const runtimeContext = await getRuntimeContext().catch(() => null);
+  const [runtimeContext, user] = await Promise.all([
+    getRuntimeContext().catch(() => null),
+    getRequestUser().catch(() => null),
+  ]);
 
   return (
     // FontScaleInitializer sets the saved --font-scale before hydration on purpose.
@@ -85,7 +89,12 @@ export default async function RootLayout({
               <div className={demoMode ? "min-h-0 flex-1" : undefined}>
                 <Suspense fallback={null}>
                   <ConfirmProvider>
-                    <AppShell demoMode={demoMode}>{children}</AppShell>
+                    <AppShell
+                      demoMode={demoMode}
+                      canManageOperations={canManageOperations(user)}
+                    >
+                      {children}
+                    </AppShell>
                   </ConfirmProvider>
                 </Suspense>
               </div>
