@@ -3,9 +3,6 @@ package com.greenhouse.backend.sales.auction.application;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.common.exception.NotFoundException;
-import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
-import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
-import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.AppliedMemoSource;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.Recommendation;
 import com.greenhouse.backend.sales.auction.domain.AuctionGrade;
@@ -56,7 +53,6 @@ public class CollectedAuctionReviewService {
   private final CollectedAuctionResultRepository collected;
   private final AuctionShipmentLotRepository lots;
   private final AuctionResultLineRepository lines;
-  private final BusinessPartnerQueryApi partners;
   private final AuctionDocumentAmountApi documents;
   private final AuctionAttemptRepository attempts;
   private final Clock clock;
@@ -150,7 +146,7 @@ public class CollectedAuctionReviewService {
                 allocation ->
                     new CollectedAuctionAllocation(allocation.lotId(), allocation.quantity()))
             .toList();
-    var market = marketId(values.market());
+    var market = result.auctionHouseId();
     boolean correctable =
         market != null
             && result.confirmedObservationId() == null
@@ -292,7 +288,7 @@ public class CollectedAuctionReviewService {
             .toList();
     saveConfirmation(
         current,
-        marketId(values.market()),
+        current.auctionHouseId(),
         new ConfirmationSnapshot(
             values,
             detail.comparison(),
@@ -334,12 +330,10 @@ public class CollectedAuctionReviewService {
         lots.findWithDetailsById(request.lotId()).orElseThrow(CollectedAuctionReviewService::stale);
     var partnerId = target.getShipment().getAuctionHouseId();
     var shipmentDate = target.getShipment().getShipmentDate();
-    var market = partners.getInfo(partnerId).name();
-    if ((referenceDate != null
-            && (!partnerId.equals(referencePartnerId)
-                || shipmentDate.isBefore(referenceDate.minusMonths(1))
-                || shipmentDate.isAfter(referenceDate.plusMonths(1))))
-        || !Objects.equals(marketId(market), partnerId)) throw stale();
+    if (referenceDate != null
+        && (!partnerId.equals(referencePartnerId)
+            || shipmentDate.isBefore(referenceDate.minusMonths(1))
+            || shipmentDate.isAfter(referenceDate.plusMonths(1)))) throw stale();
 
     var selections =
         request.results().stream()
@@ -364,7 +358,7 @@ public class CollectedAuctionReviewService {
       }
       var issues =
           AuctionMatchingSelectionPolicy.resultIssues(
-              current, values, correctionId, market, shipmentDate);
+              current, values, correctionId, partnerId, shipmentDate);
       if (issues.stream().anyMatch(AuctionMatchingSelectionPolicy.STALE::contains)) throw stale();
       var auctionDate = values.auctionDate();
       if ((referenceDate != null
@@ -404,7 +398,6 @@ public class CollectedAuctionReviewService {
         lots.findWithDetailsById(lotId)
             .orElseThrow(() -> new NotFoundException("출하 품목을 찾을 수 없습니다."));
     var shipment = lot.getShipment();
-    var market = partners.getInfo(shipment.getAuctionHouseId()).name();
     boolean hasSlip =
         documents
             .findDocumentIdsByShipmentIds(List.of(shipment.getId()))
@@ -425,7 +418,11 @@ public class CollectedAuctionReviewService {
       quantity += values.quantity() == null ? 0 : values.quantity();
       for (var reason :
           AuctionMatchingSelectionPolicy.resultIssues(
-              row.current(), values, row.correctionId(), market, shipment.getShipmentDate()))
+              row.current(),
+              values,
+              row.correctionId(),
+              shipment.getAuctionHouseId(),
+              shipment.getShipmentDate()))
         issues.add(
             new MatchingSelectionIssue(
                 resultId,
@@ -466,8 +463,9 @@ public class CollectedAuctionReviewService {
     var reviews = new ArrayList<AutomaticReview>();
     boolean searchLimitReached = false;
     var configuration = rules.current();
+    var houses = collected.marketHouses(V4_MARKETS);
     for (var venue : V4_MARKETS) {
-      var market = marketId(venue);
+      var market = houses.get(venue);
       if (market == null) continue;
       var snapshot = matching.snapshot(venue, market, configuration);
       if (snapshot == null) {
@@ -653,16 +651,6 @@ public class CollectedAuctionReviewService {
   private Current lock(long id) {
     if (!collected.lock(id)) throw new NotFoundException("수집 경매 결과를 찾을 수 없습니다.");
     return collected.get(id);
-  }
-
-  private Long marketId(String market) {
-    if (market == null) return null;
-    var ids = partners.findMatchingIds(PartnerTextMatch.NAME_EXACT, market);
-    var houses =
-        partners.getIdentities(ids).values().stream()
-            .filter(identity -> identity.partnerType() == PartnerType.AUCTION_HOUSE)
-            .toList();
-    return houses.size() == 1 ? houses.getFirst().id() : null;
   }
 
   private List<CollectedAuctionCandidate> findCandidates(

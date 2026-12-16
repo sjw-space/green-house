@@ -17,7 +17,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -28,6 +31,7 @@ public class CollectedAuctionResultRepository {
       """
       WITH current_rows AS (
         SELECT r.id, r.auction_date, r.market, r.auction_number, r.confirmed_observation_id,
+               r.auction_house_id,
                source.id AS observation_id, source.document_id, source.source_version,
                source.page_number, source.row_number, source.original_path, source.raw,
                (r.auction_date IS DISTINCT FROM CAST(source.raw ->> 'auctionDate' AS date)
@@ -122,7 +126,8 @@ public class CollectedAuctionResultRepository {
       String status,
       boolean identityChanged,
       List<AutomaticReviewReason> automaticReviewReasons,
-      String printedVariety) {}
+      String printedVariety,
+      Long auctionHouseId) {}
 
   public record Allocation(long lotId, int quantity) {}
 
@@ -171,7 +176,6 @@ public class CollectedAuctionResultRepository {
 
   public List<String> workspaceGroupKeys(
       long marketId,
-      String market,
       String anchor,
       boolean shipments,
       boolean previous,
@@ -186,7 +190,7 @@ public class CollectedAuctionResultRepository {
           """
             : """
           SELECT DISTINCT %s AS key FROM auction_collected_results
-          WHERE market = :market AND auction_date IS NOT NULL
+          WHERE auction_house_id = :marketId AND auction_date IS NOT NULL
           """
                 .formatted(RESULT_GROUP_KEY);
     String comparison = previous ? "<" : inclusive ? ">=" : ">";
@@ -199,27 +203,28 @@ public class CollectedAuctionResultRepository {
                     .formatted(source, comparison, previous ? "DESC" : "ASC"))
             .param("anchor", anchor)
             .param("limit", limit);
-    return (shipments ? query.param("marketId", marketId) : query.param("market", market))
-        .query(String.class)
-        .list();
+    return query.param("marketId", marketId).query(String.class).list();
   }
 
-  public List<WorkspaceRow> workspaceRowsForGroups(String market, List<String> groups, int limit) {
+  public List<WorkspaceRow> workspaceRowsForGroups(
+      long auctionHouseId, List<String> groups, int limit) {
     if (groups.isEmpty()) return List.of();
     return workspaceRowsQuery(
-            "c.market = :market AND ("
+            "c.auction_house_id = :house AND ("
                 + RESULT_GROUP_KEY.replace("auction_date", "c.auction_date")
                 + ") IN (:groups)")
-        .param("market", market)
+        .param("house", auctionHouseId)
         .param("groups", groups)
         .param("limit", limit)
         .query(this::workspaceRow)
         .list();
   }
 
-  public List<WorkspaceRow> workspaceRows(String market, LocalDate from, LocalDate to, int limit) {
-    return workspaceRowsQuery("c.market = :market AND c.auction_date BETWEEN :from AND :to")
-        .param("market", market)
+  public List<WorkspaceRow> workspaceRows(
+      long auctionHouseId, LocalDate from, LocalDate to, int limit) {
+    return workspaceRowsQuery(
+            "c.auction_house_id = :house AND c.auction_date BETWEEN :from AND :to")
+        .param("house", auctionHouseId)
         .param("from", from)
         .param("to", to)
         .param("limit", limit)
@@ -274,7 +279,23 @@ public class CollectedAuctionResultRepository {
         .list();
   }
 
-  public void importRow(String key, Source source, CollectedAuctionRow row, JsonNode original) {
+  /** The auction house already linked to earlier observations of the same fax document. */
+  public Optional<Long> documentHouse(String documentId) {
+    var houses =
+        jdbc.sql(
+                """
+        SELECT DISTINCT r.auction_house_id FROM auction_collected_observations o
+        JOIN auction_collected_results r ON r.id = o.result_id
+        WHERE o.document_id = :document AND r.auction_house_id IS NOT NULL
+        """)
+            .param("document", documentId)
+            .query(Long.class)
+            .list();
+    return houses.size() == 1 ? Optional.of(houses.getFirst()) : Optional.empty();
+  }
+
+  public void importRow(
+      String key, Source source, long auctionHouseId, CollectedAuctionRow row, JsonNode original) {
     if (jdbc.sql(
             """
         SELECT 1 FROM auction_collected_observations WHERE document_id = :document
@@ -306,7 +327,8 @@ public class CollectedAuctionResultRepository {
         jdbc.sql(
                 """
             UPDATE auction_collected_results r SET identity_key = :key, auction_date = :date,
-                market = :market, auction_number = :number
+                market = :market, auction_number = :number,
+                auction_house_id = COALESCE(r.auction_house_id, :house)
             WHERE identity_key = :old AND NOT EXISTS (
                 SELECT 1 FROM auction_collected_results WHERE identity_key = :key)
             """)
@@ -315,6 +337,7 @@ public class CollectedAuctionResultRepository {
             .param("date", row.auctionDate())
             .param("market", row.market())
             .param("number", row.auctionNumber())
+            .param("house", auctionHouseId)
             .update();
       } else {
         key = samePosition.get();
@@ -323,13 +346,25 @@ public class CollectedAuctionResultRepository {
 
     jdbc.sql(
             """
-        INSERT INTO auction_collected_results(identity_key, auction_date, market, auction_number)
-        VALUES (:key, :date, :market, :number) ON CONFLICT (identity_key) DO NOTHING
+        INSERT INTO auction_collected_results(identity_key, auction_date, market, auction_number,
+            auction_house_id)
+        VALUES (:key, :date, :market, :number, :house)
+        ON CONFLICT (identity_key) DO NOTHING
         """)
         .param("key", key)
         .param("date", row.auctionDate())
         .param("market", row.market())
         .param("number", row.auctionNumber())
+        .param("house", auctionHouseId)
+        .update();
+    // A result linked before houses existed (no matching name) takes the house of this import.
+    jdbc.sql(
+            """
+        UPDATE auction_collected_results SET auction_house_id = :house
+        WHERE identity_key = :key AND auction_house_id IS NULL
+        """)
+        .param("key", key)
+        .param("house", auctionHouseId)
         .update();
     String json = encode(row);
     var raw = mapper.valueToTree(row);
@@ -465,28 +500,47 @@ public class CollectedAuctionResultRepository {
       String section,
       int sourceLine) {}
 
-  public record MarketDay(String market, LocalDate auctionDate) {}
+  public record HouseDay(long auctionHouseId, LocalDate auctionDate) {}
 
-  /** Result-sheet auction days of the given markets within a date range. */
-  public List<MarketDay> resultDays(Collection<String> markets, LocalDate from, LocalDate through) {
-    if (markets.isEmpty()) return List.of();
+  /** Result-sheet auction days of the given auction houses within a date range. */
+  public List<HouseDay> resultDays(Collection<Long> houses, LocalDate from, LocalDate through) {
+    if (houses.isEmpty()) return List.of();
     return jdbc.sql(
             """
-        SELECT DISTINCT market, auction_date FROM auction_collected_results
-        WHERE market IN (:markets) AND auction_date BETWEEN :from AND :through
-        ORDER BY market, auction_date
+        SELECT DISTINCT auction_house_id, auction_date FROM auction_collected_results
+        WHERE auction_house_id IN (:houses) AND auction_date BETWEEN :from AND :through
+        ORDER BY auction_house_id, auction_date
         """)
-        .param("markets", List.copyOf(markets))
+        .param("houses", List.copyOf(houses))
         .param("from", from)
         .param("through", through)
         .query(
             (rs, row) ->
-                new MarketDay(
-                    rs.getString("market"), rs.getObject("auction_date", LocalDate.class)))
+                new HouseDay(
+                    rs.getLong("auction_house_id"), rs.getObject("auction_date", LocalDate.class)))
         .list();
   }
 
-  public List<MatchingRow> matchingRows(String market, int limit) {
+  /**
+   * Auction houses of the unconfirmed results printed with the given market names. Rules are still
+   * keyed by printed market until they are keyed by auction house.
+   */
+  public Map<String, Long> marketHouses(Collection<String> markets) {
+    var houses = new HashMap<String, Long>();
+    jdbc.sql(
+            """
+        SELECT market, min(auction_house_id) AS house FROM auction_collected_results
+        WHERE market IN (:markets) AND auction_house_id IS NOT NULL
+        GROUP BY market HAVING count(DISTINCT auction_house_id) = 1
+        """)
+        .param("markets", List.copyOf(markets))
+        .query((rs, index) -> Map.entry(rs.getString("market"), rs.getLong("house")))
+        .list()
+        .forEach(entry -> houses.put(entry.getKey(), entry.getValue()));
+    return houses;
+  }
+
+  public List<MatchingRow> matchingRows(long auctionHouseId, int limit) {
     return jdbc.sql(
             CURRENT
                 + """
@@ -516,11 +570,11 @@ public class CollectedAuctionResultRepository {
           SELECT id, reason, corrected FROM auction_collected_corrections
           WHERE observation_id = o.id ORDER BY id DESC LIMIT 1
         ) revision ON true
-        WHERE c.market = :market AND c.auction_date IS NOT NULL
+        WHERE c.auction_house_id = :house AND c.auction_date IS NOT NULL
           AND c.confirmed_observation_id IS NULL
         ORDER BY c.auction_date, c.id LIMIT :limit
         """)
-        .param("market", market)
+        .param("house", auctionHouseId)
         .param("limit", limit)
         .query(
             (rs, index) -> {
@@ -694,7 +748,8 @@ public class CollectedAuctionResultRepository {
         rs.getString(statusColumn),
         rs.getBoolean("identity_changed"),
         List.copyOf(reasons),
-        rs.getString("printed_variety"));
+        rs.getString("printed_variety"),
+        rs.getObject("auction_house_id", Long.class));
   }
 
   private String encode(Object value) {

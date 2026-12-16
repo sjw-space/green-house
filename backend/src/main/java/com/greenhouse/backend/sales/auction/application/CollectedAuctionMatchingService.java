@@ -80,7 +80,7 @@ class CollectedAuctionMatchingService {
   }
 
   Snapshot snapshot(String market, long partnerId, AuctionMatchingRules configuration) {
-    var matching = collected.matchingRows(market, SNAPSHOT_LIMIT + 1);
+    var matching = collected.matchingRows(partnerId, SNAPSHOT_LIMIT + 1);
     if (matching.size() > SNAPSHOT_LIMIT) return null;
     if (matching.isEmpty()) {
       return new Snapshot(

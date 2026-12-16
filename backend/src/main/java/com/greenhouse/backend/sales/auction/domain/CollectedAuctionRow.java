@@ -18,8 +18,13 @@ public record CollectedAuctionRow(
     List<String> reviewFields,
     List<String> checks) {
 
+  /**
+   * Auction date and number identify a result within its auction house. The house is a property of
+   * the collected result (from the sender fax number), so sheets without a printed market are still
+   * identified.
+   */
   public boolean hasBusinessIdentity() {
-    return auctionDate != null && market != null && auctionNumber != null;
+    return auctionDate != null && auctionNumber != null;
   }
 
   public boolean hasUsableQuantityAndAmount() {

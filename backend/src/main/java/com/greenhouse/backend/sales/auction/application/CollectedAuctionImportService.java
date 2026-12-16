@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource.Document;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionNormalization;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
+import com.greenhouse.backend.sales.auction.repository.AuctionHouseFaxSenderRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Source;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.StreamSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class CollectedAuctionImportService {
 
   private final CollectedAuctionResultRepository repository;
+  private final AuctionHouseFaxSenderRepository senders;
 
+  /**
+   * Stores the rows of one OCR document under the auction house that sent the fax.
+   *
+   * <p>The house comes from the registered sender fax number, or for documents read before the
+   * number was published, from earlier observations of the same document. A document with neither
+   * is not stored and returns {@code false}; the import job reads every document again on its next
+   * pass, so it is stored once its number is registered.
+   */
   @Transactional
-  public void store(Document document) {
+  public boolean store(Document document) {
     JsonNode payload = document.payload();
+    var house = auctionHouse(document);
+    if (house.isEmpty()) return false;
+    long auctionHouseId = house.get();
     var rows = FaxOcrRows.project(payload);
     boolean structured = payload.path("schemaVersion").asInt() == 3;
     String marketOriginal = text(payload, "market");
@@ -58,19 +72,8 @@ public class CollectedAuctionImportService {
               number(sourceRow, "saleAmount"),
               strings(sourceRow, "reviewFields"),
               List.copyOf(checks));
-      String key =
-          row.hasBusinessIdentity()
-              ? "auction:"
-                  + auctionDate
-                  + ":"
-                  + market.length()
-                  + ":"
-                  + market
-                  + ":"
-                  + auctionNumber
-              : "source:" + document.id() + ":" + page + ":" + position;
       repository.importRow(
-          key,
+          key(document, page, position, row, auctionHouseId),
           new Source(
               document.id(),
               document.path(),
@@ -78,9 +81,43 @@ public class CollectedAuctionImportService {
               page,
               position,
               document.finishedAt()),
+          auctionHouseId,
           row,
           sourceRow);
     }
+    return true;
+  }
+
+  private Optional<Long> auctionHouse(Document document) {
+    String sender = senderNumber(text(document.payload(), "senderFaxNumber"));
+    var registered = sender == null ? Optional.<Long>empty() : senders.houseOf(sender);
+    return registered.isPresent() ? registered : repository.documentHouse(document.id());
+  }
+
+  static String senderNumber(String value) {
+    if (value == null) return null;
+    String digits = value.replaceAll("[^0-9]", "");
+    return digits.length() >= 7 && digits.length() <= 20 ? digits : null;
+  }
+
+  /**
+   * A printed market keeps the key results have always had. Sheets without one (e.g. 양재) are keyed
+   * by the auction house the fax came from.
+   */
+  static String key(
+      Document document, int page, int position, CollectedAuctionRow row, long auctionHouseId) {
+    if (!row.hasBusinessIdentity()) return "source:" + document.id() + ":" + page + ":" + position;
+    String market = row.market();
+    return market == null
+        ? "auction:" + row.auctionDate() + ":h" + auctionHouseId + ":" + row.auctionNumber()
+        : "auction:"
+            + row.auctionDate()
+            + ":"
+            + market.length()
+            + ":"
+            + market
+            + ":"
+            + row.auctionNumber();
   }
 
   private static String cleaned(String value) {

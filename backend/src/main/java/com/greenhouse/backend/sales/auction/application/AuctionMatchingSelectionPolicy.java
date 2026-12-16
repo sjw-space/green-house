@@ -79,7 +79,7 @@ final class AuctionMatchingSelectionPolicy {
       Current current,
       CollectedAuctionRow values,
       Long correctionId,
-      String lotMarket,
+      long lotAuctionHouseId,
       LocalDate shipmentDate) {
     var reasons = new ArrayList<MatchingSelectionReason>();
     if (current.confirmedObservationId() != null) {
@@ -89,7 +89,8 @@ final class AuctionMatchingSelectionPolicy {
     reasons.addAll(reviewReasons(current, values, correctionId));
     if (reasons.isEmpty() && Objects.equals(values.saleAmount(), 0L))
       reasons.add(MatchingSelectionReason.RESULT_FAILED);
-    if (!lotMarket.equals(values.market())) reasons.add(MatchingSelectionReason.MARKET_MISMATCH);
+    if (!Objects.equals(current.auctionHouseId(), lotAuctionHouseId))
+      reasons.add(MatchingSelectionReason.MARKET_MISMATCH);
     var auctionDate = values.auctionDate();
     if (auctionDate == null
         || auctionDate.isBefore(shipmentDate)
