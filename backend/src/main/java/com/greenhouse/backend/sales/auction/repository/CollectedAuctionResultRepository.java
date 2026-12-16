@@ -106,7 +106,7 @@ public class CollectedAuctionResultRepository {
 
   public record Group(
       LocalDate auctionDate,
-      String market,
+      Long auctionHouseId,
       long resultCount,
       long pendingCount,
       long reviewCount,
@@ -395,7 +395,7 @@ public class CollectedAuctionResultRepository {
   public GroupPage groups(
       LocalDate from,
       LocalDate to,
-      String market,
+      Long auctionHouseId,
       String number,
       boolean review,
       long offset,
@@ -404,7 +404,7 @@ public class CollectedAuctionResultRepository {
             LISTED
                 + """
         , result_groups AS (
-          SELECT auction_date, market, count(*) AS total,
+          SELECT auction_date, auction_house_id, count(*) AS total,
                count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
                count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
                count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
@@ -412,8 +412,8 @@ public class CollectedAuctionResultRepository {
           FROM listed_rows
           WHERE (CAST(:from AS date) IS NULL OR auction_date >= :from)
             AND (CAST(:to AS date) IS NULL OR auction_date <= :to)
-            AND (CAST(:market AS text) IS NULL OR market = :market)
-          GROUP BY auction_date, market
+            AND (CAST(:house AS bigint) IS NULL OR auction_house_id = :house)
+          GROUP BY auction_date, auction_house_id
           HAVING (CAST(:number AS text) IS NULL OR bool_or(auction_number = :number))
             AND (NOT :review OR bool_or(listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')))
         )
@@ -421,13 +421,14 @@ public class CollectedAuctionResultRepository {
         FROM (SELECT count(*) AS group_count FROM result_groups) totals
         LEFT JOIN LATERAL (
           SELECT * FROM result_groups
-          ORDER BY auction_date DESC NULLS LAST, market NULLS LAST LIMIT :limit OFFSET :offset
+          ORDER BY auction_date DESC NULLS LAST, auction_house_id NULLS LAST
+          LIMIT :limit OFFSET :offset
         ) page ON true
-        ORDER BY page.auction_date DESC NULLS LAST, page.market NULLS LAST
+        ORDER BY page.auction_date DESC NULLS LAST, page.auction_house_id NULLS LAST
         """)
         .param("from", from)
         .param("to", to)
-        .param("market", market)
+        .param("house", auctionHouseId)
         .param("number", number)
         .param("review", review)
         .param("limit", limit)
@@ -443,7 +444,7 @@ public class CollectedAuctionResultRepository {
                   items.add(
                       new Group(
                           rs.getObject("auction_date", LocalDate.class),
-                          rs.getString("market"),
+                          rs.getObject("auction_house_id", Long.class),
                           total,
                           rs.getLong("pending"),
                           rs.getLong("review"),
@@ -456,19 +457,19 @@ public class CollectedAuctionResultRepository {
   }
 
   public List<Current> rows(
-      LocalDate date, String market, String number, String status, long offset, int limit) {
+      LocalDate date, Long auctionHouseId, String number, String status, long offset, int limit) {
     return jdbc.sql(
             LISTED
                 + """
         SELECT * FROM listed_rows WHERE auction_date IS NOT DISTINCT FROM CAST(:date AS date)
-          AND market IS NOT DISTINCT FROM CAST(:market AS text)
+          AND auction_house_id IS NOT DISTINCT FROM CAST(:house AS bigint)
           AND (CAST(:number AS text) IS NULL OR auction_number = :number)
           AND (CAST(:status AS text) IS NULL OR listed_status = :status
             OR (:status = 'REVIEW_REQUIRED' AND listed_status = 'CORRECTION_REQUIRED'))
         ORDER BY document_id, page_number, row_number, id LIMIT :limit OFFSET :offset
         """)
         .param("date", date)
-        .param("market", market)
+        .param("house", auctionHouseId)
         .param("number", number)
         .param("status", status)
         .param("limit", limit)

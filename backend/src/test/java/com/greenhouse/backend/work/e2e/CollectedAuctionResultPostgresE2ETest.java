@@ -389,7 +389,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     store(
         new Document(
             number, number + "/fax.tif", 1, Instant.parse("2026-06-30T01:00:00Z"), payload));
-    return results.rows(date, "음성", number, null, 0, 1).getFirst().id();
+    return results.rows(date, auctionHouse("음성"), number, null, 0, 1).getFirst().id();
   }
 
   private void confirmRoundSale(long resultId, long lotId, int quantity) {
@@ -460,7 +460,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     var preview = autoMatch.preview();
     assertThat(preview.proposedCount()).isEqualTo(1);
     assertThat(preview.rulesVersion()).isEqualTo(updated.version());
-    long resultId = results.rows(AUCTION, "음성", "241-20", null, 0, 1).getFirst().id();
+    long resultId = results.rows(AUCTION, auctionHouse("음성"), "241-20", null, 0, 1).getFirst().id();
     assertThat(review.detail(resultId).suggested())
         .containsExactly(new CollectedAuctionAllocation(expected.lot(), 15));
     assertThat(autoMatch.autoMatch("tester", preview.rulesVersion()).confirmedCount()).isEqualTo(1);
@@ -517,7 +517,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     store(new Document("genus", "genus/fax.tif", 1, Instant.EPOCH, payload));
 
-    var id = results.rows(AUCTION, "음성", "genus", null, 0, 1).getFirst().id();
+    var id = results.rows(AUCTION, auctionHouse("음성"), "genus", null, 0, 1).getFirst().id();
     var detail = review.detail(id);
     assertThat(detail.candidates())
         .extracting(candidate -> candidate.lotId())
@@ -541,7 +541,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     store(new Document("letter-grade", "letter-grade/fax.tif", 1, Instant.EPOCH, payload));
 
-    long id = results.rows(AUCTION, "음성", "242-20", null, 0, 1).getFirst().id();
+    long id = results.rows(AUCTION, auctionHouse("음성"), "242-20", null, 0, 1).getFirst().id();
     var detail = review.detail(id);
     assertThat(detail.source().grade()).isEqualTo("상");
     assertThat(detail.candidates())
@@ -637,9 +637,9 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
 
     assertThat(outcome.confirmedCount()).isEqualTo(1);
     assertThat(outcome.remainingCount()).isEqualTo(1);
-    assertThat(results.rows(AUCTION, "음성", "failed", null, 0, 1).getFirst().status())
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "failed", null, 0, 1).getFirst().status())
         .isEqualTo("MATCH_PENDING");
-    assertThat(results.rows(AUCTION, "음성", "sold", null, 0, 1).getFirst().status())
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "sold", null, 0, 1).getFirst().status())
         .isEqualTo("CONFIRMED");
     assertThat(sales.getSalesSlip(chosen.slip()).totalAmount()).isEqualTo(75000);
   }
@@ -660,7 +660,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """
                     .formatted(unitPrice, unitPrice * 30));
     store(new Document("split", "split/fax.tif", 1, Instant.EPOCH, payload));
-    var id = results.rows(AUCTION, "음성", "split", null, 0, 1).getFirst().id();
+    var id = results.rows(AUCTION, auctionHouse("음성"), "split", null, 0, 1).getFirst().id();
     var expected =
         List.of(
             new CollectedAuctionAllocation(left.lot(), 12),
@@ -672,12 +672,14 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     var preview = autoMatch.preview();
     assertThat(preview.proposedCount()).isZero();
     assertThat(preview.reviewCount()).isEqualTo(1);
-    assertThat(results.rows(AUCTION, "음성", "split", "REVIEW_REQUIRED", 0, 1)).isEmpty();
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "split", "REVIEW_REQUIRED", 0, 1))
+        .isEmpty();
     var execution = autoMatch.autoMatch("reviewer", preview.rulesVersion());
     assertThat(execution.confirmedCount()).isZero();
     assertThat(execution.reviewCount()).isEqualTo(1);
-    assertThat(results.rows(AUCTION, "음성", "split", "REVIEW_REQUIRED", 0, 1)).hasSize(1);
-    assertThat(results.groups(null, null, "음성", null, true, 0, 10).items())
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "split", "REVIEW_REQUIRED", 0, 1))
+        .hasSize(1);
+    assertThat(results.groups(null, null, auctionHouse("음성"), null, true, 0, 10).items())
         .singleElement()
         .satisfies(
             group -> {
@@ -889,8 +891,10 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     store(new Document("review-policy", "review-policy/fax.tif", 1, Instant.EPOCH, payload));
 
-    long safeInheritedId = results.rows(AUCTION, "음성", "244-30", null, 0, 1).getFirst().id();
-    long conflictingInheritedId = results.rows(AUCTION, "음성", "241-70", null, 0, 1).getFirst().id();
+    long safeInheritedId =
+        results.rows(AUCTION, auctionHouse("음성"), "244-30", null, 0, 1).getFirst().id();
+    long conflictingInheritedId =
+        results.rows(AUCTION, auctionHouse("음성"), "241-70", null, 0, 1).getFirst().id();
     var preview = autoMatch.preview();
     assertThat(
             results.recordMatchReview(
@@ -908,9 +912,11 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
                     AutomaticReviewReason.INHERITED_MEMO,
                     AutomaticReviewReason.MEMO_CONFLICTS_WITH_PRINTED_VARIETY)))
         .isTrue();
-    assertThat(results.rows(AUCTION, "음성", "244-30", "MATCH_PENDING", 0, 1)).hasSize(1);
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "244-30", "MATCH_PENDING", 0, 1))
+        .hasSize(1);
     assertThat(review.detail(safeInheritedId).automaticReviewReasons()).isEmpty();
-    assertThat(results.rows(AUCTION, "음성", "241-70", "REVIEW_REQUIRED", 0, 1)).hasSize(1);
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "241-70", "REVIEW_REQUIRED", 0, 1))
+        .hasSize(1);
     assertThat(results.get(conflictingInheritedId).automaticReviewReasons())
         .containsExactly(AutomaticReviewReason.MEMO_CONFLICTS_WITH_PRINTED_VARIETY);
 
@@ -926,7 +932,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
                 String.class,
                 safeInheritedId))
         .isEqualTo("4");
-    var rows = results.rows(AUCTION, "음성", null, "REVIEW_REQUIRED", 0, 10);
+    var rows = results.rows(AUCTION, auctionHouse("음성"), null, "REVIEW_REQUIRED", 0, 10);
     assertThat(rows)
         .extracting(row -> row.raw().auctionNumber())
         .containsExactly("241-60", "241-70", "244-10", "246-10");
@@ -954,7 +960,8 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
                 weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, 15, 5000, 75000),
             "reviewer");
     assertThat(corrected.automaticReviewReasons()).isEmpty();
-    assertThat(results.rows(AUCTION, "음성", "244-10", "REVIEW_REQUIRED", 0, 1)).isEmpty();
+    assertThat(results.rows(AUCTION, auctionHouse("음성"), "244-10", "REVIEW_REQUIRED", 0, 1))
+        .isEmpty();
     assertThat(autoMatch.autoMatch("reviewer", null).confirmedCount()).isEqualTo(1);
   }
 
@@ -976,8 +983,9 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     laterRow.put("itemName", "미니퍼플");
     laterRow.put("grade", "2송이");
     store(new Document("later", "later/fax.tif", 1, Instant.EPOCH, later));
-    var laterId = results.rows(AUCTION.plusDays(1), "음성", null, null, 0, 1).getFirst().id();
-    var earlierId = results.rows(AUCTION, "음성", null, null, 0, 1).getFirst().id();
+    var laterId =
+        results.rows(AUCTION.plusDays(1), auctionHouse("음성"), null, null, 0, 1).getFirst().id();
+    var earlierId = results.rows(AUCTION, auctionHouse("음성"), null, null, 0, 1).getFirst().id();
 
     var run = autoMatch.autoMatch("reviewer", null);
     assertThat(run.confirmedCount()).isZero();
@@ -1044,7 +1052,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     ((ObjectNode) payload.path("rows").get(1)).put("saleAmount", 25000);
     store(new Document("second-date", "second-date/fax.tif", 1, Instant.EPOCH, payload));
 
-    var first = results.groups(null, null, "유통(양재)", "233-10", false, 0, 1);
+    var first = results.groups(null, null, auctionHouse("유통(양재)"), "233-10", false, 0, 1);
     assertThat(first.totalElements()).isEqualTo(2);
     assertThat(first.items())
         .singleElement()
@@ -1054,7 +1062,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
               assertThat(group.resultCount()).isEqualTo(2);
               assertThat(group.totalSaleAmount()).isEqualTo(175_000L);
             });
-    var second = results.groups(null, null, "유통(양재)", "233-10", false, 1, 1);
+    var second = results.groups(null, null, auctionHouse("유통(양재)"), "233-10", false, 1, 1);
     assertThat(second.totalElements()).isEqualTo(2);
     assertThat(second.items())
         .singleElement()
@@ -1063,10 +1071,11 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
               assertThat(group.auctionDate()).isEqualTo(AUCTION);
               assertThat(group.totalSaleAmount()).isEqualTo(165_000L);
             });
-    var pastEnd = results.groups(null, null, "유통(양재)", "233-10", false, 2, 1);
+    var pastEnd = results.groups(null, null, auctionHouse("유통(양재)"), "233-10", false, 2, 1);
     assertThat(pastEnd.totalElements()).isEqualTo(2);
     assertThat(pastEnd.items()).isEmpty();
-    assertThat(results.groups(null, null, "음성", null, false, 0, 1).totalElements()).isZero();
+    assertThat(results.groups(null, null, auctionHouse("음성"), null, false, 0, 1).totalElements())
+        .isZero();
   }
 
   @Test
@@ -1221,7 +1230,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     var id = "b".repeat(64);
     store(new Document(id, id + "/fax.tif", 3, Instant.parse("2026-06-21T01:00:00Z"), payload));
-    long resultId = results.rows(AUCTION, "음성", "241-90", null, 0, 1).getFirst().id();
+    long resultId = results.rows(AUCTION, auctionHouse("음성"), "241-90", null, 0, 1).getFirst().id();
     assertThat(review.detail(resultId).candidates()).isEmpty();
     var partner = partners.findById(auctionHouse("음성")).orElseThrow();
     var expectedLot = shipment(partner.getId(), 15);
@@ -1271,8 +1280,9 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     store(new Document("first", "first/fax.tif", 1, Instant.parse("2026-06-21T00:00:00Z"), first));
     store(new Document("next", "next/fax.tif", 1, Instant.parse("2026-06-28T00:00:00Z"), next));
-    long firstId = results.rows(AUCTION, "음성", "233-10", null, 0, 1).getFirst().id();
-    long nextId = results.rows(AUCTION.plusDays(7), "음성", "244-10", null, 0, 1).getFirst().id();
+    long firstId = results.rows(AUCTION, auctionHouse("음성"), "233-10", null, 0, 1).getFirst().id();
+    long nextId =
+        results.rows(AUCTION.plusDays(7), auctionHouse("음성"), "244-10", null, 0, 1).getFirst().id();
     assertThat(review.detail(firstId).suggested())
         .containsExactly(new CollectedAuctionAllocation(lower.lot(), 30));
 
@@ -1320,9 +1330,10 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     store(
         new Document(
             "cultivar", "cultivar/fax.tif", 3, Instant.parse("2026-06-21T01:00:00Z"), payload));
-    var printed = results.rows(AUCTION, "음성", "241-10", null, 0, 1).getFirst();
+    var printed = results.rows(AUCTION, auctionHouse("음성"), "241-10", null, 0, 1).getFirst();
     long resultId = printed.id();
-    long unclearId = results.rows(AUCTION, "음성", "241-20", null, 0, 1).getFirst().id();
+    long unclearId =
+        results.rows(AUCTION, auctionHouse("음성"), "241-20", null, 0, 1).getFirst().id();
     // The display reads the same printed column; it never replaces the item reading.
     assertThat(printed.printedVariety()).isEqualTo("미니퍼플");
     assertThat(printed.raw().itemName()).isEqualTo("카틀레야");
@@ -1405,7 +1416,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
   }
 
   private long id(String number) {
-    return results.rows(AUCTION, "유통(양재)", number, null, 0, 1).getFirst().id();
+    return results.rows(AUCTION, auctionHouse("유통(양재)"), number, null, 0, 1).getFirst().id();
   }
 
   private Document source(int version, int amount) throws Exception {
