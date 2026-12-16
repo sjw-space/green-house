@@ -172,7 +172,7 @@ export function AuctionResultPane({
             </tr>
           </thead>
           {shown.map((group) => {
-            const groupId = `${group.auctionDate}/${group.round ?? ""}`;
+            const groupId = resultKey(group.auctionDate ?? "");
             const expanded = !closed.has(groupId);
             const Icon = expanded ? ChevronDown : ChevronRight;
             return (
@@ -187,10 +187,7 @@ export function AuctionResultPane({
                     >
                       <Icon size={14} aria-hidden="true" />
                       <strong>{group.auctionDate}</strong>
-                      <span className="text-[#5c6960]">
-                        {market}
-                        {group.round ? ` · 경매 #${group.round}` : ""}
-                      </span>
+                      <span className="text-[#5c6960]">{market}</span>
                       <span className="ml-auto whitespace-nowrap text-[#5c6960]">
                         {group.linkedCount ?? 0}/{group.total} 연결
                       </span>
@@ -214,10 +211,7 @@ export function AuctionResultPane({
                       }}
                       className={`${matchingRowBorders(checked)} ${checked || highlighted.has(id) ? "bg-success-soft" : "hover:bg-secondary"} cursor-pointer`}
                       onClick={() => {
-                        onFocus(
-                          id,
-                          resultKey(group.auctionDate ?? "", group.round),
-                        );
+                        onFocus(id, resultKey(group.auctionDate ?? ""));
                       }}
                     >
                       <td className={`${cell} relative`}>
@@ -247,10 +241,7 @@ export function AuctionResultPane({
                           className="text-left focus-visible:outline-2 focus-visible:outline-primary"
                           onClick={(event) => {
                             event.stopPropagation();
-                            onFocus(
-                              id,
-                              resultKey(group.auctionDate ?? "", group.round),
-                            );
+                            onFocus(id, resultKey(group.auctionDate ?? ""));
                           }}
                         >
                           {row.auctionNumber}

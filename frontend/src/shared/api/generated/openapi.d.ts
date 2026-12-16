@@ -6513,7 +6513,6 @@ export interface components {
         MatchingRelation: {
             /** Format: date */
             auctionDate?: string;
-            auctionRound?: string;
             /** Format: int64 */
             lotId?: number;
             /** Format: int32 */
@@ -6560,7 +6559,6 @@ export interface components {
             /** Format: int32 */
             linkedCount?: number;
             results?: components["schemas"]["MatchingResult"][];
-            round?: string;
         };
         MatchingResult: {
             auctionNumber?: string;
