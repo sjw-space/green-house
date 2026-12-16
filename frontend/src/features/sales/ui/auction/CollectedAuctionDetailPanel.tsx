@@ -29,7 +29,23 @@ import {
   type ResultFilter,
 } from "./collectedAuctionDisplay";
 
-function resultColumns(selectedRowId: string | undefined): ColumnDef<Result>[] {
+function resultColumns(
+  selectedRowId: string | undefined,
+  showVariety: boolean,
+): ColumnDef<Result>[] {
+  const variety: ColumnDef<Result>[] = showVariety
+    ? [
+        {
+          accessorKey: "variety",
+          header: "품종",
+          size: 100,
+          cell: ({ row }) => {
+            const variety = label(row.original.variety);
+            return <span title={variety}>{variety}</span>;
+          },
+        },
+      ]
+    : [];
   return [
     {
       accessorKey: "auctionNumber",
@@ -56,6 +72,7 @@ function resultColumns(selectedRowId: string | undefined): ColumnDef<Result>[] {
         return <span title={itemName}>{itemName}</span>;
       },
     },
+    ...variety,
     {
       accessorKey: "grade",
       header: "등급",
@@ -186,7 +203,11 @@ export function CollectedAuctionDetailPanel({
   // 진입 버튼을 복구할 때 그대로 쓰도록 제출 경로는 유지한다.
   const resultEntry = useAuctionResultEntry();
   const selectedRowId = selected && rowKey(selected);
-  const columns = useMemo(() => resultColumns(selectedRowId), [selectedRowId]);
+  const showVariety = rows.some((row) => row.variety);
+  const columns = useMemo(
+    () => resultColumns(selectedRowId, showVariety),
+    [selectedRowId, showVariety],
+  );
   const filters: { value: ResultFilter; count?: number }[] = group
     ? [
         { value: "", count: group.resultCount },

@@ -2200,6 +2200,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
         version:
           type: integer
           format: int32
@@ -2534,6 +2536,8 @@ components:
         unitPrice:
           type: integer
           format: int64
+        variety:
+          type: string
     MatchingResultSelection:
       type: object
       properties:
