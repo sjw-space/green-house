@@ -1,114 +1,44 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { WorkType, WorkTypeTemplate } from "@/entities/farm/types";
 import { getWorkTypeTemplateLabel } from "@/entities/farm/workTypes";
-import {
-  createSettingWorkType,
-  getSettingWorkTypes,
-  getWorkTypeMetadata,
-  reorderSettingWorkTypes,
-  updateSettingWorkType,
-} from "../api/workTypeSettingsApi";
+import { useWorkTypeSettings } from "../model/useWorkTypeSettings";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function WorkTypeSettingsSection() {
-  const [workTypes, setWorkTypes] = useState<WorkType[]>([]);
-  const [customTypeTemplates, setCustomTypeTemplates] = useState<
-    WorkTypeTemplate[]
-  >([]);
+  const {
+    workTypes,
+    customTypeTemplates,
+    saving,
+    errorMessage,
+    createWorkType,
+    updateWorkType,
+    move,
+  } = useWorkTypeSettings();
   const [newName, setNewName] = useState("");
   const [newTemplate, setNewTemplate] = useState<WorkTypeTemplate>("MEMO");
-  const [saving, setSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [nameDrafts, setNameDrafts] = useState<Record<number, string>>({});
 
-  useEffect(() => {
-    void load();
-  }, []);
-
-  async function load() {
+  async function submitNewWorkType() {
+    const name = newName.trim();
+    if (!name) return;
     try {
-      const [nextWorkTypes, metadata] = await Promise.all([
-        getSettingWorkTypes(),
-        getWorkTypeMetadata(),
-      ]);
-      setWorkTypes(nextWorkTypes);
-      setCustomTypeTemplates(metadata.customTypeTemplates);
-      setErrorMessage(null);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "작업 유형을 불러오지 못했습니다.",
-      );
-    }
-  }
-
-  async function createWorkType() {
-    if (!newName.trim()) return;
-    await run(async () => {
-      const created = await createSettingWorkType({
-        name: newName.trim(),
-        template: newTemplate,
-      });
-      setWorkTypes((current) => [...current, created]);
+      await createWorkType({ name, template: newTemplate });
       setNewName("");
       setNewTemplate("MEMO");
-    });
-  }
-
-  async function updateWorkType(
-    workType: WorkType,
-    patch: Partial<Pick<WorkType, "name" | "template" | "active">>,
-  ) {
-    await run(async () => {
-      const updated = await updateSettingWorkType(workType, {
-        name: patch.name ?? workType.name,
-        template: patch.template ?? workType.template,
-        active: patch.active ?? workType.active,
-      });
-      setWorkTypes((current) =>
-        current.map((candidate) =>
-          candidate.id === updated.id ? updated : candidate,
-        ),
-      );
-    });
-  }
-
-  async function move(workType: WorkType, direction: -1 | 1) {
-    const index = workTypes.findIndex(
-      (candidate) => candidate.id === workType.id,
-    );
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= workTypes.length) return;
-
-    const reordered = [...workTypes];
-    [reordered[index], reordered[nextIndex]] = [
-      reordered[nextIndex],
-      reordered[index],
-    ];
-    setWorkTypes(reordered);
-    await run(async () => {
-      setWorkTypes(
-        await reorderSettingWorkTypes(reordered.map((item) => item.id)),
-      );
-    });
-  }
-
-  async function run(action: () => Promise<void>) {
-    setSaving(true);
-    setErrorMessage(null);
-    try {
-      await action();
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "저장하지 못했습니다.",
-      );
-      await load();
-    } finally {
-      setSaving(false);
+    } catch {
+      // The hook exposes the error message; keep the typed name for a retry.
     }
+  }
+
+  function commitName(workType: WorkType) {
+    const draft = nameDrafts[workType.id];
+    setNameDrafts(({ [workType.id]: _dropped, ...rest }) => rest);
+    const name = draft?.trim();
+    if (!name || name === workType.name) return;
+    updateWorkType(workType, { name });
   }
 
   return (
@@ -142,7 +72,7 @@ export function WorkTypeSettingsSection() {
         <Button
           type="button"
           disabled={saving || !newName.trim()}
-          onClick={createWorkType}
+          onClick={submitNewWorkType}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           추가
@@ -150,7 +80,10 @@ export function WorkTypeSettingsSection() {
       </div>
 
       {errorMessage ? (
-        <p className="mt-3 rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
+        <p
+          role="alert"
+          className="mt-3 rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]"
+        >
           {errorMessage}
         </p>
       ) : null}
@@ -169,23 +102,14 @@ export function WorkTypeSettingsSection() {
                   aria-label={`${workType.name} 작업 유형 이름`}
                   className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm font-semibold disabled:bg-neutral-soft disabled:text-muted-foreground"
                   disabled={saving || !editable}
-                  value={workType.name}
+                  value={nameDrafts[workType.id] ?? workType.name}
                   onChange={(event) =>
-                    setWorkTypes((current) =>
-                      current.map((candidate) =>
-                        candidate.id === workType.id
-                          ? { ...candidate, name: event.target.value }
-                          : candidate,
-                      ),
-                    )
+                    setNameDrafts((current) => ({
+                      ...current,
+                      [workType.id]: event.target.value,
+                    }))
                   }
-                  onBlur={(event) =>
-                    editable
-                      ? updateWorkType(workType, {
-                          name: event.target.value.trim(),
-                        })
-                      : undefined
-                  }
+                  onBlur={() => (editable ? commitName(workType) : undefined)}
                 />
                 {!editable ? (
                   <p className="mt-1 text-xs font-semibold text-[#7a8680]">

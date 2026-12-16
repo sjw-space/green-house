@@ -55,7 +55,9 @@ FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 
 - `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`: 인증 API
 - `/api/auth/context`: 인증 여부와 무관하게 농장 업무일자와 시간대를 제공하는 런타임 컨텍스트 API
-- `/api/work-types/**`: `ADMIN` 전용
+- `GET /api/work-types` (활성 목록): 로그인 필요. 작업 등록과 난 묶음 자리 이동이 사용한다.
+- 그 외 `/api/work-types/**`(`includeInactive=true` 조회, 메타데이터, 변경)와 `/api/auction-matching-rules`: `ADMIN` 전용
+- 설정 화면은 `ADMIN`에게만 작업 유형·경매 매칭 규칙 섹션을 표시한다. 인증이 꺼진 환경에서는 모두 표시한다.
 - 그 외 `/api/**`: 로그인 필요
 - `/actuator/health`, `/actuator/prometheus`, Swagger/OpenAPI 문서: 공개. Ingress는 backend에 `/api`·`/api-docs`·`/swagger-ui`만 연결하므로 actuator는 클러스터 안에서만 접근된다. 그 외 actuator endpoint는 노출하지 않는다.
 

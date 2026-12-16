@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { farmMutationQueryKeys } from "@/entities/farm/model/farmMutationQueries";
 import type { WorkRecordUrlState } from "../lib/workRecordUrlState";
 
@@ -72,3 +73,10 @@ export const workRecordQueryKeys = {
       ] as const,
   },
 };
+
+/** Work type settings change what registration offers; refetch the reference list. */
+export function invalidateWorkTypeReferences(client: QueryClient) {
+  return client.invalidateQueries({
+    queryKey: workRecordQueryKeys.references.workTypes,
+  });
+}

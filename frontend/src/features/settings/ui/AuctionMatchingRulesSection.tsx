@@ -7,6 +7,7 @@ import type { components } from "@/shared/api/generated/openapi";
 import { Input } from "@/shared/ui/primitives/input";
 import { Textarea } from "@/shared/ui/primitives/textarea";
 import { Button } from "@/shared/ui/primitives/button";
+import { settingsQueryKeys } from "../model/settingsQueryKeys";
 
 import { invalidateCollectedAuctionReviews } from "@/features/sales";
 type Rules = components["schemas"]["AuctionMatchingRules"];
@@ -14,7 +15,7 @@ type Update = components["schemas"]["UpdateRules"];
 type Market = NonNullable<Update["markets"]>[number];
 type GradeField = NonNullable<Market["gradeOrder"]>[number];
 
-const queryKey = ["settings", "auction-matching-rules"];
+const queryKey = settingsQueryKeys.auctionMatchingRules;
 const endpoint = "/auction-matching-rules";
 const labels: Record<GradeField, string> = {
   VARIETY_SUFFIX: "품종 코드",
