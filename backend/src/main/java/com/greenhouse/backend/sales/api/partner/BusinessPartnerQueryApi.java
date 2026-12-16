@@ -9,6 +9,9 @@ public interface BusinessPartnerQueryApi {
 
   record Option(Long id, String name, PartnerType partnerType, boolean active) {}
 
+  /** Active auction houses by name, at most {@code limit}. */
+  List<Identity> listActiveAuctionHouses(int limit);
+
   List<Long> findMatchingIds(PartnerTextMatch match, String value);
 
   Map<PartnerTextSearch, List<Long>> findMatchingIds(Collection<PartnerTextSearch> searches);

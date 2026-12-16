@@ -3,7 +3,7 @@ package com.greenhouse.backend.sales.auction.web;
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.UpdateRules;
-import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
+import com.greenhouse.backend.sales.auction.web.dto.AuctionMatchingRulesResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,13 +19,13 @@ public class AuctionMatchingRulesController {
   private final AuctionMatchingRulesService rules;
 
   @GetMapping
-  public ApiResponse<AuctionMatchingRules> getAuctionMatchingRules() {
-    return ApiResponse.ok(rules.current());
+  public ApiResponse<AuctionMatchingRulesResponse> getAuctionMatchingRules() {
+    return ApiResponse.ok(AuctionMatchingRulesResponse.from(rules.currentView()));
   }
 
   @PutMapping
-  public ApiResponse<AuctionMatchingRules> updateAuctionMatchingRules(
+  public ApiResponse<AuctionMatchingRulesResponse> updateAuctionMatchingRules(
       @Valid @RequestBody UpdateRules request) {
-    return ApiResponse.ok(rules.update(request));
+    return ApiResponse.ok(AuctionMatchingRulesResponse.from(rules.updateView(request)));
   }
 }

@@ -120,6 +120,7 @@ METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.getActiv
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.getAllInfo(java.util.Collection)
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.getIdentities(java.util.Collection)
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.getInfo(java.lang.Long)
+METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.listActiveAuctionHouses(int)
 METHOD	com.greenhouse.backend.sales.direct.api.SalesPaymentApi.confirmPayment(java.lang.Long, com.greenhouse.backend.sales.payment.api.ManualPaymentCommand)
 METHOD	com.greenhouse.backend.sales.document.api.DocumentPaymentApi$PaymentOption.allocationAllowed()
 METHOD	com.greenhouse.backend.sales.document.api.DocumentPaymentApi$PaymentOption.availableAmount()

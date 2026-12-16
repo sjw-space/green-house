@@ -185,7 +185,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
     put:
       tags:
       - auction-matching-rules-controller
@@ -202,7 +202,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseAuctionMatchingRules'
+                $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
   /api/work-types:
     get:
       tags:
@@ -6022,16 +6022,32 @@ components:
       - memoAliases
       - printedNamesAllowMemo
       - varietyAliases
-    ApiResponseAuctionMatchingRules:
+    ApiResponseAuctionMatchingRulesResponse:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/AuctionMatchingRules'
+          $ref: '#/components/schemas/AuctionMatchingRulesResponse'
         message:
           type: string
-    AuctionMatchingRules:
+    AuctionHouseScope:
       type: object
       properties:
+        autoMatching:
+          type: boolean
+        market:
+          type: string
+        name:
+          type: string
+        partnerId:
+          type: integer
+          format: int64
+    AuctionMatchingRulesResponse:
+      type: object
+      properties:
+        auctionHouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionHouseScope'
         genusAliases:
           type: object
           additionalProperties:
