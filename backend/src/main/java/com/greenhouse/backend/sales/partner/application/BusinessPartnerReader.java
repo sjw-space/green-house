@@ -5,6 +5,7 @@ import com.greenhouse.backend.sales.api.partner.BusinessPartnerInfo;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
 import com.greenhouse.backend.sales.api.partner.PartnerTextSearch;
+import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
 import java.util.ArrayList;
@@ -35,6 +36,13 @@ public class BusinessPartnerReader implements BusinessPartnerQueryApi {
   public List<Option> searchOptions(String keyword, Boolean auctionHouse, int limit) {
     return partnerRepository.searchCandidates(keyword, auctionHouse, limit).stream()
         .map(p -> new Option(p.getId(), p.getName(), p.getPartnerType(), p.isActive()))
+        .toList();
+  }
+
+  @Override
+  public List<Identity> listActiveAuctionHouses(int limit) {
+    return partnerRepository.findActiveByName(null, PartnerType.AUCTION_HOUSE, limit).stream()
+        .map(p -> new Identity(p.getId(), p.getName(), p.getPartnerType()))
         .toList();
   }
 

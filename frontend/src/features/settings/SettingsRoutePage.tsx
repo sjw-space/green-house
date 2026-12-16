@@ -14,6 +14,10 @@ export function SettingsRoutePage({ activeTab }: { activeTab: SettingsTab }) {
         </div>
       );
     case "auction-matching":
-      return <AuctionMatchingRulesSection />;
+      return (
+        <div className="flex min-h-[32rem] flex-1 fit-screen:min-h-0">
+          <AuctionMatchingRulesSection />
+        </div>
+      );
   }
 }

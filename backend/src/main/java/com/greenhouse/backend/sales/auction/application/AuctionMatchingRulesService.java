@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.auction.application;
 import static com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.comparisonKey;
 
 import com.greenhouse.backend.common.exception.ConflictException;
+import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionNormalization;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.GradeField;
@@ -16,10 +17,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +32,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AuctionMatchingRulesService {
+  /** Upper bound for the auction houses listed beside the rules. */
+  static final int AUCTION_HOUSE_LIMIT = 100;
+
   private final AuctionMatchingRulesRepository repository;
+  private final BusinessPartnerQueryApi partners;
+
+  /**
+   * A place the rules apply to: an {@code AUCTION_HOUSE} partner, or a rule market no partner maps
+   * to ({@code partnerId} null), so every rule market stays editable. {@code market} is null when
+   * the partner has no rule, which means automatic matching is unsupported.
+   */
+  public record AuctionHouseScope(
+      Long partnerId, String name, boolean autoMatching, String market) {}
+
+  public record RulesView(AuctionMatchingRules rules, List<AuctionHouseScope> auctionHouses) {}
 
   public record UpdateRules(
       @Positive long version,
@@ -56,6 +75,45 @@ public class AuctionMatchingRulesService {
   @Transactional(readOnly = true)
   public AuctionMatchingRules current() {
     return repository.current();
+  }
+
+  @Transactional(readOnly = true)
+  public RulesView currentView() {
+    return view(repository.current());
+  }
+
+  @Transactional
+  public RulesView updateView(UpdateRules request) {
+    return view(update(request));
+  }
+
+  /**
+   * Pairs auction house partners with rule markets. This is the only place partner names are
+   * compared with rule market names; clients use the returned market key.
+   */
+  private RulesView view(AuctionMatchingRules rules) {
+    var ruleMarkets = rules.markets().stream().map(MarketRule::market).collect(Collectors.toSet());
+    var houses =
+        partners.listActiveAuctionHouses(AUCTION_HOUSE_LIMIT).stream()
+            .map(
+                house -> {
+                  var market = CollectedAuctionNormalization.market(house.name());
+                  var supported = market != null && ruleMarkets.contains(market);
+                  return new AuctionHouseScope(
+                      house.id(), house.name(), supported, supported ? market : null);
+                })
+            .toList();
+    var mapped = houses.stream().map(AuctionHouseScope::market).filter(Objects::nonNull).toList();
+    var unmapped =
+        rules.markets().stream()
+            .map(MarketRule::market)
+            .filter(market -> !mapped.contains(market))
+            .map(market -> new AuctionHouseScope(null, market, true, market));
+    houses =
+        Stream.concat(houses.stream(), unmapped)
+            .sorted(Comparator.comparing(AuctionHouseScope::autoMatching).reversed())
+            .toList();
+    return new RulesView(rules, houses);
   }
 
   @Transactional

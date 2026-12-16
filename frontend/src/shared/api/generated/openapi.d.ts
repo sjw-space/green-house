@@ -3119,11 +3119,19 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        ApiResponseAuctionMatchingRules: {
-            data?: components["schemas"]["AuctionMatchingRules"];
+        ApiResponseAuctionMatchingRulesResponse: {
+            data?: components["schemas"]["AuctionMatchingRulesResponse"];
             message?: string;
         };
-        AuctionMatchingRules: {
+        AuctionHouseScope: {
+            autoMatching?: boolean;
+            market?: string;
+            name?: string;
+            /** Format: int64 */
+            partnerId?: number;
+        };
+        AuctionMatchingRulesResponse: {
+            auctionHouses?: components["schemas"]["AuctionHouseScope"][];
             genusAliases?: {
                 [key: string]: string;
             };
@@ -6990,7 +6998,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionMatchingRules"];
+                    "application/json": components["schemas"]["ApiResponseAuctionMatchingRulesResponse"];
                 };
             };
         };
@@ -7014,7 +7022,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseAuctionMatchingRules"];
+                    "application/json": components["schemas"]["ApiResponseAuctionMatchingRulesResponse"];
                 };
             };
         };
