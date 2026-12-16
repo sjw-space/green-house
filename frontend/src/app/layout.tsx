@@ -45,8 +45,10 @@ export default async function RootLayout({
   const runtimeContext = await getRuntimeContext().catch(() => null);
 
   return (
+    // FontScaleInitializer sets the saved --font-scale before hydration on purpose.
     <html
       lang="ko"
+      suppressHydrationWarning
       className={`${geistSans.variable} h-full antialiased`}
       style={
         {
