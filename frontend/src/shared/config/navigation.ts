@@ -5,6 +5,8 @@ import {
   INVENTORY_ROUTE,
   SALES_NAV_ITEMS,
   SALES_ROUTE,
+  SETTINGS_NAV_ITEMS,
+  SETTINGS_ROUTE,
 } from "@/shared/config/routes";
 import {
   BarChart3,
@@ -23,6 +25,8 @@ export type NavigationChild = {
   href: string;
   label: string;
   tab: string;
+  /** Shown only to users who may manage operational settings. */
+  adminOnly?: boolean;
 };
 
 export type NavigationItem = {
@@ -118,5 +122,11 @@ export const NAVIGATION = [
     icon: GitBranch,
     developmentOnly: true,
   },
-  { href: COMMON_ROUTES.settings, label: "설정", icon: Settings },
+  {
+    href: SETTINGS_ROUTE.tab("font"),
+    sectionHref: SETTINGS_ROUTE.root,
+    label: "설정",
+    icon: Settings,
+    children: SETTINGS_NAV_ITEMS,
+  },
 ] satisfies NavigationItem[];

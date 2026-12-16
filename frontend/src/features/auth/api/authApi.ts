@@ -68,3 +68,11 @@ export async function getCurrentUser() {
 export function getRequestUser() {
   return requestApi<AuthenticatedUser | null>("/auth/me");
 }
+
+/**
+ * Work types and matching rules are ADMIN APIs. With authentication off there is no user and the
+ * server allows every request, so those screens stay available.
+ */
+export function canManageOperations(user: AuthenticatedUser | null) {
+  return user == null || user.role === "ADMIN";
+}

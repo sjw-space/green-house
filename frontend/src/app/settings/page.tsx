@@ -1,16 +1,6 @@
-import { getRequestUser } from "@/features/auth";
-import { SettingsPage } from "@/features/settings";
+import { redirect } from "next/navigation";
+import { DEFAULT_SETTINGS_TAB, SETTINGS_ROUTE } from "@/shared/config/routes";
 
-export default async function Page() {
-  const user = await getRequestUser().catch(() => null);
-  // Work types and matching rules are ADMIN APIs. With authentication off there is no user and the
-  // server allows every request, so the sections stay visible.
-  const canManageOperations = user == null || user.role === "ADMIN";
-
-  return (
-    <SettingsPage
-      demoMode={process.env.DEMO_MODE === "true"}
-      canManageOperations={canManageOperations}
-    />
-  );
+export default function Page() {
+  redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
 }

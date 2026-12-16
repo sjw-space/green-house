@@ -13,6 +13,7 @@ import {
   type NavigationChild,
   type NavigationItem,
 } from "@/shared/config/navigation";
+import { getVisibleNavigation } from "@/shared/config/visibleNavigation";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
 import { PageHeader } from "@/widgets/page-header";
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
@@ -160,15 +161,18 @@ function SubNavFlyout({
 export function AppShell({
   children,
   demoMode,
+  canManageOperations,
 }: {
   children: React.ReactNode;
   demoMode: boolean;
+  canManageOperations: boolean;
 }) {
   const appEnvironment = useAppEnvironment();
   const pathname = usePathname();
-  const navigationItems = NAVIGATION.filter(
-    (item) => !item.developmentOnly || appEnvironment === "dev",
-  );
+  const navigationItems = getVisibleNavigation(NAVIGATION, {
+    developmentMode: appEnvironment === "dev",
+    canManageOperations,
+  });
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [compactDesktopHeader, setCompactDesktopHeader] = useState(false);
   const [thinDesktopHeader, setThinDesktopHeader] = useState(false);
