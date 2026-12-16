@@ -69,6 +69,20 @@ class AuctionLotStatusRetirementMigrationPostgresE2ETest extends WorkE2ETestBase
               "INSERT INTO auction_lot_status_history (id, changed_at, reason, shipment_lot_id) VALUES (906, CURRENT_TIMESTAMP, '수량 보정', 906)");
           assertThat(upgrade.migrate().migrationsExecuted).isZero();
           upgrade.validate();
+
+          // V58 drops the lot status column; status history keeps its values.
+          var drop = Flyway.configure().dataSource(jdbc.getDataSource()).target("58").load();
+          assertThat(drop.migrate().migrationsExecuted).isEqualTo(1);
+          assertThat(
+                  jdbc.queryForObject(
+                      "SELECT count(*) FROM information_schema.columns WHERE table_name = 'auction_shipment_lots' AND column_name = 'current_status'",
+                      Integer.class))
+              .isZero();
+          assertThat(
+                  jdbc.queryForObject(
+                      "SELECT new_status FROM auction_lot_status_history WHERE id = 901",
+                      String.class))
+              .isEqualTo("RETURNED");
         });
   }
 

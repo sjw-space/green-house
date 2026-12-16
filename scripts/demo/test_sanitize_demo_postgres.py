@@ -337,8 +337,8 @@ class SanitizationPostgresTest(unittest.TestCase):
                 VALUES (9001,9002,false,0,false,false,false,'DAYS_AFTER_AUCTION',0,'DAILY',now(),now(),'STANDARD_A5','private-shipper-9001','출하개인명');
                 INSERT INTO auction_shipments (id,created_at,updated_at,shipment_date,status,auction_house_id)
                 VALUES (9301,now(),now(),'2026-09-02','SHIPPED',9002);
-                INSERT INTO auction_shipment_lots (id,shipment_id,created_at,updated_at,current_status,item_name,variety_name,shipped_quantity,sold_quantity,waiting_quantity,returned_quantity,boxes,follow_up_method)
-                VALUES (9301,9301,now(),now(),'PARTIALLY_RETURNED','경매개인속','경매개인품종',10,6,3,1,2,'FARM_RETURN');
+                INSERT INTO auction_shipment_lots (id,shipment_id,created_at,updated_at,item_name,variety_name,shipped_quantity,sold_quantity,waiting_quantity,returned_quantity,boxes,follow_up_method)
+                VALUES (9301,9301,now(),now(),'경매개인속','경매개인품종',10,6,3,1,2,'FARM_RETURN');
                 INSERT INTO auction_attempts (id,shipment_lot_id,created_at,updated_at,attempt_no,attempt_status,auction_date)
                 VALUES (9301,9301,now(),now(),1,'COMPLETED','2026-09-03');
                 UPDATE auction_shipment_lots SET memo='혼합', shipment_grade='2송이' WHERE id=9301;

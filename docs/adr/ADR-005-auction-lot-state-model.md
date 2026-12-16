@@ -1,6 +1,6 @@
 # ADR-005: 경매 출하 품목의 진행 단계·수량·검토를 분리한다
 
-- 상태: 채택 — P0~P4 구현. `current_status` 컬럼 삭제만 다음 릴리스로 남음
+- 상태: 채택 — P0~P4 구현 완료
 - 작성일: 2026-12-14, Asia/Seoul
 - 범위: `AuctionShipmentLot` 상태 모델, 결과 행 검수 상태, 검토 필요 판정, 상태 변경 API, 경매 관리·대시보드·대금 조회
 - 진행: 단계별 전환(6절)을 마쳤다. 9절에 단계별 기록을 둔다.
@@ -222,3 +222,4 @@ lot 응답은 `stage`, 수량 원장, 열린 검토 항목 목록, `availableAct
 - **P2:** `stage`는 저장하지 않고 Entity가 계산하며, `stage`·`waitingOnly`·`returnOnly` 조회와 대시보드 대기 수량·반환 대기 건수는 같은 조건의 쿼리를 쓴다. 운영 DB에 취소 상태 출하 품목이 없어 `CANCELLED` 단계를 두지 않고, 수동 상태 변경 API는 `CANCELLED`를 거절한다. 응답에 `stage`·`openReviews`·`availableActions`를 추가하고 `currentStatus`와 `status` 조회 조건은 deprecated로 남긴다. 검토 종료는 항목 상태만 바꾸므로 재전송이 이미 닫힌 항목으로 거절되어 요청 키·receipt를 두지 않는다. 처리자·시각·사유는 항목이 기록한다. 수동 입력의 반환 추정은 수량을 옮기지 않는다. 잔량을 모두 판 결과는 반환 추정 항목도 닫는다.
 - **P3:** 경매 관리 목록·상세, 경매 전표 상세, 결과 대사 화면이 `stage`를 표시하고 `currentStatus`를 읽지 않는다. 단계 계산은 `AuctionLotStage.of`로 모아 출하 품목 Entity, 전표 요약, 대사 화면이 같은 규칙을 쓴다. 목록의 검수 열은 열린 검토 수로 바꾸고, 상세에서 검토 종료와 수량 보정은 `availableActions`로 연다. 경매 기간 만료 검토는 "반환 추정(경매 기간 만료)"으로 표시한다. 상태 필터는 단계 필터로 바꾸고 이전 `?status=` 주소는 무시한다. 쓰지 않던 수동 상태 변경 호출 코드는 지웠다(API 제거는 P4).
 - **P4 (2026-12 운영 DB 조회 후):** 확정일 없는 반환 38건은 모두 반환 완료 상태였고 과거 판매 관리 화면의 반환 확인 이력이 있었다. 수량 불일치·추정 반환·후속 결정·`confirm-return`·수동 상태 변경 사용 이력은 없었다. V57은 반환 완료 계열의 확정일 없는 반환에 마지막 반환 이력의 농장 날짜를 채우고, 나머지는 대기 수량과 `inferredReturnQuantity`로 옮긴 뒤 수량 원장 CHECK를 추가한다. 불일치가 있으면 자동 보정 없이 중단한다. 수동 상태 변경 API, `confirm-return`, 응답의 `currentStatus`·`returnConfirmableQuantity`·출하 품목 단위 `inspectionStatus`·`quantityAdjustmentAllowed`, `status` 조회 조건을 제거했다. 후속 결정·실제 도착 가능 여부는 상태 대신 수량·결과 유무·후속 결정으로 판단한다. 결과가 잔량을 넘으면 수량 불일치를 기록하는 대신 거절한다. 상태 이력은 수량이 바뀔 때만 남기며 새 행에는 상태 값이 없다. `AuctionLotStatus`는 과거 이력을 읽는 용도로 값을 모두 남긴다. 기존 receipt 응답은 제거된 필드를 무시하고 재전송한다. 롤링 배포 중 이전 pod가 쓸 수 있도록 `current_status`는 nullable로만 바꾸고, 삭제는 다음 릴리스(V58)에서 한다.
+- **P4 후속 (V58):** `v2026.12.15`로 V57이 운영에 반영된 뒤 `auction_shipment_lots.current_status`를 삭제했다. 상태 이력의 상태 값과 `AuctionLotStatus`는 과거 이력을 읽기 위해 남긴다.

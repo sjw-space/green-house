@@ -82,8 +82,8 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
       jdbc.update(
           """
 							INSERT INTO auction_shipment_lots (id, shipment_id, item_name, variety_name, shipped_quantity,
-							 sold_quantity, waiting_quantity, returned_quantity, current_status, version, created_at, updated_at)
-							SELECT id, id, 'Orchid', 'Snow White', 10, 0, 10, 0, 'WAITING', 0, now(), now() FROM business_partners
+							 sold_quantity, waiting_quantity, returned_quantity, version, created_at, updated_at)
+							SELECT id, id, 'Orchid', 'Snow White', 10, 0, 10, 0, 0, now(), now() FROM business_partners
 							""");
       // Warm the query plans; measure complete result semantics, not only one DB
       // request.

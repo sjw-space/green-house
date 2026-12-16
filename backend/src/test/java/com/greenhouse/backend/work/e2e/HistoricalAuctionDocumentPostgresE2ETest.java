@@ -35,8 +35,8 @@ class HistoricalAuctionDocumentPostgresE2ETest extends WorkE2ETestBase {
         jdbc.queryForObject(
             """
         INSERT INTO auction_shipment_lots (id,created_at,updated_at,shipment_id,item_name,variety_name,
-          shipped_quantity,sold_quantity,returned_quantity,waiting_quantity,current_status)
-        VALUES (nextval('auction_shipment_lots_id_seq'),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?,'난','품종',10,0,0,10,'WAITING') RETURNING id
+          shipped_quantity,sold_quantity,returned_quantity,waiting_quantity)
+        VALUES (nextval('auction_shipment_lots_id_seq'),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?,'난','품종',10,0,0,10) RETURNING id
         """,
             Long.class,
             shipment);
