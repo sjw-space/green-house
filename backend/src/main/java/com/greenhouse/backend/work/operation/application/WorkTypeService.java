@@ -85,14 +85,11 @@ public class WorkTypeService {
     validateUniqueName(name, id);
     boolean used = workOperationRepository.existsByWorkType_Id(id);
     if (used && request.template() != workType.getTemplate()) {
-      throw new ConflictException(
-          "WORK_TYPE_TEMPLATE_LOCKED", "작업 기록이 있는 유형은 입력 양식을 바꿀 수 없습니다.");
+      throw new ConflictException("WORK_TYPE_TEMPLATE_LOCKED", "작업 기록이 있는 유형은 입력 양식을 바꿀 수 없습니다.");
     }
     workType.update(name, request.template(), request.active());
     return WorkTypeResponse.from(
-        workType,
-        used,
-        workOperationRepository.countByWorkType_IdAndStatusIn(id, OPEN_STATUSES));
+        workType, used, workOperationRepository.countByWorkType_IdAndStatusIn(id, OPEN_STATUSES));
   }
 
   /**

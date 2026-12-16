@@ -42,8 +42,7 @@ public interface WorkOperationRepository
       where o.status in :statuses
       group by o.workType.id
       """)
-  List<WorkTypeOperationCount> countByWorkTypeAndStatusIn(
-      Collection<WorkOperationStatus> statuses);
+  List<WorkTypeOperationCount> countByWorkTypeAndStatusIn(Collection<WorkOperationStatus> statuses);
 
   @org.springframework.data.jpa.repository.Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select o from WorkOperation o where o.id = :id")

@@ -21,11 +21,13 @@ import com.greenhouse.backend.work.operation.repository.WorkOperationRepository;
 import com.greenhouse.backend.work.target.repository.WorkOperationTargetRepository;
 import com.greenhouse.backend.work.target.repository.WorkTargetExecutionRepository;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 @org.springframework.test.context.TestPropertySource(
     properties =
@@ -169,9 +171,7 @@ class WorkTypeSettingsIntegrationTests extends AbstractBackendIntegrationTest {
         .andExpect(jsonPath("$.data.openOperationCount").value(1));
 
     // An inactive type leaves new plans but its existing plans still run.
-    mockMvc
-        .perform(post("/api/work-operations/{id}/start", planId))
-        .andExpect(status().isOk());
+    mockMvc.perform(post("/api/work-operations/{id}/start", planId)).andExpect(status().isOk());
   }
 
   @Test
@@ -211,8 +211,7 @@ class WorkTypeSettingsIntegrationTests extends AbstractBackendIntegrationTest {
     reorder(memo.getId(), fertilizer.getId(), pesticide.getId(), repot.getId())
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("WORK_TYPE_REORDER_INVALID"));
-    reorder(memo.getId(), memo.getId(), pesticide.getId())
-        .andExpect(status().isConflict());
+    reorder(memo.getId(), memo.getId(), pesticide.getId()).andExpect(status().isConflict());
   }
 
   private Long planPesticide() throws Exception {
@@ -235,8 +234,8 @@ class WorkTypeSettingsIntegrationTests extends AbstractBackendIntegrationTest {
     return workOperationRepository.findAll().getFirst().getId();
   }
 
-  private org.springframework.test.web.servlet.ResultActions updateWorkType(
-      Long id, String name, String template, boolean active) throws Exception {
+  private ResultActions updateWorkType(Long id, String name, String template, boolean active)
+      throws Exception {
     return mockMvc.perform(
         patch("/api/work-types/{id}", id)
             .contentType(MediaType.APPLICATION_JSON)
@@ -247,14 +246,13 @@ class WorkTypeSettingsIntegrationTests extends AbstractBackendIntegrationTest {
                     .formatted(name, template, active)));
   }
 
-  private org.springframework.test.web.servlet.ResultActions reorder(Long... ids)
-      throws Exception {
+  private ResultActions reorder(Long... ids) throws Exception {
     return mockMvc.perform(
         patch("/api/work-types/reorder")
             .contentType(MediaType.APPLICATION_JSON)
             .content(
                 "{\"orderedIds\":["
-                    + String.join(",", java.util.Arrays.stream(ids).map(String::valueOf).toList())
+                    + String.join(",", Arrays.stream(ids).map(String::valueOf).toList())
                     + "]}"));
   }
 
