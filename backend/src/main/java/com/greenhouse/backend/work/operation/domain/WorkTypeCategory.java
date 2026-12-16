@@ -1,6 +1,8 @@
 package com.greenhouse.backend.work.operation.domain;
 
-/** The same grouping the work registration screen shows, independent of whether a type is active. */
+/**
+ * The same grouping the work registration screen shows, independent of whether a type is active.
+ */
 public enum WorkTypeCategory {
   /** Record-only work that users register and may define themselves. */
   GENERAL,
