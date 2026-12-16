@@ -8,10 +8,13 @@ import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import {
   GRADE_FIELDS,
+  RESULT_FORMS,
+  emptyHouseDraft,
   type AuctionRulesDraft,
   type GradeField,
-  type MarketDraft,
+  type HouseDraft,
   type MemoRow,
+  type ResultForm,
 } from "../../lib/auctionRulesDraft";
 import {
   AddRowButton,
@@ -26,6 +29,11 @@ const GRADE_LABELS: Record<GradeField, string> = {
   VARIETY_SUFFIX: "품종 코드",
   GRADE: "등급",
   MEMO: "메모",
+};
+
+const FORM_LABELS: Record<ResultForm, string> = {
+  EUMSEONG: "음성형",
+  YANGJAE: "양재형",
 };
 
 type CommonKind = "variety" | "genus" | "printed";
@@ -128,6 +136,7 @@ export function CommonRulesPanel({
         {kind === "variety" ? (
           <AliasRowsEditor
             label="품종 별칭"
+            withGenus
             rows={draft.varietyAliases}
             onChange={(varietyAliases) =>
               onChange({ ...draft, varietyAliases })
@@ -157,14 +166,65 @@ export function CommonRulesPanel({
   );
 }
 
-export function MarketRulesPanel({
+export function HouseRulesPanel({
+  houseName,
+  house,
+  onChange,
+}: {
+  houseName: string;
+  house: HouseDraft;
+  onChange: (house: HouseDraft) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <label className="flex max-w-md flex-col gap-1">
+        <span className="text-sm font-semibold">결과지 양식</span>
+        <NativeSelect
+          aria-label={`${houseName} 결과지 양식`}
+          className="bg-white"
+          value={house.form}
+          onChange={(event) => {
+            const form = event.target.value as ResultForm | "";
+            onChange(
+              house.form === "" && form !== ""
+                ? emptyHouseDraft(form)
+                : { ...house, form },
+            );
+          }}
+        >
+          <option value="">미지원</option>
+          {RESULT_FORMS.map((form) => (
+            <option key={form} value={form}>
+              {FORM_LABELS[form]}
+            </option>
+          ))}
+        </NativeSelect>
+        <span className="text-xs text-muted-foreground">
+          결과지가 음성형·양재형과 같으면 고르고, 다르면 미지원으로 둡니다.
+          미지원 경매장은 자동 매칭하지 않습니다.
+        </span>
+      </label>
+      {house.form === "" ? (
+        <UnsupportedHouseNote />
+      ) : (
+        <MatchingRules
+          houseName={houseName}
+          market={house}
+          onChange={onChange}
+        />
+      )}
+    </div>
+  );
+}
+
+function MatchingRules({
   houseName,
   market,
   onChange,
 }: {
   houseName: string;
-  market: MarketDraft;
-  onChange: (market: MarketDraft) => void;
+  market: HouseDraft;
+  onChange: (market: HouseDraft) => void;
 }) {
   function updateMemo(index: number, patch: Partial<MemoRow>) {
     onChange({
@@ -190,6 +250,13 @@ export function MarketRulesPanel({
             pressed={market.readMemoVariety}
             onChange={(readMemoVariety) =>
               onChange({ ...market, readMemoVariety })
+            }
+          />
+          <ToggleButton
+            label="경매번호 앞번호로 묶기"
+            pressed={market.groupByNumberPrefix}
+            onChange={(groupByNumberPrefix) =>
+              onChange({ ...market, groupByNumberPrefix })
             }
           />
         </fieldset>
@@ -228,15 +295,17 @@ export function MarketRulesPanel({
           ))}
         </fieldset>
         <fieldset className="space-y-2 rounded-md border border-border-subtle bg-background p-3">
-          <legend className="px-1 text-sm font-semibold">
-            비교에서 뺄 인쇄 등급
-          </legend>
+          <legend className="px-1 text-sm font-semibold">상대 등급</legend>
+          <p className="text-xs text-muted-foreground">
+            출하 규격이 아닌 결과지 등급을 낮은 것부터 적습니다. 규격 비교에서
+            빼고, 두 개 이상이면 단가로 낮은·높은 규격을 가립니다.
+          </p>
           <TagListEditor
-            label={`${houseName} 비교에서 뺄 인쇄 등급 추가`}
+            label={`${houseName} 상대 등급 추가`}
             placeholder="등급 입력"
-            items={market.ignoredPrintedGrades}
-            onChange={(ignoredPrintedGrades) =>
-              onChange({ ...market, ignoredPrintedGrades })
+            items={market.relativeGrades}
+            onChange={(relativeGrades) =>
+              onChange({ ...market, relativeGrades })
             }
           />
         </fieldset>
@@ -337,9 +406,8 @@ export function UnsupportedHouseNote() {
         이 경매장은 아직 자동 매칭을 지원하지 않습니다.
       </p>
       <p className="mt-1 text-[#5c6a60]">
-        결과지 양식을 읽는 규칙이 준비되지 않아 매칭 규칙은 설정할 수 없습니다.
-        지원되면 이 자리에 결과지 읽기·규격 순서·제외 등급·메모 별칭이
-        표시됩니다.
+        수집 결과는 수동으로 대사합니다. 결과지 양식이 지원되면 양식을 골라
+        결과지 읽기·규격 순서·상대 등급·메모 별칭을 설정할 수 있습니다.
       </p>
     </div>
   );

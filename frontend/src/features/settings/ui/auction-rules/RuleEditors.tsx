@@ -10,21 +10,31 @@ import type { AliasRow } from "../../lib/auctionRulesDraft";
 export function AliasRowsEditor({
   label,
   rows,
+  withGenus = false,
   onChange,
 }: {
   label: string;
   rows: AliasRow[];
+  /** Shows an optional genus column that limits the alias to that genus. */
+  withGenus?: boolean;
   onChange: (rows: AliasRow[]) => void;
 }) {
   function update(index: number, patch: Partial<AliasRow>) {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
+  const columns = withGenus
+    ? "grid-cols-[9rem_minmax(0,1fr)_1.5rem_minmax(0,1fr)_4.5rem]"
+    : "grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)_4.5rem]";
   return (
     <div>
       <div
         aria-hidden="true"
-        className="grid grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)_4.5rem] gap-2 px-1 pb-1 text-xs font-semibold text-muted-foreground"
+        className={cn(
+          "grid gap-2 px-1 pb-1 text-xs font-semibold text-muted-foreground",
+          columns,
+        )}
       >
+        {withGenus ? <span>속 (선택)</span> : null}
         <span>결과지 표기</span>
         <span />
         <span>바꿀 이름</span>
@@ -32,10 +42,17 @@ export function AliasRowsEditor({
       </div>
       <ul className="space-y-2">
         {rows.map((row, index) => (
-          <li
-            key={index}
-            className="grid grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)_4.5rem] items-center gap-2"
-          >
+          <li key={index} className={cn("grid items-center gap-2", columns)}>
+            {withGenus ? (
+              <Input
+                aria-label={`${label} ${index + 1}행 속`}
+                placeholder="전체"
+                value={row.genus ?? ""}
+                onChange={(event) =>
+                  update(index, { genus: event.target.value })
+                }
+              />
+            ) : null}
             <Input
               aria-label={`${label} ${index + 1}행 결과지 표기`}
               value={row.source}
@@ -73,7 +90,14 @@ export function AliasRowsEditor({
         </p>
       ) : null}
       <AddRowButton
-        onClick={() => onChange([...rows, { source: "", target: "" }])}
+        onClick={() =>
+          onChange([
+            ...rows,
+            withGenus
+              ? { source: "", target: "", genus: "" }
+              : { source: "", target: "" },
+          ])
+        }
       />
     </div>
   );

@@ -5960,9 +5960,17 @@ components:
           type: number
         positionUnitLabel:
           type: string
-    MarketSettings:
+    HouseRuleSettings:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
+        form:
+          type: string
+          enum:
+          - EUMSEONG
+          - YANGJAE
         gradeOrder:
           type: array
           items:
@@ -5973,7 +5981,13 @@ components:
             - MEMO
           maxItems: 3
           minItems: 1
-        ignoredPrintedGrades:
+        groupByNumberPrefix:
+          type: boolean
+        inheritMemo:
+          type: boolean
+        readMemoVariety:
+          type: boolean
+        relativeGrades:
           type: array
           items:
             type: string
@@ -5981,26 +5995,17 @@ components:
             minLength: 0
           maxItems: 5
           minItems: 0
-          uniqueItems: true
-        inheritMemo:
-          type: boolean
-        market:
-          type: string
-          minLength: 1
-        readMemoVariety:
-          type: boolean
       required:
+      - form
       - gradeOrder
-      - ignoredPrintedGrades
-      - market
+      - relativeGrades
     MemoRule:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
         genus:
-          type: string
-          maxLength: 150
-          minLength: 0
-        market:
           type: string
           maxLength: 150
           minLength: 0
@@ -6018,7 +6023,6 @@ components:
           minItems: 0
           uniqueItems: true
       required:
-      - market
       - source
       - varieties
     UpdateRules:
@@ -6028,12 +6032,12 @@ components:
           type: object
           additionalProperties:
             type: string
-        markets:
+        houseRules:
           type: array
           items:
-            $ref: '#/components/schemas/MarketSettings'
-          maxItems: 2
-          minItems: 2
+            $ref: '#/components/schemas/HouseRuleSettings'
+          maxItems: 100
+          minItems: 0
         maxRounds:
           type: integer
           format: int32
@@ -6055,18 +6059,38 @@ components:
           minItems: 0
           uniqueItems: true
         varietyAliases:
-          type: object
-          additionalProperties:
-            type: string
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAliasRule'
+          maxItems: 200
+          minItems: 0
         version:
           type: integer
           format: int64
       required:
       - genusAliases
-      - markets
+      - houseRules
       - memoAliases
       - printedNamesAllowMemo
       - varietyAliases
+    VarietyAliasRule:
+      type: object
+      properties:
+        genus:
+          type: string
+          maxLength: 150
+          minLength: 0
+        source:
+          type: string
+          maxLength: 150
+          minLength: 0
+        target:
+          type: string
+          maxLength: 150
+          minLength: 0
+      required:
+      - source
+      - target
     ApiResponseAuctionMatchingRulesResponse:
       type: object
       properties:
@@ -6079,8 +6103,6 @@ components:
       properties:
         autoMatching:
           type: boolean
-        market:
-          type: string
         name:
           type: string
         partnerId:
@@ -6097,10 +6119,10 @@ components:
           type: object
           additionalProperties:
             type: string
-        markets:
+        houseRules:
           type: array
           items:
-            $ref: '#/components/schemas/MarketRule'
+            $ref: '#/components/schemas/HouseRule'
         maxRounds:
           type: integer
           format: int32
@@ -6114,15 +6136,23 @@ components:
             type: string
           uniqueItems: true
         varietyAliases:
-          type: object
-          additionalProperties:
-            type: string
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAlias'
         version:
           type: integer
           format: int64
-    MarketRule:
+    HouseRule:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
+        form:
+          type: string
+          enum:
+          - EUMSEONG
+          - YANGJAE
         gradeOrder:
           type: array
           items:
@@ -6131,23 +6161,23 @@ components:
             - VARIETY_SUFFIX
             - GRADE
             - MEMO
-        ignoredPrintedGrades:
+        groupByNumberPrefix:
+          type: boolean
+        inheritMemo:
+          type: boolean
+        readMemoVariety:
+          type: boolean
+        relativeGrades:
           type: array
           items:
             type: string
-          uniqueItems: true
-        inheritMemo:
-          type: boolean
-        market:
-          type: string
-        readMemoVariety:
-          type: boolean
     MemoAlias:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
         genus:
-          type: string
-        market:
           type: string
         source:
           type: string
@@ -6156,6 +6186,15 @@ components:
           items:
             type: string
           uniqueItems: true
+    VarietyAlias:
+      type: object
+      properties:
+        genus:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
     UpdateHouseSettings:
       type: object
       properties:

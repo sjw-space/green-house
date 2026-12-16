@@ -3107,16 +3107,21 @@ export interface components {
             positionUnitCount?: number;
             positionUnitLabel?: string;
         };
-        MarketSettings: {
+        HouseRuleSettings: {
+            /** Format: int64 */
+            auctionHouseId?: number;
+            /** @enum {string} */
+            form: "EUMSEONG" | "YANGJAE";
             gradeOrder: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
-            ignoredPrintedGrades: string[];
+            groupByNumberPrefix?: boolean;
             inheritMemo?: boolean;
-            market: string;
             readMemoVariety?: boolean;
+            relativeGrades: string[];
         };
         MemoRule: {
+            /** Format: int64 */
+            auctionHouseId?: number;
             genus?: string;
-            market: string;
             source: string;
             varieties: string[];
         };
@@ -3124,16 +3129,19 @@ export interface components {
             genusAliases: {
                 [key: string]: string;
             };
-            markets: components["schemas"]["MarketSettings"][];
+            houseRules: components["schemas"]["HouseRuleSettings"][];
             /** Format: int32 */
             maxRounds?: number;
             memoAliases: components["schemas"]["MemoRule"][];
             printedNamesAllowMemo: string[];
-            varietyAliases: {
-                [key: string]: string;
-            };
+            varietyAliases: components["schemas"]["VarietyAliasRule"][];
             /** Format: int64 */
             version?: number;
+        };
+        VarietyAliasRule: {
+            genus?: string;
+            source: string;
+            target: string;
         };
         ApiResponseAuctionMatchingRulesResponse: {
             data?: components["schemas"]["AuctionMatchingRulesResponse"];
@@ -3141,7 +3149,6 @@ export interface components {
         };
         AuctionHouseScope: {
             autoMatching?: boolean;
-            market?: string;
             name?: string;
             /** Format: int64 */
             partnerId?: number;
@@ -3151,29 +3158,37 @@ export interface components {
             genusAliases?: {
                 [key: string]: string;
             };
-            markets?: components["schemas"]["MarketRule"][];
+            houseRules?: components["schemas"]["HouseRule"][];
             /** Format: int32 */
             maxRounds?: number;
             memoAliases?: components["schemas"]["MemoAlias"][];
             printedNamesAllowMemo?: string[];
-            varietyAliases?: {
-                [key: string]: string;
-            };
+            varietyAliases?: components["schemas"]["VarietyAlias"][];
             /** Format: int64 */
             version?: number;
         };
-        MarketRule: {
+        HouseRule: {
+            /** Format: int64 */
+            auctionHouseId?: number;
+            /** @enum {string} */
+            form?: "EUMSEONG" | "YANGJAE";
             gradeOrder?: ("VARIETY_SUFFIX" | "GRADE" | "MEMO")[];
-            ignoredPrintedGrades?: string[];
+            groupByNumberPrefix?: boolean;
             inheritMemo?: boolean;
-            market?: string;
             readMemoVariety?: boolean;
+            relativeGrades?: string[];
         };
         MemoAlias: {
+            /** Format: int64 */
+            auctionHouseId?: number;
             genus?: string;
-            market?: string;
             source?: string;
             varieties?: string[];
+        };
+        VarietyAlias: {
+            genus?: string;
+            source?: string;
+            target?: string;
         };
         UpdateHouseSettings: {
             /** @enum {string} */

@@ -11,6 +11,7 @@ import {
   auctionRuleScopeKey,
   COMMON_SCOPE,
   countDraftChanges,
+  emptyHouseDraft,
   resolveAuctionRuleScope,
   toAuctionRulesDraft,
   toAuctionRulesUpdate,
@@ -19,8 +20,7 @@ import {
 import { useAuctionMatchingRules } from "../model/useAuctionMatchingRules";
 import {
   CommonRulesPanel,
-  MarketRulesPanel,
-  UnsupportedHouseNote,
+  HouseRulesPanel,
 } from "./auction-rules/AuctionRulePanels";
 import { AuctionHouseLinksPanel } from "./auction-rules/AuctionHouseLinksPanel";
 
@@ -79,10 +79,8 @@ function RulesEditor({
   const changes = countDraftChanges(rules, draft);
   const conflict =
     saveError instanceof ApiError && saveError.code === RULES_CHANGED;
-  const marketNames = Object.fromEntries(
-    houses
-      .filter((house) => house.market)
-      .map((house) => [house.market ?? "", house.name ?? ""]),
+  const houseNames = Object.fromEntries(
+    houses.map((house) => [auctionRuleScopeKey(house), house.name ?? ""]),
   );
 
   function selectScope(value: string) {
@@ -95,7 +93,7 @@ function RulesEditor({
   function submit() {
     try {
       setDraftError("");
-      onSave(toAuctionRulesUpdate(rules, draft, marketNames));
+      onSave(toAuctionRulesUpdate(rules, draft, houseNames));
     } catch (error) {
       if (!(error instanceof AuctionRulesDraftError)) throw error;
       setDraftError(error.message);
@@ -103,7 +101,10 @@ function RulesEditor({
   }
 
   const house = scope.kind === "house" ? scope.house : null;
-  const market = house?.market ? draft.markets[house.market] : undefined;
+  const houseKey = house ? auctionRuleScopeKey(house) : "";
+  const houseDraft = house
+    ? (draft.houses[houseKey] ?? emptyHouseDraft())
+    : undefined;
   const errorMessage = draftError || saveError?.message;
 
   return (
@@ -155,9 +156,7 @@ function RulesEditor({
             </h2>
             <p className="mt-1 text-sm text-[#5c6a60]">
               {house
-                ? house.autoMatching
-                  ? "이 경매장 결과지를 읽는 방법과 메모 별칭입니다."
-                  : "자동 매칭을 지원하지 않는 경매장입니다."
+                ? "팩스 연결과 이 경매장 결과지를 읽는 방법입니다."
                 : "모든 경매장의 결과에 함께 적용합니다."}
             </p>
           </header>
@@ -169,21 +168,19 @@ function RulesEditor({
             ) : null}
             {!house ? (
               <CommonRulesPanel draft={draft} onChange={setDraft} />
-            ) : house.market && market ? (
-              <MarketRulesPanel
-                key={auctionRuleScopeKey(house)}
-                houseName={house.name ?? ""}
-                market={market}
+            ) : houseDraft ? (
+              <HouseRulesPanel
+                key={houseKey}
+                houseName={house?.name ?? ""}
+                house={houseDraft}
                 onChange={(next) =>
                   setDraft((current) => ({
                     ...current,
-                    markets: { ...current.markets, [house.market ?? ""]: next },
+                    houses: { ...current.houses, [houseKey]: next },
                   }))
                 }
               />
-            ) : (
-              <UnsupportedHouseNote />
-            )}
+            ) : null}
           </div>
         </div>
       </div>
