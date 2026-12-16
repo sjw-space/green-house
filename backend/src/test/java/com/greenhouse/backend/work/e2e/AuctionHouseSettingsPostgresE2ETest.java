@@ -33,7 +33,7 @@ class AuctionHouseSettingsPostgresE2ETest extends WorkE2ETestBase {
             new UpdateHouseSettings(
                 List.of("0505-111-2222", "05051112222", "+82 505 333 4444"), Market.GOYANG));
 
-    assertThat(saved.senderNumbers()).containsExactly("05051112222", "825053334444");
+    assertThat(saved.senderNumbers()).containsExactly("05051112222", "05053334444");
     assertThat(saved.atMarket()).isEqualTo(Market.GOYANG);
     assertThat(settings.get(house)).isEqualTo(saved);
 

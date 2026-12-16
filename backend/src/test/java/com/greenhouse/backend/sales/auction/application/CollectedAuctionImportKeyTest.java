@@ -28,8 +28,11 @@ class CollectedAuctionImportKeyTest {
   }
 
   @Test
-  void senderNumbersKeepDigitsOnly() {
+  void senderNumbersKeepDigitsOnlyAndReadTheKoreanCountryCodeAsALeadingZero() {
     assertThat(FaxSenderNumber.normalize("0503-888-0000")).isEqualTo("05038880000");
+    assertThat(FaxSenderNumber.normalize("+82 503-888-0000")).isEqualTo("05038880000");
+    assertThat(FaxSenderNumber.normalize("+82 0503-888-0000")).isEqualTo("05038880000");
+    assertThat(FaxSenderNumber.normalize("0082-503-888-0000")).isEqualTo("05038880000");
     assertThat(FaxSenderNumber.normalize("12-34")).isNull();
     assertThat(FaxSenderNumber.normalize(null)).isNull();
   }

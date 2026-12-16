@@ -1,6 +1,7 @@
 package com.greenhouse.backend.work.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
@@ -169,6 +170,75 @@ class AuctionHouseLinkMigrationPostgresE2ETest extends WorkE2ETestBase {
       upgrade.validate();
     } finally {
       admin.execute("DROP DATABASE " + database + " WITH (FORCE)");
+    }
+  }
+
+  @Test
+  void publishesSenderNumbersWithTheFormOfTheLatestRulesOnlyToTheReaderRole() {
+    String database = "auction_fax_senders_" + UUID.randomUUID().toString().replace("-", "");
+    String login = "fax_sender_login_" + UUID.randomUUID().toString().replace("-", "");
+    var admin =
+        new JdbcTemplate(
+            new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    admin.execute("CREATE DATABASE " + database);
+    admin.execute(
+        """
+        DO $$ BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'auction_fax_sender_reader') THEN
+            CREATE ROLE auction_fax_sender_reader NOLOGIN;
+          END IF;
+        END $$
+        """);
+    admin.execute(
+        "CREATE ROLE " + login + " LOGIN PASSWORD 'reader' IN ROLE auction_fax_sender_reader");
+    String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database);
+    var source = new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+    try {
+      Flyway.configure().dataSource(source).target("60").load().migrate();
+      var jdbc = new JdbcTemplate(source);
+      partner(jdbc, 4, "음성", "AUCTION_HOUSE");
+      partner(jdbc, 5, "고양", "AUCTION_HOUSE");
+      Flyway.configure().dataSource(source).target("61").load().migrate();
+      jdbc.update(
+          "INSERT INTO auction_house_fax_senders (sender_number, auction_house_id) VALUES (?, ?), (?, ?)",
+          "0000000004",
+          4,
+          "0000000005",
+          5);
+
+      var upgrade = Flyway.configure().dataSource(source).target("62").load();
+      assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
+
+      var reader = new JdbcTemplate(new DriverManagerDataSource(url, login, "reader"));
+      String published =
+          """
+          SELECT string_agg(concat_ws(':', sender_number, auction_house_id,
+                                      coalesce(result_form, '-')), ',' ORDER BY sender_number)
+            FROM auction_fax_senders
+          """;
+      // A house without a form is still published so its faxes are collected for manual review.
+      assertThat(reader.queryForObject(published, String.class))
+          .isEqualTo("0000000004:4:EUMSEONG,0000000005:5:-");
+      assertThatThrownBy(() -> reader.queryForList("SELECT * FROM auction_house_fax_senders"))
+          .rootCause()
+          .hasMessageContaining("permission denied");
+
+      jdbc.update(
+          """
+          INSERT INTO auction_matching_rules (version, rules)
+          SELECT 2, jsonb_set(jsonb_set(rules, '{version}', '2'), '{houseRules}',
+                              rules -> 'houseRules' || jsonb_build_array(
+                                jsonb_set(rules -> 'houseRules' -> 0, '{auctionHouseId}', '5')
+                                  || '{"form":"YANGJAE"}'))
+            FROM auction_matching_rules WHERE version = 1
+          """);
+      assertThat(reader.queryForObject(published, String.class))
+          .isEqualTo("0000000004:4:EUMSEONG,0000000005:5:YANGJAE");
+      upgrade.validate();
+    } finally {
+      admin.execute("DROP DATABASE " + database + " WITH (FORCE)");
+      admin.execute("DROP ROLE " + login);
     }
   }
 

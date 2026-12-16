@@ -94,6 +94,14 @@ fax-backup의 OCR 워커 배포와 `fax_ingest` 스키마 설치를 먼저 완�
 
 경매 결과 화면에서 팩스 원본 사진을 열려면 fax-backup과 동일한 원본을 Green House 백엔드에 읽기 전용으로 마운트하고 `SALES_AUCTION_FAX_ORIGINALS_ROOT`에 마운트 경로를 설정한다. 로컬 개발에서 `/mnt/fax-originals`를 사용하면 먼저 `findmnt -M /mnt/fax-originals`로 실제 마운트를 확인한다. 디렉터리 구조는 `<문서 ID>/fax.tif` 또는 `<문서 ID>/fax.tiff`다. 결과 수집은 원본 마운트와 독립적이며 마운트가 없으면 원본 결과지 보기에서 조회 안내를 표시한다. 운영 k3s는 `k8s/base/fax-originals-volume.yaml`의 정적 PV로 `green-house-ingestion`의 `enfax-backups-nfs` 경로를 `/mnt/fax-originals`에 읽기 전용으로 마운트한다. NFS 서버가 `manage-gids`로 클라이언트 보조 그룹을 무시하므로 원본 디렉터리에 backend 기본 그룹 10001의 읽기 ACL을 둔다(`sudo setfacl -R -m g:10001:rX <경로>`, 새 팩스 상속용 `sudo setfacl -R -d -m g:10001:rX <경로>`). 백필 원본을 추가하면 기존 팩스와 같은 uid 1000, 디렉터리 2770, 파일 660으로 맞춘다. 원본 PVC를 다시 만들면 PV의 `subDir`과 `volumeHandle`을 새 경로로 갱신한다.
 
+수집 결과의 경매장은 팩스 발신 번호로 정하므로 배포 뒤 설정 화면에서 경매장별 발신 번호를 입력한다. fax-backup 수집기와 OCR은 V62의 읽기 전용 view `auction_fax_senders`(발신 번호, 경매장 ID, 결과지 양식)로 수집 대상과 양식을 정한다. view만 읽는 그룹 역할과 수집기 로그인은 호스트에서 만든다(접속 허용·Secret은 fax-backup 운영 문서). V62 배포 전에 만들면 migration이 `SELECT`를 부여하고, 나중에 만들면 부여도 직접 실행한다.
+
+```sql
+CREATE ROLE auction_fax_sender_reader NOLOGIN;
+GRANT SELECT ON auction_fax_senders TO auction_fax_sender_reader; -- V62 이후 역할을 만든 경우
+CREATE ROLE greenhouse_fax_collector LOGIN IN ROLE auction_fax_sender_reader; -- fax-backup 수집기
+```
+
 ### aT 난 경매 실적 수집
 
 `SALES_AUCTION_AT_ENABLED=true`로 켠다. 수집 대상은 설정 화면에서 aT 시장(고양·부산·양재·음성)을 연결한 활성 경매장이며, 시장 하나에 경매장 하나만 연결한다. 연결은 실행마다 DB(`auction_house_at_markets`)에서 다시 읽으므로 바꾼 뒤 재시작하지 않는다. V60은 이전 배포 설정과 같은 연결(이름이 `고양`·`부산`·`유통(양재)`·`음성`인 경매장)을 초기값으로 넣었다. 기본값은 비활성이며 데모에서는 설정값과 관계없이 수집하지 않는다.
