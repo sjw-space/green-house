@@ -203,6 +203,40 @@ class AuthIntegrationTests {
         .perform(get("/api/work-types?includeInactive=true").session(session))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+    mockMvc
+        .perform(get("/api/work-types/metadata").session(session))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            post("/api/work-types")
+                .session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+					{"name":"작업자 유형","template":"MEMO"}
+					"""))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void workerCanReadActiveWorkTypesForRegistration() throws Exception {
+    MvcResult loginResult =
+        mockMvc
+            .perform(
+                post("/api/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+					{"username":"worker","password":"worker"}
+					"""))
+            .andExpect(status().isOk())
+            .andReturn();
+    MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+    mockMvc.perform(get("/api/work-types").session(session)).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/work-types?includeInactive=false").session(session))
+        .andExpect(status().isOk());
   }
 
   @TestConfiguration

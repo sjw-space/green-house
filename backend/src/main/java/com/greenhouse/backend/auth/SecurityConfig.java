@@ -4,11 +4,13 @@ import com.greenhouse.backend.common.api.ErrorResponseWriter;
 import com.greenhouse.backend.demo.DemoAuthenticationFilter;
 import com.greenhouse.backend.demo.DemoProperties;
 import com.greenhouse.backend.demo.DemoProtectionFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -98,6 +100,8 @@ public class SecurityConfig {
                     .requestMatchers(
                         "/actuator/health", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                     .permitAll()
+                    .requestMatchers(SecurityConfig::isActiveWorkTypeList)
+                    .authenticated()
                     .requestMatchers("/api/work-types/**", "/api/auction-matching-rules")
                     .hasRole(AuthRole.ADMIN.name())
                     .requestMatchers("/api/**")
@@ -106,6 +110,16 @@ public class SecurityConfig {
                     .permitAll());
 
     return http.build();
+  }
+
+  /**
+   * Work registration and orchid movement read the active work type list, so every signed-in user
+   * may read it. Inactive types, metadata and changes stay with the settings screen (ADMIN).
+   */
+  private static boolean isActiveWorkTypeList(HttpServletRequest request) {
+    return HttpMethod.GET.matches(request.getMethod())
+        && (request.getContextPath() + "/api/work-types").equals(request.getRequestURI())
+        && !Boolean.parseBoolean(request.getParameter("includeInactive"));
   }
 
   @Bean
