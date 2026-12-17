@@ -41,7 +41,7 @@ final class AuctionMatchingSelectionPolicy {
 
   /** 미확정 결과를 바로 연결하기 전에 사람이 판독값을 확인해야 하는 사유. */
   static List<MatchingSelectionReason> reviewReasons(
-      Current current, CollectedAuctionRow values, Long correctionId) {
+      Current current, CollectedAuctionRow values, Long correctionId, boolean varietySuffix) {
     var reasons = new ArrayList<MatchingSelectionReason>();
     if (current.identityChanged()) reasons.add(MatchingSelectionReason.RESULT_IDENTITY_CHANGED);
     if (!values.hasBusinessIdentity() || values.itemName() == null)
@@ -50,18 +50,18 @@ final class AuctionMatchingSelectionPolicy {
       reasons.add(MatchingSelectionReason.RESULT_VALUES_UNREADABLE);
     if (correctionId == null && !current.status().equals("MATCH_PENDING"))
       reasons.add(MatchingSelectionReason.RESULT_READING_REVIEW);
-    if (CollectedAuctionNormalization.compare(values, values.memo()).conflictingGrade())
-      reasons.add(MatchingSelectionReason.RESULT_GRADE_CONFLICT);
+    if (CollectedAuctionNormalization.compare(values, values.memo(), varietySuffix)
+        .conflictingGrade()) reasons.add(MatchingSelectionReason.RESULT_GRADE_CONFLICT);
     return List.copyOf(reasons);
   }
 
   static AuctionMatchingWorkspaceService.MatchingResultState state(
-      Current current, CollectedAuctionRow values, Long correctionId) {
+      Current current, CollectedAuctionRow values, Long correctionId, boolean varietySuffix) {
     if (current.confirmedObservationId() != null)
       return current.status().equals("CORRECTION_REQUIRED")
           ? AuctionMatchingWorkspaceService.MatchingResultState.CORRECTION_REQUIRED
           : AuctionMatchingWorkspaceService.MatchingResultState.LINKED;
-    if (!reviewReasons(current, values, correctionId).isEmpty())
+    if (!reviewReasons(current, values, correctionId, varietySuffix).isEmpty())
       return AuctionMatchingWorkspaceService.MatchingResultState.REVIEW_REQUIRED;
     return Objects.equals(values.saleAmount(), 0L)
         ? AuctionMatchingWorkspaceService.MatchingResultState.FAILED
@@ -79,17 +79,19 @@ final class AuctionMatchingSelectionPolicy {
       Current current,
       CollectedAuctionRow values,
       Long correctionId,
-      String lotMarket,
-      LocalDate shipmentDate) {
+      long lotAuctionHouseId,
+      LocalDate shipmentDate,
+      boolean varietySuffix) {
     var reasons = new ArrayList<MatchingSelectionReason>();
     if (current.confirmedObservationId() != null) {
       reasons.add(MatchingSelectionReason.RESULT_LINKED);
       return List.copyOf(reasons);
     }
-    reasons.addAll(reviewReasons(current, values, correctionId));
+    reasons.addAll(reviewReasons(current, values, correctionId, varietySuffix));
     if (reasons.isEmpty() && Objects.equals(values.saleAmount(), 0L))
       reasons.add(MatchingSelectionReason.RESULT_FAILED);
-    if (!lotMarket.equals(values.market())) reasons.add(MatchingSelectionReason.MARKET_MISMATCH);
+    if (!Objects.equals(current.auctionHouseId(), lotAuctionHouseId))
+      reasons.add(MatchingSelectionReason.MARKET_MISMATCH);
     var auctionDate = values.auctionDate();
     if (auctionDate == null
         || auctionDate.isBefore(shipmentDate)

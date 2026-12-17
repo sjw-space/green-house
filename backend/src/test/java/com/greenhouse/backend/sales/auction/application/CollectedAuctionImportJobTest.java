@@ -2,8 +2,11 @@ package com.greenhouse.backend.sales.auction.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -35,6 +38,23 @@ class CollectedAuctionImportJobTest {
 
     assertThat(runs("success")).isEqualTo(1);
     assertThat(runs("failure")).isEqualTo(1);
+  }
+
+  @Test
+  void retriesHeldDocumentsOnTheNextPass() {
+    var document =
+        new FaxAuctionResultSource.Document(
+            "held", "held/fax.tif", 1, Instant.EPOCH, JsonNodeFactory.instance.objectNode());
+    when(source.configured()).thenReturn(true);
+    when(source.documentsAfter("", 100)).thenReturn(List.of(document));
+    when(importer.store(document)).thenReturn(false, true);
+    var job = new CollectedAuctionImportJob(source, importer, metrics);
+
+    job.collect();
+    job.collect();
+
+    verify(importer, times(2)).store(document);
+    assertThat(runs("success")).isEqualTo(2);
   }
 
   @Test

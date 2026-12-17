@@ -18,6 +18,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class AuctionMatchingSelectionPolicyTest {
+  private static final long EUMSEONG = 4L;
+  private static final long YANGJAE = 3L;
 
   private static final LocalDate SHIPMENT = LocalDate.of(2026, 6, 20);
   private static final LocalDate AUCTION = SHIPMENT.plusDays(1);
@@ -27,9 +29,11 @@ class AuctionMatchingSelectionPolicyTest {
     var values = row(AUCTION, null, 2, 1000L, 2000L, List.of());
     var current = current("MATCH_PENDING", null, values);
 
-    assertThat(AuctionMatchingSelectionPolicy.state(current, values, null))
+    assertThat(AuctionMatchingSelectionPolicy.state(current, values, null, false))
         .isEqualTo(MatchingResultState.UNLINKED);
-    assertThat(AuctionMatchingSelectionPolicy.resultIssues(current, values, null, "음성", SHIPMENT))
+    assertThat(
+            AuctionMatchingSelectionPolicy.resultIssues(
+                current, values, null, EUMSEONG, SHIPMENT, false))
         .isEmpty();
   }
 
@@ -40,19 +44,26 @@ class AuctionMatchingSelectionPolicyTest {
     var unreadable = row(AUCTION, null, 2, 1000L, 3000L, List.of());
     var failed = row(AUCTION, null, 1, 0L, 0L, List.of());
 
-    assertThat(AuctionMatchingSelectionPolicy.state(review, reread, null))
+    assertThat(AuctionMatchingSelectionPolicy.state(review, reread, null, false))
         .isEqualTo(MatchingResultState.REVIEW_REQUIRED);
     assertThat(AuctionMatchingSelectionPolicy.resultSelectable(MatchingResultState.REVIEW_REQUIRED))
         .isTrue();
-    assertThat(AuctionMatchingSelectionPolicy.resultIssues(review, reread, null, "음성", SHIPMENT))
+    assertThat(
+            AuctionMatchingSelectionPolicy.resultIssues(
+                review, reread, null, EUMSEONG, SHIPMENT, false))
         .containsExactly(RESULT_READING_REVIEW);
     assertThat(
             AuctionMatchingSelectionPolicy.resultIssues(
-                current("MATCH_PENDING", null, unreadable), unreadable, null, "음성", SHIPMENT))
+                current("MATCH_PENDING", null, unreadable),
+                unreadable,
+                null,
+                EUMSEONG,
+                SHIPMENT,
+                false))
         .containsExactly(RESULT_VALUES_UNREADABLE);
     assertThat(
             AuctionMatchingSelectionPolicy.resultIssues(
-                current("MATCH_PENDING", null, failed), failed, null, "음성", SHIPMENT))
+                current("MATCH_PENDING", null, failed), failed, null, EUMSEONG, SHIPMENT, false))
         .containsExactly(RESULT_FAILED);
   }
 
@@ -62,7 +73,9 @@ class AuctionMatchingSelectionPolicyTest {
     var values = row(late, SHIPMENT.minusDays(1), 2, 1000L, 2000L, List.of());
     var current = current("MATCH_PENDING", null, values);
 
-    assertThat(AuctionMatchingSelectionPolicy.resultIssues(current, values, null, "양재", SHIPMENT))
+    assertThat(
+            AuctionMatchingSelectionPolicy.resultIssues(
+                current, values, null, YANGJAE, SHIPMENT, false))
         .containsExactly(
             MARKET_MISMATCH, AUCTION_DATE_OUTSIDE_WINDOW, PRINTED_SHIPMENT_DATE_BEFORE_LOT);
   }
@@ -72,11 +85,13 @@ class AuctionMatchingSelectionPolicyTest {
     var values = row(AUCTION, null, 2, 1000L, 2000L, List.of());
     var current = current("CONFIRMED", 1L, values);
 
-    assertThat(AuctionMatchingSelectionPolicy.state(current, values, null))
+    assertThat(AuctionMatchingSelectionPolicy.state(current, values, null, false))
         .isEqualTo(MatchingResultState.LINKED);
     assertThat(AuctionMatchingSelectionPolicy.resultSelectable(MatchingResultState.LINKED))
         .isFalse();
-    assertThat(AuctionMatchingSelectionPolicy.resultIssues(current, values, null, "음성", SHIPMENT))
+    assertThat(
+            AuctionMatchingSelectionPolicy.resultIssues(
+                current, values, null, EUMSEONG, SHIPMENT, false))
         .containsExactly(RESULT_LINKED);
   }
 
@@ -105,6 +120,19 @@ class AuctionMatchingSelectionPolicyTest {
 
   private static Current current(String status, Long confirmed, CollectedAuctionRow raw) {
     return new Current(
-        1L, 1L, confirmed, "doc", "doc/fax.tif", 1, 1, 1, raw, status, false, List.of(), null);
+        1L,
+        1L,
+        confirmed,
+        "doc",
+        "doc/fax.tif",
+        1,
+        1,
+        1,
+        raw,
+        status,
+        false,
+        List.of(),
+        null,
+        EUMSEONG);
   }
 }

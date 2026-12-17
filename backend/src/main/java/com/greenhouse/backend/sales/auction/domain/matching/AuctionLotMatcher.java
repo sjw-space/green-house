@@ -42,7 +42,7 @@ public final class AuctionLotMatcher {
 
   public record Row(
       long id,
-      String venue,
+      long auctionHouseId,
       LocalDate date,
       LocalDate dispatch,
       String number,
@@ -63,7 +63,7 @@ public final class AuctionLotMatcher {
     private Row withItem(String name) {
       return new Row(
           id,
-          venue,
+          auctionHouseId,
           date,
           dispatch,
           number,
@@ -84,8 +84,24 @@ public final class AuctionLotMatcher {
 
     private Row withInheritedMemo(String value) {
       return new Row(
-          id, venue, date, dispatch, number, document, section, line, item, variety, grade, value,
-          true, null, quantity, unitPrice, failed, eligible);
+          id,
+          auctionHouseId,
+          date,
+          dispatch,
+          number,
+          document,
+          section,
+          line,
+          item,
+          variety,
+          grade,
+          value,
+          true,
+          null,
+          quantity,
+          unitPrice,
+          failed,
+          eligible);
     }
   }
 
@@ -138,7 +154,7 @@ public final class AuctionLotMatcher {
     static LotIndex of(List<Lot> lots, AuctionMatchEvidence evidence) {
       var index = new LotIndex(new HashMap<>(), new HashMap<>(), new HashMap<>(), evidence);
       for (var lot : lots) {
-        indexLot(index.varieties(), evidence.variety(lot.variety()), lot);
+        indexLot(index.varieties(), evidence.lotVariety(lot), lot);
         indexLot(index.families(), family(lot.family()), lot);
         indexLot(index.printedFamilies(), comparisonKey(lot.family()), lot);
       }
@@ -149,7 +165,6 @@ public final class AuctionLotMatcher {
       if (!requiredGenus.isEmpty()) return printedFamilies.getOrDefault(requiredGenus, List.of());
       var selected = new LinkedHashMap<Long, Lot>();
       for (var name : reading.names()) add(selected, varieties, name);
-      if (reading.weakPurple()) add(selected, varieties, "미니퍼플");
       if (reading.broad() || reading.inherited() || reading.names().contains("혼합"))
         add(selected, families, reading.family());
       if (reading.names().contains(evidence.variety(row.item())))
@@ -186,16 +201,16 @@ public final class AuctionLotMatcher {
 
     var searches = new LinkedHashMap<Long, SearchResult>();
     var printedVarieties = new HashMap<Long, String>();
-    var evidence = new AuctionMatchEvidence(rules);
+    var evidence = new AuctionMatchEvidence(rules, genera);
     var lotIndex = LotIndex.of(lots, evidence);
     var knownVarieties = new HashSet<>(lotIndex.varieties().keySet());
     registeredVarieties.stream().map(evidence::variety).forEach(knownVarieties::add);
     for (Row source : input.stream().sorted(SOURCE_ORDER).toList()) {
-      printedVarieties.put(source.id(), evidence.printedVariety(source, genera, knownVarieties));
+      printedVarieties.put(source.id(), evidence.printedVariety(source, knownVarieties));
       var row =
           source.ocrNameCandidate() == null ? source : source.withItem(source.ocrNameCandidate());
-      var genus = evidence.requiredGenus(source, genera);
-      if (genus.isEmpty()) genus = evidence.requiredGenus(row, genera);
+      var genus = evidence.requiredGenus(source);
+      if (genus.isEmpty()) genus = evidence.requiredGenus(row);
       var primary = search(row, genus, lotIndex, window);
       if (primary.candidates().isEmpty() && row != source) {
         var original = search(source, genus, lotIndex, window);
@@ -253,8 +268,7 @@ public final class AuctionLotMatcher {
       var printed = printedVarieties.get(row.id());
       if (!printed.isEmpty()
           && readings.get(row.id()).memoNamed()
-          && chosen.stream()
-              .anyMatch(id -> !printed.equals(evidence.variety(lotById.get(id).variety()))))
+          && chosen.stream().anyMatch(id -> !printed.equals(evidence.lotVariety(lotById.get(id)))))
         reasons.add(AutomaticReviewReason.MEMO_CONFLICTS_WITH_PRINTED_VARIETY);
       if (chosen.size() > 1) reasons.add(AutomaticReviewReason.MULTIPLE_LOTS);
       // A committed later attempt would make an earlier review impossible to confirm.
@@ -326,7 +340,7 @@ public final class AuctionLotMatcher {
       boolean incompatible =
           reading.grade() != null && reading.grade().comparable(grade) && !gradeMatches;
       if (incompatible) continue;
-      String variety = evidence.variety(lot.variety());
+      String variety = evidence.lotVariety(lot);
       String family = family(lot.family());
       boolean sameFamily =
           !genus.isEmpty() || !reading.family().isEmpty() && reading.family().equals(family);
@@ -337,12 +351,6 @@ public final class AuctionLotMatcher {
                   && "혼합".equals(comparisonKey(lot.grade()))
               || comparisonKey(row.item()).equals(comparisonKey(lot.family()))
                   && reading.names().contains(evidence.variety(lot.family()));
-      boolean purpleAlias = reading.codePurple() && variety.equals("미니퍼플");
-      if (purpleAlias
-          && (!gradeMatches
-              || !family.equals("카틀레야")
-              || !reading.family().isEmpty() && !sameFamily)) named = false;
-      boolean weakPurple = reading.weakPurple() && variety.equals("미니퍼플") && round <= 2;
       boolean oncidium =
           sameFamily
               && family.equals("온시디움")
@@ -352,17 +360,13 @@ public final class AuctionLotMatcher {
               && reading.printedGrade().matches(grade)
               && (reading.broad() || reading.inherited());
       boolean broad = reading.broad() && !reading.mixed() && sameFamily;
-      boolean weak = weakPurple || reading.mixed() && named || broad && !row.failed();
+      boolean weak = reading.mixed() && named || broad && !row.failed();
       if (reading.mixed()) named = false;
       if (!named && !weak && !oncidium && !(broad && gradeMatches)) continue;
       boolean general = named || oncidium || broad && gradeMatches && (gap <= 2 || round <= 2);
       if (!general && (!weak || row.failed())) continue;
       int strength =
-          oncidium
-              ? 0
-              : named
-                  ? reading.inherited() || purpleAlias || grade != null && !gradeMatches ? 1 : 0
-                  : 2;
+          oncidium ? 0 : named ? reading.inherited() || grade != null && !gradeMatches ? 1 : 0 : 2;
       result.add(new Candidate(lot.id(), round, auctionGap, strength, gradeMatches, !general));
     }
     return result.stream().sorted(PRIORITY.thenComparingLong(Candidate::lotId)).toList();
@@ -378,7 +382,7 @@ public final class AuctionLotMatcher {
     var batch = new ArrayList<Row>();
     for (Row row : rows) {
       if (row.failed() || decisions.containsKey(row.id())) continue;
-      if (!batch.isEmpty() && !adjacent(batch.getLast(), row, readings)) {
+      if (!batch.isEmpty() && !adjacent(batch.getLast(), row, readings, evidence)) {
         groups.add(group(batch, candidates));
         batch = new ArrayList<>();
       }
@@ -388,7 +392,7 @@ public final class AuctionLotMatcher {
     for (int index = 0; index < groups.size(); index++) {
       var first = groups.get(index);
       var a = first.rows().getFirst();
-      if (!"음성".equals(a.venue())
+      if (!evidence.groupsByNumberPrefix(a)
           || a.memo() != null
           || !readings.get(a.id()).named()
           || !evidence.isKnownVariety(a.item())) continue;
@@ -475,7 +479,8 @@ public final class AuctionLotMatcher {
               groupsForDay.stream().filter(group -> !forced.containsKey(group.key())).toList(),
               lots,
               readings,
-              available);
+              available,
+              evidence);
       var heldToday = new HashSet<Long>();
       for (var group : dayGroups.stream().sorted(groupOrder).toList()) {
         if (group.rows().size() > 1) {
@@ -578,10 +583,8 @@ public final class AuctionLotMatcher {
                     row ->
                         candidates.get(row.id()).stream()
                             .noneMatch(
-                                candidate ->
-                                    candidate.lotId() == lot
-                                        && (!candidate.extended()
-                                            || readings.get(row.id()).weakPurple())))) continue;
+                                candidate -> candidate.lotId() == lot && !candidate.extended())))
+          continue;
         byLot.computeIfAbsent(lot, ignored -> new ArrayList<>()).add(group);
       }
       changed = false;
@@ -692,15 +695,12 @@ public final class AuctionLotMatcher {
     return pending(Reason.INSUFFICIENT_QUANTITY);
   }
 
-  private static boolean adjacent(Row previous, Row row, Map<Long, Reading> readings) {
-    if (!"음성".equals(row.venue())
+  private static boolean adjacent(
+      Row previous, Row row, Map<Long, Reading> readings, AuctionMatchEvidence evidence) {
+    if (!evidence.groupsByNumberPrefix(row)
         || !sameSource(previous, row)
         || previous.line() + 1 != row.line()) return false;
-    var last = suffixNumber(previous.number());
-    var next = suffixNumber(row.number());
-    return last != null
-        && next != null
-        && last + 10 == next
+    return !prefix(row.number()).isEmpty()
         && prefix(previous.number()).equals(prefix(row.number()))
         && comparisonKey(previous.item()).equals(comparisonKey(row.item()))
         && gradeKey(previous.grade()).equals(gradeKey(row.grade()))
@@ -711,7 +711,7 @@ public final class AuctionLotMatcher {
   }
 
   private static boolean sameSource(Row first, Row second) {
-    return first.venue().equals(second.venue())
+    return first.auctionHouseId() == second.auctionHouseId()
         && first.date().equals(second.date())
         && first.document().equals(second.document())
         && first.section().equals(second.section());
@@ -721,7 +721,8 @@ public final class AuctionLotMatcher {
       List<Group> groups,
       Map<Long, Lot> lots,
       Map<Long, Reading> readings,
-      LongToIntFunction available) {
+      LongToIntFunction available,
+      AuctionMatchEvidence evidence) {
     // Older shipments stay eligible for greedy fallback. Compare prices among the nearest
     // common pair that could each receive the group at the start of the auction day.
     var priceGroups =
@@ -751,14 +752,15 @@ public final class AuctionLotMatcher {
           .add(group);
     for (Group low : priceGroups) {
       Row a = low.rows().getFirst();
-      if (!"음성".equals(a.venue()) || !"특".equals(gradeKey(a.grade())) || low.ids().size() != 2)
-        continue;
+      var higherGrade = evidence.nextRelativeGrade(a);
+      if (higherGrade == null || low.ids().size() != 2) continue;
+      var lowerGrade = gradeKey(a.grade());
       var peers =
           bySource.get(a.document()).stream()
               .filter(
                   high -> {
                     Row b = high.rows().getFirst();
-                    return "특상".equals(gradeKey(b.grade()))
+                    return higherGrade.equals(gradeKey(b.grade()))
                         && sameSource(a, b)
                         && !prefix(a.number()).isEmpty()
                         && prefix(a.number()).equals(prefix(b.number()))
@@ -774,7 +776,7 @@ public final class AuctionLotMatcher {
               .filter(
                   other -> {
                     Row b = other.rows().getFirst();
-                    return "특".equals(gradeKey(b.grade()))
+                    return lowerGrade.equals(gradeKey(b.grade()))
                         && sameSource(a, b)
                         && prefix(a.number()).equals(prefix(b.number()))
                         && comparisonKey(a.item()).equals(comparisonKey(b.item()))

@@ -9,11 +9,7 @@ import type { components } from "@/shared/api/generated/openapi";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { DataTable } from "@/shared/ui/DataTable";
-import {
-  FilterCheck,
-  FilterDateRange,
-  FilterSelect,
-} from "@/shared/ui/FilterControls";
+import { FilterCheck, FilterDateRange } from "@/shared/ui/FilterControls";
 import { ListFilterToolbar } from "@/shared/ui/ListFilterToolbar";
 import {
   periodFilterBadge,
@@ -29,13 +25,15 @@ import {
 import { CollectedAuctionAutoMatch } from "./auction/CollectedAuctionAutoMatch";
 import { TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { formatShortDate } from "@/shared/lib/dateFormat";
+import { BusinessPartnerSelect } from "./common/BusinessPartnerSelect";
+import { businessPartnerOptionQueryOptions } from "../model/salesQueryOptions";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 const emptyGroupFilters = () => ({
   auctionNumber: "",
   from: "",
   to: "",
-  market: "",
+  auctionHouseId: "",
   reviewOnly: false,
 });
 type GroupFilters = ReturnType<typeof emptyGroupFilters>;
@@ -63,17 +61,17 @@ const groupColumns: ColumnDef<Group>[] = [
       <button
         type="button"
         className={selectionLabel}
-        aria-label={`${formatShortDate(row.original.auctionDate ?? "날짜 미확인")} ${row.original.market ?? "경매장 미확인"} 결과 보기`}
+        aria-label={`${formatShortDate(row.original.auctionDate ?? "날짜 미확인")} ${row.original.auctionHouseName ?? "경매장 미확인"} 결과 보기`}
       >
         {formatShortDate(row.original.auctionDate ?? "미확인")}
       </button>
     ),
   },
   {
-    accessorKey: "market",
+    accessorKey: "auctionHouseName",
     header: "경매장",
     size: 88,
-    cell: ({ row }) => row.original.market ?? "미확인",
+    cell: ({ row }) => row.original.auctionHouseName ?? "미확인",
   },
   {
     accessorKey: "resultCount",
@@ -110,7 +108,7 @@ function pageNumber(value: string | null) {
 }
 
 function groupKey(group: Group) {
-  return JSON.stringify([group.auctionDate ?? "", group.market ?? ""]);
+  return JSON.stringify([group.auctionDate ?? "", group.auctionHouseId ?? ""]);
 }
 
 function groupQueryString(values: Record<string, string | number>) {
@@ -126,15 +124,19 @@ export function SalesAuctionResultsPage() {
   const write = useUrlSearchParamsWriter();
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
-  const market = params.get("market") ?? "";
+  const auctionHouseId = params.get("auctionHouseId") ?? "";
   const auctionNumber = params.get("auctionNumber") ?? "";
   const reviewOnly = params.get("reviewOnly") === "true";
   const groupList = useUrlPagedListState({
     emptyFilters: emptyGroupFilters,
     filterKeys: groupFilterKeys,
     resetParamKeys: groupDetailParams,
-    routeFilters: { auctionNumber, from, to, market, reviewOnly },
+    routeFilters: { auctionNumber, from, to, auctionHouseId, reviewOnly },
     writeFilterParams: writeGroupFilters,
+  });
+  const auctionHouse = useQuery({
+    ...businessPartnerOptionQueryOptions(Number(auctionHouseId)),
+    enabled: auctionHouseId !== "",
   });
   const filterBadges = [
     ...valueFilterBadge(
@@ -145,9 +147,9 @@ export function SalesAuctionResultsPage() {
     ),
     ...periodFilterBadge(from, to, ["from", "to"], groupList.removeFilters),
     ...valueFilterBadge(
-      "market",
-      `경매장: ${market}`,
-      market,
+      "auctionHouseId",
+      `경매장: ${auctionHouse.data?.name ?? `#${auctionHouseId}`}`,
+      auctionHouseId,
       groupList.removeFilters,
     ),
     ...valueFilterBadge(
@@ -174,7 +176,7 @@ export function SalesAuctionResultsPage() {
   const groupQuery = groupQueryString({
     from,
     to,
-    market,
+    auctionHouseId,
     auctionNumber,
     page,
     size,
@@ -210,7 +212,7 @@ export function SalesAuctionResultsPage() {
   const selectedGroupKey = selected ? groupKey(selected) : undefined;
   const detailQuery = groupQueryString({
     auctionDate: selected?.auctionDate ?? "",
-    market: selected?.market ?? "",
+    auctionHouseId: selected?.auctionHouseId ?? "",
     auctionNumber,
     status,
     page: rowPage,
@@ -300,7 +302,9 @@ export function SalesAuctionResultsPage() {
               filteredEmptyMessage="조건에 맞는 경매 결과가 없습니다."
               hasAppliedFilters={
                 groups.data?.sourceConfigured === true &&
-                Boolean(from || to || market || auctionNumber || reviewOnly)
+                Boolean(
+                  from || to || auctionHouseId || auctionNumber || reviewOnly,
+                )
               }
               selectedRowId={selectedGroupKey}
               onRowClick={selectGroup}
@@ -351,18 +355,15 @@ export function SalesAuctionResultsPage() {
                     }
                     onToChange={(value) => groupList.updateFilter("to", value)}
                   />
-                  <FilterSelect
+                  <BusinessPartnerSelect
                     layout="row"
                     label="경매장"
-                    value={groupList.filters.market}
+                    auctionHouse
+                    value={groupList.filters.auctionHouseId}
                     onChange={(value) =>
-                      groupList.updateFilter("market", value)
+                      groupList.updateFilter("auctionHouseId", value)
                     }
-                  >
-                    <option value="">전체</option>
-                    <option value="음성">음성</option>
-                    <option value="유통(양재)">유통(양재)</option>
-                  </FilterSelect>
+                  />
                 </ListFilterToolbar>
               )}
             />

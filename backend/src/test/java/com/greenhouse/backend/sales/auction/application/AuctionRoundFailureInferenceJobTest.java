@@ -17,7 +17,7 @@ import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepos
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
-import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.MarketDay;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.HouseDay;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
@@ -88,10 +88,10 @@ class AuctionRoundFailureInferenceJobTest {
     when(partners.getIdentities(any()))
         .thenReturn(Map.of(1L, new Identity(1L, "음성", PartnerType.AUCTION_HOUSE)));
     // 09-13 and 09-16 appear only on result sheets; 09-19 is aT-confirmed and on a sheet.
-    when(collected.resultDays(Set.of("음성"), from.minusDays(30), through))
+    when(collected.resultDays(Set.of(1L), from.minusDays(30), through))
         .thenReturn(
             Stream.of("09-13", "09-16", "09-19")
-                .map(day -> new MarketDay("음성", LocalDate.parse("2026-" + day)))
+                .map(day -> new HouseDay(1L, LocalDate.parse("2026-" + day)))
                 .toList());
 
     var service =
@@ -113,7 +113,7 @@ class AuctionRoundFailureInferenceJobTest {
     var rules = mock(AuctionMatchingRulesService.class);
     when(rules.current())
         .thenReturn(
-            new AuctionMatchingRules(7, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
+            new AuctionMatchingRules(7, List.of(), Map.of(), List.of(), List.of(), Set.of(), 6));
     // Inference still runs; only the expiry step fails.
     when(inference.pendingRounds(6))
         .thenReturn(List.of(new Round(1L, TODAY.minusDays(1), TODAY.minusDays(7))));
@@ -146,7 +146,7 @@ class AuctionRoundFailureInferenceJobTest {
     // The job takes the round limit from the active matching rules shared with matching.
     when(rules.current())
         .thenReturn(
-            new AuctionMatchingRules(1, Map.of(), Map.of(), List.of(), List.of(), Set.of(), 4));
+            new AuctionMatchingRules(1, List.of(), Map.of(), List.of(), List.of(), Set.of(), 4));
     when(service.pendingRounds(4)).thenReturn(List.of(failing, next));
     when(service.infer(failing)).thenThrow(new IllegalStateException("lock timeout"));
 

@@ -3,7 +3,6 @@ package com.greenhouse.backend.sales.auction.application;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.common.exception.NotFoundException;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
-import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.domain.AuctionLotStage;
 import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
@@ -37,6 +36,7 @@ public class AuctionMatchingWorkspaceService {
   private final AuctionDocumentAmountApi documents;
   private final BusinessPartnerQueryApi partners;
   private final CollectedAuctionResultRepository collected;
+  private final AuctionMatchingRulesService rules;
 
   public record MatchingLot(
       long lotId,
@@ -113,7 +113,7 @@ public class AuctionMatchingWorkspaceService {
     var shipments =
         lots.findWorkspaceLots(
             shipment.getAuctionHouseId(), from, to, PageRequest.ofSize(ROW_LIMIT + 1));
-    var results = collected.workspaceRows(market, date, to, ROW_LIMIT + 1);
+    var results = collected.workspaceRows(shipment.getAuctionHouseId(), date, to, ROW_LIMIT + 1);
     if (shipments.size() > ROW_LIMIT || results.size() > ROW_LIMIT)
       throw new ConflictException(
           "AUCTION_MATCHING_WORKSPACE_LIMIT", "이 기준 전표의 대사 기간에 조회할 자료가 너무 많습니다.");
@@ -124,7 +124,9 @@ public class AuctionMatchingWorkspaceService {
         connections.stream()
             .map(WorkspaceConnection::collectedResultId)
             .collect(Collectors.toSet());
-    var auctionGroups = auctionGroups(results, linked);
+    var auctionGroups =
+        auctionGroups(
+            results, linked, rules.current().readsVarietySuffix(shipment.getAuctionHouseId()));
     return new MatchingContext(
         referenceLotId,
         shipmentGroups.stream()
@@ -208,18 +210,13 @@ public class AuctionMatchingWorkspaceService {
           String.format("%019d", shipment.getId()),
           CollectedAuctionReviewService.WORKSPACE_BATCH_LIMIT);
     }
-    var result = collected.get(resultId).raw();
-    if (result.market() == null || result.auctionDate() == null)
-      throw new IllegalArgumentException("결과의 경매장과 경매일을 확인해주세요.");
-    var ids = partners.findMatchingIds(PartnerTextMatch.NAME_EXACT, result.market());
-    var houses =
-        partners.getIdentities(ids).values().stream()
-            .filter(partner -> partner.partnerType() == PartnerType.AUCTION_HOUSE)
-            .toList();
-    if (houses.size() != 1) throw new NotFoundException("결과에 해당하는 경매장을 찾을 수 없습니다.");
+    var current = collected.get(resultId);
+    var result = current.raw();
+    if (result.auctionDate() == null) throw new IllegalArgumentException("결과의 경매일을 확인해주세요.");
+    if (current.auctionHouseId() == null) throw new NotFoundException("결과에 해당하는 경매장을 찾을 수 없습니다.");
     return new MatchingEntry(
-        houses.getFirst().id(),
-        result.market(),
+        current.auctionHouseId(),
+        partners.getInfo(current.auctionHouseId()).name(),
         result.auctionDate(),
         null,
         null,
@@ -248,14 +245,15 @@ public class AuctionMatchingWorkspaceService {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public MatchingAuctionBatch auctionBatch(long marketId, String anchor, BatchDirection direction) {
     var batch = groups(marketId, anchor, direction, false);
-    var rows =
-        collected.workspaceRowsForGroups(
-            partners.getInfo(marketId).name(), batch.keys(), ROW_LIMIT + 1);
+    var rows = collected.workspaceRowsForGroups(marketId, batch.keys(), ROW_LIMIT + 1);
     validateBatchSize(rows.size());
     var connections = relations(rows.stream().map(row -> row.current().id()).toList(), false);
     var linked = connections.stream().map(MatchingRelation::resultId).collect(Collectors.toSet());
     return new MatchingAuctionBatch(
-        auctionGroups(rows, linked), connections, batch.hasPrevious(), batch.hasNext());
+        auctionGroups(rows, linked, rules.current().readsVarietySuffix(marketId)),
+        connections,
+        batch.hasPrevious(),
+        batch.hasNext());
   }
 
   private GroupBatch groups(
@@ -265,9 +263,7 @@ public class AuctionMatchingWorkspaceService {
       throw new IllegalArgumentException("경매장을 선택해주세요.");
     int limit = GROUP_PAGE_SIZE + 1;
     if (direction == BatchDirection.BEFORE) {
-      var previous =
-          collected.workspaceGroupKeys(
-              marketId, partner.name(), anchor, shipments, true, false, limit);
+      var previous = collected.workspaceGroupKeys(marketId, anchor, shipments, true, false, limit);
       return new GroupBatch(
           previous.stream().limit(GROUP_PAGE_SIZE).toList().reversed(),
           previous.size() > GROUP_PAGE_SIZE,
@@ -275,20 +271,12 @@ public class AuctionMatchingWorkspaceService {
     }
     var next =
         collected.workspaceGroupKeys(
-            marketId,
-            partner.name(),
-            anchor,
-            shipments,
-            false,
-            direction == BatchDirection.INITIAL,
-            limit);
+            marketId, anchor, shipments, false, direction == BatchDirection.INITIAL, limit);
     if (direction == BatchDirection.AFTER)
       return new GroupBatch(
           next.stream().limit(GROUP_PAGE_SIZE).toList(), true, next.size() > GROUP_PAGE_SIZE);
 
-    var previous =
-        collected.workspaceGroupKeys(
-            marketId, partner.name(), anchor, shipments, true, false, limit);
+    var previous = collected.workspaceGroupKeys(marketId, anchor, shipments, true, false, limit);
     int previousCount =
         Math.min(previous.size(), Math.max(GROUP_PAGE_SIZE / 2, GROUP_PAGE_SIZE - next.size()));
     int nextCount = Math.min(next.size(), GROUP_PAGE_SIZE - previousCount);
@@ -350,7 +338,7 @@ public class AuctionMatchingWorkspaceService {
   }
 
   private static List<MatchingAuctionGroup> auctionGroups(
-      List<WorkspaceRow> results, Set<Long> linked) {
+      List<WorkspaceRow> results, Set<Long> linked, boolean varietySuffix) {
     var byAuction =
         results.stream()
             .collect(
@@ -369,7 +357,7 @@ public class AuctionMatchingWorkspaceService {
                             .filter(row -> linked.contains(row.current().id()))
                             .count(),
                     entry.getValue().stream()
-                        .map(AuctionMatchingWorkspaceService::matchingResult)
+                        .map(row -> matchingResult(row, varietySuffix))
                         .toList()))
         .toList();
   }
@@ -392,10 +380,10 @@ public class AuctionMatchingWorkspaceService {
         shipmentDate.plusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS));
   }
 
-  private static MatchingResult matchingResult(WorkspaceRow row) {
+  private static MatchingResult matchingResult(WorkspaceRow row, boolean varietySuffix) {
     var values = row.values();
     var current = row.current();
-    var state = state(current, values, row.correctionId());
+    var state = state(current, values, row.correctionId(), varietySuffix);
     return new MatchingResult(
         current.id(),
         current.observationId(),
@@ -413,7 +401,8 @@ public class AuctionMatchingWorkspaceService {
         AuctionMatchingSelectionPolicy.resultSelectable(state));
   }
 
-  static MatchingResultState state(Current current, CollectedAuctionRow values, Long correctionId) {
-    return AuctionMatchingSelectionPolicy.state(current, values, correctionId);
+  static MatchingResultState state(
+      Current current, CollectedAuctionRow values, Long correctionId, boolean varietySuffix) {
+    return AuctionMatchingSelectionPolicy.state(current, values, correctionId, varietySuffix);
   }
 }

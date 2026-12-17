@@ -35,6 +35,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionMatchingRulesResponse'
+  /api/auction-house-settings/{auctionHouseId}:
+    get:
+      tags:
+      - auction-house-settings-controller
+      operationId: getAuctionHouseSettings
+      parameters:
+      - name: auctionHouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseHouseSettings'
+    put:
+      tags:
+      - auction-house-settings-controller
+      operationId: updateAuctionHouseSettings
+      parameters:
+      - name: auctionHouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHouseSettings'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseHouseSettings'
   /api/auction-results/{id}/corrections:
     post:
       tags:
@@ -524,11 +567,12 @@ paths:
         schema:
           type: string
           format: date
-      - name: market
+      - name: auctionHouseId
         in: query
         required: false
         schema:
-          type: string
+          type: integer
+          format: int64
       - name: auctionNumber
         in: query
         required: false
@@ -583,11 +627,12 @@ paths:
         schema:
           type: string
           format: date
-      - name: market
+      - name: auctionHouseId
         in: query
         required: false
         schema:
-          type: string
+          type: integer
+          format: int64
       - name: auctionNumber
         in: query
         required: false
@@ -1036,6 +1081,13 @@ components:
           $ref: '#/components/schemas/FaxResultPageFaxAuctionResultRow'
         message:
           type: string
+    ApiResponseHouseSettings:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/HouseSettings'
+        message:
+          type: string
     ApiResponseMatchingAuctionBatch:
       type: object
       properties:
@@ -1320,8 +1372,6 @@ components:
       properties:
         autoMatching:
           type: boolean
-        market:
-          type: string
         name:
           type: string
         partnerId:
@@ -1548,10 +1598,10 @@ components:
           type: object
           additionalProperties:
             type: string
-        markets:
+        houseRules:
           type: array
           items:
-            $ref: '#/components/schemas/MarketRule'
+            $ref: '#/components/schemas/HouseRule'
         maxRounds:
           type: integer
           format: int32
@@ -1565,9 +1615,9 @@ components:
             type: string
           uniqueItems: true
         varietyAliases:
-          type: object
-          additionalProperties:
-            type: string
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAlias'
         version:
           type: integer
           format: int64
@@ -2125,11 +2175,20 @@ components:
         auctionDate:
           type: string
           format: date
+        auctionHouseId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 결과가 연결된 경매장 거래처. 연결되지 않은 기존 결과는 null
+        auctionHouseName:
+          type:
+          - string
+          - 'null'
+          description: 경매장 거래처 이름
         confirmedCount:
           type: integer
           format: int64
-        market:
-          type: string
         pendingCount:
           type: integer
           format: int64
@@ -2259,6 +2318,91 @@ components:
           type: boolean
         unit:
           type: string
+    HouseRule:
+      type: object
+      properties:
+        auctionHouseId:
+          type: integer
+          format: int64
+        form:
+          type: string
+          enum:
+          - EUMSEONG
+          - YANGJAE
+        gradeOrder:
+          type: array
+          items:
+            type: string
+            enum:
+            - VARIETY_SUFFIX
+            - GRADE
+            - MEMO
+        groupByNumberPrefix:
+          type: boolean
+        inheritMemo:
+          type: boolean
+        readMemoVariety:
+          type: boolean
+        relativeGrades:
+          type: array
+          items:
+            type: string
+    HouseRuleSettings:
+      type: object
+      properties:
+        auctionHouseId:
+          type: integer
+          format: int64
+        form:
+          type: string
+          enum:
+          - EUMSEONG
+          - YANGJAE
+        gradeOrder:
+          type: array
+          items:
+            type: string
+            enum:
+            - VARIETY_SUFFIX
+            - GRADE
+            - MEMO
+          maxItems: 3
+          minItems: 1
+        groupByNumberPrefix:
+          type: boolean
+        inheritMemo:
+          type: boolean
+        readMemoVariety:
+          type: boolean
+        relativeGrades:
+          type: array
+          items:
+            type: string
+            maxLength: 10
+            minLength: 0
+          maxItems: 5
+          minItems: 0
+      required:
+      - form
+      - gradeOrder
+      - relativeGrades
+    HouseSettings:
+      type: object
+      properties:
+        atMarket:
+          type: string
+          enum:
+          - GOYANG
+          - BUSAN
+          - YANGJAE
+          - EUMSEONG
+        auctionHouseId:
+          type: integer
+          format: int64
+        senderNumbers:
+          type: array
+          items:
+            type: string
     ManualPaymentRequest:
       type: object
       properties:
@@ -2292,61 +2436,6 @@ components:
       - amount
       - idempotencyKey
       - paymentDate
-    MarketRule:
-      type: object
-      properties:
-        gradeOrder:
-          type: array
-          items:
-            type: string
-            enum:
-            - VARIETY_SUFFIX
-            - GRADE
-            - MEMO
-        ignoredPrintedGrades:
-          type: array
-          items:
-            type: string
-          uniqueItems: true
-        inheritMemo:
-          type: boolean
-        market:
-          type: string
-        readMemoVariety:
-          type: boolean
-    MarketSettings:
-      type: object
-      properties:
-        gradeOrder:
-          type: array
-          items:
-            type: string
-            enum:
-            - VARIETY_SUFFIX
-            - GRADE
-            - MEMO
-          maxItems: 3
-          minItems: 1
-        ignoredPrintedGrades:
-          type: array
-          items:
-            type: string
-            maxLength: 10
-            minLength: 0
-          maxItems: 5
-          minItems: 0
-          uniqueItems: true
-        inheritMemo:
-          type: boolean
-        market:
-          type: string
-          minLength: 1
-        readMemoVariety:
-          type: boolean
-      required:
-      - gradeOrder
-      - ignoredPrintedGrades
-      - market
     MatchingAuctionBatch:
       type: object
       properties:
@@ -2651,9 +2740,10 @@ components:
     MemoAlias:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
         genus:
-          type: string
-        market:
           type: string
         source:
           type: string
@@ -2665,11 +2755,10 @@ components:
     MemoRule:
       type: object
       properties:
+        auctionHouseId:
+          type: integer
+          format: int64
         genus:
-          type: string
-          maxLength: 150
-          minLength: 0
-        market:
           type: string
           maxLength: 150
           minLength: 0
@@ -2687,7 +2776,6 @@ components:
           minItems: 0
           uniqueItems: true
       required:
-      - market
       - source
       - varieties
     OrchidGroupMutationDetails:
@@ -2776,6 +2864,26 @@ components:
         totalPages:
           type: integer
           format: int32
+    UpdateHouseSettings:
+      type: object
+      properties:
+        atMarket:
+          type: string
+          enum:
+          - GOYANG
+          - BUSAN
+          - YANGJAE
+          - EUMSEONG
+        senderNumbers:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+            minLength: 0
+          maxItems: 10
+          minItems: 0
+      required:
+      - senderNumbers
     UpdateRules:
       type: object
       properties:
@@ -2783,12 +2891,12 @@ components:
           type: object
           additionalProperties:
             type: string
-        markets:
+        houseRules:
           type: array
           items:
-            $ref: '#/components/schemas/MarketSettings'
-          maxItems: 2
-          minItems: 2
+            $ref: '#/components/schemas/HouseRuleSettings'
+          maxItems: 100
+          minItems: 0
         maxRounds:
           type: integer
           format: int32
@@ -2810,15 +2918,44 @@ components:
           minItems: 0
           uniqueItems: true
         varietyAliases:
-          type: object
-          additionalProperties:
-            type: string
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAliasRule'
+          maxItems: 200
+          minItems: 0
         version:
           type: integer
           format: int64
       required:
       - genusAliases
-      - markets
+      - houseRules
       - memoAliases
       - printedNamesAllowMemo
       - varietyAliases
+    VarietyAlias:
+      type: object
+      properties:
+        genus:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+    VarietyAliasRule:
+      type: object
+      properties:
+        genus:
+          type: string
+          maxLength: 150
+          minLength: 0
+        source:
+          type: string
+          maxLength: 150
+          minLength: 0
+        target:
+          type: string
+          maxLength: 150
+          minLength: 0
+      required:
+      - source
+      - target

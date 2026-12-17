@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
@@ -26,7 +27,8 @@ class AtAuctionCollectionJob {
   private final BusinessPartnerQueryApi partners;
   private final AtAuctionObservationService observations;
   private final Clock clock;
-  private final Map<Market, Long> partnerIds;
+  // Read on every run: the market of each house is edited in settings.
+  private final Supplier<Map<Market, Long>> partnerIds;
   private final ScheduledTaskMetrics metrics;
 
   AtAuctionCollectionJob(
@@ -34,7 +36,7 @@ class AtAuctionCollectionJob {
       BusinessPartnerQueryApi partners,
       AtAuctionObservationService observations,
       Clock clock,
-      Map<Market, Long> partnerIds,
+      Supplier<Map<Market, Long>> partnerIds,
       ScheduledTaskMetrics metrics) {
     this.source = source;
     this.partners = partners;
@@ -62,9 +64,10 @@ class AtAuctionCollectionJob {
     var today = TimeConfig.farmToday(clock);
     var from = today.minusDays(LOOKBACK_DAYS - 1);
     var tally = new Tally();
+    var houses = partnerIds.get();
     for (var market : Market.values()) {
       if (Thread.currentThread().isInterrupted()) return;
-      Long partnerId = partnerIds.get(market);
+      Long partnerId = houses.get(market);
       if (partnerId == null) continue;
       if (!isActiveAuctionHouse(partnerId)) {
         tally.failed();

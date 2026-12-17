@@ -24,11 +24,7 @@ data:
   AI_DEFAULT_AUCTION_PARTNER_ID: "3"
   # Auction results: fax OCR originals are mounted read-only (fax-originals-volume.yaml).
   SALES_AUCTION_FAX_ORIGINALS_ROOT: /mnt/fax-originals
-  # aT orchid auction schedule collection; IDs are AUCTION_HOUSE business partners.
+  # aT orchid auction schedule collection; each auction house's aT market is a setting in the DB.
   SALES_AUCTION_AT_ENABLED: "true"
-  SALES_AUCTION_AT_GOYANG_PARTNER_ID: "1"
-  SALES_AUCTION_AT_BUSAN_PARTNER_ID: "2"
-  SALES_AUCTION_AT_YANGJAE_PARTNER_ID: "3"
-  SALES_AUCTION_AT_EUMSEONG_PARTNER_ID: "4"
   # Past auction results were backfilled on 2026-12-10.
   SALES_AUCTION_ROUND_FAILURE_ENABLED: "true"

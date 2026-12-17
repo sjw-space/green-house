@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Predicate;
 
 record AuctionDocumentContext(List<DocumentRow> rows, Map<Long, String> correctedNames) {
 
@@ -41,16 +40,16 @@ record AuctionDocumentContext(List<DocumentRow> rows, Map<Long, String> correcte
     return new AuctionDocumentContext(rows, Map.copyOf(corrected));
   }
 
-  Map<Long, InheritedMemo> inheritedMemos(Predicate<String> enabled) {
+  /** Memos carried to following rows; {@code enabled} is the auction house's memo inheritance. */
+  Map<Long, InheritedMemo> inheritedMemos(boolean enabled) {
     Map<Long, InheritedMemo> inherited = new HashMap<>();
+    if (!enabled) return inherited;
     DocumentRow previous = null;
     DocumentRow memoSource = null;
     AuctionGrade previousGrade = null;
     for (var row : rows) {
       var values = row.values();
-      if (!enabled.test(values.market())
-          || values.reviewFields().contains("memo")
-          || effectiveName(row).isEmpty()) {
+      if (values.reviewFields().contains("memo") || effectiveName(row).isEmpty()) {
         previous = null;
         memoSource = null;
         previousGrade = null;

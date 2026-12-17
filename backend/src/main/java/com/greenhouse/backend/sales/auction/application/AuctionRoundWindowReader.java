@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads each auction house's auction days: result-sheet days and confirmed aT days, merged by date.
- * Result sheets name the market as the auction house's partner name, as result matching does.
+ * Result sheets belong to the auction house linked when they were collected.
  */
 @Component
 @RequiredArgsConstructor
@@ -31,20 +31,18 @@ class AuctionRoundWindowReader {
   Map<Long, AuctionRoundWindow> read(
       Collection<Long> partnerIds, LocalDate from, LocalDate through) {
     if (partnerIds.isEmpty()) return Map.of();
-    var markets = new HashMap<String, Long>();
+    // A day from either source counts once; the window dedupes by date.
+    var days = new HashMap<Long, List<LocalDate>>();
     partners
         .getIdentities(partnerIds)
         .values()
         .forEach(
             identity -> {
               if (identity.partnerType() == PartnerType.AUCTION_HOUSE)
-                markets.put(identity.name(), identity.id());
+                days.put(identity.id(), new ArrayList<>());
             });
-    // A day from either source counts once; the window dedupes by date.
-    var days = new HashMap<Long, List<LocalDate>>();
-    markets.values().forEach(id -> days.put(id, new ArrayList<>()));
-    for (var day : collected.resultDays(markets.keySet(), from, through))
-      days.get(markets.get(day.market())).add(day.auctionDate());
+    for (var day : collected.resultDays(days.keySet(), from, through))
+      days.get(day.auctionHouseId()).add(day.auctionDate());
     for (AuctionDay day : auctionDays.confirmedDays(from, through)) {
       var houseDays = days.get(day.partnerId());
       if (houseDays != null) houseDays.add(day.auctionDate());

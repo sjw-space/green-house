@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Lot;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Row;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.HouseRule;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.ResultForm;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules.VarietyAlias;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,8 @@ class AuctionLotMatcherTest {
   private static final LocalDate SHIP = LocalDate.of(2026, 6, 21);
   private static final LocalDate FIRST = SHIP.plusDays(1);
   private static final LocalDate SECOND = SHIP.plusDays(10);
+  private static final long HOUSE = 4;
+  private static final List<String> RELATIVE = List.of("특", "특상");
 
   @Test
   void fallsBackToShippedCultivarMemoOnlyWhenPrimaryCandidatesAreMissing() {
@@ -53,7 +58,7 @@ class AuctionLotMatcherTest {
                 line ->
                     new Row(
                         line,
-                        "음성",
+                        HOUSE,
                         FIRST,
                         null,
                         "244-" + (30 + line * 10),
@@ -211,7 +216,7 @@ class AuctionLotMatcherTest {
             row(1, FIRST, "241-50", 1, "미니퍼플", null, null, 30, 5000),
             row(2, FIRST, "241-60", 2, "미니퍼플", null, "CA15", 15, 5000),
             new Row(
-                3, "음성", FIRST, null, "241-70", "fax", "1", 3, "미니퍼플", null, null, "CA15", true,
+                3, HOUSE, FIRST, null, "241-70", "fax", "1", 3, "미니퍼플", null, null, "CA15", true,
                 null, 15, 5000L, false, true));
     var dates = IntStream.rangeClosed(0, 7).mapToObj(SHIP::plusDays).toList();
     var plan = plan(rows, List.of(mini, ca), dates);
@@ -232,6 +237,85 @@ class AuctionLotMatcherTest {
   }
 
   @Test
+  void groupsRowsSharingANumberPrefixOnlyWhenTheHouseGroupsByPrefix() {
+    var large = lot(1, "미니퍼플", "2송이", 40);
+    var small = lot(2, "미니퍼플", "2송이", 20);
+    var rows =
+        List.of(
+            row(1, FIRST, "241-10", 1, "미니퍼플", null, null, 20, 5000),
+            row(2, FIRST, "241-50", 2, "미니퍼플", null, null, 20, 5000));
+
+    var grouped = plan(rows, List.of(large, small), List.of(FIRST), rules(true, RELATIVE));
+    for (var row : rows)
+      assertThat(grouped.decisions().get(row.id()).allocations()).isEqualTo(Map.of(1L, 20));
+
+    var separate = plan(rows, List.of(large, small), List.of(FIRST), rules(false, RELATIVE));
+    for (var row : rows)
+      assertThat(separate.decisions().get(row.id()).reason()).isEqualTo(MULTIPLE_ALLOCATIONS);
+  }
+
+  @Test
+  void comparesPricesAlongTheConfiguredRelativeGrades() {
+    var low = lot(1, "CA15", "2송이", 120);
+    var high = lot(2, "CA15", "3송이~", 120);
+    var rows =
+        IntStream.rangeClosed(1, 8)
+            .mapToObj(
+                line ->
+                    row(
+                        line,
+                        FIRST,
+                        "244-" + (30 + line * 10),
+                        line,
+                        "CA15",
+                        line <= 4 ? "상" : "최상",
+                        null,
+                        30,
+                        line <= 4 ? 4000 : 4500))
+            .toList();
+
+    var plan = plan(rows, List.of(low, high), List.of(FIRST), rules(true, List.of("상", "최상")));
+    for (var row : rows)
+      assertThat(plan.decisions().get(row.id()).allocations().keySet())
+          .containsExactly(row.line() <= 4 ? 1L : 2L);
+
+    var unordered = plan(rows, List.of(low, high), List.of(FIRST), rules(true, List.of()));
+    assertThat(unordered.decisions().get(1L).allocations()).isEmpty();
+  }
+
+  @Test
+  void readsAGenusAliasOnlyForRowsOfThatGenusOrOfUnknownGenus() {
+    var mini = lot(1, "미니퍼플", "2송이", 30);
+    var printed = row(1, FIRST, "241-10", 1, "퍼플", null, null, 30, 5000);
+    assertThat(
+            plan(List.of(printed), List.of(mini), List.of(FIRST)).decisions().get(1L).allocations())
+        .isEqualTo(Map.of(1L, 30));
+
+    var oncidium =
+        new Row(
+            2,
+            HOUSE,
+            FIRST,
+            null,
+            "A0221-01",
+            "fax",
+            "1",
+            1,
+            "온시디움",
+            "퍼플/02",
+            null,
+            null,
+            false,
+            null,
+            30,
+            5000L,
+            false,
+            true);
+    assertThat(plan(List.of(oncidium), List.of(mini), List.of(FIRST)).candidates().get(2L))
+        .isEmpty();
+  }
+
+  @Test
   void comparesFailedQuantityAgainstHistoricalBalanceWithoutSellingIt() {
     var soldLater = new Lot(1, SHIP, "카틀레야", "단정학", null, 100, 0, Map.of(SECOND, 100), Map.of());
     var unsold = row(1, FIRST, "A0221-01", 1, "단정학", null, null, 40, 0);
@@ -242,19 +326,39 @@ class AuctionLotMatcherTest {
 
   private static AuctionLotMatcher.Plan plan(
       List<Row> rows, List<Lot> lots, List<LocalDate> dates) {
-    var rules =
-        new AuctionMatchingRules(
-            1,
-            Map.of("기타", "혼합"),
-            Map.of(),
-            List.of(),
-            List.of(
-                new AuctionMatchingRules.MarketRule(
-                    "음성", true, true, List.of(GRADE, MEMO), Set.of("특", "특상"))),
-            Set.of("CA15", "미니퍼플", "혼합"),
-            6);
+    return plan(rows, lots, dates, rules(true, RELATIVE));
+  }
+
+  private static AuctionLotMatcher.Plan plan(
+      List<Row> rows, List<Lot> lots, List<LocalDate> dates, AuctionMatchingRules rules) {
     return AuctionLotMatcher.plan(
-        rows, lots, dates, Set.of(), Set.of(), Map::of, (id, date) -> Integer.MAX_VALUE, rules);
+        rows,
+        lots,
+        dates,
+        Set.of("카틀레야", "온시디움"),
+        Set.of(),
+        Map::of,
+        (id, date) -> Integer.MAX_VALUE,
+        rules);
+  }
+
+  private static AuctionMatchingRules rules(boolean groupByNumberPrefix, List<String> relative) {
+    return new AuctionMatchingRules(
+        1,
+        List.of(new VarietyAlias("기타", "혼합", null), new VarietyAlias("퍼플", "미니퍼플", "카틀레야")),
+        Map.of(),
+        List.of(),
+        List.of(
+            new HouseRule(
+                HOUSE,
+                ResultForm.EUMSEONG,
+                true,
+                true,
+                groupByNumberPrefix,
+                List.of(GRADE, MEMO),
+                relative)),
+        Set.of("CA15", "미니퍼플", "혼합"),
+        6);
   }
 
   private static Lot lot(long id, String name, String grade, int quantity) {
@@ -273,7 +377,7 @@ class AuctionLotMatcherTest {
       long price) {
     return new Row(
         id,
-        "음성",
+        HOUSE,
         date,
         null,
         number,

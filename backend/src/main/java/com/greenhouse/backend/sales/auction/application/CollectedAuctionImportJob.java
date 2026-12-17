@@ -2,6 +2,8 @@ package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.observability.ScheduledTaskMetrics;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -16,6 +18,8 @@ public class CollectedAuctionImportJob {
   private final CollectedAuctionImportService importer;
   private final ScheduledTaskMetrics metrics;
   private String cursor = "";
+  // Documents waiting for their sender fax number; logged once until they are stored.
+  private final Set<String> held = new HashSet<>();
 
   CollectedAuctionImportJob(
       FaxAuctionResultSource source,
@@ -33,7 +37,13 @@ public class CollectedAuctionImportJob {
     try {
       var documents = source.documentsAfter(cursor, BATCH);
       for (var document : documents) {
-        importer.store(document);
+        if (importer.store(document)) {
+          held.remove(document.id());
+        } else if (held.add(document.id())) {
+          log.warn(
+              "발신 번호로 경매장을 정할 수 없는 팩스 결과를 보류합니다. 설정에서 경매장 발신 번호를 확인하세요. document={}",
+              document.id());
+        }
         cursor = document.id();
       }
       if (documents.size() < BATCH) cursor = "";

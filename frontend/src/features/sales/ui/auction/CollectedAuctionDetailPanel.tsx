@@ -244,7 +244,7 @@ export function CollectedAuctionDetailPanel({
         <>
           <DetailHeader
             meta={["경매 결과", group.auctionDate ?? "날짜 미확인"]}
-            title={group.market ?? "경매장 미확인"}
+            title={group.auctionHouseName ?? "경매장 미확인"}
             status={
               (group.reviewCount ?? 0) > 0 ? (
                 <StatusBadge tone="orange">
