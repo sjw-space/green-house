@@ -109,7 +109,8 @@ for (const proposedCount of [0, 1]) {
             items: [
               {
                 auctionDate: "2026-06-21",
-                market: "음성",
+                auctionHouseId: 4,
+                auctionHouseName: "음성",
                 resultCount: proposedCount + 1,
                 pendingCount: applied ? 0 : proposedCount + 1,
                 confirmedCount: applied ? proposedCount : 0,
@@ -206,7 +207,8 @@ test("collected results are visible without any lot and zero is distinct from un
   const groups = [
     {
       auctionDate: "2026-06-21",
-      market: "음성",
+      auctionHouseId: 4,
+      auctionHouseName: "음성",
       resultCount: 2,
       pendingCount: 1,
       reviewCount: 1,
@@ -443,7 +445,8 @@ async function verifyCollectedResultMatching(
   ]);
   const group = {
     auctionDate: "2026-06-21",
-    market: "유통(양재)",
+    auctionHouseId: 3,
+    auctionHouseName: "유통(양재)",
     resultCount: 1,
     pendingCount: 0,
     reviewCount: 1,

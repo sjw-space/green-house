@@ -15,6 +15,7 @@ import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuction
 import com.greenhouse.backend.sales.auction.application.port.out.AtOrchidAuctionSource.Unavailable;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation.Source;
+import com.greenhouse.backend.sales.auction.repository.AuctionHouseAtMarketRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
@@ -52,7 +53,7 @@ class AtAuctionCollectionJobTest {
             partners,
             writer,
             clock,
-            Map.of(Market.GOYANG, 1L, Market.BUSAN, 2L, Market.YANGJAE, 3L),
+            () -> Map.of(Market.GOYANG, 1L, Market.BUSAN, 2L, Market.YANGJAE, 3L),
             metrics)
         .collect();
 
@@ -88,7 +89,8 @@ class AtAuctionCollectionJobTest {
     when(source.dailyQuantities(Market.GOYANG, today.minusDays(6), today))
         .thenReturn(Map.of(today, 10L));
 
-    new AtAuctionCollectionJob(source, partners, writer, clock, Map.of(Market.GOYANG, 1L), metrics)
+    new AtAuctionCollectionJob(
+            source, partners, writer, clock, () -> Map.of(Market.GOYANG, 1L), metrics)
         .collect();
 
     assertThat(runs("success")).isEqualTo(1);
@@ -119,7 +121,9 @@ class AtAuctionCollectionJobTest {
             .withBean(AtAuctionObservationService.class, () -> writer)
             .withBean(Clock.class, () -> clock)
             .withBean(ScheduledTaskMetrics.class, () -> metrics)
-            .withPropertyValues("sales.auction.at.partner-ids.goyang=1");
+            .withBean(
+                AuctionHouseAtMarketRepository.class,
+                () -> mock(AuctionHouseAtMarketRepository.class));
     runner.run(context -> assertThat(context).doesNotHaveBean(AtAuctionCollectionJob.class));
     runner
         .withPropertyValues("sales.auction.at.enabled=true", "app.demo.enabled=true")

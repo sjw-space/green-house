@@ -128,6 +128,7 @@ EXCLUDED_DEMO_TABLES = (
     "auction_collected_corrections",
     "auction_collected_observations",
     "auction_collected_results",
+    "auction_house_fax_senders",
     "sales_slip_photos",
 )
 PRICE_JSON_FIELDS = {"unitPrice", "previousUnitPrice", "nextUnitPrice"}

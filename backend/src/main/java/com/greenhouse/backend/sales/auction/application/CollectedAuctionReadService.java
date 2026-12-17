@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxAuctionResultSource;
 import com.greenhouse.backend.sales.auction.application.port.out.FaxOriginalImageSource;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
@@ -8,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +20,7 @@ public class CollectedAuctionReadService {
   private final FaxAuctionResultSource source;
   private final CollectedAuctionResultRepository results;
   private final FaxOriginalImageSource originals;
+  private final BusinessPartnerQueryApi partners;
 
   public void requireReviewEnabled() {
     if (!source.configured()) throw new NotFoundException("팩스 경매 결과 연동이 설정되지 않았습니다.");
@@ -26,14 +29,20 @@ public class CollectedAuctionReadService {
   public FaxAuctionResultGroupPage groups(
       LocalDate from,
       LocalDate to,
-      String market,
+      Long auctionHouseId,
       String number,
       boolean review,
       int page,
       int size) {
     if (!source.configured()) return new FaxAuctionResultGroupPage(false, List.of(), false, 0);
     long offset = (long) page * size;
-    var result = results.groups(from, to, market, number, review, offset, size);
+    var result = results.groups(from, to, auctionHouseId, number, review, offset, size);
+    var houses =
+        partners.getIdentities(
+            result.items().stream()
+                .map(CollectedAuctionResultRepository.Group::auctionHouseId)
+                .filter(Objects::nonNull)
+                .toList());
     return new FaxAuctionResultGroupPage(
         true,
         result.items().stream()
@@ -41,7 +50,10 @@ public class CollectedAuctionReadService {
                 group ->
                     new FaxAuctionResultGroup(
                         group.auctionDate(),
-                        group.market(),
+                        group.auctionHouseId(),
+                        group.auctionHouseId() == null
+                            ? null
+                            : houses.get(group.auctionHouseId()).name(),
                         group.resultCount(),
                         group.pendingCount(),
                         group.reviewCount(),
@@ -53,12 +65,12 @@ public class CollectedAuctionReadService {
   }
 
   public FaxResultPage<FaxAuctionResultRow> rows(
-      LocalDate date, String market, String number, ReviewStatus status, int page, int size) {
+      LocalDate date, Long auctionHouseId, String number, ReviewStatus status, int page, int size) {
     if (!source.configured()) return new FaxResultPage<>(false, List.of(), false);
     var items =
         results.rows(
             date,
-            market,
+            auctionHouseId,
             number,
             status == null ? null : status.name(),
             (long) page * size,
@@ -130,7 +142,9 @@ public class CollectedAuctionReadService {
 
   public record FaxAuctionResultGroup(
       LocalDate auctionDate,
-      String market,
+      @Schema(nullable = true, description = "결과가 연결된 경매장 거래처. 연결되지 않은 기존 결과는 null")
+          Long auctionHouseId,
+      @Schema(nullable = true, description = "경매장 거래처 이름") String auctionHouseName,
       long resultCount,
       long pendingCount,
       long reviewCount,

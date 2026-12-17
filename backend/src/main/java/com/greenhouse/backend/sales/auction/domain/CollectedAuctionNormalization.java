@@ -74,14 +74,20 @@ public final class CollectedAuctionNormalization {
     return grade == null ? null : grade.normalized();
   }
 
-  public static Comparison compare(CollectedAuctionRow row, String effectiveMemo) {
-    return compare(row, effectiveMemo, row.itemName());
+  /**
+   * @param varietySuffix the auction house prints the bloom count after the variety ({@code
+   *     품종/숫자}), i.e. its grade order reads {@code VARIETY_SUFFIX}
+   */
+  public static Comparison compare(
+      CollectedAuctionRow row, String effectiveMemo, boolean varietySuffix) {
+    return compare(row, effectiveMemo, row.itemName(), varietySuffix);
   }
 
-  public static Comparison compare(CollectedAuctionRow row, String effectiveMemo, String itemName) {
+  public static Comparison compare(
+      CollectedAuctionRow row, String effectiveMemo, String itemName, boolean varietySuffix) {
     String name = itemName;
     var grades = new ArrayList<AuctionGrade>();
-    if ("유통(양재)".equals(row.market()) && name != null) {
+    if (varietySuffix && name != null) {
       var code = YANGJAE.matcher(name);
       if (code.matches()) {
         var suffix = AuctionGrade.parse(code.group(2));

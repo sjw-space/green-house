@@ -4,22 +4,27 @@ export type AuctionRules =
   components["schemas"]["AuctionMatchingRulesResponse"];
 export type AuctionRulesUpdate = components["schemas"]["UpdateRules"];
 export type AuctionHouseScope = components["schemas"]["AuctionHouseScope"];
-export type GradeField = NonNullable<
-  components["schemas"]["MarketRule"]["gradeOrder"]
->[number];
+type HouseRule = components["schemas"]["HouseRule"];
+export type GradeField = NonNullable<HouseRule["gradeOrder"]>[number];
+export type ResultForm = NonNullable<HouseRule["form"]>;
 
 export const GRADE_FIELDS: GradeField[] = ["VARIETY_SUFFIX", "GRADE", "MEMO"];
+export const RESULT_FORMS: ResultForm[] = ["EUMSEONG", "YANGJAE"];
 export const GRADE_SLOT_COUNT = 3;
 
-export type AliasRow = { source: string; target: string };
+export type AliasRow = { source: string; target: string; genus?: string };
 export type MemoRow = { genus: string; source: string; varieties: string };
 
-export type MarketDraft = {
+export type HouseDraft = {
+  /** "" means no result sheet form: automatic matching is unsupported. */
+  form: ResultForm | "";
   inheritMemo: boolean;
   readMemoVariety: boolean;
+  groupByNumberPrefix: boolean;
   /** One entry per rank; "" leaves the rank unused. */
   gradeSlots: (GradeField | "")[];
-  ignoredPrintedGrades: string[];
+  /** Printed grades that are not lot grades, lowest first. */
+  relativeGrades: string[];
   memoAliases: MemoRow[];
 };
 
@@ -28,8 +33,8 @@ export type AuctionRulesDraft = {
   varietyAliases: AliasRow[];
   genusAliases: AliasRow[];
   printedNames: string[];
-  /** Keyed by the rule market the server returned. */
-  markets: Record<string, MarketDraft>;
+  /** Keyed by auction house partner ID. */
+  houses: Record<string, HouseDraft>;
 };
 
 export type AuctionRuleScope =
@@ -38,27 +43,47 @@ export type AuctionRuleScope =
 
 export const COMMON_SCOPE = "common";
 
+const byKorean = (left: string, right: string) =>
+  left.localeCompare(right, "ko");
+
 function aliasRows(aliases: Record<string, string> | undefined): AliasRow[] {
   return Object.entries(aliases ?? {})
     .map(([source, target]) => ({ source, target }))
-    .sort((left, right) => left.source.localeCompare(right.source, "ko"));
+    .sort((left, right) => byKorean(left.source, right.source));
+}
+
+/** Settings a house starts with when a form is first chosen for it. */
+export function emptyHouseDraft(form: ResultForm | "" = ""): HouseDraft {
+  return {
+    form,
+    inheritMemo: false,
+    readMemoVariety: false,
+    groupByNumberPrefix: false,
+    gradeSlots: ["GRADE", "MEMO", ""],
+    relativeGrades: [],
+    memoAliases: [],
+  };
 }
 
 export function toAuctionRulesDraft(rules: AuctionRules): AuctionRulesDraft {
-  const markets: Record<string, MarketDraft> = {};
-  for (const market of rules.markets ?? []) {
-    const key = market.market ?? "";
-    const order = market.gradeOrder ?? [];
-    markets[key] = {
-      inheritMemo: market.inheritMemo ?? false,
-      readMemoVariety: market.readMemoVariety ?? false,
+  const houses: Record<string, HouseDraft> = {};
+  for (const house of rules.auctionHouses ?? [])
+    houses[String(house.partnerId)] = emptyHouseDraft();
+  for (const rule of rules.houseRules ?? []) {
+    const key = String(rule.auctionHouseId);
+    const order = rule.gradeOrder ?? [];
+    houses[key] = {
+      form: rule.form ?? "",
+      inheritMemo: rule.inheritMemo ?? false,
+      readMemoVariety: rule.readMemoVariety ?? false,
+      groupByNumberPrefix: rule.groupByNumberPrefix ?? false,
       gradeSlots: Array.from(
         { length: GRADE_SLOT_COUNT },
         (_, index) => order[index] ?? "",
       ),
-      ignoredPrintedGrades: [...(market.ignoredPrintedGrades ?? [])].sort(),
+      relativeGrades: [...(rule.relativeGrades ?? [])],
       memoAliases: (rules.memoAliases ?? [])
-        .filter((alias) => alias.market === key)
+        .filter((alias) => alias.auctionHouseId === rule.auctionHouseId)
         .map((alias) => ({
           genus: alias.genus ?? "",
           source: alias.source ?? "",
@@ -68,12 +93,20 @@ export function toAuctionRulesDraft(rules: AuctionRules): AuctionRulesDraft {
   }
   return {
     maxRounds: rules.maxRounds ?? 1,
-    varietyAliases: aliasRows(rules.varietyAliases),
+    varietyAliases: (rules.varietyAliases ?? [])
+      .map((alias) => ({
+        source: alias.source ?? "",
+        target: alias.target ?? "",
+        genus: alias.genus ?? "",
+      }))
+      .sort(
+        (left, right) =>
+          byKorean(left.source, right.source) ||
+          byKorean(left.genus, right.genus),
+      ),
     genusAliases: aliasRows(rules.genusAliases),
-    printedNames: [...(rules.printedNamesAllowMemo ?? [])].sort((a, b) =>
-      a.localeCompare(b, "ko"),
-    ),
-    markets,
+    printedNames: [...(rules.printedNamesAllowMemo ?? [])].sort(byKorean),
+    houses,
   };
 }
 
@@ -83,23 +116,26 @@ function isBlankRow(values: string[]) {
   return values.every((value) => !value.trim());
 }
 
-function toAliasMap(rows: AliasRow[], label: string) {
-  const aliases: Record<string, string> = {};
-  for (const row of rows) {
-    if (isBlankRow([row.source, row.target])) continue;
-    const source = row.source.trim();
-    const target = row.target.trim();
-    if (!source || !target)
-      throw new AuctionRulesDraftError(
-        `${label}의 결과지 표기와 바꿀 이름을 모두 입력해 주세요.`,
-      );
-    if (Object.hasOwn(aliases, source))
-      throw new AuctionRulesDraftError(
-        `${label}에 같은 결과지 표기가 두 번 있습니다. ${source}`,
-      );
-    aliases[source] = target;
-  }
-  return aliases;
+function filledAliases(rows: AliasRow[], label: string) {
+  const keys = new Set<string>();
+  return rows
+    .filter((row) => !isBlankRow([row.source, row.target, row.genus ?? ""]))
+    .map((row) => {
+      const source = row.source.trim();
+      const target = row.target.trim();
+      const genus = row.genus?.trim() ?? "";
+      if (!source || !target)
+        throw new AuctionRulesDraftError(
+          `${label}의 결과지 표기와 바꿀 이름을 모두 입력해 주세요.`,
+        );
+      const key = `${source}\u0000${genus}`;
+      if (keys.has(key))
+        throw new AuctionRulesDraftError(
+          `${label}에 같은 결과지 표기가 두 번 있습니다. ${source}`,
+        );
+      keys.add(key);
+      return { source, target, genus };
+    });
 }
 
 function splitVarieties(value: string) {
@@ -110,19 +146,22 @@ function splitVarieties(value: string) {
 }
 
 /**
- * Builds the save request. Blank rows are dropped; half-filled rows are
- * reported so nothing is silently discarded. The server validates the rest.
+ * Builds the save request. Houses without a form are left out, which turns
+ * automatic matching off for them. Blank rows are dropped; half-filled rows
+ * are reported so nothing is silently discarded. The server validates the rest.
  */
 export function toAuctionRulesUpdate(
   rules: AuctionRules,
   draft: AuctionRulesDraft,
-  marketNames: Record<string, string> = {},
+  houseNames: Record<string, string> = {},
 ): AuctionRulesUpdate {
-  const markets = (rules.markets ?? []).map((market) => {
-    const key = market.market ?? "";
-    const value = draft.markets[key];
-    const name = marketNames[key] ?? key;
-    const gradeOrder = value.gradeSlots.filter(
+  const supported = Object.entries(draft.houses).filter(
+    (entry): entry is [string, HouseDraft & { form: ResultForm }] =>
+      entry[1].form !== "",
+  );
+  const houseRules = supported.map(([key, house]) => {
+    const name = houseNames[key] ?? key;
+    const gradeOrder = house.gradeSlots.filter(
       (slot): slot is GradeField => slot !== "",
     );
     if (gradeOrder.length === 0)
@@ -134,48 +173,43 @@ export function toAuctionRulesUpdate(
         `${name}의 규격 열 읽는 순서에 같은 열이 두 번 있습니다.`,
       );
     return {
-      market: key,
-      inheritMemo: value.inheritMemo,
-      readMemoVariety: value.readMemoVariety,
+      auctionHouseId: Number(key),
+      form: house.form,
+      inheritMemo: house.inheritMemo,
+      readMemoVariety: house.readMemoVariety,
+      groupByNumberPrefix: house.groupByNumberPrefix,
       gradeOrder,
-      ignoredPrintedGrades: value.ignoredPrintedGrades,
+      relativeGrades: house.relativeGrades,
     };
   });
-  const editedMarkets = new Set(markets.map((market) => market.market));
-  const memoAliases = [
-    // Aliases of markets without rules are not shown, so keep them as they are.
-    ...(rules.memoAliases ?? [])
-      .filter((alias) => !editedMarkets.has(alias.market ?? ""))
-      .map((alias) => ({
-        market: alias.market ?? "",
-        genus: alias.genus ?? undefined,
-        source: alias.source ?? "",
-        varieties: alias.varieties ?? [],
-      })),
-    ...markets.flatMap((market) =>
-      draft.markets[market.market].memoAliases
-        .filter((row) => !isBlankRow([row.genus, row.source, row.varieties]))
-        .map((row) => {
-          const source = row.source.trim();
-          if (!source)
-            throw new AuctionRulesDraftError(
-              `${marketNames[market.market] ?? market.market}의 메모 별칭에 메모 원문을 입력해 주세요.`,
-            );
-          return {
-            market: market.market,
-            genus: row.genus.trim() || undefined,
-            source,
-            varieties: splitVarieties(row.varieties),
-          };
-        }),
-    ),
-  ];
+  const memoAliases = supported.flatMap(([key, house]) =>
+    house.memoAliases
+      .filter((row) => !isBlankRow([row.genus, row.source, row.varieties]))
+      .map((row) => {
+        const source = row.source.trim();
+        if (!source)
+          throw new AuctionRulesDraftError(
+            `${houseNames[key] ?? key}의 메모 별칭에 메모 원문을 입력해 주세요.`,
+          );
+        return {
+          auctionHouseId: Number(key),
+          genus: row.genus.trim() || undefined,
+          source,
+          varieties: splitVarieties(row.varieties),
+        };
+      }),
+  );
+  const genusAliases: Record<string, string> = {};
+  for (const alias of filledAliases(draft.genusAliases, "속 별칭"))
+    genusAliases[alias.source] = alias.target;
   return {
     version: rules.version ?? 0,
-    varietyAliases: toAliasMap(draft.varietyAliases, "품종 별칭"),
-    genusAliases: toAliasMap(draft.genusAliases, "속 별칭"),
+    varietyAliases: filledAliases(draft.varietyAliases, "품종 별칭").map(
+      (alias) => ({ ...alias, genus: alias.genus || undefined }),
+    ),
+    genusAliases,
     memoAliases,
-    markets,
+    houseRules,
     printedNamesAllowMemo: draft.printedNames,
     maxRounds: draft.maxRounds,
   };
@@ -192,9 +226,10 @@ export function countDraftChanges(
     [saved.varietyAliases, draft.varietyAliases],
     [saved.genusAliases, draft.genusAliases],
     [saved.printedNames, draft.printedNames],
-    ...Object.keys(saved.markets).flatMap((key): [unknown, unknown][] => {
-      const { memoAliases: savedMemos, ...savedSettings } = saved.markets[key];
-      const { memoAliases: draftMemos, ...draftSettings } = draft.markets[key];
+    ...Object.keys(saved.houses).flatMap((key): [unknown, unknown][] => {
+      const { memoAliases: savedMemos, ...savedSettings } = saved.houses[key];
+      const { memoAliases: draftMemos, ...draftSettings } =
+        draft.houses[key] ?? emptyHouseDraft();
       return [
         [savedSettings, draftSettings],
         [savedMemos, draftMemos],
@@ -206,11 +241,9 @@ export function countDraftChanges(
   ).length;
 }
 
-/** URL key of a scope: the partner ID, or the rule market when no partner maps to it. */
+/** URL key of a house scope: its partner ID. */
 export function auctionRuleScopeKey(house: AuctionHouseScope): string {
-  return house.partnerId != null
-    ? String(house.partnerId)
-    : `market:${house.market ?? ""}`;
+  return String(house.partnerId);
 }
 
 /** Reads `?scope=` against the houses the server listed. */

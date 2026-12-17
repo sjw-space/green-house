@@ -3,9 +3,6 @@ package com.greenhouse.backend.sales.auction.application;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.common.exception.NotFoundException;
-import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
-import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
-import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.AppliedMemoSource;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.Recommendation;
 import com.greenhouse.backend.sales.auction.domain.AuctionGrade;
@@ -16,6 +13,7 @@ import com.greenhouse.backend.sales.auction.domain.CollectedAuctionNormalization
 import com.greenhouse.backend.sales.auction.domain.CollectedAuctionRow;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher.Reason;
+import com.greenhouse.backend.sales.auction.domain.matching.AuctionMatchingRules;
 import com.greenhouse.backend.sales.auction.domain.matching.AutomaticReviewReason;
 import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
@@ -52,11 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class CollectedAuctionReviewService {
 
   private static final int CANDIDATE_LIMIT = 200;
-  private static final List<String> V4_MARKETS = List.of("음성", "유통(양재)");
   private final CollectedAuctionResultRepository collected;
   private final AuctionShipmentLotRepository lots;
   private final AuctionResultLineRepository lines;
-  private final BusinessPartnerQueryApi partners;
   private final AuctionDocumentAmountApi documents;
   private final AuctionAttemptRepository attempts;
   private final Clock clock;
@@ -143,20 +139,22 @@ public class CollectedAuctionReviewService {
   private CollectedAuctionResultDetail detail(Current result) {
     var correction = collected.latestCorrection(result.observationId());
     var values = correction == null ? result.raw() : correction.values();
-    var comparison = CollectedAuctionNormalization.compare(values, values.memo());
+    var configuration = rules.current();
+    boolean varietySuffix = configuration.readsVarietySuffix(result.auctionHouseId());
+    var comparison = CollectedAuctionNormalization.compare(values, values.memo(), varietySuffix);
     var allocations =
         collected.allocations(result.id()).stream()
             .map(
                 allocation ->
                     new CollectedAuctionAllocation(allocation.lotId(), allocation.quantity()))
             .toList();
-    var market = marketId(values.market());
+    var market = result.auctionHouseId();
     boolean correctable =
         market != null
             && result.confirmedObservationId() == null
             && values.hasBusinessIdentity()
             && !result.identityChanged();
-    boolean v4 = correctable && V4_MARKETS.contains(values.market());
+    boolean v4 = correctable && configuration.supports(market);
     var ranked =
         v4 ? matching.recommend(result, correction == null ? null : correction.id(), market) : null;
     var reviewReasons =
@@ -168,7 +166,7 @@ public class CollectedAuctionReviewService {
     if (ranked != null && ranked.reason() != Reason.SEARCH_LIMIT) {
       matches = candidates(ranked);
       suggested = suggested(ranked);
-      comparison = comparison(values, ranked);
+      comparison = comparison(values, ranked, varietySuffix);
     } else if (correctable) {
       if (correction == null) {
         var originals =
@@ -177,17 +175,19 @@ public class CollectedAuctionReviewService {
                 CollectedAuctionMatchingService.DOCUMENT_CONTEXT_LIMIT + 1);
         if (originals.size() <= CollectedAuctionMatchingService.DOCUMENT_CONTEXT_LIMIT) {
           var context = AuctionDocumentContext.read(originals);
-          var configuration = rules.current();
           var memo =
-              context.inheritedMemos(configuration::inheritsMemo).get(result.observationId());
+              context
+                  .inheritedMemos(configuration.inheritsMemo(market))
+                  .get(result.observationId());
           comparison =
               CollectedAuctionNormalization.compare(
                   values,
                   memo == null ? values.memo() : memo.value(),
-                  context.correctedNames().getOrDefault(result.observationId(), values.itemName()));
+                  context.correctedNames().getOrDefault(result.observationId(), values.itemName()),
+                  varietySuffix);
         }
       }
-      matches = findCandidates(values, market, comparison);
+      matches = findCandidates(values, market, comparison, configuration);
     } else {
       matches = List.of();
     }
@@ -292,7 +292,7 @@ public class CollectedAuctionReviewService {
             .toList();
     saveConfirmation(
         current,
-        marketId(values.market()),
+        current.auctionHouseId(),
         new ConfirmationSnapshot(
             values,
             detail.comparison(),
@@ -334,13 +334,12 @@ public class CollectedAuctionReviewService {
         lots.findWithDetailsById(request.lotId()).orElseThrow(CollectedAuctionReviewService::stale);
     var partnerId = target.getShipment().getAuctionHouseId();
     var shipmentDate = target.getShipment().getShipmentDate();
-    var market = partners.getInfo(partnerId).name();
-    if ((referenceDate != null
-            && (!partnerId.equals(referencePartnerId)
-                || shipmentDate.isBefore(referenceDate.minusMonths(1))
-                || shipmentDate.isAfter(referenceDate.plusMonths(1))))
-        || !Objects.equals(marketId(market), partnerId)) throw stale();
+    if (referenceDate != null
+        && (!partnerId.equals(referencePartnerId)
+            || shipmentDate.isBefore(referenceDate.minusMonths(1))
+            || shipmentDate.isAfter(referenceDate.plusMonths(1)))) throw stale();
 
+    boolean varietySuffix = rules.current().readsVarietySuffix(partnerId);
     var selections =
         request.results().stream()
             .sorted(Comparator.comparingLong(MatchingResultSelection::resultId))
@@ -364,7 +363,7 @@ public class CollectedAuctionReviewService {
       }
       var issues =
           AuctionMatchingSelectionPolicy.resultIssues(
-              current, values, correctionId, market, shipmentDate);
+              current, values, correctionId, partnerId, shipmentDate, varietySuffix);
       if (issues.stream().anyMatch(AuctionMatchingSelectionPolicy.STALE::contains)) throw stale();
       var auctionDate = values.auctionDate();
       if ((referenceDate != null
@@ -379,7 +378,7 @@ public class CollectedAuctionReviewService {
               current,
               new ConfirmationSnapshot(
                   values,
-                  CollectedAuctionNormalization.compare(values, values.memo()),
+                  CollectedAuctionNormalization.compare(values, values.memo(), varietySuffix),
                   null,
                   null,
                   null,
@@ -404,7 +403,6 @@ public class CollectedAuctionReviewService {
         lots.findWithDetailsById(lotId)
             .orElseThrow(() -> new NotFoundException("출하 품목을 찾을 수 없습니다."));
     var shipment = lot.getShipment();
-    var market = partners.getInfo(shipment.getAuctionHouseId()).name();
     boolean hasSlip =
         documents
             .findDocumentIdsByShipmentIds(List.of(shipment.getId()))
@@ -417,6 +415,7 @@ public class CollectedAuctionReviewService {
     var rows =
         collected.workspaceRowsByIds(resultIds).stream()
             .collect(Collectors.toMap(row -> row.current().id(), row -> row));
+    boolean varietySuffix = rules.current().readsVarietySuffix(shipment.getAuctionHouseId());
     long quantity = 0;
     for (var resultId : resultIds) {
       var row = rows.get(resultId);
@@ -425,7 +424,12 @@ public class CollectedAuctionReviewService {
       quantity += values.quantity() == null ? 0 : values.quantity();
       for (var reason :
           AuctionMatchingSelectionPolicy.resultIssues(
-              row.current(), values, row.correctionId(), market, shipment.getShipmentDate()))
+              row.current(),
+              values,
+              row.correctionId(),
+              shipment.getAuctionHouseId(),
+              shipment.getShipmentDate(),
+              varietySuffix))
         issues.add(
             new MatchingSelectionIssue(
                 resultId,
@@ -466,10 +470,10 @@ public class CollectedAuctionReviewService {
     var reviews = new ArrayList<AutomaticReview>();
     boolean searchLimitReached = false;
     var configuration = rules.current();
-    for (var venue : V4_MARKETS) {
-      var market = marketId(venue);
-      if (market == null) continue;
-      var snapshot = matching.snapshot(venue, market, configuration);
+    for (var house : configuration.houseRules()) {
+      long market = house.auctionHouseId();
+      boolean varietySuffix = house.readsVarietySuffix();
+      var snapshot = matching.snapshot(market, configuration);
       if (snapshot == null) {
         searchLimitReached = true;
         continue;
@@ -489,7 +493,7 @@ public class CollectedAuctionReviewService {
           continue;
         }
         var values = correction == null ? row.current().raw() : correction.values();
-        var comparison = comparison(values, ranked);
+        var comparison = comparison(values, ranked, varietySuffix);
         if (comparison.conflictingGrade()) continue;
         var chosen =
             candidates(ranked).stream()
@@ -643,11 +647,13 @@ public class CollectedAuctionReviewService {
         .toList();
   }
 
-  private static Comparison comparison(CollectedAuctionRow values, Recommendation ranked) {
+  private static Comparison comparison(
+      CollectedAuctionRow values, Recommendation ranked, boolean varietySuffix) {
     return CollectedAuctionNormalization.compare(
         values,
         ranked.appliedMemo(),
-        ranked.correctedName() == null ? values.itemName() : ranked.correctedName());
+        ranked.correctedName() == null ? values.itemName() : ranked.correctedName(),
+        varietySuffix);
   }
 
   private Current lock(long id) {
@@ -655,18 +661,11 @@ public class CollectedAuctionReviewService {
     return collected.get(id);
   }
 
-  private Long marketId(String market) {
-    if (market == null) return null;
-    var ids = partners.findMatchingIds(PartnerTextMatch.NAME_EXACT, market);
-    var houses =
-        partners.getIdentities(ids).values().stream()
-            .filter(identity -> identity.partnerType() == PartnerType.AUCTION_HOUSE)
-            .toList();
-    return houses.size() == 1 ? houses.getFirst().id() : null;
-  }
-
   private List<CollectedAuctionCandidate> findCandidates(
-      CollectedAuctionRow values, long market, Comparison comparison) {
+      CollectedAuctionRow values,
+      long market,
+      Comparison comparison,
+      AuctionMatchingRules configuration) {
     if (comparison.name() == null) return List.of();
     var end = values.shipmentDate() == null ? values.auctionDate() : values.shipmentDate();
     var start = values.auctionDate().minusDays(AuctionLotMatcher.MAX_SHIPMENT_AGE_DAYS);
@@ -678,7 +677,7 @@ public class CollectedAuctionReviewService {
     // An incomplete candidate set must not present a misleading unique suggestion.
     if (rows.size() > CANDIDATE_LIMIT) return List.of();
     var matchingLots =
-        rows.stream().filter(lot -> matchesName(values.market(), comparison.name(), lot)).toList();
+        rows.stream().filter(lot -> matchesName(configuration, comparison.name(), lot)).toList();
     if (matchingLots.isEmpty()) return List.of();
     var history =
         attempts
@@ -715,13 +714,14 @@ public class CollectedAuctionReviewService {
         .toList();
   }
 
-  private boolean matchesName(String market, String name, AuctionShipmentLot lot) {
+  private static boolean matchesName(
+      AuctionMatchingRules configuration, String name, AuctionShipmentLot lot) {
     String key = CollectedAuctionNormalization.nameKey(name);
     String variety = CollectedAuctionNormalization.nameKey(lot.getVarietyName());
     return !key.isEmpty()
         && (key.equals(variety)
             || key.equals(CollectedAuctionNormalization.nameKey(lot.getItemName()))
-            || ("유통(양재)".equals(market) && "퍼플".equals(key) && "미니퍼플".equals(variety)));
+            || configuration.aliasesVariety(name, lot.getVarietyName(), lot.getItemName()));
   }
 
   private static ConflictException stale() {

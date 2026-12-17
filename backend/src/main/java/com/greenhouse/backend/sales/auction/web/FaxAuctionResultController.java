@@ -45,7 +45,7 @@ public class FaxAuctionResultController {
   public ApiResponse<FaxAuctionResultGroupPage> groups(
       @RequestParam(required = false) LocalDate from,
       @RequestParam(required = false) LocalDate to,
-      @RequestParam(required = false) String market,
+      @RequestParam(required = false) Long auctionHouseId,
       @RequestParam(required = false) String auctionNumber,
       @RequestParam(defaultValue = "false") boolean reviewOnly,
       @RequestParam(defaultValue = "0") int page,
@@ -55,20 +55,20 @@ public class FaxAuctionResultController {
       throw new IllegalArgumentException("종료일은 시작일 이후여야 합니다.");
     }
     return ApiResponse.ok(
-        source.groups(from, to, clean(market), clean(auctionNumber), reviewOnly, page, size));
+        source.groups(from, to, auctionHouseId, clean(auctionNumber), reviewOnly, page, size));
   }
 
   @GetMapping("/rows")
   public ApiResponse<FaxResultPage<FaxAuctionResultRow>> rows(
       @RequestParam(required = false) LocalDate auctionDate,
-      @RequestParam(required = false) String market,
+      @RequestParam(required = false) Long auctionHouseId,
       @RequestParam(required = false) String auctionNumber,
       @RequestParam(required = false) ReviewStatus status,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "30") int size) {
     PageRequests.validate(page, size);
     return ApiResponse.ok(
-        source.rows(auctionDate, clean(market), clean(auctionNumber), status, page, size));
+        source.rows(auctionDate, auctionHouseId, clean(auctionNumber), status, page, size));
   }
 
   @GetMapping("/{id}")

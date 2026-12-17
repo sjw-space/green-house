@@ -12,6 +12,11 @@ import java.util.regex.Pattern;
 final class FaxOcrRows {
   private static final Pattern DATE =
       Pattern.compile("(\\d{4})\\s*[-/.년]\\s*(\\d{1,2})\\s*[-/.월]\\s*(\\d{1,2})(?:\\s*[.일])?");
+
+  /** 양재 rows print a two-digit year (26/06/08), always in this century. */
+  private static final Pattern SHORT_DATE =
+      Pattern.compile("(\\d{2})\\s*[-/.]\\s*(\\d{1,2})\\s*[-/.]\\s*(\\d{1,2})");
+
   private static final Pattern NUMBER = Pattern.compile("(?:\\d+|\\d{1,3}(?:,\\d{3})+)");
   private static final List<String> NUMERIC =
       List.of("sequenceNumber", "quantity", "unitPrice", "saleAmount");
@@ -124,14 +129,15 @@ final class FaxOcrRows {
   private static LocalDate date(String raw) {
     if (raw == null) return null;
     var parts = DATE.matcher(normalized(raw));
-    if (!parts.matches()) return null;
+    if (!parts.matches()) {
+      parts = SHORT_DATE.matcher(normalized(raw));
+      if (!parts.matches()) return null;
+    }
+    String year = parts.group(1).length() == 2 ? "20" + parts.group(1) : parts.group(1);
     try {
       return LocalDate.parse(
           "%s-%02d-%02d"
-              .formatted(
-                  parts.group(1),
-                  Integer.parseInt(parts.group(2)),
-                  Integer.parseInt(parts.group(3))));
+              .formatted(year, Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3))));
     } catch (DateTimeParseException ignored) {
       return null;
     }
