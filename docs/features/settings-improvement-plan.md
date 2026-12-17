@@ -242,7 +242,7 @@ backfill 기준(운영 확인 결과):
 | OCR 결과 발신 번호 | fax-backup | green-house | 수집기가 이미 원본 옆 `metadata.json`에 기록하는 발신 번호를 OCR 결과(`fax_ingest` 결과 JSON)에 추가한다. 선택 키로 두어 기존 결과와 호환한다. |
 | 경매장 발신 번호 목록 | green-house | fax-backup | green-house가 발신 번호와 그 경매장의 결과지 양식을 fax-backup이 읽을 수 있는 형태로 공개한다. 수집기는 배포 설정 `senderWhitelist` 대신 이 목록으로 수집 여부를 정하고, OCR은 발신 번호의 양식으로 계좌정보 가림 위치와 열 구성을 고른다. 양재 결과지처럼 공판장 표기가 없으면 내용만으로 양식을 알 수 없기 때문이다. 계약 방향이 지금(fax-backup → green-house)과 반대다. |
 
-현재 fax-backup 수집기(`enfax-web-backup`)는 DB에 접속하지 않고, DB 계정은 OCR CronJob에만 있다. 허용 목록에 없는 번호의 팩스는 원본을 내려받지 않는다.
+현재 fax-backup 수집 CronJob은 DB에 접속하지 않고, DB 계정은 OCR CronJob에만 있다. 허용 목록에 없는 번호의 팩스는 원본을 내려받지 않는다.
 
 공개 방식 (2026-12-16 결정):
 
