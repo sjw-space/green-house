@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import {
   Popover,
@@ -181,6 +181,12 @@ export function RuleRow({
   );
 }
 
+/**
+ * The scroll area help popovers render into. It clips them, so a popover scrolled under the
+ * stage bar or the save bar is hidden instead of covering them.
+ */
+export const RuleHelpContainer = createContext<HTMLElement | null>(null);
+
 /** A small (i) button that opens when a setting is used and an example. */
 export function RuleHelp({
   topic,
@@ -195,6 +201,7 @@ export function RuleHelp({
   wide?: boolean;
   children?: ReactNode;
 }) {
+  const container = useContext(RuleHelpContainer);
   return (
     <Popover>
       <PopoverTrigger
@@ -207,6 +214,7 @@ export function RuleHelp({
         i
       </PopoverTrigger>
       <PopoverContent
+        container={container}
         aria-label={`${topic} 설명`}
         className={cn("w-96 space-y-2 leading-relaxed", wide && "w-[36rem]")}
       >

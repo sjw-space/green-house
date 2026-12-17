@@ -35,7 +35,7 @@ import {
   houseRuleStages,
   type HouseLinksState,
 } from "./auction-rules/AuctionRulePanels";
-import { RuleStageNav } from "./auction-rules/RuleStages";
+import { RuleHelpContainer, RuleStageNav } from "./auction-rules/RuleStages";
 
 const RULES_CHANGED = "AUCTION_MATCHING_RULES_CHANGED";
 
@@ -89,6 +89,7 @@ function RulesEditor({
   const scope = resolveAuctionRuleScope(useSearchParams().get("scope"), houses);
   const [draft, setDraft] = useState(() => toAuctionRulesDraft(rules));
   const [draftError, setDraftError] = useState("");
+  const [scrollArea, setScrollArea] = useState<HTMLDivElement | null>(null);
   const [linkEdits, setLinkEdits] = useState<Record<string, HouseLinksEdit>>(
     {},
   );
@@ -236,30 +237,36 @@ function RulesEditor({
               house ? undefined : "점선 단계는 경매장 화면에서만 설정합니다."
             }
           />
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
-            {!house ? (
-              <CommonRulesPanel draft={draft} onChange={setDraft} />
-            ) : houseDraft ? (
-              <HouseRulesPanel
-                key={houseKey}
-                houseName={house?.name ?? ""}
-                house={houseDraft}
-                links={links}
-                common={{
-                  varietyAliases: draft.varietyAliases.length,
-                  genusAliases: draft.genusAliases.length,
-                  printedNames: draft.printedNames.length,
-                  maxRounds: draft.maxRounds,
-                }}
-                onChange={(next) =>
-                  setDraft((current) => ({
-                    ...current,
-                    houses: { ...current.houses, [houseKey]: next },
-                  }))
-                }
-                onOpenCommon={() => selectScope(COMMON_SCOPE)}
-              />
-            ) : null}
+          {/* contain: paint makes this the popovers' containing block and clips them to it. */}
+          <div
+            ref={setScrollArea}
+            className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-3 [contain:paint]"
+          >
+            <RuleHelpContainer.Provider value={scrollArea}>
+              {!house ? (
+                <CommonRulesPanel draft={draft} onChange={setDraft} />
+              ) : houseDraft ? (
+                <HouseRulesPanel
+                  key={houseKey}
+                  houseName={house?.name ?? ""}
+                  house={houseDraft}
+                  links={links}
+                  common={{
+                    varietyAliases: draft.varietyAliases.length,
+                    genusAliases: draft.genusAliases.length,
+                    printedNames: draft.printedNames.length,
+                    maxRounds: draft.maxRounds,
+                  }}
+                  onChange={(next) =>
+                    setDraft((current) => ({
+                      ...current,
+                      houses: { ...current.houses, [houseKey]: next },
+                    }))
+                  }
+                  onOpenCommon={() => selectScope(COMMON_SCOPE)}
+                />
+              ) : null}
+            </RuleHelpContainer.Provider>
           </div>
         </div>
       </div>
