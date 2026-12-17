@@ -7,10 +7,12 @@ import static org.mockito.Mockito.*;
 import com.greenhouse.backend.ai.api.AgentException;
 import com.greenhouse.backend.ai.slip.application.port.out.AgentRuntimePort;
 import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
+import com.greenhouse.backend.common.observability.SlipPhotoObservations;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerInfo;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.awt.image.BufferedImage;
@@ -37,6 +39,8 @@ class SlipConversationServiceTest {
   private final BusinessPartnerQueryApi partners = mock(BusinessPartnerQueryApi.class);
   private final Clock clock = mock(Clock.class);
   private final Instant now = Instant.parse("2026-10-15T00:00:00Z");
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  private final SlipPhotoObservations observations = new SlipPhotoObservations(meters);
 
   private SlipConversationService service() {
     return service(0);
@@ -50,7 +54,8 @@ class SlipConversationServiceTest {
         tools,
         new SlipExtractionService(runtime, tools, factory.getValidator(), defaultPartnerId),
         clock,
-        varieties);
+        varieties,
+        observations);
   }
 
   private byte[] image(int rgb) throws Exception {
@@ -80,7 +85,8 @@ class SlipConversationServiceTest {
             gateway,
             new SlipExtractionService(runtime, gateway, factory.getValidator(), 0),
             clock,
-            varieties);
+            varieties,
+            observations);
     String session = service.open("worker").sessionId();
     assertThat(service.progress("worker", session, "r").stage())
         .isEqualTo(SlipConversationProgress.Stage.WAITING);
@@ -239,6 +245,24 @@ class SlipConversationServiceTest {
     verify(runtime).openSession(session, names);
     verify(varieties, times(1)).findActiveNamesWithLinkedGroups();
     verify(runtime, times(3)).extractConversation(anyString(), eq(session), anyString(), any());
+    assertThat(readingRequests("success")).isEqualTo(3);
+    assertThat(readingPhotos("read") + readingPhotos("needs_review")).isEqualTo(12);
+    assertThat(readingPhotos("unreadable")).isZero();
+    assertThat(
+            meters.find("greenhouse.slip.reading.links").tag("kind", "partner").counters().stream()
+                .mapToDouble(c -> c.count())
+                .sum())
+        .isEqualTo(12);
+  }
+
+  private long readingRequests(String outcome) {
+    var timer = meters.find("greenhouse.slip.reading").tag("outcome", outcome).timer();
+    return timer == null ? 0 : timer.count();
+  }
+
+  private double readingPhotos(String result) {
+    var counter = meters.find("greenhouse.slip.reading.photos").tag("result", result).counter();
+    return counter == null ? 0 : counter.count();
   }
 
   @Test
@@ -279,6 +303,10 @@ class SlipConversationServiceTest {
         .isEqualTo("AI_PHOTO_ID_CONFLICT");
     verify(runtime, times(4)).extractConversation(anyString(), eq(session), anyString(), any());
     verify(runtime, times(1)).openSession(eq(session), any());
+    assertThat(readingRequests("success")).isEqualTo(4);
+    assertThat(readingPhotos("unreadable")).isEqualTo(22);
+    assertThat(readingRequests("ai_invalid_request")).isEqualTo(1);
+    assertThat(readingRequests("ai_photo_id_conflict")).isEqualTo(1);
   }
 
   @Test

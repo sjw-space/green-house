@@ -4,6 +4,7 @@ import com.greenhouse.backend.ai.api.AgentException;
 import com.greenhouse.backend.ai.slip.application.port.out.AgentRuntimePort;
 import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
 import com.greenhouse.backend.common.image.UploadImage;
+import com.greenhouse.backend.common.observability.SlipPhotoObservations;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,6 +27,7 @@ public class SlipConversationService {
   private final SlipExtractionService extraction;
   private final Clock clock;
   private final VarietySearchApi varieties;
+  private final SlipPhotoObservations observations;
   private final Map<String, Conversation> sessions = new ConcurrentHashMap<>();
   private final Semaphore slot = new Semaphore(1);
 
@@ -67,6 +69,56 @@ public class SlipConversationService {
   }
 
   public SlipConversationResult extract(
+      String actor, String sessionId, SlipConversationInput input, String requestId) {
+    long started = System.nanoTime();
+    int photos = input == null || input.photos() == null ? 0 : input.photos().size();
+    try {
+      var result = read(actor, sessionId, input, requestId);
+      observations.read(requestId, summary(result), System.nanoTime() - started);
+      return result;
+    } catch (AgentException e) {
+      observations.readingFailed(requestId, e.code(), photos, System.nanoTime() - started);
+      throw e;
+    } catch (RuntimeException e) {
+      observations.readingFailed(requestId, null, photos, System.nanoTime() - started);
+      throw e;
+    }
+  }
+
+  private static SlipPhotoObservations.Reading summary(SlipConversationResult result) {
+    int read = 0, needsReview = 0, unreadable = 0;
+    int partnersLinked = 0, partnersUnlinked = 0, varietiesLinked = 0, varietiesUnlinked = 0;
+    for (var photo : result.photos()) {
+      var extraction = photo.result();
+      if (extraction == null) {
+        unreadable++;
+        continue;
+      }
+      boolean review =
+          (extraction.reviewFields() != null && !extraction.reviewFields().isEmpty())
+              || (extraction.warnings() != null && !extraction.warnings().isEmpty());
+      if (review) needsReview++;
+      else read++;
+      if (extraction.partnerId() != null) partnersLinked++;
+      else partnersUnlinked++;
+      if (extraction.items() == null) continue;
+      for (var item : extraction.items()) {
+        if (item.varietyId() != null) varietiesLinked++;
+        else varietiesUnlinked++;
+      }
+    }
+    return new SlipPhotoObservations.Reading(
+        result.photos().size(),
+        read,
+        needsReview,
+        unreadable,
+        partnersLinked,
+        partnersUnlinked,
+        varietiesLinked,
+        varietiesUnlinked);
+  }
+
+  private SlipConversationResult read(
       String actor, String sessionId, SlipConversationInput input, String requestId) {
     validateRequestId(requestId);
     var session = require(actor, sessionId);
