@@ -100,7 +100,10 @@ fax-backup의 OCR 워커 배포와 `fax_ingest` 스키마 설치를 먼저 완�
 CREATE ROLE auction_fax_sender_reader NOLOGIN;
 GRANT SELECT ON auction_fax_senders TO auction_fax_sender_reader; -- V62 이후 역할을 만든 경우
 CREATE ROLE greenhouse_fax_collector LOGIN IN ROLE auction_fax_sender_reader; -- fax-backup 수집기
+GRANT auction_fax_sender_reader TO greenhouse_fax_worker; -- fax-backup OCR (기존 로그인)
 ```
+
+OCR은 이 부여 전에는 실행되지 않고, 발신 번호를 등록하고 경매장 결과지 양식을 고른 뒤에야 그 번호의 팩스를 읽는다. 배포 직후 기존 음성 발신 번호를 먼저 등록한다.
 
 ### aT 난 경매 실적 수집
 
