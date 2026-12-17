@@ -223,7 +223,7 @@ function RulesEditor({
             </h2>
             <p className="text-xs text-muted-foreground">
               {house
-                ? "결과가 처리되는 순서대로 묶었습니다. ⓘ에서 언제 쓰이는지와 예시를 볼 수 있습니다."
+                ? "ⓘ에서 언제 쓰이는지와 예시를 볼 수 있습니다."
                 : "자동 매칭하는 모든 경매장에 함께 적용합니다."}
             </p>
           </header>

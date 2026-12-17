@@ -21,37 +21,37 @@ export const RULE_STAGES: {
   {
     id: "collect",
     number: 1,
-    title: "수집",
-    summary: "팩스 → 경매장",
-    when: "팩스가 들어올 때",
+    title: "팩스 받기",
+    summary: "어느 경매장 결과인지",
+    when: "경매 결과 팩스가 들어올 때",
   },
   {
     id: "read",
     number: 2,
-    title: "읽기",
-    summary: "행 → 품종·규격",
-    when: "결과 행의 품종·규격을 정할 때",
+    title: "결과지 읽기",
+    summary: "품종·규격 알아내기",
+    when: "결과지 한 줄의 품종과 규격을 알아낼 때",
   },
   {
     id: "find",
     number: 3,
-    title: "출하분 찾기",
-    summary: "행 → 출하 품목 후보",
-    when: "결과 행이 어느 출하 품목에서 왔는지 후보를 고를 때",
+    title: "출하 찾기",
+    summary: "어느 출하에서 왔는지",
+    when: "그 줄이 우리가 보낸 어느 출하인지 후보를 고를 때",
   },
   {
     id: "split",
     number: 4,
-    title: "수량 나누기",
-    summary: "후보 → 하나로 확정",
-    when: "후보가 여럿일 때 하나로 정할 때",
+    title: "하나로 정하기",
+    summary: "후보가 여럿일 때",
+    when: "후보가 여럿이라 하나로 정해야 할 때",
   },
   {
     id: "rounds",
     number: 5,
-    title: "회차·유찰",
-    summary: "남은 수량 추정",
-    when: "경매일이 지난 뒤 남은 수량을 볼 때",
+    title: "남은 수량",
+    summary: "안 팔린 수량 추정",
+    when: "경매일이 지나도 결과가 없는 수량을 볼 때",
   },
 ];
 
@@ -208,13 +208,94 @@ export function RuleHelp({
       </PopoverTrigger>
       <PopoverContent
         aria-label={`${topic} 설명`}
-        className={cn("space-y-2 leading-relaxed", wide && "w-[36rem]")}
+        className={cn("w-96 space-y-2 leading-relaxed", wide && "w-[36rem]")}
       >
-        {when ? <HelpPart title="언제 쓰이나요">{when}</HelpPart> : null}
+        {when ? <HelpPart title="하는 일">{when}</HelpPart> : null}
         {example ? <HelpPart title="예시">{example}</HelpPart> : null}
         {children}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * A small before → after table for help popovers: what the result sheet says, and what the
+ * matching reads from it. The last column is the outcome and is emphasised.
+ */
+type OutcomeCell = { outcome: boolean; text: string };
+
+/** A table cell marking an outcome: kept as a candidate (true) or left out (false). */
+export function outcome(ok: boolean, text: string): OutcomeCell {
+  return { outcome: ok, text };
+}
+
+function isOutcome(cell: unknown): cell is OutcomeCell {
+  return typeof cell === "object" && cell !== null && "outcome" in cell;
+}
+
+export function ExampleTable({
+  columns,
+  rows,
+  note,
+}: {
+  columns: string[];
+  rows: (ReactNode | OutcomeCell)[][];
+  note?: ReactNode;
+}) {
+  return (
+    <div>
+      <table className="w-full border-collapse text-xs">
+        <thead>
+          <tr className="bg-[#f3f5f1] text-left text-[#3d4a40]">
+            {columns.map((column, index) => (
+              <th
+                key={column}
+                scope="col"
+                className={cn(
+                  "px-2 py-1 font-semibold",
+                  index === columns.length - 1 && "text-[#246b38]",
+                )}
+              >
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-t border-[#eef1ec]">
+              {row.map((cell, index) => (
+                <td
+                  key={index}
+                  className={cn(
+                    "px-2 py-1 align-top",
+                    index === row.length - 1 && "font-semibold",
+                  )}
+                >
+                  {isOutcome(cell) ? (
+                    <Outcome ok={cell.outcome}>{cell.text}</Outcome>
+                  ) : (
+                    cell
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {note ? (
+        <p className="mt-1 text-xs text-muted-foreground">{note}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Outcome({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <span className={ok ? "text-[#246b38]" : "text-[#9b341e]"}>
+      {ok ? "○ " : "✕ "}
+      {children}
+    </span>
   );
 }
 
