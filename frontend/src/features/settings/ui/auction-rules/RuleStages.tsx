@@ -199,7 +199,7 @@ export function RuleHelp({
     <Popover>
       <PopoverTrigger
         aria-label={`${topic} 설명`}
-        className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38]"
+        className="relative inline-flex h-3.5 min-h-0 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38]"
       >
         i
       </PopoverTrigger>
