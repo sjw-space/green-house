@@ -39,3 +39,27 @@ export function pendingPhotoDocuments<
       !entry.pendingPayload,
   );
 }
+
+/** Conversations live only in backend memory, so a restart or 30 idle minutes drops them. */
+export function isExpiredPhotoSession(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "AI_SESSION_EXPIRED"
+  );
+}
+
+/** Each request resends its photos, so a dropped conversation is replaced once instead of losing unsaved drafts. */
+export async function withRenewedPhotoSession<T>(
+  sessionId: string,
+  renew: () => Promise<string>,
+  request: (sessionId: string) => Promise<T>,
+) {
+  try {
+    return await request(sessionId);
+  } catch (error) {
+    if (!isExpiredPhotoSession(error)) throw error;
+    return request(await renew());
+  }
+}

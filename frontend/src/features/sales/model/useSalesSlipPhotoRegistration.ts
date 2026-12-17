@@ -3,6 +3,8 @@ import {
   PHOTO_EXTRACTION_BATCH_SIZE,
   runPhotoExtractionBatches,
   pendingPhotoDocuments,
+  isExpiredPhotoSession,
+  withRenewedPhotoSession,
 } from "../lib/photoExtractionBatches";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { useEffect, useRef, useState, type SetStateAction } from "react";
@@ -579,7 +581,12 @@ export function useSalesSlipPhotoRegistration(
     setCancelling(true);
     run.cancellation = (async () => {
       if (run.sessionId)
-        await cancelSalesSlipPhotoReading(run.sessionId, run.requestId);
+        await cancelSalesSlipPhotoReading(run.sessionId, run.requestId).catch(
+          (error) => {
+            // A dropped conversation has no reading left to stop.
+            if (!isExpiredPhotoSession(error)) throw error;
+          },
+        );
       run.controller.abort();
     })()
       .catch((error) => {
@@ -623,7 +630,7 @@ export function useSalesSlipPhotoRegistration(
       photoIds: [],
     });
     try {
-      const id = await ensureSession(controller.signal);
+      let id = await ensureSession(controller.signal);
       if (controller.signal.aborted || run.cancelRequested)
         throw new DOMException("Aborted", "AbortError");
       run.sessionId = id;
@@ -645,15 +652,29 @@ export function useSalesSlipPhotoRegistration(
           });
           for (const entry of batchEntries)
             patch(entry.id, { read: "reading", error: null });
-          const batch = await readSalesSlipPhotos(
+          const batch = await withRenewedPhotoSession(
             id,
-            batchEntries.map((entry) => ({
-              photoId: entry.id,
-              photo: entry.photo,
-              documentForm: entry.documentForm,
-            })),
-            controller.signal,
-            run.requestId,
+            async () => {
+              sessionId.current = null;
+              id = await ensureSession(controller.signal);
+              if (controller.signal.aborted || run.cancelRequested)
+                throw new DOMException("Aborted", "AbortError");
+              run.sessionId = id;
+              run.requestId = createUuid();
+              setReadingRequest({ sessionId: id, requestId: run.requestId });
+              return id;
+            },
+            (current) =>
+              readSalesSlipPhotos(
+                current,
+                batchEntries.map((entry) => ({
+                  photoId: entry.id,
+                  photo: entry.photo,
+                  documentForm: entry.documentForm,
+                })),
+                controller.signal,
+                run.requestId,
+              ),
           );
           if (controller.signal.aborted || run.cancelRequested)
             throw new DOMException("Aborted", "AbortError");
@@ -836,8 +857,16 @@ export function useSalesSlipPhotoRegistration(
     setBusy("upload");
     try {
       if (sessionId.current) {
-        for (const entry of targets.filter((entry) => entry.parentId))
-          await removeSalesSlipSessionPhoto(sessionId.current, entry.id);
+        for (const entry of targets.filter((entry) => entry.parentId)) {
+          if (!sessionId.current) break;
+          try {
+            await removeSalesSlipSessionPhoto(sessionId.current, entry.id);
+          } catch (error) {
+            // The next read opens a new conversation without these photos.
+            if (!isExpiredPhotoSession(error)) throw error;
+            sessionId.current = null;
+          }
+        }
       }
       if (!mounted.current) return;
       const ids = new Set(targets.map((entry) => entry.id));
