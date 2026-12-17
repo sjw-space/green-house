@@ -163,10 +163,13 @@ class FaxOcrRowsTest {
           "shipmentDate":{"state":"unreadable","raw":"?일"},
           "tables":[{"table":1,"columns":[{"field":"shipmentDate"}],"rows":[
             {"row":1,"cells":[{"state":"value","raw":"2026.10.24"}]},
-            {"row":2,"cells":[{"state":"blank"}]}]}]}]}
+            {"row":2,"cells":[{"state":"value","raw":"26/06/08"}]},
+            {"row":3,"cells":[{"state":"blank"}]}]}]}]}
         """);
     var rows = FaxOcrRows.project(payload);
     assertThat(rows.getFirst().path("shipmentDate").asText()).isEqualTo("2026-10-24");
+    // 양재 rows print a two-digit year.
+    assertThat(rows.get(1).path("shipmentDate").asText()).isEqualTo("2026-06-08");
     assertThat(rows.getFirst().path("reviewFields").isEmpty()).isTrue();
     assertThat(rows.getLast().path("shipmentDate").isNull()).isTrue();
     assertThat(rows.getLast().path("reviewFields").get(0).asText()).isEqualTo("shipmentDate");
