@@ -17,12 +17,25 @@ import {
   toAuctionRulesUpdate,
   type AuctionRules,
 } from "../lib/auctionRulesDraft";
+import {
+  changedHouseLinks,
+  toHouseLinksDraft,
+  toHouseLinksUpdate,
+  type HouseLinksEdit,
+} from "../lib/auctionHouseLinksDraft";
+import {
+  useAuctionHouseSettings,
+  useSaveAuctionHouseSettings,
+} from "../model/useAuctionHouseSettings";
 import { useAuctionMatchingRules } from "../model/useAuctionMatchingRules";
 import {
+  COMMON_RULE_STAGES,
   CommonRulesPanel,
   HouseRulesPanel,
+  houseRuleStages,
+  type HouseLinksState,
 } from "./auction-rules/AuctionRulePanels";
-import { AuctionHouseLinksPanel } from "./auction-rules/AuctionHouseLinksPanel";
+import { RuleStageNav } from "./auction-rules/RuleStages";
 
 const RULES_CHANGED = "AUCTION_MATCHING_RULES_CHANGED";
 
@@ -76,7 +89,14 @@ function RulesEditor({
   const scope = resolveAuctionRuleScope(useSearchParams().get("scope"), houses);
   const [draft, setDraft] = useState(() => toAuctionRulesDraft(rules));
   const [draftError, setDraftError] = useState("");
-  const changes = countDraftChanges(rules, draft);
+  const [linkEdits, setLinkEdits] = useState<Record<string, HouseLinksEdit>>(
+    {},
+  );
+  const saveLinks = useSaveAuctionHouseSettings();
+  const ruleChanges = countDraftChanges(rules, draft);
+  const pendingLinks = changedHouseLinks(linkEdits);
+  const changes = ruleChanges + pendingLinks.length;
+  const busy = saving || saveLinks.isPending;
   const conflict =
     saveError instanceof ApiError && saveError.code === RULES_CHANGED;
   const houseNames = Object.fromEntries(
@@ -90,14 +110,36 @@ function RulesEditor({
     });
   }
 
-  function submit() {
+  // Links go first: they are saved per house without a version, and the rules
+  // save replaces this editor with the new version once it succeeds.
+  async function submit() {
+    setDraftError("");
+    saveLinks.reset();
+    let update: ReturnType<typeof toAuctionRulesUpdate> | null = null;
     try {
-      setDraftError("");
-      onSave(toAuctionRulesUpdate(rules, draft, houseNames));
+      if (ruleChanges > 0)
+        update = toAuctionRulesUpdate(rules, draft, houseNames);
     } catch (error) {
       if (!(error instanceof AuctionRulesDraftError)) throw error;
       setDraftError(error.message);
+      return;
     }
+    for (const edit of pendingLinks) {
+      try {
+        await saveLinks.mutateAsync({
+          auctionHouseId: edit.auctionHouseId,
+          payload: toHouseLinksUpdate(edit.draft),
+        });
+      } catch {
+        return;
+      }
+      setLinkEdits((current) => {
+        const next = { ...current };
+        delete next[String(edit.auctionHouseId)];
+        return next;
+      });
+    }
+    if (update) onSave(update);
   }
 
   const house = scope.kind === "house" ? scope.house : null;
@@ -105,7 +147,34 @@ function RulesEditor({
   const houseDraft = house
     ? (draft.houses[houseKey] ?? emptyHouseDraft())
     : undefined;
-  const errorMessage = draftError || saveError?.message;
+  const partnerId = house?.partnerId ?? null;
+  const settings = useAuctionHouseSettings(partnerId);
+  const links: HouseLinksState =
+    partnerId == null
+      ? { status: "unlinked" }
+      : settings.error
+        ? { status: "error", message: settings.error.message }
+        : !settings.data
+          ? { status: "loading" }
+          : {
+              status: "ready",
+              draft:
+                linkEdits[String(partnerId)]?.draft ??
+                toHouseLinksDraft(settings.data),
+              onChange: (next) => {
+                const saved = toHouseLinksDraft(settings.data);
+                setLinkEdits((current) => ({
+                  ...current,
+                  [String(partnerId)]: {
+                    auctionHouseId: partnerId,
+                    saved: current[String(partnerId)]?.saved ?? saved,
+                    draft: next,
+                  },
+                }));
+              },
+            };
+  const errorMessage =
+    draftError || saveLinks.error?.message || saveError?.message;
 
   return (
     <>
@@ -154,16 +223,20 @@ function RulesEditor({
             </h2>
             <p className="text-xs text-muted-foreground">
               {house
-                ? "팩스 연결과 이 경매장 결과지를 읽는 방법입니다."
-                : "모든 경매장의 결과에 함께 적용합니다."}
+                ? "결과가 처리되는 순서대로 묶었습니다. ⓘ에서 언제 쓰이는지와 예시를 볼 수 있습니다."
+                : "자동 매칭하는 모든 경매장에 함께 적용합니다."}
             </p>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-            {house?.partnerId != null ? (
-              <div className="mb-3">
-                <AuctionHouseLinksPanel auctionHouseId={house.partnerId} />
-              </div>
-            ) : null}
+          <RuleStageNav
+            key={houseKey}
+            enabled={
+              houseDraft ? houseRuleStages(houseDraft) : COMMON_RULE_STAGES
+            }
+            note={
+              house ? undefined : "점선 단계는 경매장 화면에서만 설정합니다."
+            }
+          />
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
             {!house ? (
               <CommonRulesPanel draft={draft} onChange={setDraft} />
             ) : houseDraft ? (
@@ -171,12 +244,20 @@ function RulesEditor({
                 key={houseKey}
                 houseName={house?.name ?? ""}
                 house={houseDraft}
+                links={links}
+                common={{
+                  varietyAliases: draft.varietyAliases.length,
+                  genusAliases: draft.genusAliases.length,
+                  printedNames: draft.printedNames.length,
+                  maxRounds: draft.maxRounds,
+                }}
                 onChange={(next) =>
                   setDraft((current) => ({
                     ...current,
                     houses: { ...current.houses, [houseKey]: next },
                   }))
                 }
+                onOpenCommon={() => selectScope(COMMON_SCOPE)}
               />
             ) : null}
           </div>
@@ -194,8 +275,8 @@ function RulesEditor({
             {changes > 0 ? (
               <b className="text-foreground">저장 안 한 변경 {changes}건 · </b>
             ) : null}
-            현재 버전 {rules.version} · 저장한 규칙은 다음 미확정 결과 계산부터
-            적용됩니다.
+            현재 버전 {rules.version} · 저장한 규칙은 다음 미확정 결과 계산부터,
+            팩스 발신 번호는 다음 수집부터 적용됩니다.
           </p>
         </div>
         <div className="flex gap-2">
@@ -214,10 +295,12 @@ function RulesEditor({
             type="button"
             variant="outline"
             className="h-9"
-            disabled={saving || changes === 0}
+            disabled={busy || changes === 0}
             onClick={() => {
               setDraftError("");
+              saveLinks.reset();
               setDraft(toAuctionRulesDraft(rules));
+              setLinkEdits({});
             }}
           >
             되돌리기
@@ -225,10 +308,10 @@ function RulesEditor({
           <Button
             type="button"
             className="h-9"
-            disabled={saving || changes === 0}
-            onClick={submit}
+            disabled={busy || changes === 0}
+            onClick={() => void submit()}
           >
-            {saving ? "저장 중" : "규칙 저장"}
+            {busy ? "저장 중" : "저장"}
           </Button>
         </div>
       </footer>

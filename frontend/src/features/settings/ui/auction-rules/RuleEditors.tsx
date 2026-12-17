@@ -209,10 +209,13 @@ export function TagListEditor({
 export function ToggleButton({
   pressed,
   label,
+  ariaLabel,
   onChange,
 }: {
   pressed: boolean;
   label: string;
+  /** Accessible name when the visible label is only a state such as 켬. */
+  ariaLabel?: string;
   onChange: (pressed: boolean) => void;
 }) {
   return (
@@ -220,6 +223,7 @@ export function ToggleButton({
       type="button"
       role="switch"
       aria-checked={pressed}
+      aria-label={ariaLabel}
       className="inline-flex h-8 items-center gap-2 text-sm font-semibold"
       onClick={() => onChange(!pressed)}
     >

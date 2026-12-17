@@ -2,32 +2,47 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestApi } from "@/shared/api/client";
-import type { components } from "@/shared/api/generated/openapi";
+import type {
+  AuctionHouseSettings,
+  AuctionHouseSettingsUpdate,
+} from "../lib/auctionHouseLinksDraft";
 import { settingsQueryKeys } from "./settingsQueryKeys";
 
-export type AuctionHouseSettings = components["schemas"]["HouseSettings"];
-export type AuctionHouseSettingsUpdate =
-  components["schemas"]["UpdateHouseSettings"];
-export type AtMarket = NonNullable<AuctionHouseSettings["atMarket"]>;
+const endpoint = (auctionHouseId: number) =>
+  `/auction-house-settings/${auctionHouseId}`;
 
-export function useAuctionHouseSettings(auctionHouseId: number) {
-  const client = useQueryClient();
-  const queryKey = settingsQueryKeys.auctionHouse(auctionHouseId);
-  const endpoint = `/auction-house-settings/${auctionHouseId}`;
-  const settings = useQuery({
-    queryKey,
+/** Fax sender numbers and aT market of one auction house; idle without a house. */
+export function useAuctionHouseSettings(auctionHouseId: number | null) {
+  return useQuery({
+    queryKey: settingsQueryKeys.auctionHouse(auctionHouseId ?? 0),
+    enabled: auctionHouseId != null,
     retry: false,
     queryFn: ({ signal }) =>
-      requestApi<AuctionHouseSettings>(endpoint, { signal }),
+      requestApi<AuctionHouseSettings>(endpoint(auctionHouseId ?? 0), {
+        signal,
+      }),
   });
-  const save = useMutation({
-    mutationFn: (payload: AuctionHouseSettingsUpdate) =>
-      requestApi<AuctionHouseSettings>(endpoint, {
+}
+
+export function useSaveAuctionHouseSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      auctionHouseId,
+      payload,
+    }: {
+      auctionHouseId: number;
+      payload: AuctionHouseSettingsUpdate;
+    }) =>
+      requestApi<AuctionHouseSettings>(endpoint(auctionHouseId), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       }),
-    onSuccess: (updated) => client.setQueryData(queryKey, updated),
+    onSuccess: (updated, { auctionHouseId }) =>
+      client.setQueryData(
+        settingsQueryKeys.auctionHouse(auctionHouseId),
+        updated,
+      ),
   });
-  return { settings, save };
 }
