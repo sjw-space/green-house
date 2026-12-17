@@ -41,6 +41,7 @@ class SlipConversationServiceTest {
   private final Instant now = Instant.parse("2026-10-15T00:00:00Z");
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final SlipPhotoObservations observations = new SlipPhotoObservations(meters);
+  private final SlipReadingRecorder recorder = mock(SlipReadingRecorder.class);
 
   private SlipConversationService service() {
     return service(0);
@@ -55,7 +56,8 @@ class SlipConversationServiceTest {
         new SlipExtractionService(runtime, tools, factory.getValidator(), defaultPartnerId),
         clock,
         varieties,
-        observations);
+        observations,
+        recorder);
   }
 
   private byte[] image(int rgb) throws Exception {
@@ -86,7 +88,8 @@ class SlipConversationServiceTest {
             new SlipExtractionService(runtime, gateway, factory.getValidator(), 0),
             clock,
             varieties,
-            observations);
+            observations,
+            recorder);
     String session = service.open("worker").sessionId();
     assertThat(service.progress("worker", session, "r").stage())
         .isEqualTo(SlipConversationProgress.Stage.WAITING);
@@ -307,6 +310,24 @@ class SlipConversationServiceTest {
     assertThat(readingPhotos("unreadable")).isEqualTo(22);
     assertThat(readingRequests("ai_invalid_request")).isEqualTo(1);
     assertThat(readingRequests("ai_photo_id_conflict")).isEqualTo(1);
+    verify(recorder, times(4)).record(anyString(), any(), any());
+  }
+
+  @Test
+  void failingToKeepTheReadingStillReturnsTheResult() throws Exception {
+    var service = service();
+    String session = service.open("worker").sessionId();
+    when(runtime.extractConversation(anyString(), eq(session), anyString(), any()))
+        .thenReturn(
+            new SlipConversationModelResult(
+                List.of(new SlipConversationModelResult.Photo("p", null))));
+    doThrow(new IllegalStateException("db down")).when(recorder).record(anyString(), any(), any());
+    assertThat(
+            service
+                .extract("worker", session, new SlipConversationInput(List.of(photo("p"))))
+                .photos())
+        .hasSize(1);
+    assertThat(readingRequests("success")).isEqualTo(1);
   }
 
   @Test

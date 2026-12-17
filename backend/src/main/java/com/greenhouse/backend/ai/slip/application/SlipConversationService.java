@@ -17,17 +17,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import kr.co.slip.api.DocumentForm;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class SlipConversationService {
+  private static final Logger log = LoggerFactory.getLogger(SlipConversationService.class);
   private final AgentRuntimePort runtime;
   private final AgentToolGateway tools;
   private final SlipExtractionService extraction;
   private final Clock clock;
   private final VarietySearchApi varieties;
   private final SlipPhotoObservations observations;
+  private final SlipReadingRecorder recorder;
   private final Map<String, Conversation> sessions = new ConcurrentHashMap<>();
   private final Semaphore slot = new Semaphore(1);
 
@@ -74,6 +78,7 @@ public class SlipConversationService {
     int photos = input == null || input.photos() == null ? 0 : input.photos().size();
     try {
       var result = read(actor, sessionId, input, requestId);
+      keep(requestId, input, result);
       observations.read(requestId, summary(result), System.nanoTime() - started);
       return result;
     } catch (AgentException e) {
@@ -82,6 +87,15 @@ public class SlipConversationService {
     } catch (RuntimeException e) {
       observations.readingFailed(requestId, null, photos, System.nanoTime() - started);
       throw e;
+    }
+  }
+
+  /** The reading already succeeded; failing to keep it must not take the result from the user. */
+  private void keep(String requestId, SlipConversationInput input, SlipConversationResult result) {
+    try {
+      recorder.record(requestId, input, result);
+    } catch (RuntimeException e) {
+      log.warn("event=SLIP_READING_RECORD_FAILED requestId={}", requestId, e);
     }
   }
 
