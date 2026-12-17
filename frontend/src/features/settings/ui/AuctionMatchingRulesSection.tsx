@@ -112,27 +112,25 @@ function RulesEditor({
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="적용 범위"
-          className="flex w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border-subtle p-3"
+          className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border-subtle p-2"
         >
           <h2 className="px-2 pb-1 text-sm font-semibold text-muted-foreground">
             적용 범위
           </h2>
           <ScopeButton
             name="공통 규칙"
-            badge="모든 경매장"
+            badge="전체 적용"
             selected={scope.kind === "common"}
             onClick={() => selectScope(COMMON_SCOPE)}
           />
-          <p className="px-2 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
+          <p className="px-2 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground">
             경매장
           </p>
           {houses.map((candidate) => (
             <ScopeButton
               key={auctionRuleScopeKey(candidate)}
               name={candidate.name ?? ""}
-              badge={
-                candidate.autoMatching ? "자동 매칭 사용" : "자동 매칭 미지원"
-              }
+              badge={candidate.autoMatching ? "자동 매칭" : "미지원"}
               muted={!candidate.autoMatching}
               selected={house === candidate}
               onClick={() => selectScope(auctionRuleScopeKey(candidate))}
@@ -143,26 +141,26 @@ function RulesEditor({
               등록된 경매장이 없습니다.
             </p>
           ) : null}
-          <p className="mt-auto px-2 pt-4 text-xs text-muted-foreground">
+          <p className="mt-auto px-2 pt-3 text-xs text-muted-foreground">
             경매장은 거래처 관리에서 &apos;경매장&apos; 유형으로 등록한
             거래처입니다.
           </p>
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="border-b border-border-subtle px-5 py-4">
-            <h2 className="text-xl font-semibold">
+          <header className="flex flex-wrap items-baseline gap-x-3 border-b border-border-subtle px-4 py-2.5">
+            <h2 className="text-lg font-semibold">
               {house ? house.name : "공통 규칙"}
             </h2>
-            <p className="mt-1 text-sm text-[#5c6a60]">
+            <p className="text-xs text-muted-foreground">
               {house
                 ? "팩스 연결과 이 경매장 결과지를 읽는 방법입니다."
                 : "모든 경매장의 결과에 함께 적용합니다."}
             </p>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             {house?.partnerId != null ? (
-              <div className="mb-5">
+              <div className="mb-3">
                 <AuctionHouseLinksPanel auctionHouseId={house.partnerId} />
               </div>
             ) : null}
@@ -185,7 +183,7 @@ function RulesEditor({
         </div>
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-5 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2">
         <div className="min-w-0 text-sm text-[#5c6a60]">
           {errorMessage ? (
             <p role="alert" className="font-semibold text-[#9b341e]">
@@ -205,7 +203,7 @@ function RulesEditor({
             <Button
               type="button"
               variant="outline"
-              className="h-10"
+              className="h-9"
               disabled={refreshing}
               onClick={onReload}
             >
@@ -215,7 +213,7 @@ function RulesEditor({
           <Button
             type="button"
             variant="outline"
-            className="h-10"
+            className="h-9"
             disabled={saving || changes === 0}
             onClick={() => {
               setDraftError("");
@@ -226,7 +224,7 @@ function RulesEditor({
           </Button>
           <Button
             type="button"
-            className="h-10"
+            className="h-9"
             disabled={saving || changes === 0}
             onClick={submit}
           >
@@ -256,15 +254,15 @@ function ScopeButton({
       type="button"
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex min-h-12 flex-col items-start justify-center rounded-md px-3 py-2 text-left",
+        "flex min-h-9 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left",
         selected ? "bg-secondary text-[#246b38]" : "hover:bg-neutral-soft",
       )}
       onClick={onClick}
     >
-      <span className="font-semibold">{name}</span>
+      <span className="min-w-0 truncate text-sm font-semibold">{name}</span>
       <span
         className={cn(
-          "text-xs",
+          "shrink-0 text-xs",
           muted ? "text-muted-foreground" : "text-[#246b38]",
         )}
       >

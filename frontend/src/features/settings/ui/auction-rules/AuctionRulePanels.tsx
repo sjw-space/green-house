@@ -19,6 +19,7 @@ import {
 import {
   AddRowButton,
   AliasRowsEditor,
+  DeleteRowButton,
   TagListEditor,
   ToggleButton,
 } from "./RuleEditors";
@@ -57,19 +58,19 @@ export function CommonRulesPanel({
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4 rounded-md border border-border-subtle bg-background px-4 py-3">
-        <div>
-          <p className="font-semibold">경매 회차 상한</p>
-          <p className="text-sm text-[#5c6a60]">
-            매칭 후보와 유찰 추정에 함께 적용합니다.
-          </p>
-        </div>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-4 rounded-md border border-border-subtle bg-background px-3 py-2">
+        <p className="text-sm">
+          <span className="font-semibold">경매 회차 상한</span>
+          <span className="ml-2 text-xs text-muted-foreground">
+            매칭 후보와 유찰 추정에 함께 적용
+          </span>
+        </p>
         <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
-            className="h-10 w-10 px-0"
+            className="h-8 w-8 px-0"
             aria-label="회차 줄이기"
             disabled={draft.maxRounds <= MIN_ROUNDS}
             onClick={() =>
@@ -80,14 +81,14 @@ export function CommonRulesPanel({
           </Button>
           <output
             aria-label="경매 회차 상한"
-            className="w-14 text-center text-lg font-semibold"
+            className="w-12 text-center font-semibold"
           >
             {draft.maxRounds}회
           </output>
           <Button
             type="button"
             variant="outline"
-            className="h-10 w-10 px-0"
+            className="h-8 w-8 px-0"
             aria-label="회차 늘리기"
             disabled={draft.maxRounds >= MAX_ROUNDS}
             onClick={() =>
@@ -113,7 +114,7 @@ export function CommonRulesPanel({
             aria-controls="common-rule-panel"
             aria-selected={kind === item.id}
             className={cn(
-              "-mb-px inline-flex h-11 items-center gap-2 border-b-2 px-4 text-sm font-semibold",
+              "-mb-px inline-flex h-9 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold",
               kind === item.id
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -149,8 +150,8 @@ export function CommonRulesPanel({
             onChange={(genusAliases) => onChange({ ...draft, genusAliases })}
           />
         ) : (
-          <div className="space-y-3">
-            <p className="text-sm text-[#5c6a60]">
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
               아래 품종명이 찍힌 결과는 메모도 함께 확인해 품종을 정합니다.
             </p>
             <TagListEditor
@@ -176,12 +177,12 @@ export function HouseRulesPanel({
   onChange: (house: HouseDraft) => void;
 }) {
   return (
-    <div className="space-y-5">
-      <label className="flex max-w-md flex-col gap-1">
+    <div className="space-y-3">
+      <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-sm font-semibold">결과지 양식</span>
         <NativeSelect
           aria-label={`${houseName} 결과지 양식`}
-          className="bg-white"
+          className="h-9 w-36 bg-white"
           value={house.form}
           onChange={(event) => {
             const form = event.target.value as ResultForm | "";
@@ -200,8 +201,7 @@ export function HouseRulesPanel({
           ))}
         </NativeSelect>
         <span className="text-xs text-muted-foreground">
-          결과지가 음성형·양재형과 같으면 고르고, 다르면 미지원으로 둡니다.
-          미지원 경매장은 자동 매칭하지 않습니다.
+          음성형·양재형과 같을 때 고릅니다. 미지원은 자동 매칭하지 않습니다.
         </span>
       </label>
       {house.form === "" ? (
@@ -236,9 +236,9 @@ function MatchingRules({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1.1fr)]">
-        <fieldset className="space-y-1 rounded-md border border-border-subtle bg-background p-3">
+    <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.8fr)_minmax(0,1.3fr)]">
+        <fieldset className="flex flex-col rounded-md border border-border-subtle bg-background px-3 pt-1 pb-2">
           <legend className="px-1 text-sm font-semibold">결과지 읽기</legend>
           <ToggleButton
             label="빈 메모 승계"
@@ -260,18 +260,18 @@ function MatchingRules({
             }
           />
         </fieldset>
-        <fieldset className="space-y-2 rounded-md border border-border-subtle bg-background p-3">
+        <fieldset className="space-y-1 rounded-md border border-border-subtle bg-background px-3 pt-1 pb-2">
           <legend className="px-1 text-sm font-semibold">
             규격 열 읽는 순서
           </legend>
           {market.gradeSlots.map((slot, index) => (
             <label key={index} className="flex items-center gap-2 text-sm">
-              <span className="w-12 shrink-0 font-semibold">
+              <span className="w-10 shrink-0 font-semibold">
                 {index + 1}순위
               </span>
               <NativeSelect
                 aria-label={`${houseName} 규격 열 ${index + 1}순위`}
-                className="bg-white"
+                className="h-8 bg-white"
                 value={slot}
                 onChange={(event) =>
                   onChange({
@@ -294,11 +294,11 @@ function MatchingRules({
             </label>
           ))}
         </fieldset>
-        <fieldset className="space-y-2 rounded-md border border-border-subtle bg-background p-3">
+        <fieldset className="space-y-1.5 rounded-md border border-border-subtle bg-background px-3 pt-1 pb-2">
           <legend className="px-1 text-sm font-semibold">상대 등급</legend>
           <p className="text-xs text-muted-foreground">
-            출하 규격이 아닌 결과지 등급을 낮은 것부터 적습니다. 규격 비교에서
-            빼고, 두 개 이상이면 단가로 낮은·높은 규격을 가립니다.
+            결과지 등급을 낮은 것부터 적습니다. 규격 비교에서 빼고, 둘 이상이면
+            단가로 높낮이를 가립니다.
           </p>
           <TagListEditor
             label={`${houseName} 상대 등급 추가`}
@@ -312,29 +312,32 @@ function MatchingRules({
       </div>
 
       <section aria-labelledby="memo-alias-heading">
-        <h3 id="memo-alias-heading" className="text-base font-semibold">
-          메모 별칭
-        </h3>
-        <p className="text-sm text-[#5c6a60]">
-          이 경매장 결과지의 메모를 품종으로 읽습니다. 품종을 비우면 그 메모로는
-          품종을 정하지 않습니다.
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 id="memo-alias-heading" className="text-sm font-semibold">
+            메모 별칭
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            결과지 메모를 품종으로 읽습니다. 품종을 비우면 그 메모로는 품종을
+            정하지 않습니다.
+          </p>
+        </div>
         <div
           aria-hidden="true"
-          className="mt-3 grid grid-cols-[10rem_minmax(0,1fr)_minmax(0,1.6fr)_4.5rem] gap-2 px-1 pb-1 text-xs font-semibold text-muted-foreground"
+          className="mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_minmax(0,1.6fr)_2.25rem] gap-1.5 px-1 pb-0.5 text-xs font-semibold text-muted-foreground"
         >
           <span>속 (선택)</span>
           <span>메모 원문</span>
           <span>품종 (쉼표로 여러 개)</span>
           <span />
         </div>
-        <ul className="space-y-2">
+        <ul className="space-y-1">
           {market.memoAliases.map((row, index) => (
             <li
               key={index}
-              className="grid grid-cols-[10rem_minmax(0,1fr)_minmax(0,1.6fr)_4.5rem] items-center gap-2"
+              className="grid grid-cols-[8rem_minmax(0,1fr)_minmax(0,1.6fr)_2.25rem] items-center gap-1.5"
             >
               <Input
+                className="h-9"
                 aria-label={`메모 별칭 ${index + 1}행 속`}
                 placeholder="전체"
                 value={row.genus}
@@ -343,6 +346,7 @@ function MatchingRules({
                 }
               />
               <Input
+                className="h-9"
                 aria-label={`메모 별칭 ${index + 1}행 메모 원문`}
                 value={row.source}
                 onChange={(event) =>
@@ -350,6 +354,7 @@ function MatchingRules({
                 }
               />
               <Input
+                className="h-9"
                 aria-label={`메모 별칭 ${index + 1}행 품종`}
                 placeholder="품종 없음"
                 value={row.varieties}
@@ -357,10 +362,8 @@ function MatchingRules({
                   updateMemo(index, { varieties: event.target.value })
                 }
               />
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10"
+              <DeleteRowButton
+                label={`메모 별칭 ${index + 1}행 삭제`}
                 onClick={() =>
                   onChange({
                     ...market,
@@ -369,14 +372,12 @@ function MatchingRules({
                     ),
                   })
                 }
-              >
-                삭제
-              </Button>
+              />
             </li>
           ))}
         </ul>
         {market.memoAliases.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">
+          <p className="py-1 text-sm text-muted-foreground">
             등록된 메모 별칭이 없습니다.
           </p>
         ) : null}
@@ -400,12 +401,12 @@ export function UnsupportedHouseNote() {
   return (
     <div
       role="note"
-      className="rounded-md border border-border-subtle bg-background p-4 text-sm"
+      className="rounded-md border border-border-subtle bg-background px-3 py-2 text-sm"
     >
       <p className="font-semibold">
         이 경매장은 아직 자동 매칭을 지원하지 않습니다.
       </p>
-      <p className="mt-1 text-[#5c6a60]">
+      <p className="mt-0.5 text-xs text-muted-foreground">
         수집 결과는 수동으로 대사합니다. 결과지 양식이 지원되면 양식을 골라
         결과지 읽기·규격 순서·상대 등급·메모 별칭을 설정할 수 있습니다.
       </p>

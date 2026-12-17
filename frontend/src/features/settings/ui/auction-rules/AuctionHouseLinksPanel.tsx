@@ -68,86 +68,85 @@ function LinksEditor({
     atMarket !== (saved.atMarket ?? "");
 
   return (
-    <fieldset className="space-y-3 rounded-md border border-border-subtle bg-background p-3">
+    <fieldset className="rounded-md border border-border-subtle bg-background px-3 pt-1 pb-2">
       <legend className="px-1 text-sm font-semibold">팩스·aT 연결</legend>
-      <div>
-        <p className="text-sm font-semibold">팩스 발신 번호</p>
-        <p className="text-xs text-muted-foreground">
-          이 번호에서 온 경매 결과지를 수집해 이 경매장 결과로 연결합니다.
-        </p>
-        <ul className="mt-2 space-y-2">
-          {numbers.map((number, index) => (
-            <li key={index} className="flex items-center gap-2">
-              <Input
-                aria-label={`팩스 발신 번호 ${index + 1}`}
-                inputMode="tel"
-                className="max-w-60"
-                value={number}
-                onChange={(event) =>
-                  setNumbers(
-                    numbers.map((value, i) =>
-                      i === index ? event.target.value : value,
-                    ),
-                  )
-                }
-              />
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              팩스 발신 번호
+            </span>{" "}
+            · 이 번호에서 온 결과지를 이 경매장 결과로 수집합니다.
+          </p>
+          <ul className="mt-1 flex flex-wrap items-center gap-1.5">
+            {numbers.map((number, index) => (
+              <li key={index} className="flex items-center gap-1">
+                <Input
+                  aria-label={`팩스 발신 번호 ${index + 1}`}
+                  inputMode="tel"
+                  className="h-9 w-40"
+                  value={number}
+                  onChange={(event) =>
+                    setNumbers(
+                      numbers.map((value, i) =>
+                        i === index ? event.target.value : value,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 w-9 px-0"
+                  aria-label={`팩스 발신 번호 ${index + 1} 삭제`}
+                  title="삭제"
+                  onClick={() =>
+                    setNumbers(numbers.filter((_, i) => i !== index))
+                  }
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+            {numbers.length === 0 ? (
+              <li className="text-sm text-muted-foreground">
+                등록된 번호가 없어 수집되지 않습니다.
+              </li>
+            ) : null}
+            <li>
               <Button
                 type="button"
                 variant="outline"
-                className="h-10"
-                aria-label={`팩스 발신 번호 ${index + 1} 삭제`}
-                onClick={() =>
-                  setNumbers(numbers.filter((_, i) => i !== index))
-                }
+                className="h-9"
+                disabled={numbers.length >= 10}
+                onClick={() => setNumbers([...numbers, ""])}
               >
-                <X aria-hidden="true" />
+                <Plus aria-hidden="true" />
+                번호 추가
               </Button>
             </li>
-          ))}
-        </ul>
-        {numbers.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            등록된 번호가 없어 이 경매장의 팩스 결과는 수집되지 않습니다.
-          </p>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-2 h-10"
-          disabled={numbers.length >= 10}
-          onClick={() => setNumbers([...numbers, ""])}
-        >
-          <Plus aria-hidden="true" />
-          번호 추가
-        </Button>
-      </div>
-      <label className="block max-w-60">
-        <span className="text-sm font-semibold">aT 시장</span>
-        <NativeSelect
-          className="mt-1 w-full"
-          value={atMarket}
-          onChange={(event) => setAtMarket(event.target.value as AtMarket | "")}
-        >
-          <option value="">연결 안 함</option>
-          {Object.entries(atMarketLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {error ? (
-          <p
-            role="alert"
-            className="mr-auto text-sm font-semibold text-[#9b341e]"
+          </ul>
+        </div>
+        <label className="flex items-center gap-2">
+          <span className="text-sm font-semibold">aT 시장</span>
+          <NativeSelect
+            className="h-9 w-32"
+            value={atMarket}
+            onChange={(event) =>
+              setAtMarket(event.target.value as AtMarket | "")
+            }
           >
-            {error}
-          </p>
-        ) : null}
+            <option value="">연결 안 함</option>
+            {Object.entries(atMarketLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
         <Button
           type="button"
-          className="h-10"
+          className="h-9"
           disabled={saving || !changed}
           onClick={() =>
             onSave({
@@ -159,6 +158,11 @@ function LinksEditor({
           {saving ? "저장 중" : "연결 저장"}
         </Button>
       </div>
+      {error ? (
+        <p role="alert" className="mt-1 text-sm font-semibold text-[#9b341e]">
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
