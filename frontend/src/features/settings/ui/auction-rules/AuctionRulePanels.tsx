@@ -1,6 +1,8 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
@@ -294,39 +296,60 @@ export function HouseRulesPanel({
           help={
             <RuleHelp
               topic="결과지 양식"
-              when="결과지 모양이 음성형이나 양재형과 같아야 자동으로 출하와 연결합니다."
-              example={
-                <ExampleTable
-                  columns={["양식", "처리"]}
-                  rows={[
-                    ["음성형 · 양재형", "자동 연결 (2~4단계)"],
-                    ["미지원", "보관만, 사람이 직접 연결"],
-                  ]}
-                />
-              }
+              when="결과지 모양이 음성형이나 양재형과 같아야 자동으로 출하와 연결합니다. 미지원이면 결과는 보관만 하고 사람이 직접 연결합니다. 각 양식 옆 i에서 그 결과지 모양을 볼 수 있습니다."
             />
           }
         >
-          <NativeSelect
+          <div
+            role="radiogroup"
             aria-label={`${houseName} 결과지 양식`}
-            className="h-9 w-36 bg-white"
-            value={house.form}
-            onChange={(event) => {
-              const form = event.target.value as ResultForm | "";
-              onChange(
-                house.form === "" && form !== ""
-                  ? emptyHouseDraft(form)
-                  : { ...house, form },
-              );
-            }}
+            className="inline-flex h-9 overflow-hidden rounded-md border border-input bg-white text-sm"
           >
-            <option value="">미지원</option>
-            {RESULT_FORMS.map((form) => (
-              <option key={form} value={form}>
-                {FORM_LABELS[form]}
-              </option>
-            ))}
-          </NativeSelect>
+            {(["", ...RESULT_FORMS] as const).map((form) => {
+              const selected = house.form === form;
+              const label = form === "" ? "미지원" : FORM_LABELS[form];
+              return (
+                <div
+                  key={form || "none"}
+                  className={cn(
+                    "flex items-center gap-1.5 border-l border-input pr-2.5 first:border-l-0",
+                    selected && "bg-[#e6f1e3]",
+                    form === "" && "pr-0",
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={cn(
+                      "h-full px-3",
+                      form !== "" && "pr-0",
+                      selected
+                        ? "font-semibold text-[#1d5a2e]"
+                        : "text-foreground-subtle hover:text-foreground",
+                    )}
+                    onClick={() =>
+                      onChange(
+                        house.form === "" && form !== ""
+                          ? emptyHouseDraft(form)
+                          : { ...house, form },
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                  {form === "" ? null : (
+                    <RuleHelp
+                      topic={`${label} 결과지`}
+                      contentClassName="w-[42rem]"
+                    >
+                      <ResultFormLayout form={form} />
+                    </RuleHelp>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </RuleRow>
       </RuleStage>
       {house.form === "" ? (
@@ -919,4 +942,408 @@ export function UnsupportedHouseNote() {
       </p>
     </div>
   );
+}
+
+const HIDDEN = <span className="text-muted-foreground">…</span>;
+const READ = "bg-[#dcebd9] font-semibold text-[#1d5a2e]";
+
+/** A cell of a sample result sheet; `read` marks what matching reads from it. */
+function SheetCell({
+  read,
+  head,
+  className,
+  ...props
+}: ComponentProps<"td"> & { read?: boolean; head?: boolean }) {
+  return (
+    <td
+      className={cn(
+        "border border-[#9aa59c] px-1 py-px whitespace-nowrap",
+        head && "text-center font-semibold",
+        read && READ,
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function SampleSheet({ children }: { children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">
+        초록 부분을 읽습니다. 이름·번호·금액은 …로 가렸습니다.
+      </p>
+      <div className="space-y-1.5 overflow-x-auto rounded border border-[#c7d0c4] bg-white p-2 text-[10px] leading-tight text-[#222]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const sheetTable = "w-full border-collapse";
+
+function EumseongSheet() {
+  const rows: ReactNode[][] = [
+    [
+      "1",
+      "241-10",
+      "카틀레야",
+      "1.0",
+      "특상",
+      "없음",
+      "15",
+      HIDDEN,
+      HIDDEN,
+      "0",
+      HIDDEN,
+      "레이디",
+    ],
+    [
+      "2",
+      "241-20",
+      "카틀레야",
+      "1.0",
+      "특상",
+      "없음",
+      "15",
+      HIDDEN,
+      HIDDEN,
+      "0",
+      HIDDEN,
+      "",
+    ],
+    [
+      "3",
+      "241-30",
+      "온시디움1",
+      "1.0",
+      "1대",
+      "없음",
+      "15",
+      "0",
+      "0",
+      "0",
+      HIDDEN,
+      "",
+    ],
+  ];
+  const read = [
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+  ];
+  return (
+    <SampleSheet>
+      <p>
+        <span className="font-bold">NH 농협</span>
+        <span className="ml-2 font-semibold underline">○○○ 님께</span>
+        <span className="ml-2">
+          Fax : … · 자료 제공일 : 2026-10-27 · 자료 제공처 : 전자팩스시스템
+        </span>
+      </p>
+      <table className={sheetTable}>
+        <tbody>
+          <tr>
+            <SheetCell read>◇ 경매일자 : 2026/10/26</SheetCell>
+            <SheetCell read>◇ 공판장 : 한국화훼농협 음성화훼유통센터</SheetCell>
+          </tr>
+          <tr>
+            <SheetCell>◇ 출하처명 : 한국화훼농협</SheetCell>
+            <SheetCell>◇ 주소 : …</SheetCell>
+          </tr>
+          <tr>
+            <SheetCell>◇ 출하주성명 : ○○○</SheetCell>
+            <SheetCell>◇ 전화번호 : …</SheetCell>
+          </tr>
+          <tr>
+            <SheetCell>◇ 전송자명 : ○○○</SheetCell>
+            <SheetCell>◇ 팩스번호 : …</SheetCell>
+          </tr>
+          <tr>
+            <SheetCell colSpan={2} className="text-[11px]">
+              ★ 귀하의 수탁판매품에 대하여 아래와 같이 정산합니다.
+            </SheetCell>
+          </tr>
+        </tbody>
+      </table>
+      <table className={sheetTable}>
+        <tbody>
+          <tr>
+            {[
+              "순번",
+              "경매번호",
+              "품명",
+              "중량",
+              "등급",
+              "과수",
+              "수량",
+              "경락단가",
+              "경락금액",
+              "보전액",
+              "중매인",
+              "메모",
+            ].map((label, index) => (
+              <SheetCell key={label} head read={read[index]}>
+                {label}
+              </SheetCell>
+            ))}
+          </tr>
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, index) => (
+                <SheetCell
+                  key={index}
+                  read={read[index]}
+                  className="text-center"
+                >
+                  {cell}
+                </SheetCell>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <SheetCell head>합계</SheetCell>
+            <SheetCell colSpan={5} />
+            <SheetCell className="text-center">45</SheetCell>
+            <SheetCell />
+            <SheetCell className="text-center">{HIDDEN}</SheetCell>
+            <SheetCell className="text-center">0</SheetCell>
+            <SheetCell colSpan={2} />
+          </tr>
+        </tbody>
+      </table>
+      <table className={sheetTable}>
+        <tbody>
+          <tr>
+            <SheetCell head read rowSpan={2}>
+              총경락금액
+            </SheetCell>
+            <SheetCell head colSpan={6}>
+              공제하는 금액내역
+            </SheetCell>
+            <SheetCell head read rowSpan={2}>
+              가격보전금액
+            </SheetCell>
+            <SheetCell head read rowSpan={2}>
+              받으실금액
+            </SheetCell>
+          </tr>
+          <tr>
+            {["상장수수료", "운송비", "하역선별비", "쓰레기유발금", "기타"].map(
+              (label) => (
+                <SheetCell key={label} head>
+                  {label}
+                </SheetCell>
+              ),
+            )}
+            <SheetCell head read>
+              공제금합계
+            </SheetCell>
+          </tr>
+          <tr>
+            {[true, false, false, false, false, false, true, true, true].map(
+              (isRead, index) => (
+                <SheetCell key={index} read={isRead} className="text-center">
+                  {HIDDEN}
+                </SheetCell>
+              ),
+            )}
+          </tr>
+          <tr>
+            <SheetCell colSpan={9}>
+              매매방법[경매] 은행[…] 계좌[…] 예금주[○○○]
+            </SheetCell>
+          </tr>
+          <tr>
+            <SheetCell colSpan={9}>
+              위 자료는 속박이, 선별불량 등으로 정산대금이 변경될 수 있습니다.
+            </SheetCell>
+          </tr>
+        </tbody>
+      </table>
+    </SampleSheet>
+  );
+}
+
+function YangjaeSheet() {
+  const rows: ReactNode[][] = [
+    [
+      "26/06/08",
+      "26/06/08",
+      "A0221-01",
+      "석곡",
+      "단정학",
+      "특",
+      "2",
+      "40",
+      HIDDEN,
+      HIDDEN,
+      "0",
+    ],
+    [
+      "26/06/08",
+      "26/06/08",
+      "A0223-01",
+      "카틀레야",
+      "CA15",
+      "특",
+      "2",
+      "30",
+      "0",
+      "0",
+      "0",
+    ],
+    [
+      "26/06/08",
+      "26/06/08",
+      "A0227-01",
+      "카틀레야",
+      "퍼플/02",
+      "특",
+      "3",
+      "45",
+      HIDDEN,
+      HIDDEN,
+      "0",
+    ],
+    [
+      "26/06/08",
+      "26/06/08",
+      "A0230-01",
+      "카틀레야",
+      "퍼플/03",
+      "특",
+      "3",
+      "45",
+      HIDDEN,
+      HIDDEN,
+      "0",
+    ],
+  ];
+  const read = [
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+  ];
+  return (
+    <SampleSheet>
+      <p className="text-center text-[14px] font-bold underline">
+        출하자 정산내역 (난)
+      </p>
+      <div className="space-y-0.5">
+        <p className="flex justify-between">
+          <span>출하자명 : ○○○(…)</span>
+          <span>출력일시 : 2026/06/08 17:49:58</span>
+        </p>
+        <p className="flex justify-between">
+          <span className={cn("px-0.5", READ)}>경매일자 : 2026/06/08</span>
+          <span>페이지 : 1 / 1</span>
+        </p>
+      </div>
+      <table className={sheetTable}>
+        <tbody>
+          <tr>
+            {[
+              "출하일자",
+              "경매일자",
+              "상장번호",
+              "품목명",
+              "품종명",
+              "등급",
+              "상자",
+              "분수량",
+              "단가",
+              "금액",
+              "부가세",
+            ].map((label, index) => (
+              <SheetCell key={label} head read={read[index]}>
+                {label}
+              </SheetCell>
+            ))}
+          </tr>
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, index) => (
+                <SheetCell
+                  key={index}
+                  read={read[index]}
+                  className={cn(
+                    "border-transparent",
+                    index >= 6 && "text-right",
+                  )}
+                >
+                  {cell}
+                </SheetCell>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <SheetCell colSpan={6} className="border-transparent" />
+            <SheetCell className="text-right">10</SheetCell>
+            <SheetCell className="text-right">160분</SheetCell>
+            <SheetCell head>합계</SheetCell>
+            <SheetCell read colSpan={2} className="text-right">
+              {HIDDEN}
+            </SheetCell>
+          </tr>
+        </tbody>
+      </table>
+      <table className={sheetTable}>
+        <tbody>
+          <tr>
+            {[
+              "상장수수료",
+              "하역비",
+              "",
+              "운송비",
+              "미수금",
+              "선도금상환액",
+              "고랭지시설",
+              "습식용기렌탈비",
+              "자조금",
+              "회비",
+            ].map((label, index) => (
+              <SheetCell key={index} head>
+                {label}
+              </SheetCell>
+            ))}
+          </tr>
+          <tr>
+            {Array.from({ length: 10 }, (_, index) => (
+              <SheetCell key={index} className="text-right">
+                0
+              </SheetCell>
+            ))}
+          </tr>
+          <tr>
+            <SheetCell colSpan={10} className="text-right">
+              <span className={cn("px-0.5", READ)}>공제액합계 …</span>{" "}
+              <span className={cn("px-0.5", READ)}>차인지급액 …</span>
+            </SheetCell>
+          </tr>
+        </tbody>
+      </table>
+    </SampleSheet>
+  );
+}
+
+function ResultFormLayout({ form }: { form: ResultForm }) {
+  return form === "EUMSEONG" ? <EumseongSheet /> : <YangjaeSheet />;
 }

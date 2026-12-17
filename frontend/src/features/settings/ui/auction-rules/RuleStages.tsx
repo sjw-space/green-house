@@ -193,12 +193,15 @@ export function RuleHelp({
   when,
   example,
   wide = false,
+  contentClassName,
   children,
 }: {
   topic: string;
   when?: ReactNode;
   example?: ReactNode;
   wide?: boolean;
+  /** Extra classes for the popover, e.g. a width that fits a sample sheet. */
+  contentClassName?: string;
   children?: ReactNode;
 }) {
   const container = useContext(RuleHelpContainer);
@@ -216,7 +219,11 @@ export function RuleHelp({
       <PopoverContent
         container={container}
         aria-label={`${topic} 설명`}
-        className={cn("w-96 space-y-2 leading-relaxed", wide && "w-[36rem]")}
+        className={cn(
+          "w-96 space-y-2 leading-relaxed",
+          wide && "w-[36rem]",
+          contentClassName,
+        )}
       >
         {when ? <HelpPart title="하는 일">{when}</HelpPart> : null}
         {example ? <HelpPart title="예시">{example}</HelpPart> : null}
