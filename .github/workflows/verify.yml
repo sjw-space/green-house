@@ -2,9 +2,10 @@ name: Verify
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
+    # 배포 PR과 main → develop 역머지 PR은 prod overlay 이미지 tag만 바꾼다.
+    paths-ignore:
+      - "k8s/overlays/prod/**"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

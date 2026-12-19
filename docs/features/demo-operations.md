@@ -223,7 +223,7 @@ tag를 전달한다.
 ```bash
 NAMESPACE=green-house-demo \
 APP_URL=https://green-house-demo.sjw-project.site \
-./scripts/deploy/deploy.sh sha-xxxx
+./scripts/deploy/deploy.sh vYYYY.MM.DD
 ```
 
 ## 7. 정기 데이터 리프레시
@@ -251,7 +251,7 @@ journalctl -u green-house-demo-refresh.service -n 200 --no-pager
 
 NAMESPACE=green-house-demo \
 APP_URL=https://green-house-demo.sjw-project.site \
-bash ./scripts/deploy/deploy.sh sha-xxxx
+bash ./scripts/deploy/deploy.sh vYYYY.MM.DD
 ```
 
 `Result=success`, `ExecMainStatus=0`과 `Scheduled demo refresh completed` 로그를 확인한 뒤에만

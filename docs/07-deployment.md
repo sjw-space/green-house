@@ -172,9 +172,16 @@ Next.js의 `NODE_ENV=development`일 때만 `dev`로 보정하며 그 외에는 
 
 ## 4. 운영 배포
 
-`Verify` workflow는 모든 PR과 `main` push에서 실행한다. `develop` push에서는 실행하지 않아
-PR 검증과 중복되는 실행을 줄인다. 같은 PR 또는 같은 push 대상 ref에 새 검증이 시작되면
-이전 실행을 취소하며, 서로 다른 PR과 `main` push 검증은 별도 그룹으로 유지한다.
+`Verify` workflow는 PR에서만 실행하고, 필요하면 Actions 화면에서 수동 실행한다. `develop`·`main`
+push에서는 실행하지 않는다. release PR(`develop` → `main`)이 머지 전 검증이며, `main` 머지와
+배포 PR 머지 뒤에 같은 코드를 다시 검증하지 않는다. `k8s/overlays/prod/`만 바뀐 PR(배포 PR,
+release 직후 `main` → `develop` 역머지 PR)은 건너뛴다. 역머지가 늦어져 다른 변경이 섞이면 그 PR은
+정상적으로 검증한다. 같은 PR에 새 검증이 시작되면 이전 실행을 취소한다.
+
+이 전제를 위해 `main` branch protection은 `Require branches to be up to date before merging`을
+켜고 필수 check는 지정하지 않는다. PR 결과가 곧 머지 결과의 검증이며, 배포 PR은 Verify가
+실행되지 않아도 bypass 없이 머지할 수 있다. 필수 check가 없으므로 Verify가 실패한 PR을 머지하지 않는 것은 머지하는
+사람이 확인한다. release PR 전에 `main` → `develop` 역머지가 되어 있어야 update 요구가 생기지 않는다.
 
 운영은 미니 PC 2대(mini-pc, sub-pc)로 구성한 k3s 클러스터에서 실행한다. 노드, 스토리지, 모니터링, Argo CD는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다. 외부 접속은 Traefik에서 HTTPS로 받고, DB와 전표 사진 백업은 클러스터와 분리된 Google Drive에 보관한다.
 
@@ -210,7 +217,7 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-태그는 branch, git tag(`vYYYY.MM.DD`), `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. 운영 배포에는 릴리스 tag를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+이미지는 릴리스 tag(`vYYYY.MM.DD`) push에서만 발행하고 tag도 릴리스 tag 하나만 붙인다. 운영과 데모 모두 릴리스 tag 이미지를 배포하며, `main` push나 branch 기준 이미지는 만들지 않는다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
 
 AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
 
@@ -803,7 +810,7 @@ CLI 복원 회귀는 `./gradlew workE2eTest --tests '*OrchidGroupLedgerCliPostgr
 ```bash
 NAMESPACE=green-house-demo \
 APP_URL=https://green-house-demo.sjw-project.site \
-./scripts/deploy/deploy.sh sha-xxxx
+./scripts/deploy/deploy.sh vYYYY.MM.DD
 ```
 
 로그인 우회, 데모 인증 주체, 요청 제한은 `DEMO_MODE=true`에서만 활성화된다.

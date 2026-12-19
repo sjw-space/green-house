@@ -8,8 +8,8 @@ set -euo pipefail
 #   ./scripts/deploy/deploy.sh <backend-tag> <frontend-tag>
 #
 # Example:
-#   ./scripts/deploy/deploy.sh 20260710-a1b2c3d
-#   ./scripts/deploy/deploy.sh backend-20260710-a1b2c3d frontend-20260710-a1b2c3d
+#   ./scripts/deploy/deploy.sh v2026.12.19
+#   ./scripts/deploy/deploy.sh v2026.12.19 v2026.12.17
 #
 # Required:
 #   - kubectl context must point to mini-pc k3s cluster
