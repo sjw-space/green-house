@@ -243,7 +243,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
 
 릴리스 절차:
 
-1. `develop` → `main` PR을 머지한다.
+1. `develop` → `main` PR(`release: vYYYY.MM.DD`)을 머지한다.
 2. `main`의 머지 commit에 annotated tag를 push한다.
 
    ```bash
@@ -253,7 +253,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
    git push origin "$version"
    ```
 
-3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행하고, 이어서 `chore: deploy $version` PR을 연다. PR은 prod overlay의 이미지 tag 3개만 바꾸고 본문에 직전 배포 tag와 비교한 확인 항목을 적는다. 더 새 tag의 배포 PR이 열리면 이전 배포 PR은 자동으로 닫힌다.
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행하고, 이어서 `chore: $version 배포` PR을 연다. PR은 prod overlay의 이미지 tag 3개만 바꾸고 본문에 직전 배포 tag와 비교한 확인 항목을 적는다. 더 새 tag의 배포 PR이 열리면 이전 배포 PR은 자동으로 닫힌다.
 
    ```bash
    gh run list --workflow "Publish GHCR Images" -L 1
@@ -265,7 +265,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
 6. Argo CD `green-house-prod`에서 diff가 이미지 tag와 예상한 설정 변경뿐인지 확인하고 Sync한다. `Synced`·`Healthy`와 외부 접속을 확인한다. rollout이 실패하면 이전 ReplicaSet이 계속 서비스하고 `DeploymentUnavailable` 알림이 발생한다.
 7. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
 
-배포 PR 커밋은 `main`에만 생기므로 다음 `develop` → `main` 전에 `main`을 `develop`에 역머지한다. 배포 PR이 실패하거나 열리지 않으면 Actions 로그를 확인하고 workflow를 재실행한다. 직접 overlay를 바꾸는 PR도 같은 효과를 가진다.
+배포 PR 커밋은 `main`에만 생기므로 다음 `develop` → `main` 전에 `main`을 `develop`에 역머지한다(`chore: $version 배포 반영`). 배포 PR이 실패하거나 열리지 않으면 Actions 로그를 확인하고 workflow를 재실행한다. 직접 overlay를 바꾸는 PR도 같은 효과를 가진다.
 
 push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 배포 PR을 revert하는 PR을 머지한 뒤 Sync한다. 급하면 Argo CD History에서 이전 revision으로 rollback하고 같은 revert를 `main`에 반영한다. 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
