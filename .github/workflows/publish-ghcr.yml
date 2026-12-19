@@ -93,11 +93,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git commit -am "chore: deploy $TAG"
+          git commit -am "chore: $TAG 배포"
           git push --force origin "$branch"
           url="$(gh pr list --head "$branch" --state open --json url -q '.[0].url')"
           if [[ -z "$url" ]]; then
-            url="$(gh pr create --base main --head "$branch" --title "chore: deploy $TAG" --body-file "$RUNNER_TEMP/deploy-pr.md")"
+            url="$(gh pr create --base main --head "$branch" --title "chore: $TAG 배포" --body-file "$RUNNER_TEMP/deploy-pr.md")"
           fi
           gh pr list --state open --base main --json number,headRefName \
             -q ".[] | select(.headRefName | startswith(\"chore/deploy-\")) | select(.headRefName != \"$branch\") | .number" |
