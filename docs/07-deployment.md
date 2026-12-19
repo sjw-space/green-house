@@ -327,7 +327,7 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 운영 백업과 데모 갱신 서비스는 `sjw`로 실행하며 `/opt/green-house/current`를 작업 디렉터리로 사용한다. `current`는 `/opt/green-house/releases/<commit>`의 운영 릴리스를 가리킨다. 릴리스는 호스트 관리자가 설치하고, 서비스 계정은 읽기·실행 권한을 갖는다.
 
-두 작업이 유휴 상태일 때 사용할 커밋에서 다음 파일을 릴리스 디렉터리에 배포한다. 데모 Compose의 빌드 컨텍스트와 Flyway SQL 검증이 아래 상대 경로를 사용한다.
+두 작업이 유휴 상태일 때 사용할 커밋에서 다음 파일을 릴리스 디렉터리에 배포한다. 데모 Compose의 빌드 컨텍스트와 Flyway SQL 검증이 아래 상대 경로를 사용한다. 데모 갱신은 호스트 릴리스의 backend로 Flyway validate와 orchid ledger 검증을 실행하므로, backend가 바뀐 릴리스는 호스트 릴리스도 갱신한다. 배포 PR의 `Sync 전 확인`은 아래 경로와 `deploy/`가 바뀌면 이 절차를 안내한다.
 
 ```bash
 release=$(git rev-parse --short=12 HEAD)

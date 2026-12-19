@@ -27,7 +27,7 @@ class PrepareDeployPrTest(unittest.TestCase):
         self.git("config", "user.email", "test@example.com")
         self.git("config", "user.name", "test")
         self.write(OVERLAY, OVERLAY_TEMPLATE.format(tag="v2026.12.14"))
-        self.write("backend/README.md", "app\n")
+        self.write("frontend/README.md", "app\n")
         self.commit_and_tag("v2026.12.14")
 
     def tearDown(self) -> None:
@@ -63,10 +63,10 @@ class PrepareDeployPrTest(unittest.TestCase):
             version_key("v2026.12.14-rc1")
 
     def test_updates_all_image_tags_without_flagging_previous_deploy_commit(self) -> None:
-        self.write("backend/README.md", "app v2\n")
+        self.write("frontend/README.md", "app v2\n")
         self.commit_and_tag("v2026.12.14.1")
         self.deploy_commit("v2026.12.14.1")
-        self.write("backend/README.md", "app v3\n")
+        self.write("frontend/README.md", "app v3\n")
         self.commit_and_tag("v2026.12.15")
 
         changed, previous, body = prepare(self.repo, "v2026.12.15", "https://github.com/o/r")
@@ -103,8 +103,17 @@ class PrepareDeployPrTest(unittest.TestCase):
         self.assertIn("호스트 예약 작업 파일 변경", body)
         self.assertNotIn("변경 없음", body)
 
+    def test_flags_host_release_for_backend_only_change(self) -> None:
+        self.write("backend/src/main/resources/db/migration/V99__x.sql", "select 1;\n")
+        self.commit_and_tag("v2026.12.15")
+
+        _, _, body = prepare(self.repo, "v2026.12.15")
+
+        self.assertIn("⚠️ DB migration 변경", body)
+        self.assertIn("호스트 예약 작업 파일 변경", body)
+
     def test_skips_tag_that_is_not_newer(self) -> None:
-        self.write("backend/README.md", "app v2\n")
+        self.write("frontend/README.md", "app v2\n")
         self.commit_and_tag("v2026.12.15")
         self.deploy_commit("v2026.12.15")
         before = self.overlay()
@@ -117,7 +126,7 @@ class PrepareDeployPrTest(unittest.TestCase):
 
     def test_rejects_tag_outside_checked_out_branch(self) -> None:
         self.git("switch", "-q", "-c", "side")
-        self.write("backend/README.md", "side\n")
+        self.write("frontend/README.md", "side\n")
         self.commit_and_tag("v2026.12.15")
         self.git("switch", "-q", "main")
 
