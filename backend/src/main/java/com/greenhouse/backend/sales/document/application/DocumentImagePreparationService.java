@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.document.application;
 
 import com.greenhouse.backend.common.image.UploadImage;
+import com.greenhouse.backend.common.observability.SlipPhotoObservations;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,11 +22,13 @@ public class DocumentImagePreparationService {
   private final SlipImageProcessor processor;
   private final Clock clock;
   private final ProcessingOptions options;
+  private final SlipPhotoObservations observations;
   private final Map<UUID, StoredPreview> previews = new HashMap<>();
 
   public DocumentImagePreparationService(
       SlipImageProcessor processor,
       Clock clock,
+      SlipPhotoObservations observations,
       @Value("${sales.document.image.max-dimension:2048}") int maxDimension,
       @Value("${sales.document.image.document-separation-row-multiplier:5.5}")
           double documentSeparationRowMultiplier,
@@ -33,6 +36,7 @@ public class DocumentImagePreparationService {
           double documentHeaderRowMultiplier) {
     this.processor = processor;
     this.clock = clock;
+    this.observations = observations;
     this.options =
         ProcessingOptions.defaults()
             .withMaxDimension(maxDimension)
@@ -42,6 +46,29 @@ public class DocumentImagePreparationService {
   }
 
   public Preview prepare(
+      String actor,
+      String contentType,
+      byte[] original,
+      int rotationDegrees,
+      double minimumInkRatio) {
+    long started = System.nanoTime();
+    try {
+      var preview = process(actor, contentType, original, rotationDegrees, minimumInkRatio);
+      observations.prepared(
+          new SlipPhotoObservations.Preparation(
+              preview.documentCount(),
+              preview.tableCount(),
+              preview.warnings().size(),
+              preview.reviewRequired()),
+          System.nanoTime() - started);
+      return preview;
+    } catch (PreparationException e) {
+      observations.preparationFailed(e.code(), System.nanoTime() - started);
+      throw e;
+    }
+  }
+
+  private Preview process(
       String actor,
       String contentType,
       byte[] original,

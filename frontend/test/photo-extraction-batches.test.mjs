@@ -96,3 +96,70 @@ test("automatic input only reads pending document drafts, preserving completed a
     ["first", "retry"],
   );
 });
+
+test("an expired conversation is replaced once and the same batch is read again", async () => {
+  const { withRenewedPhotoSession } =
+    await import("../src/features/sales/lib/photoExtractionBatches.ts");
+  const calls = [];
+  const result = await withRenewedPhotoSession(
+    "old",
+    async () => "new",
+    async (sessionId) => {
+      calls.push(sessionId);
+      if (sessionId === "old")
+        throw Object.assign(new Error("expired"), {
+          code: "AI_SESSION_EXPIRED",
+        });
+      return "read";
+    },
+  );
+  assert.equal(result, "read");
+  assert.deepEqual(calls, ["old", "new"]);
+});
+
+test("other failures and a second expiry are not retried", async () => {
+  const { withRenewedPhotoSession } =
+    await import("../src/features/sales/lib/photoExtractionBatches.ts");
+  let renewals = 0;
+  const busy = Object.assign(new Error("busy"), { code: "AI_BUSY" });
+  await assert.rejects(
+    withRenewedPhotoSession(
+      "old",
+      async () => {
+        renewals++;
+        return "new";
+      },
+      async () => {
+        throw busy;
+      },
+    ),
+    busy,
+  );
+  assert.equal(renewals, 0);
+
+  const expired = Object.assign(new Error("expired"), {
+    code: "AI_SESSION_EXPIRED",
+  });
+  let reads = 0;
+  await assert.rejects(
+    withRenewedPhotoSession(
+      "old",
+      async () => "new",
+      async () => {
+        reads++;
+        throw expired;
+      },
+    ),
+    expired,
+  );
+  assert.equal(reads, 2);
+});
+
+test("only the session-expired code counts as a dropped conversation", async () => {
+  const { isExpiredPhotoSession } =
+    await import("../src/features/sales/lib/photoExtractionBatches.ts");
+  assert.equal(isExpiredPhotoSession({ code: "AI_SESSION_EXPIRED" }), true);
+  assert.equal(isExpiredPhotoSession({ code: "AI_CANCELLED" }), false);
+  assert.equal(isExpiredPhotoSession(new Error("x")), false);
+  assert.equal(isExpiredPhotoSession(null), false);
+});
