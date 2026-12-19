@@ -47,6 +47,7 @@ release   develop → main 릴리스 PR
 - 모든 PR은 merge commit으로 머지한다. squash·rebase 머지는 저장소 설정에서 꺼져 있다.
   release PR과 역머지 PR을 squash하면 `main`과 `develop` 이력이 갈라진다.
 - 머지 커밋 제목은 `PR 제목 (#번호)`, 본문은 PR 본문으로 자동 입력된다. PR 본문을 커밋 본문으로 둘 수 있게 쓴다.
+- 머지 커밋 본문에는 `## 검증` 이전까지만 남긴다. CLI에서는 GMS `scripts/merge-pr.sh <저장소> <번호>`로 머지하고, 웹에서 머지하면 본문 입력칸에서 `## 검증` 이하를 지운다.
 - PR 본문은 `.github/pull_request_template.md`의 요약·변경·검증·미실행·후속 항목을 채운다.
 - 고정 제목:
   - release PR(`develop` → `main`): `release: vYYYY.MM.DD[.N]`
