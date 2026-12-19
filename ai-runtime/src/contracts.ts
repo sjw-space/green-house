@@ -215,7 +215,22 @@ Example:
 - Never treat illegible cells as blank.
 - Never inherit across photos, separate tables, or sections ending at a subtotal or total.
 - If no preceding variety exists, set itemName=null and flag it for review.
-- Never inherit grades, boxes, quantities, unit prices, or other fields.
+- Apart from ditto marks below, never inherit grades, boxes, quantities, unit prices, or other fields.
+
+### Ditto Marks
+- Treat a cell whose value is 〃, ″, or a lone " as "same as above". A blank cell is not a ditto mark.
+- Resolve a ditto mark in the variety, grade, unit, or unit price column to the value of the same column in the nearest preceding item row of the same table, including a value that was itself resolved from a ditto mark.
+- When text is written with the mark, replace only the mark: a preceding grade 3송이 and 〃~ give 3송이~.
+- Apply the same table and section boundaries as variety inheritance. If the preceding value is missing or illegible, return null and flag the field for review.
+- Never resolve ditto marks in boxes, quantity, or amount columns. Return null for them and flag the field for review.
+
+Example:
+
+| Source Grade | Source Unit Price | spec | unitPrice |
+|---|---|---|---|
+| 중투 | 3,0 | 중투 | 3000 |
+| 〃 | 〃 | 중투 | 3000 |
+| 〃~ | 3,5 | 중투~ | 3500 |
 
 ### Remarks and Memos
 - Store row-specific remarks in the corresponding item's memo, not the slip-level memo.

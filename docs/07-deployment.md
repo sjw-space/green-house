@@ -344,8 +344,14 @@ backend는 `/actuator/prometheus`(port 8080)로 JVM·HikariCP·HTTP 요청 지�
 |---|---|
 | `greenhouse_scheduled_task_runs_total{task, outcome}` | 예약 작업 실행 횟수. `outcome`은 `success`·`partial_failure`·`failure` |
 | `greenhouse_scheduled_task_last_success_timestamp_seconds{task}` | 기동 후 마지막 전체 성공 시각. 없으면 0 |
+| `greenhouse_slip_image_preparation_seconds{outcome}` | 전표 사진 전처리 횟수·시간. `outcome`은 `success`·`review_required`·`no_document` 또는 소문자 오류 코드(`document_image_processing_busy` 등) |
+| `greenhouse_slip_reading_seconds{outcome}` | 사진 읽기 요청 횟수·시간. `outcome`은 `success` 또는 소문자 AI 오류 코드(`ai_unavailable`·`ai_cancelled`·`ai_session_expired` 등), 분류하지 못한 예외는 `error` |
+| `greenhouse_slip_reading_photos_total{result}` | 읽은 전표 수. `result`는 `read`·`needs_review`(검토 필드·경고 있음)·`unreadable` |
+| `greenhouse_slip_reading_links_total{kind, result}` | 읽기 결과의 거래처(`partner`)·품목 품종(`variety`) 연결 수. `result`는 `linked`·`unlinked` |
 
 `task`는 `fax-result-import`(팩스 결과 가져오기, 30초), `at-auction-collection`(aT 실적 수집), `auction-round-failure-inference`(유찰 추정)이다. 비활성 작업은 지표를 만들지 않는다. Ingress에 `/actuator` 경로를 추가하지 않는다.
+
+사진 지표와 함께 `event=SLIP_IMAGE_PREPARED`·`event=SLIP_READING_COMPLETED` 로그를 한 줄씩 남긴다. 건수·시간·결과 코드만 기록하며 사진, 거래처 이름, 품목 내용은 남기지 않는다. 작성 중인 전표는 저장 전까지 브라우저에만 있으므로, 실패하거나 저장하지 않은 읽기는 이 기록으로만 확인할 수 있다.
 
 ## 5. 백업
 

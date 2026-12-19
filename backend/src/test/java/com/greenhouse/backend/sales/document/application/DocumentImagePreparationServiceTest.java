@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.greenhouse.backend.common.observability.SlipPhotoObservations;
 import com.greenhouse.backend.sales.document.integration.image.SlipImageConfiguration;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -20,6 +22,13 @@ class DocumentImagePreparationServiceTest {
   private final SlipImageProcessor processor = mock(SlipImageProcessor.class);
   private final Clock clock = mock(Clock.class);
   private final Instant now = Instant.parse("2026-10-16T00:00:00Z");
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  private final SlipPhotoObservations observations = new SlipPhotoObservations(meters);
+
+  private long preparations(String outcome) {
+    var timer = meters.find("greenhouse.slip.image.preparation").tag("outcome", outcome).timer();
+    return timer == null ? 0 : timer.count();
+  }
 
   private DocumentImagePreparationService service() {
     return service(2200, 5.5, 7);
@@ -28,7 +37,8 @@ class DocumentImagePreparationServiceTest {
   private DocumentImagePreparationService service(int dimension, double separation, double header) {
     when(clock.instant()).thenReturn(now);
     when(processor.process(any(), any())).thenReturn(result());
-    return new DocumentImagePreparationService(processor, clock, dimension, separation, header);
+    return new DocumentImagePreparationService(
+        processor, clock, observations, dimension, separation, header);
   }
 
   @Test
@@ -45,6 +55,8 @@ class DocumentImagePreparationServiceTest {
     assertThat(preview.reviewRequired()).isTrue();
     assertThat(preview.warnings()).containsExactly("방향 확인");
     assertThat(preview.expiresAt()).isEqualTo(now.plusSeconds(300));
+    // The fixture report lists no paper, so it counts as finding no document.
+    assertThat(preparations("no_document")).isEqualTo(1);
     verify(processor)
         .process(
             same(original),
@@ -165,6 +177,8 @@ class DocumentImagePreparationServiceTest {
     assertCode(
         () -> service.prepare("o", "image/png", png(), -1, .015),
         "DOCUMENT_IMAGE_PROCESSING_INTERRUPTED");
+    assertThat(preparations("document_image_processing_busy")).isEqualTo(1);
+    assertThat(preparations("document_image_processing_interrupted")).isEqualTo(1);
   }
 
   @Test
@@ -199,7 +213,7 @@ class DocumentImagePreparationServiceTest {
     try (var nativeProcessor = configuration.slipImageProcessor(1, 0, 1)) {
       var service =
           new DocumentImagePreparationService(
-              nativeProcessor, Clock.fixed(now, ZoneOffset.UTC), 2200, 5.5, 7);
+              nativeProcessor, Clock.fixed(now, ZoneOffset.UTC), observations, 2200, 5.5, 7);
       var preview = service.prepare("o", "image/png", png(), 0, .015);
       assertThat(preview.images()).isNotEmpty();
       for (var image : preview.images()) {
