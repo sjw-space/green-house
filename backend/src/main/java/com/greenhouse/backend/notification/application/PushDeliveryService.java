@@ -2,6 +2,7 @@ package com.greenhouse.backend.notification.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.notification.api.NotificationSeverity;
+import com.greenhouse.backend.notification.application.port.out.AccountDirectory;
 import com.greenhouse.backend.notification.application.port.out.PushGateway;
 import com.greenhouse.backend.notification.application.port.out.PushGateway.PushOptions;
 import com.greenhouse.backend.notification.application.port.out.PushGateway.PushResult;
@@ -37,6 +38,7 @@ public class PushDeliveryService {
   private final PushSubscriptionRepository subscriptions;
   private final PushDeliveryRecorder recorder;
   private final PushGateway gateway;
+  private final AccountDirectory accounts;
   private final Clock clock;
 
   @Transactional(readOnly = true)
@@ -46,10 +48,20 @@ public class PushDeliveryService {
 
   /**
    * Sends one due delivery and records the outcome. Returns the push service's outcome, or null
-   * when the subscriber had already read the notification and nothing was sent.
+   * when nothing was sent: the subscriber had read the notification or muted its type, or the
+   * subscriber's account was removed or lost the role, which also drops the subscription.
    */
   public PushResult.Outcome deliver(PushDue due) {
-    if (due.alreadyRead()) {
+    var subscription = due.subscription();
+    if (!accounts.holds(subscription.getUsername(), subscription.getRole())) {
+      log.info(
+          "event=PUSH_SUBSCRIPTION_DROPPED subscriptionId={} username={} reason=account",
+          subscription.getId(),
+          subscription.getUsername());
+      recorder.forget(subscription.getId());
+      return null;
+    }
+    if (due.alreadyRead() || due.muted()) {
       recorder.finish(due.deliveryId(), PushDeliveryStatus.SKIPPED, 0, null);
       return null;
     }
@@ -57,12 +69,12 @@ public class PushDeliveryService {
     var urgency = event.getSeverity() == NotificationSeverity.INFO ? "normal" : "high";
     var result =
         send(
-            due.subscription(),
+            subscription,
             PushPayloads.notification(event),
             new PushOptions(TTL, urgency, "n" + event.getId()));
     switch (result.outcome()) {
       case DELIVERED -> recorder.finish(due.deliveryId(), PushDeliveryStatus.SENT, 1, null);
-      case GONE -> recorder.forget(due.subscription().getId());
+      case GONE -> recorder.forget(subscription.getId());
       case REJECTED ->
           recorder.finish(due.deliveryId(), PushDeliveryStatus.FAILED, 1, result.detail());
       case RETRY -> recorder.retry(due, result.detail());

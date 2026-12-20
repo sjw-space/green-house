@@ -24,6 +24,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePushConfigResponse'
+  /api/push/preferences/{type}:
+    put:
+      tags:
+      - push-controller
+      operationId: updatePreference
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushPreferenceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/push/test:
     post:
       tags:
@@ -91,6 +120,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
+  /api/push/preferences:
+    get:
+      tags:
+      - push-controller
+      operationId: preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/push/config:
     get:
       tags:
@@ -176,6 +217,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PushConfigResponse'
+        message:
+          type: string
+    ApiResponsePushPreferencesResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushPreferencesResponse'
         message:
           type: string
     ApiResponsePushTestResponse:
@@ -292,6 +340,20 @@ components:
           type: string
         quietStart:
           type: string
+    PushPreferenceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    PushPreferencesResponse:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushTypePreference'
     PushSubscriptionKeys:
       type: object
       properties:
@@ -327,6 +389,18 @@ components:
         subscriptions:
           type: integer
           format: int32
+    PushTypePreference:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
     PushUnsubscribeRequest:
       type: object
       properties:

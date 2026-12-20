@@ -21,6 +21,7 @@ import com.greenhouse.backend.notification.api.NotificationSource;
 import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.api.NotificationType;
 import com.greenhouse.backend.notification.application.PushDeliveryService;
+import com.greenhouse.backend.notification.application.port.out.AccountDirectory;
 import com.greenhouse.backend.notification.application.port.out.PushGateway;
 import com.greenhouse.backend.notification.application.port.out.PushGateway.PushOptions;
 import com.greenhouse.backend.notification.application.port.out.PushGateway.PushResult;
@@ -31,6 +32,7 @@ import com.greenhouse.backend.notification.domain.PushDeliveryStatus;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
 import com.greenhouse.backend.notification.repository.NotificationReadRepository;
 import com.greenhouse.backend.notification.repository.PushDeliveryRepository;
+import com.greenhouse.backend.notification.repository.PushMutedTypeRepository;
 import com.greenhouse.backend.notification.repository.PushSubscriptionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -69,6 +71,8 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   private static final Instant DAYTIME = Instant.parse("2026-12-20T06:00:00Z");
 
   @MockitoBean PushGateway gateway;
+  // The mock users of these requests are not configured accounts.
+  @MockitoBean AccountDirectory accounts;
 
   @MockitoBean(name = "farmClock")
   Clock clock;
@@ -78,6 +82,7 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   @Autowired NotificationReadRepository reads;
   @Autowired PushSubscriptionRepository subscriptions;
   @Autowired PushDeliveryRepository deliveries;
+  @Autowired PushMutedTypeRepository muted;
   @Autowired PushDeliveryService delivery;
   @Autowired PlatformTransactionManager transactionManager;
 
@@ -85,9 +90,11 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   void reset_() {
     deliveries.deleteAllInBatch();
     subscriptions.deleteAllInBatch();
+    muted.deleteAllInBatch();
     reads.deleteAllInBatch();
     events.deleteAllInBatch();
-    reset(gateway);
+    reset(gateway, accounts);
+    when(accounts.holds(any(), any())).thenReturn(true);
     when(clock.instant()).thenReturn(DAYTIME);
     when(gateway.send(any(), any(), any()))
         .thenReturn(new PushResult(Outcome.DELIVERED, "HTTP 201"));
@@ -254,6 +261,70 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   @Test
+  void mutedTypesAreSkippedForThatUserOnly() throws Exception {
+    mockMvc
+        .perform(get("/api/push/preferences").with(ADMIN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.types.length()").value(NotificationType.values().length))
+        .andExpect(jsonPath("$.data.types[0].type").value("AUCTION_RESULT_ARRIVED"))
+        .andExpect(jsonPath("$.data.types[0].enabled").value(true));
+    // Workers receive none of the current types.
+    mockMvc
+        .perform(get("/api/push/preferences").with(WORKER))
+        .andExpect(jsonPath("$.data.types.length()").value(0));
+    preference(WORKER, "AUCTION_RESULT_ARRIVED", false).andExpect(status().isBadRequest());
+    preference(ADMIN, "NO_SUCH_TYPE", false).andExpect(status().isBadRequest());
+
+    subscribe(ADMIN, endpoint("a"), P256DH, AUTH).andExpect(status().isOk());
+    subscribe(OTHER_ADMIN, endpoint("b"), P256DH, AUTH).andExpect(status().isOk());
+    // 23:00 farm time: the push waits, and muting meanwhile still applies.
+    when(clock.instant()).thenReturn(Instant.parse("2026-12-20T14:00:00Z"));
+    publish(arrived(1));
+    preference(ADMIN, "AUCTION_RESULT_ARRIVED", false)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.types[0].enabled").value(false));
+    preference(ADMIN, "AUCTION_RESULT_ARRIVED", false).andExpect(status().isOk());
+    assertThat(muted.count()).isEqualTo(1);
+
+    when(clock.instant()).thenReturn(Instant.parse("2026-12-20T22:00:00Z"));
+    delivery.due().forEach(delivery::deliver);
+    var target = ArgumentCaptor.forClass(PushTarget.class);
+    verify(gateway, times(1)).send(target.capture(), any(), any());
+    assertThat(target.getValue().endpoint()).isEqualTo(endpoint("b"));
+    assertThat(deliveries.findAll())
+        .extracting(PushDeliveryEntity::getStatus)
+        .containsExactlyInAnyOrder(PushDeliveryStatus.SENT, PushDeliveryStatus.SKIPPED);
+
+    preference(ADMIN, "AUCTION_RESULT_ARRIVED", true)
+        .andExpect(jsonPath("$.data.types[0].enabled").value(true));
+    assertThat(muted.count()).isZero();
+    publish(arrived(1));
+    delivery.due().forEach(delivery::deliver);
+    verify(gateway, times(3)).send(any(), any(), any());
+  }
+
+  @Test
+  void dropsDevicesOfRemovedAccountsOrRolesInsteadOfSending() throws Exception {
+    subscribe(ADMIN, endpoint("a"), P256DH, AUTH).andExpect(status().isOk());
+    subscribe(OTHER_ADMIN, endpoint("b"), P256DH, AUTH).andExpect(status().isOk());
+    publish(arrived(1));
+    when(accounts.holds("user-b", "ADMIN")).thenReturn(false);
+
+    delivery.due().forEach(delivery::deliver);
+
+    var target = ArgumentCaptor.forClass(PushTarget.class);
+    verify(gateway, times(1)).send(target.capture(), any(), any());
+    assertThat(target.getValue().endpoint()).isEqualTo(endpoint("a"));
+    assertThat(subscriptions.findAll())
+        .extracting(s -> s.getEndpoint())
+        .containsExactly(endpoint("a"));
+    assertThat(deliveries.findAll())
+        .singleElement()
+        .extracting(PushDeliveryEntity::getStatus)
+        .isEqualTo(PushDeliveryStatus.SENT);
+  }
+
+  @Test
   void nothingIsQueuedWithoutSubscriptions() {
     publish(arrived(1));
     assertThat(deliveries.count()).isZero();
@@ -271,6 +342,15 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
                 {"endpoint":"%s","keys":{"p256dh":"%s","auth":"%s"}}
                 """
                     .formatted(endpoint, p256dh, auth)));
+  }
+
+  private ResultActions preference(RequestPostProcessor user, String type, boolean enabled)
+      throws Exception {
+    return mockMvc.perform(
+        put("/api/push/preferences/" + type)
+            .with(user)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"enabled\":%s}".formatted(enabled)));
   }
 
   private ResultActions unsubscribe(RequestPostProcessor user, String endpoint) throws Exception {

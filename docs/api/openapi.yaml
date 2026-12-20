@@ -81,6 +81,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePushConfigResponse'
+  /api/push/preferences/{type}:
+    put:
+      tags:
+      - push-controller
+      operationId: updatePreference
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushPreferenceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/business-partners/{partnerId}:
     put:
       tags:
@@ -3678,6 +3707,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListAuctionShipmentOptionResponse'
+  /api/push/preferences:
+    get:
+      tags:
+      - push-controller
+      operationId: preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/push/config:
     get:
       tags:
@@ -5846,6 +5887,39 @@ components:
           type: string
         quietStart:
           type: string
+    PushPreferenceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    ApiResponsePushPreferencesResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushPreferencesResponse'
+        message:
+          type: string
+    PushPreferencesResponse:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushTypePreference'
+    PushTypePreference:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
     BusinessPartnerUpdateRequest:
       type: object
       properties:

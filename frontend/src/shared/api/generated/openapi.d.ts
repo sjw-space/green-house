@@ -37,6 +37,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/preferences/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/business-partners/{partnerId}": {
         parameters: {
             query?: never;
@@ -1929,6 +1945,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push/config": {
         parameters: {
             query?: never;
@@ -3119,6 +3151,21 @@ export interface components {
             publicKey?: string;
             quietEnd?: string;
             quietStart?: string;
+        };
+        PushPreferenceRequest: {
+            enabled: boolean;
+        };
+        ApiResponsePushPreferencesResponse: {
+            data?: components["schemas"]["PushPreferencesResponse"];
+            message?: string;
+        };
+        PushPreferencesResponse: {
+            types?: components["schemas"]["PushTypePreference"][];
+        };
+        PushTypePreference: {
+            enabled?: boolean;
+            /** @enum {string} */
+            type?: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
@@ -7161,6 +7208,32 @@ export interface operations {
             };
         };
     };
+    updatePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
+                };
+            };
+        };
+    };
     update: {
         parameters: {
             query?: never;
@@ -10721,6 +10794,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseListAuctionShipmentOptionResponse"];
+                };
+            };
+        };
+    };
+    preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
                 };
             };
         };

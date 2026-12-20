@@ -35,12 +35,15 @@ public interface PushDeliveryRepository extends JpaRepository<PushDeliveryEntity
   @Query(
       """
       select new com.greenhouse.backend.notification.repository.PushDue(
-          d.id, d.attempts, d.createdAt, s, e, r.readOccurrence)
+          d.id, d.attempts, d.createdAt, s, e, r.readOccurrence,
+          case when m.id.username is null then false else true end)
       from PushDeliveryEntity d
       join PushSubscriptionEntity s on s.id = d.subscriptionId
       join NotificationEventEntity e on e.id = d.eventId
       left join NotificationReadEntity r
           on r.id.eventId = e.id and r.id.username = s.username
+      left join PushMutedTypeEntity m
+          on m.id.username = s.username and m.id.notificationType = e.type
       where d.status = com.greenhouse.backend.notification.domain.PushDeliveryStatus.PENDING
         and d.notBefore <= :now
       order by d.id

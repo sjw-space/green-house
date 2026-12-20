@@ -135,6 +135,7 @@ EXCLUDED_DEMO_TABLES = (
     "notification_reads",
     # Push subscriptions are production devices; the demo never sends pushes.
     "push_deliveries",
+    "push_muted_types",
     "push_subscriptions",
     "sales_slip_photos",
 )

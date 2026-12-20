@@ -2,11 +2,16 @@ package com.greenhouse.backend.work.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
 import com.greenhouse.backend.notification.api.NotificationType;
+import com.greenhouse.backend.notification.repository.PushDeliveryRepository;
+import com.greenhouse.backend.notification.repository.PushDue;
+import com.greenhouse.backend.notification.repository.PushMutedTypeRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -17,6 +22,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +44,8 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
   @Autowired PostgresE2eReset reset;
+  @Autowired PushMutedTypeRepository muted;
+  @Autowired PushDeliveryRepository deliveries;
 
   @Test
   void concurrentOccurrencesQueueOnePendingPushPerDevice() throws Exception {
@@ -119,6 +127,31 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
     jdbc.update("DELETE FROM notification_events WHERE id = ?", event);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM push_deliveries", Long.class)).isZero();
     assertThat(again).isPositive();
+  }
+
+  @Test
+  void dueDeliveriesCarryTheSubscribersMutedTypes() {
+    reset.reset();
+    subscription("a", "ADMIN");
+    subscription("b", "ADMIN");
+    var tx = new TransactionTemplate(transactionManager);
+    tx.executeWithoutResult(
+        status -> {
+          muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
+          muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
+          muted.mute("user-b", NotificationType.FAX_RESULT_HELD.name(), LocalDateTime.now());
+          publisher.publish(draft("muted"));
+        });
+    assertThat(muted.findTypesOf("user-a"))
+        .containsExactly(NotificationType.AUCTION_WINDOW_EXPIRED);
+
+    var due =
+        tx.execute(
+            status ->
+                deliveries.findDue(LocalDateTime.now().plusMinutes(1), PageRequest.ofSize(10)));
+    assertThat(due)
+        .extracting(d -> d.subscription().getUsername(), PushDue::muted)
+        .containsExactlyInAnyOrder(tuple("user-a", true), tuple("user-b", false));
   }
 
   private long subscription(String id, String role) {
