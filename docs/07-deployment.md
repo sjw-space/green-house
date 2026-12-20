@@ -80,7 +80,7 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION`을 설정한다. 조건을 만족하지 못한
 인스턴스는 startup guard에서 기동이 거부된다. guard 비활성화는 읽기 전용 대사 명령 내부에서만 사용한다. Legacy 모드는 제거됐으며 기본 writer version은 `2.0.0`이다. 원장 없는 기존 난 묶음이나 PREPARING coverage가 있으면 현재 release로 업무 서버를 시작하지 않고 ACTIVE 원장이 포함된 백업과 복원 절차를 확인한다.
 
-운영 로그인 계정은 Secret에서 관리한다. 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
+운영 로그인 계정은 Secret의 `AUTH_ACCOUNTS`에 사람마다 bcrypt 해시로 둔다([인증](features/authentication.md#계정)). 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
 
 수탁증에 거래처명이 없을 때 자동 연결할 활성 경매장의 ID를 Spring의 `AI_DEFAULT_AUCTION_PARTNER_ID`로 설정한다. 기본값 `0`은 자동 연결 비활성이다. 이름 변경에는 영향받지 않으며 ID가 없거나 비활성·경매장 이외 유형이면 직접 선택 대상으로 남긴다. 환경변수 변경 후 백엔드를 재시작한다.
 
@@ -204,7 +204,7 @@ PostgreSQL
 
 적용 전 확인:
 
-- `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경
+- `k8s/base/secret.yaml`의 운영 DB 비밀번호와 `AUTH_ACCOUNTS`(1인 1계정, `scripts/hash-password.sh`로 만든 해시) 변경
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
 - Traefik TLS secret 이름 확인
 - 운영 환경에서 Swagger/OpenAPI 비활성화 확인

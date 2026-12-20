@@ -10,4 +10,6 @@ public record AuthProperties(
     String adminUsername,
     String adminPassword,
     String workerUsername,
-    String workerPassword) {}
+    String workerPassword,
+    /** Per-person accounts, {@code username:ROLE:bcrypt-hash}; blank uses admin/worker above. */
+    String accounts) {}

@@ -73,6 +73,7 @@ app:
     admin-password: ${ADMIN_PASSWORD:admin}
     worker-username: ${WORKER_USERNAME:worker}
     worker-password: ${WORKER_PASSWORD:worker}
+    accounts: ${AUTH_ACCOUNTS:}
   demo:
     enabled: ${DEMO_MODE:false}
     username: ${DEMO_USERNAME:demo}
