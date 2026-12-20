@@ -242,7 +242,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 생산자는 `notification.api.NotificationPublisher`로 발행한다. 발행은 호출자의 트랜잭션에 참여(`MANDATORY`)하므로 업무 변경과 알림이 함께 커밋·롤백된다. `notification`은 `common`에만 의존한다.
 - 같은 `groupKey`의 발행은 한 알림으로 묶는다(`ACCUMULATE`: 건수 합산·다시 안 읽음, `ONCE`: 무시). 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
 - 받는 대상은 사건 유형이 정한 계정 역할로 저장하고, 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
-- Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출은 `application/port/out/PushGateway`와 `integration/WebPushGateway`로 분리한다.
+- Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 Spring Security 계정 목록만 읽는다.
 - 표시 문구와 이동 화면은 프론트가 유형으로 정한다. 푸시 문구도 같은 모듈(`notificationText.ts`)에서 서비스워커를 생성해 쓴다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
 
 ### dashboard / analytics
