@@ -3,6 +3,10 @@ export const SETTINGS_TABS = {
     label: "글자 크기",
     adminOnly: false,
   },
+  notifications: {
+    label: "휴대폰 알림",
+    adminOnly: false,
+  },
   "work-types": {
     label: "작업 유형",
     adminOnly: true,

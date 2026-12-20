@@ -24,13 +24,19 @@ const lab = {
 test("settings tabs are path routes and operational tabs are admin only", () => {
   assert.deepEqual(
     SETTINGS_NAV_ITEMS.map((item) => item.href),
-    ["/settings/font", "/settings/work-types", "/settings/auction-matching"],
+    [
+      "/settings/font",
+      "/settings/notifications",
+      "/settings/work-types",
+      "/settings/auction-matching",
+    ],
   );
-  for (const tab of ["font", "work-types", "auction-matching"])
+  for (const tab of ["font", "notifications", "work-types", "auction-matching"])
     assert.equal(isSettingsTab(tab), true);
   for (const tab of ["general", "constructor", "toString"])
     assert.equal(isSettingsTab(tab), false);
   assert.equal(isAdminOnlySettingsTab("font"), false);
+  assert.equal(isAdminOnlySettingsTab("notifications"), false);
   assert.equal(isAdminOnlySettingsTab("work-types"), true);
   assert.equal(isAdminOnlySettingsTab("auction-matching"), true);
 });
@@ -42,12 +48,29 @@ test("admins see every settings tab", () => {
   });
   assert.deepEqual(
     item.children.map((child) => child.tab),
-    ["font", "work-types", "auction-matching"],
+    ["font", "notifications", "work-types", "auction-matching"],
+  );
+});
+
+test("workers see the tabs for their own device", () => {
+  const [item] = getVisibleNavigation([settings], {
+    developmentMode: false,
+    canManageOperations: false,
+  });
+  assert.deepEqual(
+    item.children.map((child) => child.tab),
+    ["font", "notifications"],
   );
 });
 
 test("a section left with one tab drops its sub navigation", () => {
-  const [item] = getVisibleNavigation([settings], {
+  const single = {
+    ...settings,
+    children: SETTINGS_NAV_ITEMS.filter(
+      (child) => child.tab !== "notifications",
+    ),
+  };
+  const [item] = getVisibleNavigation([single], {
     developmentMode: false,
     canManageOperations: false,
   });

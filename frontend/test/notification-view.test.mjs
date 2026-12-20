@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  badgeLabel,
-  describeNotification,
-  formatOccurredAt,
-} from "../src/features/notifications/lib/notificationView.ts";
+import { registerHooks } from "node:module";
+
+// notificationView.ts imports its sibling without an extension, as the app does.
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    return nextResolve(
+      specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)
+        ? `${specifier}.ts`
+        : specifier,
+      context,
+    );
+  },
+});
+const { badgeLabel, describeNotification, formatOccurredAt } =
+  await import("../src/features/notifications/lib/notificationView.ts");
+hooks.deregister();
 
 const base = {
   id: 1,

@@ -1,3 +1,7 @@
+import {
+  notificationText,
+  type KnownNotificationType,
+} from "./notificationText";
 import type {
   NotificationItem,
   NotificationSeverity,
@@ -28,53 +32,52 @@ const SEVERITY_TONE = {
   INFO: "info",
 } as const satisfies Record<NotificationSeverity, NotificationTone>;
 
-type Describe = (item: NotificationItem) => Omit<NotificationView, "tone">;
+type Target = (item: NotificationItem) => NotificationTarget;
 
-const DESCRIBE: Record<NotificationType, Describe> = {
+// Every API type needs wording in notificationText.ts and a target here.
+const TARGET: Record<NotificationType & KnownNotificationType, Target> = {
   AUCTION_RESULT_ARRIVED: (item) => {
-    const house = item.attributes.auctionHouseName ?? "경매장";
     const date = item.attributes.auctionDate;
     const params: Record<string, string> = {};
     if (item.attributes.auctionHouseId)
       params.auctionHouseId = item.attributes.auctionHouseId;
     if (date) Object.assign(params, { from: date, to: date });
-    return {
-      title: "경매 결과 도착",
-      detail: `${house}${date ? ` · ${date.slice(5)} 경매` : ""} ${count(item, "results")}건`,
-      target: { kind: "sales", tab: "auction-results", params },
-    };
+    return { kind: "sales", tab: "auction-results", params };
   },
-  FAX_RESULT_HELD: () => ({
-    title: "경매장을 알 수 없는 팩스",
-    detail: "발신 번호를 경매장에 등록하면 결과가 저장됩니다.",
-    target: { kind: "settings", tab: "auction-matching" },
+  FAX_RESULT_HELD: () => ({ kind: "settings", tab: "auction-matching" }),
+  AUCTION_ROUND_FAILURE_INFERRED: () => ({
+    kind: "sales",
+    tab: "auction",
+    params: { waitingOnly: "true" },
   }),
-  AUCTION_ROUND_FAILURE_INFERRED: (item) => ({
-    title: "유찰 추정 기록",
-    detail: `출하 품목 ${count(item, "lots")}건 · 경매 관리에서 확인`,
-    target: { kind: "sales", tab: "auction", params: { waitingOnly: "true" } },
-  }),
-  AUCTION_WINDOW_EXPIRED: (item) => ({
-    title: "경매 기간 만료",
-    detail: `출하 품목 ${count(item, "lots")}건 · 반환 여부 검토 필요`,
-    target: { kind: "sales", tab: "auction", params: { reviewOnly: "true" } },
+  AUCTION_WINDOW_EXPIRED: () => ({
+    kind: "sales",
+    tab: "auction",
+    params: { reviewOnly: "true" },
   }),
 };
+
+// Fails to compile when the API gains a type the wording does not know, or loses one.
+const SAME_TYPES: [NotificationType] extends [KnownNotificationType]
+  ? [KnownNotificationType] extends [NotificationType]
+    ? true
+    : never
+  : never = true;
+void SAME_TYPES;
 
 /**
  * Display text and target for a notification. Unknown types (a newer server) still show,
  * without a target.
  */
 export function describeNotification(item: NotificationItem): NotificationView {
-  const describe = DESCRIBE[item.type] as Describe | undefined;
-  const view = describe
-    ? describe(item)
-    : { title: "새 알림", detail: "", target: null };
-  return { ...view, tone: SEVERITY_TONE[item.severity] ?? "info" };
-}
-
-function count(item: NotificationItem, key: string) {
-  return (item.counts[key] ?? 0).toLocaleString("ko-KR");
+  const target = TARGET[
+    item.type as NotificationType & KnownNotificationType
+  ] as Target | undefined;
+  return {
+    ...notificationText(item),
+    target: target ? target(item) : null,
+    tone: SEVERITY_TONE[item.severity] ?? "info",
+  };
 }
 
 /**
