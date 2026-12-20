@@ -31,6 +31,15 @@ public class CollectedAuctionImportJob {
     if (source.configured()) metrics.register(METRIC_TASK);
   }
 
+  private void notifyHeld(FaxAuctionResultSource.Document document) {
+    try {
+      importer.notifyHeld(document);
+    } catch (RuntimeException exception) {
+      // The document keeps being retried; only the notification is lost.
+      log.warn("팩스 보류 알림 기록 실패 document={}: {}", document.id(), exception.getMessage());
+    }
+  }
+
   @Scheduled(fixedDelayString = "${sales.auction.fax.import-delay-ms:30000}")
   public synchronized void collect() {
     if (!source.configured()) return;
@@ -43,6 +52,7 @@ public class CollectedAuctionImportJob {
           log.warn(
               "발신 번호로 경매장을 정할 수 없는 팩스 결과를 보류합니다. 설정에서 경매장 발신 번호를 확인하세요. document={}",
               document.id());
+          notifyHeld(document);
         }
         cursor = document.id();
       }

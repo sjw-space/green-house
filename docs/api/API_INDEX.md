@@ -40,6 +40,7 @@
 | 분석 | `analytics.openapi.yaml` | `analytics-controller` | `com.greenhouse.backend.analytics` | 판매 실적 |
 | 경매 | `auction.openapi.yaml` | `auction-tracking-controller`, `auction-proceeds-controller`, `fax-auction-result-controller`, `auction-matching-rules-controller` | `com.greenhouse.backend.sales` | lot, 결과, 반환, 수량 보정, 경매 대금, 수집 팩스 조회 |
 | 입금·정산 이벤트 | `payment.openapi.yaml` | `payment-controller` | `com.greenhouse.backend.sales` | 수동 수납, 다중 배분·정정, 거래처 잔액, 입금 이벤트 |
+| 알림 | `notification.openapi.yaml` | `notification-controller` | `com.greenhouse.backend.notification` | 로그인 사용자의 알림 목록·안 읽은 수·읽음 처리 |
 
 ## 관련 정책 문서
 

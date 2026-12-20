@@ -48,6 +48,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -107,6 +108,46 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     confirmRoundSale(importRoundSale(AUCTION, "241-11", 4), soldLot, 4);
     assertThat(roundLines(soldLot)).containsExactly(0, 6, 4);
     assertThat(roundFailures.infer(round)).isZero();
+  }
+
+  @Test
+  void notifiesOnlyNewResultsAndInferredRoundFailures() throws Exception {
+    long eumseong = auctionHouse("음성");
+    shipment(eumseong, 10);
+    String arrived = "auction-result-arrived:" + eumseong + ":" + AUCTION;
+
+    importRoundSale(AUCTION, "241-10", 6);
+    importRoundSale(AUCTION, "241-10", 6);
+    assertThat(notification(arrived)).containsEntry("results", "1").containsEntry("occurrences", 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT attributes ->> 'auctionHouseName' FROM notification_events WHERE group_key = ?",
+                String.class,
+                arrived))
+        .isEqualTo("음성");
+
+    importRoundSale(AUCTION, "241-11", 2);
+    assertThat(notification(arrived)).containsEntry("results", "2").containsEntry("occurrences", 2);
+
+    var round = new Round(eumseong, AUCTION, SHIPMENT);
+    assertThat(roundFailures.infer(round)).isEqualTo(1);
+    assertThat(roundFailures.infer(round)).isZero();
+    var inferred =
+        jdbc.queryForMap(
+            """
+            SELECT counts ->> 'lots' AS lots, occurrence_count AS occurrences
+            FROM notification_events WHERE type = 'AUCTION_ROUND_FAILURE_INFERRED'
+            """);
+    assertThat(inferred).containsEntry("lots", "1").containsEntry("occurrences", 1);
+  }
+
+  private Map<String, Object> notification(String groupKey) {
+    return jdbc.queryForMap(
+        """
+        SELECT counts ->> 'results' AS results, occurrence_count AS occurrences
+        FROM notification_events WHERE group_key = ?
+        """,
+        groupKey);
   }
 
   @Test

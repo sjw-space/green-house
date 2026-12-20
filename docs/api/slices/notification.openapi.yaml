@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Greenhouse API Slice - notification
+  version: 0.0.1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+paths:
+  /api/notifications/{id}/read:
+    post:
+      tags:
+      - notification-controller
+      operationId: markRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
+  /api/notifications/read-all:
+    post:
+      tags:
+      - notification-controller
+      operationId: markAllRead
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadAllRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
+  /api/notifications:
+    get:
+      tags:
+      - notification-controller
+      operationId: list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/summary:
+    get:
+      tags:
+      - notification-controller
+      operationId: summary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
+components:
+  schemas:
+    ApiResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationResponse'
+        message:
+          type: string
+    ApiResponseNotificationSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationSummaryResponse'
+        message:
+          type: string
+    ApiResponsePageResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseNotificationResponse'
+        message:
+          type: string
+    NotificationReadAllRequest:
+      type: object
+      properties:
+        upToId:
+          type: integer
+          format: int64
+      required:
+      - upToId
+    NotificationResponse:
+      type: object
+      properties:
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        subject:
+          type: 'null'
+          $ref: '#/components/schemas/NotificationSubjectResponse'
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+    NotificationSubjectResponse:
+      type: object
+      properties:
+        kind:
+          type: string
+        ref:
+          type: string
+    NotificationSummaryResponse:
+      type: object
+      properties:
+        latestId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        unreadCount:
+          type: integer
+          format: int64
+    PageResponseNotificationResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32

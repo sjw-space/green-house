@@ -790,6 +790,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/materials": {
         parameters: {
             query?: never;
@@ -2077,6 +2109,38 @@ export interface paths {
         };
         /** @description 노드·깊이 한도 안에서 탐색하며 표시되는 Mutation 간 관계는 최대 maxNodes × 4건이다. 노드·탐색·관계가 생략되면 truncated=true이며 전체 이력으로 취급하지 않는다. */
         get: operations["getMutationGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4003,6 +4067,53 @@ export interface components {
             createdBy?: string;
             orchidGroupIds: number[];
         };
+        ApiResponseNotificationResponse: {
+            data?: components["schemas"]["NotificationResponse"];
+            message?: string;
+        };
+        NotificationResponse: {
+            attributes?: {
+                [key: string]: string;
+            };
+            counts?: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            subject?: components["schemas"]["NotificationSubjectResponse"];
+            /** @enum {string} */
+            type?: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+        };
+        NotificationSubjectResponse: {
+            kind?: string;
+            ref?: string;
+        };
+        NotificationReadAllRequest: {
+            /** Format: int64 */
+            upToId: number;
+        };
+        ApiResponseNotificationSummaryResponse: {
+            data?: components["schemas"]["NotificationSummaryResponse"];
+            message?: string;
+        };
+        NotificationSummaryResponse: {
+            /** Format: int64 */
+            latestId?: number | null;
+            /** Format: int64 */
+            unreadCount?: number;
+        };
         MaterialCreateRequest: {
             category: string;
             manufacturer?: string;
@@ -5897,6 +6008,21 @@ export interface components {
             /** Format: int64 */
             rootOrchidGroupId?: number;
             truncated?: boolean;
+        };
+        ApiResponsePageResponseNotificationResponse: {
+            data?: components["schemas"]["PageResponseNotificationResponse"];
+            message?: string;
+        };
+        PageResponseNotificationResponse: {
+            content?: components["schemas"]["NotificationResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         ApiResponsePageResponseMaterialResponse: {
             data?: components["schemas"]["PageResponseMaterialResponse"];
@@ -8433,6 +8559,52 @@ export interface operations {
             };
         };
     };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadAllRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationSummaryResponse"];
+                };
+            };
+        };
+    };
     getMaterials: {
         parameters: {
             query?: {
@@ -10721,6 +10893,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOrchidGroupMutationGraphResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                unreadOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePageResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationSummaryResponse"];
                 };
             };
         };

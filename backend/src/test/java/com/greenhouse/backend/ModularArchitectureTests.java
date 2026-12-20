@@ -30,10 +30,20 @@ class ModularArchitectureTests {
           "analytics",
           "ai",
           "auth",
-          "demo");
+          "demo",
+          "notification");
 
   private static final Set<String> LAYERED_MODULES =
-      Set.of("audit", "farm", "work", "sales", "dashboard", "print", "analytics", "ai");
+      Set.of(
+          "audit",
+          "farm",
+          "work",
+          "sales",
+          "dashboard",
+          "print",
+          "analytics",
+          "ai",
+          "notification");
 
   static final Map<String, Set<String>> ALLOWED_DEPENDENCIES =
       Map.ofEntries(
@@ -42,12 +52,13 @@ class ModularArchitectureTests {
           Map.entry("audit", Set.of("common")),
           Map.entry("farm", Set.of("common", "work", "audit")),
           Map.entry("work", Set.of("common")),
-          Map.entry("sales", Set.of("common", "audit", "farm")),
+          Map.entry("sales", Set.of("common", "audit", "farm", "notification")),
           Map.entry("dashboard", Set.of("common", "farm", "sales", "work")),
           Map.entry("print", Set.of("common", "sales")),
           Map.entry("analytics", Set.of("common", "farm", "sales", "work")),
           Map.entry("auth", Set.of("common", "demo")),
-          Map.entry("demo", Set.of("common")));
+          Map.entry("demo", Set.of("common")),
+          Map.entry("notification", Set.of("common")));
 
   private static final Pattern MODULE_IMPORT =
       Pattern.compile("\\bimport\\s+(?:static\\s+)?com\\.greenhouse\\.backend\\.([a-z]+)\\.");

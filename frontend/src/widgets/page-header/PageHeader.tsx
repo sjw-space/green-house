@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
 
@@ -16,7 +17,8 @@ type PageHeaderProps = {
     label: string;
     active: boolean;
   }[];
-  notificationCount?: number;
+  /** Header controls shown before the business date, e.g. the notification bell. */
+  actions?: ReactNode;
   temperatureLabel?: string;
 };
 
@@ -27,8 +29,8 @@ export function PageHeader({
   className = "",
   collapsed: _collapsed = false,
   compactSubNavigation,
-  // Kept for the disabled notification/temperature widgets (see TODOs below).
-  notificationCount: _notificationCount = 0,
+  actions,
+  // Kept for the disabled temperature widget (see TODO below).
   temperatureLabel: _temperatureLabel = "24째C",
 }: PageHeaderProps) {
   const businessContext = useOptionalRuntimeContext();
@@ -121,16 +123,12 @@ export function PageHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-3 text-xs text-[#4f5d55] transition-[font-size] duration-200 ease-out">
-          {/* <div className="relative flex h-8 w-8 items-center justify-center text-[#718078]">
-            <Bell className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-            {notificationCount > 0 ? (
-              <span className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef2f2f] px-1 text-[10px] leading-none font-bold text-white">
-                {notificationCount}
-              </span>
-            ) : null} TODO: 알림 기능 구현 전 비활성화
-          </div>
-
-          <span className="hidden h-6 w-px bg-[#d7ddd4] sm:block" /> */}
+          {actions ? (
+            <>
+              {actions}
+              <span className="hidden h-6 w-px bg-[#d7ddd4] sm:block" />
+            </>
+          ) : null}
 
           <div className="hidden items-center gap-2 sm:flex">
             <CalendarDays
