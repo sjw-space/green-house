@@ -3,7 +3,9 @@ import type {
   NotificationItem,
   NotificationPage,
   NotificationSummary,
+  NotificationType,
   PushConfig,
+  PushPreferences,
   PushSubscriptionPayload,
   PushTestResult,
 } from "../model/types";
@@ -16,6 +18,7 @@ export const notificationQueryKeys = {
 
 export const pushQueryKeys = {
   config: () => ["push", "config"] as const,
+  preferences: () => ["push", "preferences"] as const,
 };
 
 export function getNotificationSummary(signal?: AbortSignal) {
@@ -73,6 +76,22 @@ export function removePushSubscription(endpoint: string) {
       body: JSON.stringify({ endpoint }),
     },
     "이 기기의 알림을 끄지 못했습니다.",
+  );
+}
+
+export function getPushPreferences(signal?: AbortSignal) {
+  return fetchApi<PushPreferences>("/push/preferences", { signal });
+}
+
+export function updatePushPreference(type: NotificationType, enabled: boolean) {
+  return requestApi<PushPreferences>(
+    `/push/preferences/${type}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    },
+    "받을 알림 설정을 저장하지 못했습니다.",
   );
 }
 

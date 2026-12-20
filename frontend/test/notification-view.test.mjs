@@ -13,8 +13,12 @@ const hooks = registerHooks({
     );
   },
 });
-const { badgeLabel, describeNotification, formatOccurredAt } =
-  await import("../src/features/notifications/lib/notificationView.ts");
+const {
+  badgeLabel,
+  describeNotification,
+  formatOccurredAt,
+  notificationTypeName,
+} = await import("../src/features/notifications/lib/notificationView.ts");
 hooks.deregister();
 
 const base = {
@@ -95,4 +99,16 @@ test("badge hides zero and caps large counts", () => {
   assert.equal(badgeLabel(0), null);
   assert.equal(badgeLabel(7), "7");
   assert.equal(badgeLabel(120), "99+");
+});
+
+test("settings name notification types with the panel titles", () => {
+  assert.equal(
+    notificationTypeName("AUCTION_RESULT_ARRIVED"),
+    "경매 결과 도착",
+  );
+  assert.equal(
+    notificationTypeName("AUCTION_WINDOW_EXPIRED"),
+    "경매 기간 만료",
+  );
+  assert.equal(notificationTypeName("SOMETHING_NEW"), "새 알림");
 });

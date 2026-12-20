@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   base64UrlToBytes,
   pushAvailability,
+  pushSyncAction,
   subscribedWithKey,
 } from "../src/features/notifications/lib/pushSupport.ts";
 import { notificationText } from "../src/features/notifications/lib/notificationText.ts";
@@ -73,4 +74,32 @@ test("phone notifications use the panel wording", () => {
     notificationText({ type: "SOMETHING_NEW", counts: {}, attributes: {} }),
     { title: "새 알림", detail: "" },
   );
+});
+
+test("opening the app re-sends or restores only the owner's subscription", () => {
+  const base = {
+    availability: "supported",
+    permission: "granted",
+    subscribed: true,
+    owner: "user-a",
+    username: "user-a",
+  };
+  assert.equal(pushSyncAction(base), "save");
+  // Turned on before owners were recorded.
+  assert.equal(pushSyncAction({ ...base, owner: null }), "save");
+  // A logout dropped it; the same person signs in again.
+  assert.equal(pushSyncAction({ ...base, subscribed: false }), "resubscribe");
+  // Someone else signs in on the same browser.
+  assert.equal(pushSyncAction({ ...base, username: "user-b" }), "none");
+  assert.equal(
+    pushSyncAction({ ...base, subscribed: false, username: "user-b" }),
+    "none",
+  );
+  // Turned off, or never turned on.
+  assert.equal(
+    pushSyncAction({ ...base, subscribed: false, owner: null }),
+    "none",
+  );
+  assert.equal(pushSyncAction({ ...base, permission: "default" }), "none");
+  assert.equal(pushSyncAction({ ...base, availability: "blocked" }), "none");
 });

@@ -4,12 +4,19 @@ import { AuctionMatchingRulesSection } from "./ui/AuctionMatchingRulesSection";
 import { FontScaleSettings } from "./ui/FontScaleSettings";
 import { WorkTypeSettingsSection } from "./ui/WorkTypeSettingsSection";
 
-export function SettingsRoutePage({ activeTab }: { activeTab: SettingsTab }) {
+export function SettingsRoutePage({
+  activeTab,
+  username,
+}: {
+  activeTab: SettingsTab;
+  /** Signed-in account; null when authentication is off. */
+  username: string | null;
+}) {
   switch (activeTab) {
     case "font":
       return <FontScaleSettings />;
     case "notifications":
-      return <PushSettingsSection />;
+      return <PushSettingsSection username={username} />;
     case "work-types":
       return (
         <div className="flex min-h-[24rem] flex-1 fit-screen:min-h-0">

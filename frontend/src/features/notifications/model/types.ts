@@ -49,6 +49,14 @@ export type PushSubscriptionPayload = {
   keys: { p256dh: string; auth: string };
 };
 
+export type PushTypePreference = {
+  type: NotificationType;
+  /** False when the user muted pushes of this type; the app still lists them. */
+  enabled: boolean;
+};
+
+export type PushPreferences = { types: PushTypePreference[] };
+
 export type PushTestResult = {
   subscriptions: number;
   delivered: number;

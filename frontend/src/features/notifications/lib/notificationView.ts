@@ -80,6 +80,11 @@ export function describeNotification(item: NotificationItem): NotificationView {
   };
 }
 
+/** Name of a notification type, for settings. */
+export function notificationTypeName(type: string) {
+  return notificationText({ type, counts: {}, attributes: {} }).title;
+}
+
 /**
  * "12-20 14:30" in the farm time zone. The server sends UTC date-times without an offset.
  */

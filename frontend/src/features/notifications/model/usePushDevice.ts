@@ -1,38 +1,28 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   getPushConfig,
+  getPushPreferences,
   pushQueryKeys,
   removePushSubscription,
   savePushSubscription,
   sendTestPush,
+  updatePushPreference,
 } from "../api/notificationApi";
+import { subscribedWithKey, type PushAvailability } from "../lib/pushSupport";
 import {
-  base64UrlToBytes,
-  pushAvailability,
-  subscribedWithKey,
-  type PushAvailability,
-} from "../lib/pushSupport";
-import type { PushSubscriptionPayload } from "./types";
+  browserPushAvailability,
+  browserSubscription,
+  pushOwner,
+  setPushOwner,
+  subscribeBrowser,
+  subscriptionPayload,
+} from "./pushDevice";
+import type { NotificationType } from "./types";
 
 export class PushPermissionError extends Error {}
-
-function currentAvailability(): PushAvailability {
-  const ua = navigator.userAgent;
-  return pushAvailability({
-    secureContext: window.isSecureContext,
-    serviceWorker: "serviceWorker" in navigator,
-    pushManager: "PushManager" in window,
-    notification: "Notification" in window,
-    permission: "Notification" in window ? Notification.permission : null,
-    appleMobile:
-      /iPhone|iPad|iPod/.test(ua) ||
-      (ua.includes("Macintosh") && navigator.maxTouchPoints > 1),
-    standalone: window.matchMedia("(display-mode: standalone)").matches,
-  });
-}
 
 /** Permission may change in the browser settings while the page is hidden. */
 function subscribeToVisibility(onChange: () => void) {
@@ -40,25 +30,11 @@ function subscribeToVisibility(onChange: () => void) {
   return () => document.removeEventListener("visibilitychange", onChange);
 }
 
-async function registration() {
-  const existing = await navigator.serviceWorker.getRegistration();
-  if (!existing) await navigator.serviceWorker.register("/sw.js");
-  return navigator.serviceWorker.ready;
-}
-
-function payload(subscription: PushSubscription): PushSubscriptionPayload {
-  const json = subscription.toJSON();
-  return {
-    endpoint: subscription.endpoint,
-    keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
-  };
-}
-
 /**
- * Web Push on this browser. The browser owns the subscription (local state); the server keeps a
- * copy so it can send, refreshed on every visit because browsers renew subscriptions.
+ * Web Push on this browser for the signed-in user. The browser owns the subscription (local
+ * state); the server keeps a copy, refreshed whenever the app opens (PushDeviceSync).
  */
-export function usePushDevice() {
+export function usePushDevice(username: string | null) {
   const config = useQuery({
     queryKey: pushQueryKeys.config(),
     queryFn: ({ signal }) => getPushConfig(signal),
@@ -67,11 +43,12 @@ export function usePushDevice() {
   // Browser capabilities and the permission: read on every render, null on the server.
   const availability = useSyncExternalStore<PushAvailability | null>(
     subscribeToVisibility,
-    currentAvailability,
+    browserPushAvailability,
     () => null,
   );
   const readable = availability === "supported" || availability === "blocked";
-  // undefined while the browser is being asked.
+  // undefined while the browser is being asked. A subscription another account turned on is
+  // shown as off: turning it on moves it to this account.
   const [subscription, setSubscription] = useState<
     PushSubscription | null | undefined
   >(undefined);
@@ -79,11 +56,11 @@ export function usePushDevice() {
   useEffect(() => {
     if (!readable) return;
     let active = true;
-    navigator.serviceWorker
-      .getRegistration()
-      .then((found) => found?.pushManager.getSubscription() ?? null)
+    browserSubscription()
       .then((found) => {
-        if (active) setSubscription(found);
+        const owner = pushOwner();
+        const mine = owner === null || owner === username;
+        if (active) setSubscription(found && mine ? found : null);
       })
       .catch(() => {
         if (active) setSubscription(null);
@@ -91,7 +68,7 @@ export function usePushDevice() {
     return () => {
       active = false;
     };
-  }, [readable]);
+  }, [readable, username]);
 
   const publicKey = config.data?.enabled ? config.data.publicKey : null;
   const current =
@@ -101,30 +78,14 @@ export function usePushDevice() {
       ? subscription
       : null;
 
-  // Keep the server's copy of this browser current; the request is idempotent.
-  useEffect(() => {
-    if (current) savePushSubscription(payload(current)).catch(() => {});
-  }, [current]);
-
   const enable = useMutation({
     mutationFn: async () => {
-      if (!publicKey) throw new Error("push is not configured");
+      if (!publicKey || !username) throw new Error("push is not available");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new PushPermissionError(permission);
-      const worker = await registration();
-      let next = await worker.pushManager.getSubscription();
-      if (
-        next &&
-        !subscribedWithKey(next.options.applicationServerKey, publicKey)
-      ) {
-        await next.unsubscribe();
-        next = null;
-      }
-      next ??= await worker.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToBytes(publicKey),
-      });
-      await savePushSubscription(payload(next));
+      const next = await subscribeBrowser(publicKey);
+      await savePushSubscription(subscriptionPayload(next));
+      setPushOwner(username);
       return next;
     },
     onSuccess: (next) => setSubscription(next),
@@ -135,6 +96,7 @@ export function usePushDevice() {
       if (!subscription) return;
       await removePushSubscription(subscription.endpoint);
       await subscription.unsubscribe();
+      setPushOwner(null);
     },
     onSuccess: () => setSubscription(null),
   });
@@ -150,4 +112,21 @@ export function usePushDevice() {
     disable,
     test,
   };
+}
+
+/** Notification types the user receives and whether each pushes; shared by all their devices. */
+export function usePushPreferences(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const preferences = useQuery({
+    queryKey: pushQueryKeys.preferences(),
+    queryFn: ({ signal }) => getPushPreferences(signal),
+    enabled,
+  });
+  const update = useMutation({
+    mutationFn: ({ type, on }: { type: NotificationType; on: boolean }) =>
+      updatePushPreference(type, on),
+    onSuccess: (next) =>
+      queryClient.setQueryData(pushQueryKeys.preferences(), next),
+  });
+  return { preferences, update };
 }

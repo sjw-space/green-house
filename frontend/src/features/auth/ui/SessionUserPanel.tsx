@@ -12,7 +12,14 @@ function getRoleLabel(role: AuthenticatedUser["role"]) {
   return role === "DEMO" ? "데모 사용자" : "작업자";
 }
 
-export function SessionUserPanel({ demoMode }: { demoMode: boolean }) {
+export function SessionUserPanel({
+  demoMode,
+  onBeforeLogout,
+}: {
+  demoMode: boolean;
+  /** Runs before the session ends, e.g. to stop pushes to this device. */
+  onBeforeLogout?: () => Promise<void>;
+}) {
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
 
   useEffect(() => {
@@ -46,7 +53,9 @@ export function SessionUserPanel({ demoMode }: { demoMode: boolean }) {
           </div>
         </div>
 
-        {demoMode ? null : <LogoutButton variant="sidebar" />}
+        {demoMode ? null : (
+          <LogoutButton variant="sidebar" onBeforeLogout={onBeforeLogout} />
+        )}
       </div>
     </div>
   );

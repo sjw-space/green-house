@@ -51,3 +51,29 @@ export function subscribedWithKey(
     current.every((byte, index) => byte === expected[index])
   );
 }
+
+export type PushSyncAction = "none" | "save" | "resubscribe";
+
+export type PushSyncState = {
+  availability: PushAvailability;
+  permission: NotificationPermission | null;
+  /** The browser holds a subscription made with the server's current key. */
+  subscribed: boolean;
+  /** Account that turned push on in this browser; null when unknown. */
+  owner: string | null;
+  username: string;
+};
+
+/**
+ * What to do when the app opens: send the browser's subscription again (browsers renew it), or
+ * subscribe again after a logout dropped it. Never subscribes another account's browser.
+ */
+export function pushSyncAction(state: PushSyncState): PushSyncAction {
+  if (state.availability !== "supported" || state.permission !== "granted")
+    return "none";
+  if (state.subscribed)
+    return state.owner === null || state.owner === state.username
+      ? "save"
+      : "none";
+  return state.owner === state.username ? "resubscribe" : "none";
+}
