@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEventHandler } from "react";
 import { SessionUserPanel } from "@/features/auth";
+import { NotificationBell } from "@/features/notifications";
 import {
   NAVIGATION,
   PAGE_META,
@@ -169,6 +170,8 @@ export function AppShell({
 }) {
   const appEnvironment = useAppEnvironment();
   const pathname = usePathname();
+  // The server decides who receives what; the demo has no notification producers.
+  const notificationBell = demoMode ? null : <NotificationBell />;
   const navigationItems = getVisibleNavigation(NAVIGATION, {
     developmentMode: appEnvironment === "dev",
     canManageOperations,
@@ -492,6 +495,7 @@ export function AppShell({
               sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
             }
             collapsed={thinDesktopHeader || sidebarCollapsed}
+            actions={notificationBell}
           />
 
           {children}
