@@ -4,17 +4,12 @@ import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.notification.application.NotificationQueryService;
 import com.greenhouse.backend.notification.application.NotificationReadService;
-import com.greenhouse.backend.notification.application.NotificationRecipient;
 import com.greenhouse.backend.notification.dto.NotificationReadAllRequest;
 import com.greenhouse.backend.notification.dto.NotificationResponse;
 import com.greenhouse.backend.notification.dto.NotificationSummaryResponse;
 import jakarta.validation.Valid;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class NotificationController {
 
-  private static final String ROLE_PREFIX = "ROLE_";
   private final NotificationQueryService queries;
   private final NotificationReadService reads;
 
@@ -39,37 +33,23 @@ public class NotificationController {
       @RequestParam(defaultValue = "20") int size,
       @RequestParam(defaultValue = "false") boolean unreadOnly,
       Authentication authentication) {
-    return ApiResponse.ok(queries.list(recipient(authentication), page, size, unreadOnly));
+    return ApiResponse.ok(queries.list(Recipients.of(authentication), page, size, unreadOnly));
   }
 
   @GetMapping("/summary")
   public ApiResponse<NotificationSummaryResponse> summary(Authentication authentication) {
-    return ApiResponse.ok(queries.summary(recipient(authentication)));
+    return ApiResponse.ok(queries.summary(Recipients.of(authentication)));
   }
 
   @PostMapping("/{id}/read")
   public ApiResponse<NotificationResponse> markRead(
       @PathVariable long id, Authentication authentication) {
-    return ApiResponse.ok(reads.markRead(recipient(authentication), id));
+    return ApiResponse.ok(reads.markRead(Recipients.of(authentication), id));
   }
 
   @PostMapping("/read-all")
   public ApiResponse<NotificationSummaryResponse> markAllRead(
       @Valid @RequestBody NotificationReadAllRequest request, Authentication authentication) {
-    return ApiResponse.ok(reads.markAllRead(recipient(authentication), request.upToId()));
-  }
-
-  private static NotificationRecipient recipient(Authentication authentication) {
-    if (authentication == null
-        || !authentication.isAuthenticated()
-        || authentication instanceof AnonymousAuthenticationToken)
-      return new NotificationRecipient(null, Set.of());
-    var roles =
-        authentication.getAuthorities().stream()
-            .map(GrantedAuthority::getAuthority)
-            .filter(authority -> authority != null && authority.startsWith(ROLE_PREFIX))
-            .map(authority -> authority.substring(ROLE_PREFIX.length()))
-            .collect(Collectors.toUnmodifiableSet());
-    return new NotificationRecipient(authentication.getName(), roles);
+    return ApiResponse.ok(reads.markAllRead(Recipients.of(authentication), request.upToId()));
   }
 }

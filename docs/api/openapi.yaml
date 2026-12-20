@@ -63,6 +63,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/push/subscriptions:
+    put:
+      tags:
+      - push-controller
+      operationId: subscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/business-partners/{partnerId}:
     put:
       tags:
@@ -1361,6 +1379,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipImagePreview'
+  /api/push/test:
+    post:
+      tags:
+      - push-controller
+      operationId: test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushTestResponse'
+  /api/push/subscriptions/remove:
+    post:
+      tags:
+      - push-controller
+      operationId: unsubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushUnsubscribeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/orchid-groups:
     get:
       tags:
@@ -3630,6 +3678,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListAuctionShipmentOptionResponse'
+  /api/push/config:
+    get:
+      tags:
+      - push-controller
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/physical-beds:
     get:
       tags:
@@ -5742,6 +5802,50 @@ components:
           type: integer
           format: int32
           description: 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
+    PushSubscriptionKeys:
+      type: object
+      properties:
+        auth:
+          type: string
+          maxLength: 100
+          minLength: 0
+        p256dh:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - auth
+      - p256dh
+    PushSubscriptionRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        keys:
+          $ref: '#/components/schemas/PushSubscriptionKeys'
+      required:
+      - endpoint
+      - keys
+    ApiResponsePushConfigResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushConfigResponse'
+        message:
+          type: string
+    PushConfigResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+        quietEnd:
+          type: string
+        quietStart:
+          type: string
     BusinessPartnerUpdateRequest:
       type: object
       properties:
@@ -7895,6 +7999,31 @@ components:
         y:
           type: number
           format: double
+    ApiResponsePushTestResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushTestResponse'
+        message:
+          type: string
+    PushTestResponse:
+      type: object
+      properties:
+        delivered:
+          type: integer
+          format: int32
+        subscriptions:
+          type: integer
+          format: int32
+    PushUnsubscribeRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - endpoint
     OrchidGroupCreateRequest:
       type: object
       properties:

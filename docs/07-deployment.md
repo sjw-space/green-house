@@ -82,6 +82,8 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 
 운영 로그인 계정은 Secret의 `AUTH_ACCOUNTS`에 사람마다 bcrypt 해시로 둔다([인증](features/authentication.md#계정)). 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
 
+휴대폰 알림(Web Push)은 Secret의 `PUSH_VAPID_PUBLIC_KEY`·`PUSH_VAPID_PRIVATE_KEY`·`PUSH_VAPID_SUBJECT`(`mailto:` 또는 `https://`)로 켠다. 키는 `node scripts/generate-vapid-keys.mjs`로 한 번 만들고 Secret과 별도로 보관한다. 키를 바꾸거나 잃으면 모든 기기가 설정 화면에서 다시 켜야 한다. 셋 다 비우면 푸시만 꺼지고 알림함은 그대로 동작하며, 하나만 있으면 backend가 시작하지 않는다. backend는 푸시 서비스(FCM·Apple·Mozilla·Windows)로 HTTPS를 내보내야 하고, 기기 구독은 HTTPS 접속에서만 된다. 야간 보류 시간은 `PUSH_QUIET_START`·`PUSH_QUIET_END`(기본 22:00~07:00, 농장 시간)로 바꾼다. 데모에는 키를 두지 않는다.
+
 수탁증에 거래처명이 없을 때 자동 연결할 활성 경매장의 ID를 Spring의 `AI_DEFAULT_AUCTION_PARTNER_ID`로 설정한다. 기본값 `0`은 자동 연결 비활성이다. 이름 변경에는 영향받지 않으며 ID가 없거나 비활성·경매장 이외 유형이면 직접 선택 대상으로 남긴다. 환경변수 변경 후 백엔드를 재시작한다.
 
 전표 사진 인식은 별도 Node.js 22 이상 프로세스 `ai-runtime`을 운영하며 `AI_PROVIDER=codex|openai`로 실행기를 선택한다. Spring의 `AI_RUNTIME_URL`과 양쪽 프로세스의 동일한 `AI_RUNTIME_SECRET`(무작위 32자 이상), Node의 `AI_TOOLS_URL`을 설정한다. Codex는 전용 실행 계정·`AI_CODEX_HOME` 로그인 캐시를 사용하고, OpenAI API는 Node의 `OPENAI_API_KEY`를 사용한다. 실행·설정·인증·테스트는 [`ai-runtime/README.md`](../ai-runtime/README.md)를 따른다. 개발 시 `ai-runtime`에서 `npm run dev`로 루트 `.env` 로딩·소스 재빌드·자동 재시작과 단계별 진단 로그를 사용한다. 운영 모드에서도 시작 주소·실패 코드·실행 요약을 기록하며 사진·검색어·인증값과 모델 원문 응답은 로그에 남기지 않는다. 런타임을 외부에 공개하지 않고 도구 API는 실행 중에만 유효한 토큰으로 보호한다. 추출은 동시에 1건이고 실행 시간·도구 호출 한도를 제한한다. AI 입력은 1024px 우선·최대 2048px 1회 재시도로 제한하며 Runtime의 `AI_MIN_CONFIDENCE`(기본 80)로 자체 신뢰도 재시도 기준을 설정한다. 두 인식은 요청 시간·도구 한도를 공유한다. Runtime 의존성에 이미지 처리를 위한 `sharp`가 포함되므로 변경 후 `npm ci`를 실행한다. 10장 일괄 추출 시간과 조회 횟수에 맞춰 양쪽 `AI_TIMEOUT_SECONDS`·`AI_MAX_TOOL_CALLS`를 동일하게 조정한다. `AI_MAX_TOOL_CALLS`는 추출 요청 1회당 기본 20회이며 1~300으로 설정할 수 있다. 개발에서는 루트 `.env`에 `AI_MAX_TOOL_CALLS=300`처럼 지정한 뒤 backend와 AI runtime을 모두 재시작한다. 등록 대화는 메모리에만 유지하므로 Spring 또는 Runtime 재시작 시 사진 등록 창을 다시 연다. Next 프록시의 요청 크기는 82MB, 대기 시간은 Runtime 최대 600초와 Spring 여유 시간을 수용하는 610초로 맞추며 외부 프록시도 같은 업로드 크기를 허용해야 한다. 데모 역할은 외부 AI 추출을 호출할 수 없다. 첨부 파일은 별도 영구 저장소·백업에 포함한다. 사진 저장 요청은 Base64 인코딩으로 최대 약 11MB이므로 프록시 요청 크기 제한을 확인한다. 추출 multipart는 사진별 최대 8MB, 최대 10장·전체 요청 82MB이며 데모의 별도 요청 제한은 유지한다.
@@ -205,6 +207,7 @@ PostgreSQL
 적용 전 확인:
 
 - `k8s/base/secret.yaml`의 운영 DB 비밀번호와 `AUTH_ACCOUNTS`(1인 1계정, `scripts/hash-password.sh`로 만든 해시) 변경
+- 휴대폰 알림을 쓰면 `PUSH_VAPID_*` 추가와 키 별도 보관
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
 - Traefik TLS secret 이름 확인
 - 운영 환경에서 Swagger/OpenAPI 비활성화 확인

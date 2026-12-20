@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 class JpaNotificationPublisher implements NotificationPublisher {
 
   private final NotificationEventRepository events;
+  private final PushDeliveryQueue pushes;
   private final Clock clock;
 
   @Override
@@ -54,6 +55,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
     } else {
       event.accumulate(draft.counts(), now);
     }
+    pushes.enqueue(event);
     log.info(
         "event=NOTIFICATION_PUBLISHED notificationId={} type={} groupKey={} occurrence={}",
         event.getId(),
