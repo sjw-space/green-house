@@ -1581,6 +1581,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseOrchidGroupCollectionResponse'
+  /api/notifications/{id}/read:
+    post:
+      tags:
+      - notification-controller
+      operationId: markRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
+  /api/notifications/read-all:
+    post:
+      tags:
+      - notification-controller
+      operationId: markAllRead
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadAllRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
   /api/materials:
     get:
       tags:
@@ -4071,6 +4108,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseOrchidGroupMutationGraphResponse'
+  /api/notifications:
+    get:
+      tags:
+      - notification-controller
+      operationId: list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/summary:
+    get:
+      tags:
+      - notification-controller
+      operationId: summary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
   /api/houses:
     get:
       tags:
@@ -8107,6 +8189,97 @@ components:
           uniqueItems: true
       required:
       - orchidGroupIds
+    ApiResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationResponse'
+        message:
+          type: string
+    NotificationResponse:
+      type: object
+      properties:
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        subject:
+          type: 'null'
+          $ref: '#/components/schemas/NotificationSubjectResponse'
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - FAX_RESULT_HELD
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+    NotificationSubjectResponse:
+      type: object
+      properties:
+        kind:
+          type: string
+        ref:
+          type: string
+    NotificationReadAllRequest:
+      type: object
+      properties:
+        upToId:
+          type: integer
+          format: int64
+      required:
+      - upToId
+    ApiResponseNotificationSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationSummaryResponse'
+        message:
+          type: string
+    NotificationSummaryResponse:
+      type: object
+      properties:
+        latestId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        unreadCount:
+          type: integer
+          format: int64
     MaterialCreateRequest:
       type: object
       properties:
@@ -12144,6 +12317,32 @@ components:
           format: int64
         truncated:
           type: boolean
+    ApiResponsePageResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseNotificationResponse'
+        message:
+          type: string
+    PageResponseNotificationResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ApiResponsePageResponseMaterialResponse:
       type: object
       properties:

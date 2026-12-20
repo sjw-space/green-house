@@ -77,7 +77,9 @@ sales
 dashboard
 analytics
 print
+ai
 demo
+notification
 ```
 
 ### common
@@ -234,6 +236,14 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.
 
+### notification
+
+- 사람이 일으키지 않은 커밋된 업무 사실 가운데 확인이 필요한 것을 알림으로 저장하고, 사용자별 읽음을 관리한다. 업무 상태를 소유하지 않으며 대상은 소유 모듈의 종류 코드와 식별자로만 가리킨다.
+- 생산자는 `notification.api.NotificationPublisher`로 발행한다. 발행은 호출자의 트랜잭션에 참여(`MANDATORY`)하므로 업무 변경과 알림이 함께 커밋·롤백된다. `notification`은 `common`에만 의존한다.
+- 같은 `groupKey`의 발행은 한 알림으로 묶는다(`ACCUMULATE`: 건수 합산·다시 안 읽음, `ONCE`: 무시). 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
+- 받는 대상은 사건 유형이 정한 계정 역할로 저장하고, 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
+- 표시 문구와 이동 화면은 프론트가 유형으로 정한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
+
 ### dashboard / analytics
 
 - 대시보드 운영 요약(`/api/dashboard/overview`)
@@ -242,7 +252,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 
 ## 4. 계층 구조
 
-Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboard·Analytics·Print 등 지원 모듈의 기존 계층 배치는 유지한다.
+Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboard·Analytics·Print·Notification 등 지원 모듈은 기능 하위 구분 없이 application/domain/repository/controller/dto 계층으로 배치한다.
 
 ```text
 {module}/
@@ -267,7 +277,7 @@ Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboa
 - Repository는 데이터 접근만 담당한다.
 - 다른 모듈의 Repository를 직접 참조하지 않고 해당 모듈의 application API 또는 port를 사용한다.
 - 외부로 노출되는 구조는 DTO로 제한한다.
-- `ModularArchitectureTests`는 `analytics`, `auth`, `demo`를 포함한 실제 10개 모듈의 선언 의존성, 순환, 타 모듈 Repository 직접 접근을 검사한다. 계층형 업무 모듈은 표준 레이어 규칙도 검사한다.
+- `ModularArchitectureTests`는 `ai`, `analytics`, `auth`, `demo`, `notification`을 포함한 실제 12개 모듈의 선언 의존성, 순환, 타 모듈 Repository 직접 접근을 검사한다. 계층형 업무 모듈은 표준 레이어 규칙도 검사한다.
 - `ModuleBoundaryInventoryTest`는 컴파일된 의존성과 `@Query`를 추가 검사한다. Entity·Q 타입·HTTP DTO 결합과 직접 시간 조회의 예외는 `backend/src/test/resources/architecture/`에서 정확한 호출자별로 추적한다. 별도 application 계약 목록은 모듈 밖에서 사용하는 타입·정확한 메서드/생성자를 검토 대상으로 고정하며 타입 승인만으로 새 public helper 사용을 허용하지 않는다. 신규 우회와 불필요하게 남은 항목 모두 실패 조건이다. 공개 값 계약의 generic/record·사용한 method/constructor·구현 port 안의 Entity·Repository projection·저장 callback도 검사한다. query root는 schema/FQCN·quoted 이름을 정규화하지만 별칭·comma join·동적 쿼리는 별도 코드 검토가 필요하다.
 - OrchidGroup writer 검사는 이름 목록 대신 bytecode 필드 쓰기와 내부 위임을 찾아 Engine 단일 Writer 경계를 검사한다. 외부 필드 쓰기·메서드/생성자 참조도 포함한다. reflection·raw SQL·연관 객체 변경·transaction 안전성은 구조 검사만으로 증명하지 않으며 PostgreSQL write fence·rollback·경쟁 회귀와 함께 판단한다.
 - 분석 Repository는 조회 행 타입만 반환하며 API 응답 DTO 조립은 application 계층에서 담당한다.

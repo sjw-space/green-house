@@ -594,3 +594,14 @@ TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query
 TYPE	com.greenhouse.backend.sales.api.document.SalesSpecGrade
 TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotResult
 TYPE	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board
+
+# Auction jobs publish notifications in their own transactions through the notification API.
+CONSTRUCTOR	com.greenhouse.backend.notification.api.NotificationDraft.<init>(com.greenhouse.backend.notification.api.NotificationType, com.greenhouse.backend.notification.api.NotificationSource, com.greenhouse.backend.notification.api.NotificationSubject, java.lang.String, java.util.Map, java.util.Map)
+CONSTRUCTOR	com.greenhouse.backend.notification.api.NotificationSubject.<init>(java.lang.String, java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationPublisher.publish(com.greenhouse.backend.notification.api.NotificationDraft)
+METHOD	com.greenhouse.backend.notification.api.NotificationSource.systemJob(java.lang.String)
+TYPE	com.greenhouse.backend.notification.api.NotificationDraft
+TYPE	com.greenhouse.backend.notification.api.NotificationPublisher
+TYPE	com.greenhouse.backend.notification.api.NotificationSource
+TYPE	com.greenhouse.backend.notification.api.NotificationSubject
+TYPE	com.greenhouse.backend.notification.api.NotificationType

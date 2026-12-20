@@ -36,6 +36,7 @@ public class AuctionRoundFailureInferenceService {
   private final AtAuctionObservationRepository auctionDays;
   private final AuctionShipmentLotRepository lots;
   private final AuctionAttemptRepository attempts;
+  private final AuctionNotifications notifications;
   private final Clock clock;
 
   /** One held auction day and the earliest shipment date that can still reach it. */
@@ -99,6 +100,7 @@ public class AuctionRoundFailureInferenceService {
         inferred++;
       }
     }
+    notifications.roundFailuresInferred(inferred);
     return inferred;
   }
 }

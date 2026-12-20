@@ -46,6 +46,7 @@ DOMAIN_MAP = dict(
             ],
         ),
         ("payment", ["payment-controller"]),
+        ("notification", ["notification-controller"]),
     ]
 )
 

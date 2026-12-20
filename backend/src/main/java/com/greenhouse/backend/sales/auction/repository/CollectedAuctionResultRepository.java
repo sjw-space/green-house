@@ -292,7 +292,12 @@ public class CollectedAuctionResultRepository {
     return houses.size() == 1 ? Optional.of(houses.getFirst()) : Optional.empty();
   }
 
-  public void importRow(
+  /**
+   * Stores one observed row and reports whether it created a new result. Rows already observed at
+   * this document version, later versions of a known row and rows merged into an existing result
+   * are not new.
+   */
+  public boolean importRow(
       String key, Source source, long auctionHouseId, CollectedAuctionRow row, JsonNode original) {
     if (jdbc.sql(
             """
@@ -305,7 +310,7 @@ public class CollectedAuctionResultRepository {
         .param("row", source.row())
         .query(Integer.class)
         .optional()
-        .isPresent()) return;
+        .isPresent()) return false;
 
     var samePosition =
         jdbc.sql(
@@ -342,19 +347,21 @@ public class CollectedAuctionResultRepository {
       }
     }
 
-    jdbc.sql(
-            """
+    boolean created =
+        jdbc.sql(
+                    """
         INSERT INTO auction_collected_results(identity_key, auction_date, market, auction_number,
             auction_house_id)
         VALUES (:key, :date, :market, :number, :house)
         ON CONFLICT (identity_key) DO NOTHING
         """)
-        .param("key", key)
-        .param("date", row.auctionDate())
-        .param("market", row.market())
-        .param("number", row.auctionNumber())
-        .param("house", auctionHouseId)
-        .update();
+                .param("key", key)
+                .param("date", row.auctionDate())
+                .param("market", row.market())
+                .param("number", row.auctionNumber())
+                .param("house", auctionHouseId)
+                .update()
+            == 1;
     // A result linked before houses existed (no matching name) takes the house of this import.
     jdbc.sql(
             """
@@ -386,6 +393,7 @@ public class CollectedAuctionResultRepository {
         .param("original", original.toString())
         .param("fingerprint", json)
         .update();
+    return created;
   }
 
   public record GroupPage(List<Group> items, long totalElements) {}

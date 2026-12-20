@@ -25,6 +25,7 @@ public class AuctionWindowExpiryService {
   static final int LOT_LIMIT = 2_000;
   private final AuctionShipmentLotRepository lots;
   private final AuctionRoundWindowReader windows;
+  private final AuctionNotifications notifications;
   private final Clock clock;
 
   /**
@@ -67,6 +68,7 @@ public class AuctionWindowExpiryService {
     for (var lot : lots.findWithReviewItemsByIdIn(ids)) {
       if (lot.expireAuctionWindow(ends.get(lot.getId()), ruleVersion, today, now)) expired++;
     }
+    notifications.auctionWindowsExpired(expired);
     return expired;
   }
 }

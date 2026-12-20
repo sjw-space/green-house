@@ -24,6 +24,7 @@ public class CollectedAuctionImportService {
 
   private final CollectedAuctionResultRepository repository;
   private final AuctionHouseFaxSenderRepository senders;
+  private final AuctionNotifications notifications;
 
   /**
    * Stores the rows of one OCR document under the auction house that sent the fax.
@@ -45,6 +46,7 @@ public class CollectedAuctionImportService {
     String market = CollectedAuctionNormalization.market(marketOriginal);
     LocalDate auctionDate = date(payload, "auctionDate");
     LocalDate shipmentDate = date(payload, "shipmentDate");
+    int created = 0;
     for (var sourceRow : rows) {
       int page = sourceRow.path("page").asInt();
       int position = sourceRow.path("row").asInt();
@@ -73,7 +75,7 @@ public class CollectedAuctionImportService {
               number(sourceRow, "saleAmount"),
               strings(sourceRow, "reviewFields"),
               List.copyOf(checks));
-      repository.importRow(
+      if (repository.importRow(
           key(document, page, position, row, auctionHouseId),
           new Source(
               document.id(),
@@ -84,9 +86,19 @@ public class CollectedAuctionImportService {
               document.finishedAt()),
           auctionHouseId,
           row,
-          sourceRow);
+          sourceRow)) created++;
     }
+    notifications.resultsArrived(auctionHouseId, auctionDate, created);
     return true;
+  }
+
+  /**
+   * Notifies once per document that its auction house could not be determined. The import job keeps
+   * retrying the document; the notification stays as a record after it is stored.
+   */
+  @Transactional
+  public void notifyHeld(Document document) {
+    notifications.faxResultHeld(document.id());
   }
 
   private Optional<Long> auctionHouse(Document document) {

@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -54,7 +55,28 @@ class CollectedAuctionImportJobTest {
     job.collect();
 
     verify(importer, times(2)).store(document);
+    verify(importer, times(1)).notifyHeld(document);
     assertThat(runs("success")).isEqualTo(2);
+  }
+
+  @Test
+  void aFailedHeldNotificationDoesNotStopTheImport() {
+    var held =
+        new FaxAuctionResultSource.Document(
+            "held", "held/fax.tif", 1, Instant.EPOCH, JsonNodeFactory.instance.objectNode());
+    var next =
+        new FaxAuctionResultSource.Document(
+            "next", "next/fax.tif", 1, Instant.EPOCH, JsonNodeFactory.instance.objectNode());
+    when(source.configured()).thenReturn(true);
+    when(source.documentsAfter("", 100)).thenReturn(List.of(held, next));
+    when(importer.store(held)).thenReturn(false);
+    when(importer.store(next)).thenReturn(true);
+    doThrow(new IllegalStateException("lock timeout")).when(importer).notifyHeld(held);
+
+    new CollectedAuctionImportJob(source, importer, metrics).collect();
+
+    verify(importer).store(next);
+    assertThat(runs("success")).isEqualTo(1);
   }
 
   @Test
