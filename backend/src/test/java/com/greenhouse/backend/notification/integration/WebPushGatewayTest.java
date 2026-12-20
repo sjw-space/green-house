@@ -153,8 +153,7 @@ class WebPushGatewayTest {
 
   private static WebPushGateway gateway(String privateKey) {
     var properties =
-        new PushProperties(
-            SERVER_PUBLIC, privateKey, "mailto:ops@example.invalid", null, null, null);
+        new PushProperties(SERVER_PUBLIC, privateKey, "mailto:ops@example.invalid", null, null);
     return new WebPushGateway(properties, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 

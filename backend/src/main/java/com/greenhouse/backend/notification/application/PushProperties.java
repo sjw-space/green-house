@@ -18,8 +18,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param vapidSubject contact the push services may use, {@code mailto:} or {@code https:}
  * @param quietStart farm-time start of quiet hours; pushes due then wait until {@code quietEnd}
  * @param quietEnd farm-time end of quiet hours; equal to {@code quietStart} disables them
- * @param endpointHosts push service hosts (and their subdomains) a subscription may point at, so
- *     the server never posts to an arbitrary URL
  */
 @ConfigurationProperties(prefix = "notification.push")
 public record PushProperties(
@@ -27,10 +25,13 @@ public record PushProperties(
     String vapidPrivateKey,
     String vapidSubject,
     LocalTime quietStart,
-    LocalTime quietEnd,
-    List<String> endpointHosts) {
+    LocalTime quietEnd) {
 
-  static final List<String> DEFAULT_ENDPOINT_HOSTS =
+  /**
+   * Push services of the browsers (Chrome, Safari, Firefox, Edge) and their subdomains. A
+   * subscription must point at one, so the server never posts to an arbitrary URL.
+   */
+  static final List<String> ENDPOINT_HOSTS =
       List.of(
           "fcm.googleapis.com",
           "push.apple.com",
@@ -54,10 +55,6 @@ public record PushProperties(
       throw new IllegalStateException("notification.push.vapid-subject must be mailto: or https:.");
     if (quietStart == null) quietStart = LocalTime.of(22, 0);
     if (quietEnd == null) quietEnd = LocalTime.of(7, 0);
-    endpointHosts =
-        endpointHosts == null || endpointHosts.isEmpty()
-            ? DEFAULT_ENDPOINT_HOSTS
-            : endpointHosts.stream().map(host -> host.strip().toLowerCase(Locale.ROOT)).toList();
   }
 
   public boolean enabled() {
@@ -82,7 +79,7 @@ public record PushProperties(
   boolean allowsEndpoint(URI endpoint) {
     if (!"https".equals(endpoint.getScheme()) || endpoint.getHost() == null) return false;
     String host = endpoint.getHost().toLowerCase(Locale.ROOT);
-    return endpointHosts.stream()
+    return ENDPOINT_HOSTS.stream()
         .anyMatch(allowed -> host.equals(allowed) || host.endsWith("." + allowed));
   }
 
