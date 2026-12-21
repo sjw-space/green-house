@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 import { login } from "../api/authApi";
+import { safeNextPath } from "../lib/profileChoice";
 
 export function LoginPage() {
   const router = useRouter();
@@ -21,8 +22,13 @@ export function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login(username, password);
-      router.replace((searchParams.get("next") ?? "/") as Route);
+      const user = await login(username, password);
+      const next = safeNextPath(searchParams.get("next"));
+      router.replace(
+        (user.profileRequired
+          ? `/profiles?next=${encodeURIComponent(next)}`
+          : next) as Route,
+      );
       router.refresh();
     } catch (error) {
       setErrorMessage(

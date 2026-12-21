@@ -6,6 +6,24 @@ servers:
 - url: http://localhost:8080
   description: Generated server url
 paths:
+  /api/auth/profile:
+    put:
+      tags:
+      - auth-controller
+      operationId: selectProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auth/logout:
     post:
       tags:
@@ -36,6 +54,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
+  /api/auth/profiles:
+    get:
+      tags:
+      - auth-controller
+      operationId: profiles
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListAuthProfileResponse'
   /api/auth/me:
     get:
       tags:
@@ -76,6 +106,15 @@ components:
           $ref: '#/components/schemas/AuthenticatedUserResponse'
         message:
           type: string
+    ApiResponseListAuthProfileResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProfileResponse'
+        message:
+          type: string
     ApiResponseVoid:
       type: object
       properties:
@@ -90,9 +129,22 @@ components:
           format: date
         timeZone:
           type: string
+    AuthProfileResponse:
+      type: object
+      properties:
+        displayName:
+          type: string
+        id:
+          type: string
     AuthenticatedUserResponse:
       type: object
       properties:
+        displayName:
+          type:
+          - string
+          - 'null'
+        profileRequired:
+          type: boolean
         role:
           type: string
           enum:
@@ -113,3 +165,11 @@ components:
       required:
       - password
       - username
+    ProfileSelectRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          minLength: 1
+      required:
+      - profileId

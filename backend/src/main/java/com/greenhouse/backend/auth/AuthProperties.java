@@ -10,4 +10,9 @@ public record AuthProperties(
     String adminUsername,
     String adminPassword,
     String workerUsername,
-    String workerPassword) {}
+    String workerPassword,
+    /**
+     * Profiles chosen after signing in, {@code id:display name} per line or comma. Blank keeps the
+     * signed-in account as the user.
+     */
+    String profiles) {}

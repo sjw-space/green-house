@@ -1,31 +1,23 @@
 package com.greenhouse.backend.notification.integration;
 
+import com.greenhouse.backend.common.application.SignInDirectory;
 import com.greenhouse.backend.notification.application.port.out.AccountDirectory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 
-/** Reads the accounts Spring Security signs in with. */
+/** Reads the users the authentication module signs in (accounts, or profiles when configured). */
 @Component
 public class SecurityAccountDirectory implements AccountDirectory {
 
-  private final ObjectProvider<UserDetailsService> users;
+  private final ObjectProvider<SignInDirectory> users;
 
-  public SecurityAccountDirectory(ObjectProvider<UserDetailsService> users) {
+  public SecurityAccountDirectory(ObjectProvider<SignInDirectory> users) {
     this.users = users;
   }
 
   @Override
   public boolean holds(String username, String role) {
-    var service = users.getIfAvailable();
-    if (service == null) return true;
-    try {
-      String authority = "ROLE_" + role;
-      return service.loadUserByUsername(username).getAuthorities().stream()
-          .anyMatch(granted -> authority.equals(granted.getAuthority()));
-    } catch (UsernameNotFoundException exception) {
-      return false;
-    }
+    var directory = users.getIfAvailable();
+    return directory == null || directory.holds(username, role);
   }
 }

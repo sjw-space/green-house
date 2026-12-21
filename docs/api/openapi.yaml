@@ -220,6 +220,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZonePlacementProfileResponse'
+  /api/auth/profile:
+    put:
+      tags:
+      - auth-controller
+      operationId: selectProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auction-matching-rules:
     get:
       tags:
@@ -4693,6 +4711,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZoneResponse'
+  /api/auth/profiles:
+    get:
+      tags:
+      - auth-controller
+      operationId: profiles
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListAuthProfileResponse'
   /api/auth/me:
     get:
       tags:
@@ -6217,6 +6247,38 @@ components:
         positionUnitCount:
           type: number
         positionUnitLabel:
+          type: string
+    ProfileSelectRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          minLength: 1
+      required:
+      - profileId
+    ApiResponseAuthenticatedUserResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthenticatedUserResponse'
+        message:
+          type: string
+    AuthenticatedUserResponse:
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - 'null'
+        profileRequired:
+          type: boolean
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WORKER
+          - DEMO
+        username:
           type: string
     HouseRuleSettings:
       type: object
@@ -9041,24 +9103,6 @@ components:
       required:
       - password
       - username
-    ApiResponseAuthenticatedUserResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/AuthenticatedUserResponse'
-        message:
-          type: string
-    AuthenticatedUserResponse:
-      type: object
-      properties:
-        role:
-          type: string
-          enum:
-          - ADMIN
-          - WORKER
-          - DEMO
-        username:
-          type: string
     CorrectCollectedAuctionResult:
       type: object
       properties:
@@ -13479,6 +13523,22 @@ components:
         data:
           $ref: '#/components/schemas/BedZoneResponse'
         message:
+          type: string
+    ApiResponseListAuthProfileResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProfileResponse'
+        message:
+          type: string
+    AuthProfileResponse:
+      type: object
+      properties:
+        displayName:
+          type: string
+        id:
           type: string
     ApiResponseApplicationContextResponse:
       type: object

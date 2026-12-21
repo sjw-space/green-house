@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEventHandler } from "react";
 import { SessionUserPanel } from "@/features/auth";
@@ -168,19 +168,31 @@ export function AppShell({
   demoMode,
   canManageOperations,
   username,
+  profileRequired,
 }: {
   children: React.ReactNode;
   demoMode: boolean;
   canManageOperations: boolean;
-  /** Signed-in account; null on the login page and when authentication is off. */
+  /** Signed-in user (profile id with profiles); null on the login page and when authentication is off. */
   username: string | null;
+  /** Signed in but no profile chosen; every screen waits on the profile page. */
+  profileRequired: boolean;
 }) {
   const appEnvironment = useAppEnvironment();
   const pathname = usePathname();
+  const router = useRouter();
+  const bareScreen = pathname === "/login" || pathname === "/profiles";
+  const waitingForProfile = profileRequired && !bareScreen;
+  useEffect(() => {
+    if (waitingForProfile)
+      router.replace(`/profiles?next=${encodeURIComponent(pathname)}` as Route);
+  }, [pathname, router, waitingForProfile]);
   // The server decides who receives what; the demo has no notification producers.
   const notificationBell = demoMode ? null : <NotificationBell />;
   const pushSync =
-    demoMode || !username ? null : <PushDeviceSync username={username} />;
+    demoMode || !username || profileRequired ? null : (
+      <PushDeviceSync username={username} />
+    );
   const navigationItems = getVisibleNavigation(NAVIGATION, {
     developmentMode: appEnvironment === "dev",
     canManageOperations,
@@ -253,9 +265,11 @@ export function AppShell({
     return clearSidebarIdleTimer;
   }, [clearSidebarIdleTimer, scheduleSidebarIdleCollapse]);
 
-  if (pathname === "/login") {
+  if (bareScreen) {
     return <>{children}</>;
   }
+  // Screens would only get 403 PROFILE_REQUIRED until a profile is chosen.
+  if (waitingForProfile) return null;
 
   const currentPage = getCurrentPageMeta(pathname);
   const breadcrumbs = getBreadcrumbs(pathname, currentPage.title);

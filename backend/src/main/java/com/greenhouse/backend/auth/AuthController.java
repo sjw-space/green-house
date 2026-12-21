@@ -1,19 +1,23 @@
 package com.greenhouse.backend.auth;
 
 import com.greenhouse.backend.auth.dto.ApplicationContextResponse;
+import com.greenhouse.backend.auth.dto.AuthProfileResponse;
 import com.greenhouse.backend.auth.dto.AuthenticatedUserResponse;
 import com.greenhouse.backend.auth.dto.LoginRequest;
+import com.greenhouse.backend.auth.dto.ProfileSelectRequest;
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.config.TimeConfig;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Clock;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,6 +51,20 @@ public class AuthController {
   @GetMapping("/me")
   public ApiResponse<AuthenticatedUserResponse> me(Authentication authentication) {
     return ApiResponse.ok(authService.currentUser(authentication));
+  }
+
+  /** Profiles to pick after signing in; empty when the signed-in account is the user. */
+  @GetMapping("/profiles")
+  public ApiResponse<List<AuthProfileResponse>> profiles() {
+    return ApiResponse.ok(authService.profiles());
+  }
+
+  @PutMapping("/profile")
+  public ApiResponse<AuthenticatedUserResponse> selectProfile(
+      @Valid @RequestBody ProfileSelectRequest request,
+      HttpServletRequest servletRequest,
+      HttpServletResponse response) {
+    return ApiResponse.ok(authService.selectProfile(request.profileId(), servletRequest, response));
   }
 
   @PostMapping("/logout")

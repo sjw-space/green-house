@@ -101,6 +101,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["selectProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-matching-rules": {
         parameters: {
             query?: never;
@@ -2519,6 +2535,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -3299,6 +3331,20 @@ export interface components {
             physicalBedNumber?: number;
             positionUnitCount?: number;
             positionUnitLabel?: string;
+        };
+        ProfileSelectRequest: {
+            profileId: string;
+        };
+        ApiResponseAuthenticatedUserResponse: {
+            data?: components["schemas"]["AuthenticatedUserResponse"];
+            message?: string;
+        };
+        AuthenticatedUserResponse: {
+            displayName?: string | null;
+            profileRequired?: boolean;
+            /** @enum {string} */
+            role?: "ADMIN" | "WORKER" | "DEMO";
+            username?: string;
         };
         HouseRuleSettings: {
             /** Format: int64 */
@@ -4479,15 +4525,6 @@ export interface components {
         LoginRequest: {
             password: string;
             username: string;
-        };
-        ApiResponseAuthenticatedUserResponse: {
-            data?: components["schemas"]["AuthenticatedUserResponse"];
-            message?: string;
-        };
-        AuthenticatedUserResponse: {
-            /** @enum {string} */
-            role?: "ADMIN" | "WORKER" | "DEMO";
-            username?: string;
         };
         CorrectCollectedAuctionResult: {
             grade?: string;
@@ -6664,6 +6701,14 @@ export interface components {
             data?: components["schemas"]["BedZoneResponse"];
             message?: string;
         };
+        ApiResponseListAuthProfileResponse: {
+            data?: components["schemas"]["AuthProfileResponse"][];
+            message?: string;
+        };
+        AuthProfileResponse: {
+            displayName?: string;
+            id?: string;
+        };
         ApiResponseApplicationContextResponse: {
             data?: components["schemas"]["ApplicationContextResponse"];
             message?: string;
@@ -7352,6 +7397,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseBedZonePlacementProfileResponse"];
+                };
+            };
+        };
+    };
+    selectProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSelectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuthenticatedUserResponse"];
                 };
             };
         };
@@ -11602,6 +11671,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseBedZoneResponse"];
+                };
+            };
+        };
+    };
+    profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListAuthProfileResponse"];
                 };
             };
         };
