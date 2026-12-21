@@ -418,23 +418,37 @@ public class CollectedAuctionResultRepository {
         rs.getObject("total_sale_amount", Long.class));
   }
 
-  /** One group by its key; a null date or house matches results without one. */
-  public Optional<Group> group(LocalDate date, Long auctionHouseId) {
+  /**
+   * One group by its key (a null date or house matches results without one) and its 0-based
+   * position in the unfiltered group list, ordered as {@link #groups} orders it.
+   */
+  public Optional<LocatedGroup> group(LocalDate date, Long auctionHouseId) {
     return jdbc.sql(
             LISTED
+                + """
+        , result_groups AS (
+        """
                 + " SELECT "
                 + GROUP_COLUMNS
                 + """
-        FROM listed_rows
+          FROM listed_rows
+          GROUP BY auction_date, auction_house_id
+        )
+        SELECT * FROM (
+          SELECT result_groups.*, row_number() OVER (
+              ORDER BY auction_date DESC NULLS LAST, auction_house_id NULLS LAST) - 1 AS position
+          FROM result_groups
+        ) ranked
         WHERE auction_date IS NOT DISTINCT FROM CAST(:date AS date)
           AND auction_house_id IS NOT DISTINCT FROM CAST(:house AS bigint)
-        GROUP BY auction_date, auction_house_id
         """)
         .param("date", date)
         .param("house", auctionHouseId)
-        .query((rs, row) -> group(rs))
+        .query((rs, row) -> new LocatedGroup(group(rs), rs.getLong("position")))
         .optional();
   }
+
+  public record LocatedGroup(Group group, long position) {}
 
   public GroupPage groups(
       LocalDate from,

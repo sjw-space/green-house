@@ -30,6 +30,7 @@ import { businessPartnerOptionQueryOptions } from "../model/salesQueryOptions";
 import {
   auctionResultGroupKey,
   parseAuctionResultGroupKey,
+  requestedGroupPage,
   selectAuctionResultGroup,
 } from "../lib/auctionResultGroupKey";
 
@@ -223,18 +224,31 @@ export function SalesAuctionResultsPage() {
   const directGroup = useQuery({
     queryKey: salesQueryKeys.collectedResults.group(directQuery),
     queryFn: ({ signal }) =>
-      requestApi<components["schemas"]["FaxAuctionResultGroup"]>(
+      requestApi<components["schemas"]["FaxAuctionResultGroupLocation"]>(
         `/auction-results/group?${directQuery}`,
         { signal },
       ),
     enabled: requestedKey !== null && groups.isSuccess && !listedGroup,
-    refetchInterval: 30_000,
   });
+  // Move the list to the page that holds the requested group, so it is listed and selected.
+  const jumpPage = requestedGroupPage({
+    listed: listedGroup,
+    filtered: Boolean(
+      from || to || auctionHouseId || auctionNumber || reviewOnly,
+    ),
+    position: directGroup.data?.position,
+    size,
+    page,
+  });
+  useEffect(() => {
+    if (jumpPage === null) return;
+    write((url) => url.set("page", String(jumpPage)));
+  }, [jumpPage, write]);
   const selected = selectAuctionResultGroup({
     items,
     requested: requestedGroup,
     listLoaded: groups.isSuccess,
-    direct: { data: directGroup.data, settled: !directGroup.isPending },
+    direct: { data: directGroup.data?.group, settled: !directGroup.isPending },
   });
   const selectedGroupKey = selected ? groupKey(selected) : undefined;
   const detailQuery = groupQueryString({

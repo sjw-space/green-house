@@ -134,7 +134,11 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     // The notification target opens this group directly, whatever list page it is on.
     assertThat(results.group(AUCTION, eumseong))
         .get()
-        .satisfies(group -> assertThat(group.resultCount()).isEqualTo(2));
+        .satisfies(
+            located -> {
+              assertThat(located.group().resultCount()).isEqualTo(2);
+              assertThat(located.position()).isZero();
+            });
     assertThat(results.group(AUCTION, null)).isEmpty();
     assertThat(results.group(AUCTION.plusDays(1), eumseong)).isEmpty();
 
@@ -1212,6 +1216,10 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(pastEnd.items()).isEmpty();
     assertThat(results.groups(null, null, auctionHouse("음성"), null, false, 0, 1).totalElements())
         .isZero();
+    // A group opened by its key knows its place in the unfiltered list, newest date first.
+    long house = auctionHouse("유통(양재)");
+    assertThat(results.group(nextDate, house).orElseThrow().position()).isZero();
+    assertThat(results.group(AUCTION, house).orElseThrow().position()).isOne();
   }
 
   @Test

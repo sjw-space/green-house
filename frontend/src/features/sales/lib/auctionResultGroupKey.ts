@@ -59,3 +59,20 @@ export function selectAuctionResultGroup<
   }
   return state.items[0];
 }
+
+/**
+ * The list page to move to so a group opened by its key is listed and selected, or null to stay.
+ * Only the unfiltered list has a known position; filtered lists keep their page.
+ */
+export function requestedGroupPage(state: {
+  listed: boolean;
+  filtered: boolean;
+  position: number | undefined;
+  size: number;
+  page: number;
+}): number | null {
+  if (state.listed || state.filtered || state.position === undefined)
+    return null;
+  const target = Math.floor(state.position / state.size);
+  return target === state.page ? null : target;
+}

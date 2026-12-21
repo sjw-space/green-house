@@ -7,7 +7,7 @@ import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatc
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchPreview;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchResult;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService;
-import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroup;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupLocation;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupPage;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultRow;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxOriginalPage;
@@ -60,8 +60,9 @@ public class FaxAuctionResultController {
   }
 
   /**
-   * One group by its key, for opening it directly (a notification target) whatever page of the
-   * group list it is on. Omit a value to find results without a date or house.
+   * One group by its key and its position in the unfiltered list, for opening it directly (a
+   * notification target) on the list page that holds it. Omit a value to find results without a
+   * date or house.
    */
   @GetMapping("/group")
   @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -71,7 +72,7 @@ public class FaxAuctionResultController {
       responseCode = "404",
       description = "해당 경매일·경매장의 결과가 없음",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-  public ApiResponse<FaxAuctionResultGroup> group(
+  public ApiResponse<FaxAuctionResultGroupLocation> group(
       @RequestParam(required = false) LocalDate auctionDate,
       @RequestParam(required = false) Long auctionHouseId) {
     return ApiResponse.ok(source.group(auctionDate, auctionHouseId));

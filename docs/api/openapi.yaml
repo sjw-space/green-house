@@ -4972,7 +4972,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroup'
+                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupLocation'
         '404':
           description: 해당 경매일·경매장의 결과가 없음
           content:
@@ -13803,13 +13803,22 @@ components:
         totalElements:
           type: integer
           format: int64
-    ApiResponseFaxAuctionResultGroup:
+    ApiResponseFaxAuctionResultGroupLocation:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/FaxAuctionResultGroup'
+          $ref: '#/components/schemas/FaxAuctionResultGroupLocation'
         message:
           type: string
+    FaxAuctionResultGroupLocation:
+      type: object
+      properties:
+        group:
+          $ref: '#/components/schemas/FaxAuctionResultGroup'
+        position:
+          type: integer
+          format: int64
+          description: 필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다
     ApiResponseAutoMatchPreview:
       type: object
       properties:

@@ -6857,9 +6857,17 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
         };
-        ApiResponseFaxAuctionResultGroup: {
-            data?: components["schemas"]["FaxAuctionResultGroup"];
+        ApiResponseFaxAuctionResultGroupLocation: {
+            data?: components["schemas"]["FaxAuctionResultGroupLocation"];
             message?: string;
+        };
+        FaxAuctionResultGroupLocation: {
+            group?: components["schemas"]["FaxAuctionResultGroup"];
+            /**
+             * Format: int64
+             * @description 필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다
+             */
+            position?: number;
         };
         ApiResponseAutoMatchPreview: {
             data?: components["schemas"]["AutoMatchPreview"];
@@ -12066,7 +12074,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroup"];
+                    "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroupLocation"];
                 };
             };
             /** @description 해당 경매일·경매장의 결과가 없음 */

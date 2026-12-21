@@ -342,7 +342,7 @@ export const auctionNotificationRenderers = {
 - API: 목록 응답에 `targetCount`, `targetsTruncated`, 대상이 1개일 때 그 대상을 넣는다. `GET /api/notifications/{id}/targets?page&size`는 대상과 소유 모듈이 판정한 상태를 돌려준다. 받는 대상이 아니면 404.
 - 알림 상세: 제목·설명, 남음·처리됨 건수, 대상 목록(소유 기능의 `TargetRow`, 상태 표시, 열기). 지금 상태를 보여 주고 알림 이후 처리된 대상은 처리됨으로 표시한다.
 - 휴대폰 알림을 누르면 `/notifications/open/{id}`가 같은 규칙으로 이동한다.
-- 경매 결과 화면: 대상 `경매장ID:경매일|none`을 `?group=["경매일",경매장ID]`로 연다(날짜 없으면 `""`). `group`이 현재 목록 페이지에 없으면 `GET /api/auction-results/group?auctionDate&auctionHouseId`로 그 묶음을 따로 조회해 연다. 조회 중에는 다른 묶음을 먼저 보이지 않고, 묶음이 없어졌으면(404) 첫 묶음을 연다.
+- 경매 결과 화면: 대상 `경매장ID:경매일|none`을 `?group=["경매일",경매장ID]`로 연다(날짜 없으면 `""`). `group`이 현재 목록 페이지에 없으면 `GET /api/auction-results/group?auctionDate&auctionHouseId`로 그 묶음과 필터 없는 목록에서의 순서(`position`)를 조회해 연다. 필터가 없으면 목록을 그 묶음이 있는 페이지로 옮겨 행을 선택 표시하고, 필터가 걸려 있으면 목록은 그대로 두고 상세만 연다. 조회 중에는 다른 묶음을 먼저 보이지 않고, 묶음이 없어졌으면(404) 첫 묶음을 연다.
 - 경매 관리: 대상 `품목ID:…`를 `?lotId=품목ID`로 연다. 목록 필터와 무관하게 상세를 따로 조회한다.
 - OpenAPI: 종류별 응답 스키마의 `target.kind`가 그 종류가 선언한 대상 종류 enum이다. 프론트 `openTarget`은 대상 종류가 있는 종류에만 필요하고 빠지면 컴파일 오류다.
 
