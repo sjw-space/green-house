@@ -203,7 +203,7 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 
 ## 5. 대상·종류 등록 계획
 
-- 상태: A(종류 등록·받는 대상·프론트 렌더러)·B(대상 기록·상태 계약·대상 1개 바로 열기) 구현. C·D는 계획.
+- 상태: A(종류 등록·받는 대상·프론트 렌더러)·B(대상 기록·상태 계약·대상 1개 바로 열기)·C(알림 상세·처리됨 표시) 구현. D는 계획.
 - 배경: 1단계의 알림은 대상을 기록하지 않아 프론트가 필터로 비슷한 목록을 연다. 알림 종류·내용 키·문구·이동 화면이 알림 모듈과 `features/notifications`에 모여 있어, 자동 매칭·스캔·AI 질문이 붙으면 알림 쪽이 모든 업무를 알게 된다.
 
 ### 5.1 원칙
@@ -284,6 +284,8 @@ publisher.publish(NotificationDraft.of(WINDOW_EXPIRED, source)
 interface NotificationTargetReader {
   Set<String> kinds();
   Map<String, NotificationTargetState> read(String kind, Collection<String> refs);
+  // 알림 상세에 보일 값(이름·날짜·수량). 문구는 프론트가 만든다. 기본은 없음
+  default Map<String, Map<String, String>> describe(String kind, Collection<String> refs);
 }
 ```
 
@@ -299,7 +301,8 @@ interface NotificationTargetReader {
 | `AUCTION_INFERRED_FAILURE` | 확정·취소 기록이 없고 수량이 남아 있으면 OPEN, 확정·취소되었거나 실제 결과로 수량이 0이 되면 CLOSED, 결과 행이 없어졌으면 GONE |
 | `AUCTION_RESULT_DAY` | NONE |
 
-- 읽기는 대상 묶음 단위의 `IN` 조회 한 번이다. 반복문 안에서 조회하지 않는다.
+- 읽기는 대상 묶음 단위의 `IN` 조회 한 번이다. 반복문 안에서 조회하지 않는다. `describe`도 종류마다 조회 한 번과 경매장 이름 일괄 조회 한 번이다.
+- `describe` 값: 결과 묶음은 `auctionHouseName`·`auctionDate`, 품목 대상은 품목의 `auctionHouseName`·`shipmentDate`·`itemName`·`varietyName`·`grade`·`quantity`에 검토 항목은 `windowEndDate`, 유찰 추정은 `auctionDate`·`failedQuantity`를 더한다. 값만 보내고 문구·날짜 형식은 프론트 렌더러가 정한다. 없어진 대상은 값이 없다.
 - 같은 계약을 이후 대시보드 확인 필요 집계와 AI 에이전트의 "열린 일" 조회에 쓸 수 있다. 이번 범위에서는 알림만 쓴다.
 
 ### 5.6 프론트 등록
@@ -318,7 +321,8 @@ export const auctionNotificationRenderers = {
   AUCTION_WINDOW_EXPIRED: {
     ...wording.AUCTION_WINDOW_EXPIRED,
     open: () => salesHref("auction", { reviewOnly: "true" }),
-    openTarget: ({ ref }) => lotHref(ref),          // 대상 1개 → 그 품목. C: TargetRow
+    openTarget: ({ ref }) => lotHref(ref),          // 대상 1개·상세의 각 행 → 그 품목
+    describeTarget: ({ ref, facts }) => lotText(ref, facts, …), // 상세 행 이름과 세부(조각마다 한 줄)
   },
 } satisfies NotificationRenderers<keyof typeof wording>;
 ```
@@ -336,15 +340,15 @@ export const auctionNotificationRenderers = {
 | 대상 | 동작 |
 |---|---|
 | 1개 | 소유 기능의 `openTarget`으로 그 대상을 선택한 화면을 연다. 필터는 걸지 않는다 |
-| 여러 개 | C 이전: `open`으로 필터 목록을 연다. C: 알림 상세 `/notifications/{id}`를 연다 |
+| 여러 개 | 알림 상세 `/notifications/{id}`를 연다 |
 | 기록 없음(옛 알림) | 지금처럼 필터 목록을 연다 |
 
-- API: 목록 응답에 `targetCount`, `targetsTruncated`, 대상이 1개일 때 그 대상을 넣는다. `GET /api/notifications/{id}/targets?page&size`는 대상과 소유 모듈이 판정한 상태를 돌려준다. 받는 대상이 아니면 404.
-- 알림 상세: 제목·설명, 남음·처리됨 건수, 대상 목록(소유 기능의 `TargetRow`, 상태 표시, 열기). 지금 상태를 보여 주고 알림 이후 처리된 대상은 처리됨으로 표시한다.
+- API: 목록 응답에 `targetCount`, `targetsTruncated`, 대상이 1개일 때 그 대상을 넣는다. `GET /api/notifications/{id}`는 알림 하나, `GET /api/notifications/{id}/targets`는 저장된 대상 전부(최대 200)와 소유 모듈이 판정한 상태·표시값(`facts`)을 돌려준다. 받는 대상이 아니면 404.
+- 알림 상세: 제목·설명, 남음·처리됨·없어짐 건수, `목록에서 보기`(렌더러 `open`), 대상 목록. 행은 소유 기능의 `describeTarget` 문구와 상태 배지(남음·처리됨·없어짐, NONE은 없음)를 보이고 `openTarget`으로 연다. 없어진 대상은 열지 않는다. 지금 상태를 보여 주므로 알림 이후 처리된 대상은 처리됨으로 보이고, 대상 화면에서 돌아오면 다시 조회한다. 상한을 넘은 알림은 일부만 기록했다고 안내한다.
 - 휴대폰 알림을 누르면 `/notifications/open/{id}`가 같은 규칙으로 이동한다.
 - 경매 결과 화면: 대상 `경매장ID:경매일|none`을 `?group=["경매일",경매장ID]`로 연다(날짜 없으면 `""`). `group`이 현재 목록 페이지에 없으면 `GET /api/auction-results/group?auctionDate&auctionHouseId`로 그 묶음과 필터 없는 목록에서의 순서(`position`)를 조회해 연다. 필터가 없으면 목록을 그 묶음이 있는 페이지로 옮겨 행을 선택 표시하고, 필터가 걸려 있으면 목록은 그대로 두고 상세만 연다. 조회 중에는 다른 묶음을 먼저 보이지 않고, 묶음이 없어졌으면(404) 첫 묶음을 연다.
 - 경매 관리: 대상 `품목ID:…`를 `?lotId=품목ID`로 연다. 목록 필터와 무관하게 상세를 따로 조회한다.
-- OpenAPI: 종류별 응답 스키마의 `target.kind`가 그 종류가 선언한 대상 종류 enum이다. 프론트 `openTarget`은 대상 종류가 있는 종류에만 필요하고 빠지면 컴파일 오류다.
+- OpenAPI: 종류별 응답 스키마의 `target.kind`가 그 종류가 선언한 대상 종류 enum이다. 프론트 `openTarget`·`describeTarget`은 대상 종류가 있는 종류에만 필요하고 빠지면 컴파일 오류다.
 
 ### 5.8 구현 순서
 
@@ -352,7 +356,7 @@ export const auctionNotificationRenderers = {
 |---|---|---|
 | A (구현) | 종류 등록·레지스트리·발행 검사, 받는 대상(V68), OpenAPI 종류별 스키마, 프론트 렌더러 등록·서비스워커 문구 모음 | 없음 |
 | B (구현) | 대상 기록(V69: 대상 테이블, subject 이전·삭제), 대상 상태 계약과 경매 구현, 생산자 대상 전달, 목록 응답·대상 API, 대상 1개 바로 열기, 경매 결과 묶음 단건 조회 | 알림이 정확한 대상을 연다 |
-| C | 알림 상세 화면, 처리됨 표시 | 대상 여러 개 알림 |
+| C (구현) | 알림 단건 조회, 대상 전체·표시값 조회(`describe`), 알림 상세 화면, 처리됨 표시 | 대상 여러 개 알림이 상세를 연다 |
 | D | 자동 매칭 예약 실행을 새 생산자로 붙여 다른 모듈의 등록을 검증한다([다음 단계](#7-다음-단계) 2단계) | 새 알림 |
 
 - A·B·C는 각각 PR 하나다. 데모 비식별화 허용 목록은 V68·V69의 컬럼 변경과 `notification_targets`(데모에서 비움)를 반영한다.
