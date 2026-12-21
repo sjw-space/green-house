@@ -2,7 +2,6 @@ package com.greenhouse.backend.notification.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.notification.api.NotificationDraft;
-import com.greenhouse.backend.notification.api.NotificationGrouping;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
@@ -41,7 +40,6 @@ class JpaNotificationPublisher implements NotificationPublisher {
                 draft.groupKey(),
                 now)
             == 1;
-    if (!inserted && type.grouping() == NotificationGrouping.ONCE) return;
     // The row lock orders concurrent producers of one group until their transactions end.
     var event =
         events

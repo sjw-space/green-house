@@ -94,7 +94,6 @@ paths:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
-          - FAX_RESULT_HELD
           - AUCTION_ROUND_FAILURE_INFERRED
           - AUCTION_WINDOW_EXPIRED
       requestBody:
@@ -5917,7 +5916,6 @@ components:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
-          - FAX_RESULT_HELD
           - AUCTION_ROUND_FAILURE_INFERRED
           - AUCTION_WINDOW_EXPIRED
     BusinessPartnerUpdateRequest:
@@ -8447,7 +8445,6 @@ components:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
-          - FAX_RESULT_HELD
           - AUCTION_ROUND_FAILURE_INFERRED
           - AUCTION_WINDOW_EXPIRED
     NotificationSubjectResponse:

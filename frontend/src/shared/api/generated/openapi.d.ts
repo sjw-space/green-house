@@ -3165,7 +3165,7 @@ export interface components {
         PushTypePreference: {
             enabled?: boolean;
             /** @enum {string} */
-            type?: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
@@ -4236,7 +4236,7 @@ export interface components {
             sourceName?: string;
             subject?: components["schemas"]["NotificationSubjectResponse"];
             /** @enum {string} */
-            type?: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
         };
         NotificationSubjectResponse: {
             kind?: string;
@@ -7213,7 +7213,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                type: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+                type: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
             };
             cookie?: never;
         };

@@ -139,7 +139,10 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
         status -> {
           muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
           muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
-          muted.mute("user-b", NotificationType.FAX_RESULT_HELD.name(), LocalDateTime.now());
+          muted.mute(
+              "user-b",
+              NotificationType.AUCTION_ROUND_FAILURE_INFERRED.name(),
+              LocalDateTime.now());
           publisher.publish(draft("muted"));
         });
     assertThat(muted.findTypesOf("user-a"))

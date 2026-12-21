@@ -11,13 +11,11 @@ import type {
 export type NotificationTone = "critical" | "warning" | "info";
 
 /** Screen a notification opens; it shows the current state, not the state at notification time. */
-export type NotificationTarget =
-  | {
-      kind: "sales";
-      tab: "auction" | "auction-results";
-      params: Record<string, string>;
-    }
-  | { kind: "settings"; tab: "auction-matching" };
+export type NotificationTarget = {
+  kind: "sales";
+  tab: "auction" | "auction-results";
+  params: Record<string, string>;
+};
 
 export type NotificationView = {
   title: string;
@@ -44,7 +42,6 @@ const TARGET: Record<NotificationType & KnownNotificationType, Target> = {
     if (date) Object.assign(params, { from: date, to: date });
     return { kind: "sales", tab: "auction-results", params };
   },
-  FAX_RESULT_HELD: () => ({ kind: "settings", tab: "auction-matching" }),
   AUCTION_ROUND_FAILURE_INFERRED: () => ({
     kind: "sales",
     tab: "auction",

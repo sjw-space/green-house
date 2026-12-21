@@ -18,11 +18,6 @@ function notificationText(item) {
         detail: `${house}${date ? ` · ${date.slice(5)} 경매` : ""} ${count("results")}건`,
       };
     }
-    case "FAX_RESULT_HELD":
-      return {
-        title: "경매장을 알 수 없는 팩스",
-        detail: "발신 번호를 경매장에 등록하면 결과가 저장됩니다.",
-      };
     case "AUCTION_ROUND_FAILURE_INFERRED":
       return {
         title: "유찰 추정 기록",

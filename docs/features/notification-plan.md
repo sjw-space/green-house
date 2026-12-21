@@ -71,10 +71,7 @@ publisher.publish(new NotificationDraft(
 
 ### 3.3 묶음과 읽음
 
-| 묶음 방식 | 같은 `groupKey`가 다시 들어오면 |
-|---|---|
-| `ACCUMULATE` | counts를 더하고 발생 횟수(`occurrence_count`)와 마지막 발생 시각을 올린다. |
-| `ONCE` | 무시한다. |
+- 같은 `groupKey`가 다시 들어오면 counts를 더하고 발생 횟수(`occurrence_count`)와 마지막 발생 시각을 올린다. 한 번만 알릴 사건은 사건마다 다른 키를 쓴다. 같은 사실을 반복 발행하는 생산자는 처음만 발행하도록 스스로 막는다.
 
 - 행은 `INSERT … ON CONFLICT DO NOTHING`으로 만든 뒤 행 잠금(`SELECT … FOR UPDATE`)을 잡고 채우거나 병합한다. 같은 키의 동시 발행도 건수를 잃지 않는다. H2 테스트와 PostgreSQL에서 같은 SQL이 동작한다.
 - 받는 대상은 사건 유형이 정한 계정 역할로 저장한다(`recipient_role`). 계정이 메모리 설정이라 사용자 목록을 고정 저장하지 않는다. 새 계정은 보존 기간 안의 기존 알림을 본다.
@@ -103,14 +100,13 @@ publisher.publish(new NotificationDraft(
 
 | 유형 | 생산 지점 | 묶음 | 대상 | 받는 역할 | 중요도 |
 |---|---|---|---|---|---|
-| `AUCTION_RESULT_ARRIVED` | 팩스 결과 저장에서 새 결과 행이 생겼을 때 | `ACCUMULATE`, 경매장·경매일 | `AUCTION_RESULT_DAY` | ADMIN | INFO |
-| `FAX_RESULT_HELD` | 경매장을 정하지 못한 문서를 처음 보류할 때 | `ONCE`, 문서 | `FAX_DOCUMENT` | ADMIN | WARNING |
-| `AUCTION_ROUND_FAILURE_INFERRED` | 회차별 유찰 추정 기록 | `ACCUMULATE`, 업무일 | 없음 | ADMIN | WARNING |
-| `AUCTION_WINDOW_EXPIRED` | 경매 기간 만료 검토 항목 생성 | `ACCUMULATE`, 업무일 | 없음 | ADMIN | WARNING |
+| `AUCTION_RESULT_ARRIVED` | 팩스 결과 저장에서 새 결과 행이 생겼을 때 | 경매장·경매일 | `AUCTION_RESULT_DAY` | ADMIN | INFO |
+| `AUCTION_ROUND_FAILURE_INFERRED` | 회차별 유찰 추정 기록 | 업무일 | 없음 | ADMIN | WARNING |
+| `AUCTION_WINDOW_EXPIRED` | 경매 기간 만료 검토 항목 생성 | 업무일 | 없음 | ADMIN | WARNING |
 
 - 팩스 수집은 30초마다 문서를 다시 훑는다. 결과 저장이 새 결과 행 여부를 반환하게 바꾸고 새 행만 센다. 같은 판본의 재조회, 기존 결과의 새 판본, 기존 결과로 합쳐진 행은 세지 않는다.
 - 경매 결과 도착에는 첫 발행 시점의 경매장 이름을 속성으로 남겨 목록이 거래처를 다시 조회하지 않게 한다.
-- 팩스 보류 알림은 별도 트랜잭션에서 기록하며, 실패해도 수집은 계속한다.
+- 경매장을 알 수 없는 팩스 보류는 알림으로 보내지 않는다(V67에서 기존 알림 삭제). 쓰는 경매장이 적어 사용자가 직접 확인하며, 수집 작업이 문서마다 한 번 경고 로그를 남긴다.
 - 경매 발행은 `sales.auction`의 `AuctionNotifications`가 묶음 키와 대상 코드를 한곳에서 정한다.
 
 ### 3.7 보존 기간
@@ -123,14 +119,14 @@ publisher.publish(new NotificationDraft(
 - 벨은 `PageHeader`의 `actions`에 두어 모든 화면 크기에서 보인다. 데모에서는 표시하지 않는다. 받는 대상 판정은 서버가 하므로 역할로 벨을 숨기지 않는다.
 - summary는 60초마다, 창에 포커스가 돌아올 때, 그리고 서비스워커가 푸시를 받았을 때 조회한다. 패널을 열면 최근 10건을 조회한다. 3단계 SSE가 생기면 신호로 무효화하는 방식으로 바꾼다.
 - 유형별 문구·이동 경로는 순수 함수(`notificationView`)로 두고 단위 테스트한다. 모르는 유형은 일반 문구로 표시하고 이동하지 않는다.
-- 이동 경로: 경매 결과 도착 → 경매 결과(경매장·경매일), 팩스 보류 → 설정 경매 매칭 규칙(발신 번호), 유찰 추정 → 경매 관리 대기, 기간 만료 → 경매 관리 검토 필요.
+- 이동 경로: 경매 결과 도착 → 경매 결과(경매장·경매일), 유찰 추정 → 경매 관리 대기, 기간 만료 → 경매 관리 검토 필요.
 
 ### 3.9 검증
 
 | 범위 | 검증 |
 |---|---|
 | 트랜잭션 | 트랜잭션 밖 발행 거부, 업무 롤백 시 알림 없음 (H2 통합) |
-| 묶음 | ACCUMULATE 합산·다시 안 읽음, ONCE 무시, 유형 충돌 거절 (H2 통합) |
+| 묶음 | 합산·다시 안 읽음, 유형 충돌 거절 (H2 통합) |
 | 동시성 | 같은 키 8개 동시 발행 → 1행, 건수 8 (PostgreSQL E2E) |
 | 제약 | 발생 횟수·대상 짝·읽음 횟수 CHECK, CASCADE (PostgreSQL E2E) |
 | 생산자 | 같은 팩스 재수집 시 건수 불변, 새 문서만 합산, 경매장 이름, 유찰 추정 알림 (PostgreSQL E2E) |
@@ -251,7 +247,7 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 
 | 항목 | 현재 |
 |---|---|
-| 받는 역할 | 경매 사건 4종 모두 ADMIN. WORKER 확대는 사용 확인 후 유형 정의만 바꾼다. |
+| 받는 역할 | 경매 사건 3종 모두 ADMIN. WORKER 확대는 사용 확인 후 유형 정의만 바꾼다. |
 | 보존 기간 | 90일 |
 | 실패 알림 규칙 | `notification-retention`·`push-delivery` 실패 규칙을 home-infra에 추가하면 GMS `docs/contracts.md`의 지표 이름 계약도 갱신한다. |
 | 알림 받을 기기 | 실제 기기(Android Chrome, iPhone 홈 화면 PWA)로 운영 HTTPS에서 확인한다. |
