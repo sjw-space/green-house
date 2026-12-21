@@ -4255,6 +4255,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/{id}/targets:
+    get:
+      tags:
+      - notification-controller
+      operationId: targets
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseNotificationTargetStateResponse'
   /api/notifications/summary:
     get:
       tags:
@@ -4915,6 +4948,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupPage'
+  /api/auction-results/group:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: group
+      parameters:
+      - name: auctionDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionHouseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroup'
+        '404':
+          description: 해당 경매일·경매장의 결과가 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/auction-results/auto-match/preview:
     get:
       tags:
@@ -8462,7 +8526,7 @@ components:
       - $ref: '#/components/schemas/NotificationResponseAuctionResultArrived'
       - $ref: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
       - $ref: '#/components/schemas/NotificationResponseAuctionWindowExpired'
-    NotificationSubjectResponse:
+    NotificationTargetResponse:
       type: object
       properties:
         kind:
@@ -12540,6 +12604,46 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponsePageResponseNotificationTargetStateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseNotificationTargetStateResponse'
+        message:
+          type: string
+    NotificationTargetStateResponse:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/NotificationTargetKind'
+        ref:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - CLOSED
+          - GONE
+          - NONE
+    PageResponseNotificationTargetStateResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTargetStateResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ApiResponsePageResponseMaterialResponse:
       type: object
       properties:
@@ -13699,6 +13803,13 @@ components:
         totalElements:
           type: integer
           format: int64
+    ApiResponseFaxAuctionResultGroup:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FaxAuctionResultGroup'
+        message:
+          type: string
     ApiResponseAutoMatchPreview:
       type: object
       properties:
@@ -14307,6 +14418,12 @@ components:
       - AUCTION_RESULT_ARRIVED
       - AUCTION_ROUND_FAILURE_INFERRED
       - AUCTION_WINDOW_EXPIRED
+    NotificationTargetKind:
+      type: string
+      enum:
+      - AUCTION_INFERRED_FAILURE
+      - AUCTION_RESULT_DAY
+      - AUCTION_REVIEW_ITEM
     NotificationResponseAuctionResultArrived:
       type: object
       additionalProperties: false
@@ -14361,9 +14478,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_RESULT_DAY
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:
@@ -14422,9 +14558,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_INFERRED_FAILURE
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:
@@ -14483,9 +14638,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_REVIEW_ITEM
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:

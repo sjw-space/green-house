@@ -665,6 +665,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupPage'
+  /api/auction-results/group:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: group
+      parameters:
+      - name: auctionDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionHouseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroup'
+        '404':
+          description: 해당 경매일·경매장의 결과가 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/auction-results/auto-match/preview:
     get:
       tags:
@@ -1058,6 +1089,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/CollectedAuctionResultDetail'
+        message:
+          type: string
+    ApiResponseFaxAuctionResultGroup:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FaxAuctionResultGroup'
         message:
           type: string
     ApiResponseFaxAuctionResultGroupPage:

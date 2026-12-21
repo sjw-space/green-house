@@ -7,6 +7,7 @@ import com.greenhouse.backend.notification.application.NotificationReadService;
 import com.greenhouse.backend.notification.dto.NotificationReadAllRequest;
 import com.greenhouse.backend.notification.dto.NotificationResponse;
 import com.greenhouse.backend.notification.dto.NotificationSummaryResponse;
+import com.greenhouse.backend.notification.dto.NotificationTargetStateResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -39,6 +40,16 @@ public class NotificationController {
   @GetMapping("/summary")
   public ApiResponse<NotificationSummaryResponse> summary(Authentication authentication) {
     return ApiResponse.ok(queries.summary(Recipients.of(authentication)));
+  }
+
+  /** Targets of one notification and their state now. Not a recipient: 404. */
+  @GetMapping("/{id}/targets")
+  public ApiResponse<PageResponse<NotificationTargetStateResponse>> targets(
+      @PathVariable long id,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "50") int size,
+      Authentication authentication) {
+    return ApiResponse.ok(queries.targets(Recipients.of(authentication), id, page, size));
   }
 
   @PostMapping("/{id}/read")

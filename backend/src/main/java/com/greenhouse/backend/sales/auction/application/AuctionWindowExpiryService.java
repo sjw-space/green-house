@@ -1,10 +1,12 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
+import com.greenhouse.backend.sales.auction.domain.AuctionLotReviewItem;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository.WindowExpiryCandidate;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import lombok.RequiredArgsConstructor;
@@ -64,11 +66,13 @@ public class AuctionWindowExpiryService {
     // Lock in id order before loading so result and decision writers have committed.
     lots.lockRoundLots(ids);
     var now = TimeConfig.utcNow(clock);
-    int expired = 0;
+    var opened = new ArrayList<AuctionLotReviewItem>();
     for (var lot : lots.findWithReviewItemsByIdIn(ids)) {
-      if (lot.expireAuctionWindow(ends.get(lot.getId()), ruleVersion, today, now)) expired++;
+      lot.expireAuctionWindow(ends.get(lot.getId()), ruleVersion, today, now).ifPresent(opened::add);
     }
-    notifications.auctionWindowsExpired(expired);
-    return expired;
+    // The notification points at the new items, so they need their ids first.
+    lots.flush();
+    notifications.auctionWindowsExpired(opened);
+    return opened.size();
   }
 }

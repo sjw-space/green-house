@@ -172,6 +172,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/{id}/targets:
+    get:
+      tags:
+      - notification-controller
+      operationId: targets
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseNotificationTargetStateResponse'
   /api/notifications/summary:
     get:
       tags:
@@ -205,6 +238,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/PageResponseNotificationResponse'
+        message:
+          type: string
+    ApiResponsePageResponseNotificationTargetStateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseNotificationTargetStateResponse'
         message:
           type: string
     ApiResponsePushConfigResponse:
@@ -301,9 +341,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_RESULT_DAY
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:
@@ -362,9 +421,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_INFERRED_FAILURE
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:
@@ -423,9 +501,28 @@ components:
           - DEVICE
         sourceName:
           type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_REVIEW_ITEM
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
         type:
           type: string
           enum:
@@ -434,13 +531,6 @@ components:
       - attributes
       - counts
       - type
-    NotificationSubjectResponse:
-      type: object
-      properties:
-        kind:
-          type: string
-        ref:
-          type: string
     NotificationSummaryResponse:
       type: object
       properties:
@@ -452,6 +542,26 @@ components:
         unreadCount:
           type: integer
           format: int64
+    NotificationTargetKind:
+      type: string
+      enum:
+      - AUCTION_INFERRED_FAILURE
+      - AUCTION_RESULT_DAY
+      - AUCTION_REVIEW_ITEM
+    NotificationTargetStateResponse:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/NotificationTargetKind'
+        ref:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - CLOSED
+          - GONE
+          - NONE
     NotificationType:
       type: string
       enum:
@@ -465,6 +575,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResponseNotificationTargetStateResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTargetStateResponse'
         page:
           type: integer
           format: int32

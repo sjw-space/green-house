@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * A notification for the requesting user. Times are UTC. The client derives display text and the
- * screen to open from {@code type}, {@code subject} and {@code attributes}.
+ * screen to open from {@code type}, {@code attributes} and the target.
  */
 public record NotificationResponse(
     Long id,
@@ -16,13 +16,16 @@ public record NotificationResponse(
     NotificationSeverity severity,
     NotificationSourceKind sourceKind,
     String sourceName,
-    @Schema(nullable = true) NotificationSubjectResponse subject,
     Map<String, Long> counts,
     Map<String, String> attributes,
+    @Schema(description = "저장된 대상 수. 최대 200") int targetCount,
+    @Schema(description = "상한을 넘어 저장하지 못한 대상이 있음") boolean targetsTruncated,
+    @Schema(nullable = true, description = "대상이 하나일 때 그 대상") NotificationTargetResponse target,
     int occurrenceCount,
     LocalDateTime firstOccurredAt,
     LocalDateTime lastOccurredAt,
     boolean read) {
 
-  public record NotificationSubjectResponse(String kind, String ref) {}
+  /** A target as its owning module identifies it. */
+  public record NotificationTargetResponse(String kind, String ref) {}
 }

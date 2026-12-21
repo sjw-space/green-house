@@ -18,7 +18,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
-import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.application.PushDeliveryService;
 import com.greenhouse.backend.notification.application.port.out.AccountDirectory;
 import com.greenhouse.backend.notification.application.port.out.PushGateway;
@@ -393,7 +392,7 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   private static NotificationDraft arrived(long results) {
     return NotificationDraft.of(
             AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
-        .subject(new NotificationSubject("AUCTION_RESULT_DAY", "1:2026-12-20"))
+        .target(AuctionNotificationTypes.RESULT_DAY, "1:2026-12-20")
         .scope("1:2026-12-20")
         .count("results", results)
         .attribute("auctionHouseId", "1")

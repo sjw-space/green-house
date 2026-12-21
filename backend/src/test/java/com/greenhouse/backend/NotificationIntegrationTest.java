@@ -13,7 +13,6 @@ import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSeverity;
 import com.greenhouse.backend.notification.api.NotificationSource;
-import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.api.NotificationTypeDefinition;
 import com.greenhouse.backend.notification.application.NotificationRetentionService;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
@@ -88,8 +87,10 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
         .andExpect(jsonPath("$.data.content[0].type").value("AUCTION_RESULT_ARRIVED"))
         .andExpect(jsonPath("$.data.content[0].severity").value("INFO"))
         .andExpect(jsonPath("$.data.content[0].sourceKind").value("SYSTEM_JOB"))
-        .andExpect(jsonPath("$.data.content[0].subject.kind").value("AUCTION_RESULT_DAY"))
-        .andExpect(jsonPath("$.data.content[0].subject.ref").value("1:2026-12-20"))
+        .andExpect(jsonPath("$.data.content[0].targetCount").value(1))
+        .andExpect(jsonPath("$.data.content[0].targetsTruncated").value(false))
+        .andExpect(jsonPath("$.data.content[0].target.kind").value("AUCTION_RESULT_DAY"))
+        .andExpect(jsonPath("$.data.content[0].target.ref").value("1:2026-12-20"))
         .andExpect(jsonPath("$.data.content[0].counts.results").value(5))
         .andExpect(jsonPath("$.data.content[0].attributes.auctionHouseId").value("1"))
         .andExpect(jsonPath("$.data.content[0].occurrenceCount").value(2))
@@ -138,7 +139,63 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
                     .attribute("auctionHouseId", "1")
                     .build())
         .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                NotificationDraft.of(
+                        AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
+                    .scope("1:2026-12-20")
+                    .count("results", 1)
+                    .attribute("auctionHouseId", "1")
+                    .target(AuctionNotificationTypes.REVIEW_ITEM, "1:2")
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
     assertThat(events.count()).isZero();
+  }
+
+  @Test
+  void mergedDraftsKeepTheUnionOfTargetsUpToTheMaximum() throws Exception {
+    publish(personal("admin", 1, "open-1", "open-2"));
+    publish(personal("admin", 1, "open-2", "closed-3"));
+    long id = events.findAll().getFirst().getId();
+    assertThat(jdbc.queryForList(
+            "SELECT ref || '@' || first_occurrence FROM notification_targets"
+                + " WHERE notification_id = ? ORDER BY ref",
+            String.class,
+            id))
+        .containsExactly("closed-3@2", "open-1@1", "open-2@1");
+
+    mockMvc
+        .perform(get("/api/notifications").with(ADMIN))
+        .andExpect(jsonPath("$.data.content[0].targetCount").value(3))
+        .andExpect(jsonPath("$.data.content[0].target").doesNotExist());
+    mockMvc
+        .perform(get("/api/notifications/" + id + "/targets").with(ADMIN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.totalElements").value(3))
+        .andExpect(jsonPath("$.data.content[0].ref").value("open-1"))
+        .andExpect(jsonPath("$.data.content[0].state").value("OPEN"))
+        .andExpect(jsonPath("$.data.content[2].ref").value("closed-3"))
+        .andExpect(jsonPath("$.data.content[2].state").value("CLOSED"));
+    mockMvc
+        .perform(get("/api/notifications/" + id + "/targets").with(OTHER_ADMIN))
+        .andExpect(status().isNotFound());
+
+    // Beyond the maximum only the counts grow; the notification says targets were left out.
+    var many = new String[NotificationDraft.MAX_STORED_TARGETS];
+    for (int i = 0; i < many.length; i++) many[i] = "gone-" + i;
+    publish(personal("admin", 1, many));
+    mockMvc
+        .perform(get("/api/notifications").with(ADMIN))
+        .andExpect(jsonPath("$.data.content[0].targetCount").value(200))
+        .andExpect(jsonPath("$.data.content[0].targetsTruncated").value(true))
+        .andExpect(jsonPath("$.data.content[0].counts.items").value(3));
+    mockMvc
+        .perform(
+            get("/api/notifications/" + id + "/targets")
+                .param("page", "3")
+                .param("size", "50")
+                .with(ADMIN))
+        .andExpect(jsonPath("$.data.content[49].state").value("GONE"));
   }
 
   @Test
@@ -284,18 +341,20 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   private static NotificationDraft arrived(String ref, long results) {
     return NotificationDraft.of(
             AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
-        .subject(new NotificationSubject("AUCTION_RESULT_DAY", ref))
+        .target(AuctionNotificationTypes.RESULT_DAY, ref)
         .scope(ref)
         .count("results", results)
         .attribute("auctionHouseId", ref.substring(0, ref.indexOf(':')))
         .build();
   }
 
-  private static NotificationDraft personal(String recipient, long items) {
-    return NotificationDraft.of(TestNotificationTypes.PERSONAL, NotificationSource.systemJob("test"))
-        .scope("today")
-        .recipient(recipient)
-        .count("items", items)
-        .build();
+  private static NotificationDraft personal(String recipient, long items, String... refs) {
+    var draft =
+        NotificationDraft.of(TestNotificationTypes.PERSONAL, NotificationSource.systemJob("test"))
+            .scope("today")
+            .recipient(recipient)
+            .count("items", items);
+    for (String ref : refs) draft.target(TestNotificationTypes.ITEM, ref);
+    return draft.build();
   }
 }

@@ -3,10 +3,8 @@ package com.greenhouse.backend.notification.application;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
-import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
 import java.time.Clock;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -20,6 +18,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
 
   private final NotificationTypeRegistry types;
   private final NotificationEventRepository events;
+  private final NotificationTargets targets;
   private final PushDeliveryQueue pushes;
   private final Clock clock;
 
@@ -29,7 +28,6 @@ class JpaNotificationPublisher implements NotificationPublisher {
     var type = draft.type();
     types.requireRegistered(type);
     var now = TimeConfig.utcNow(clock);
-    var subject = Optional.ofNullable(draft.subject());
     boolean inserted =
         events.insertIfAbsent(
                 type.code(),
@@ -38,8 +36,6 @@ class JpaNotificationPublisher implements NotificationPublisher {
                 draft.recipient(),
                 draft.source().kind().name(),
                 draft.source().name(),
-                subject.map(NotificationSubject::kind).orElse(null),
-                subject.map(NotificationSubject::ref).orElse(null),
                 draft.groupKey(),
                 now)
             == 1;
@@ -56,6 +52,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
     } else {
       event.accumulate(draft.counts(), now);
     }
+    targets.add(event, draft.targets());
     pushes.enqueue(event);
     log.info(
         "event=NOTIFICATION_PUBLISHED notificationId={} type={} groupKey={} occurrence={}",

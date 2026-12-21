@@ -1,6 +1,7 @@
 package com.greenhouse.backend.notification.api;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -30,6 +31,7 @@ public final class NotificationTypeDefinition {
   private final NotificationAudience audience;
   private final Set<String> countKeys;
   private final Map<String, Boolean> attributeKeys;
+  private final Set<String> targetKinds;
 
   private NotificationTypeDefinition(Builder builder) {
     this.code = builder.code;
@@ -37,6 +39,7 @@ public final class NotificationTypeDefinition {
     this.audience = builder.audience;
     this.countKeys = Collections.unmodifiableSet(new LinkedHashSet<>(builder.countKeys));
     this.attributeKeys = Collections.unmodifiableMap(new LinkedHashMap<>(builder.attributeKeys));
+    this.targetKinds = Collections.unmodifiableSet(new LinkedHashSet<>(builder.targetKinds));
   }
 
   public static Builder of(String code, NotificationSeverity severity) {
@@ -73,13 +76,22 @@ public final class NotificationTypeDefinition {
     return attributeKeys;
   }
 
+  /** Kinds of targets drafts of this type may point at; empty when they point at none. */
+  public Set<String> targetKinds() {
+    return targetKinds;
+  }
+
   /** Start of every group key of this type, e.g. {@code auction-window-expired}. */
   public String groupPrefix() {
     return code.toLowerCase(Locale.ROOT).replace('_', '-');
   }
 
   /** Refuses content this type did not declare, so a typo fails in the producer's tests. */
-  void check(String recipient, Map<String, Long> counts, Map<String, String> attributes) {
+  void check(
+      String recipient,
+      Map<String, Long> counts,
+      Map<String, String> attributes,
+      Collection<NotificationTarget> targets) {
     if (audience.isPerson() && recipient == null)
       throw new IllegalArgumentException(code + " needs a recipient");
     if (!audience.isPerson() && recipient != null)
@@ -95,6 +107,9 @@ public final class NotificationTypeDefinition {
           if (required && !attributes.containsKey(key))
             throw new IllegalArgumentException(code + " needs attribute " + key);
         });
+    for (var target : targets)
+      if (!targetKinds.contains(target.kind()))
+        throw new IllegalArgumentException(code + " does not point at " + target.kind());
   }
 
   @Override
@@ -111,6 +126,7 @@ public final class NotificationTypeDefinition {
     private NotificationAudience audience;
     private final List<String> countKeys = new ArrayList<>();
     private final Map<String, Boolean> attributeKeys = new LinkedHashMap<>();
+    private final Set<String> targetKinds = new LinkedHashSet<>();
 
     private Builder(String code, NotificationSeverity severity) {
       if (code == null || !CODE.matcher(code).matches())
@@ -138,6 +154,16 @@ public final class NotificationTypeDefinition {
         requireKey(key.name());
         if (attributeKeys.putIfAbsent(key.name(), key.required()) != null)
           throw duplicate(key.name());
+      }
+      return this;
+    }
+
+    /** Kinds of targets this type points at; each needs a {@link NotificationTargetReader}. */
+    public Builder targets(String... kinds) {
+      for (String kind : kinds) {
+        if (kind == null || !NotificationTarget.KIND.matcher(kind).matches())
+          throw new IllegalArgumentException(code + " target kind must match " + NotificationTarget.KIND);
+        if (!targetKinds.add(kind)) throw duplicate(kind);
       }
       return this;
     }

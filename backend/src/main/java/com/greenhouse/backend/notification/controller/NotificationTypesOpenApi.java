@@ -7,6 +7,7 @@ import io.swagger.v3.oas.models.media.Discriminator;
 import io.swagger.v3.oas.models.media.Schema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,13 +17,14 @@ import org.springframework.stereotype.Component;
 /**
  * Publishes the registered notification types: {@code NotificationType} lists the codes, and {@code
  * NotificationResponse} becomes one schema per type, told apart by {@code type}, with the count and
- * attribute keys that type declares. Generated client types then fail to compile on a key no type
- * declares.
+ * attribute keys that type declares and the kinds of its target. Generated client types then fail
+ * to compile on a key or target kind the type does not declare.
  */
 @Component
 class NotificationTypesOpenApi implements OpenApiCustomizer {
 
   static final String TYPE_SCHEMA = "NotificationType";
+  static final String TARGET_KIND_SCHEMA = "NotificationTargetKind";
   private static final String RESPONSE_SCHEMA = "NotificationResponse";
   private static final String REF = "#/components/schemas/";
 
@@ -39,6 +41,17 @@ class NotificationTypesOpenApi implements OpenApiCustomizer {
     Map<String, Schema> schemas = openApi.getComponents().getSchemas();
     var types = registry.all();
     schemas.put(TYPE_SCHEMA, codes(types.stream().map(type -> type.code()).toList()));
+    schemas.put(
+        TARGET_KIND_SCHEMA,
+        codes(
+            types.stream()
+                .flatMap(type -> type.targetKinds().stream())
+                .distinct()
+                .sorted()
+                .toList()));
+    Schema targetState = schemas.get("NotificationTargetStateResponse");
+    if (targetState != null && targetState.getProperties() != null)
+      targetState.getProperties().put("kind", ref(TARGET_KIND_SCHEMA));
 
     Schema preference = schemas.get("PushTypePreference");
     if (preference != null && preference.getProperties() != null)
@@ -81,9 +94,26 @@ class NotificationTypesOpenApi implements OpenApiCustomizer {
               if (required) attributes.addRequiredItem(key);
             });
     properties.put("attributes", attributes);
+    properties.put("target", target(type));
     var schema = object();
     schema.setProperties(properties);
     schema.setRequired(List.of("type", "counts", "attributes"));
+    return schema;
+  }
+
+  /** The only target, when there is one; always null for types that point at nothing. */
+  private static Schema<Object> target(NotificationTypeDefinition type) {
+    var schema = object();
+    if (type.targetKinds().isEmpty()) {
+      schema.setType(null);
+      schema.setTypes(Set.of("null"));
+      schema.setAdditionalProperties(null);
+      return schema;
+    }
+    schema.setTypes(new LinkedHashSet<>(List.of("object", "null")));
+    schema.addProperty("kind", codes(List.copyOf(type.targetKinds())));
+    schema.addProperty("ref", string());
+    schema.setRequired(List.of("kind", "ref"));
     return schema;
   }
 

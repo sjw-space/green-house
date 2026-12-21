@@ -11,9 +11,21 @@ import com.greenhouse.backend.notification.api.NotificationTypeDefinition;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** Notification types the auction workflow publishes. The client reads these keys by name. */
+/**
+ * Notification types the auction workflow publishes and the targets they point at. The client reads
+ * these keys and target refs by name.
+ */
 @Component
 public class AuctionNotificationTypes implements NotificationTypeCatalog {
+
+  /** One auction house's results of one auction date: {@code <houseId>:<date|none>}. */
+  public static final String RESULT_DAY = "AUCTION_RESULT_DAY";
+
+  /** An expiry review item: {@code <lotId>:<reviewItemId>}. */
+  public static final String REVIEW_ITEM = "AUCTION_REVIEW_ITEM";
+
+  /** A result line recording an inferred failure: {@code <lotId>:<resultLineId>}. */
+  public static final String INFERRED_FAILURE = "AUCTION_INFERRED_FAILURE";
 
   private static final NotificationAudience ADMIN = NotificationAudience.role("ADMIN");
 
@@ -24,6 +36,7 @@ public class AuctionNotificationTypes implements NotificationTypeCatalog {
           .counts("results")
           .attributes(
               required("auctionHouseId"), optional("auctionDate"), optional("auctionHouseName"))
+          .targets(RESULT_DAY)
           .build();
 
   /** Lots that received a round failure inference on one business day. */
@@ -32,6 +45,7 @@ public class AuctionNotificationTypes implements NotificationTypeCatalog {
           .audience(ADMIN)
           .counts("lots")
           .attributes(required("businessDate"))
+          .targets(INFERRED_FAILURE)
           .build();
 
   /** Lots whose auction window ended with a remainder on one business day. */
@@ -40,6 +54,7 @@ public class AuctionNotificationTypes implements NotificationTypeCatalog {
           .audience(ADMIN)
           .counts("lots")
           .attributes(required("businessDate"))
+          .targets(REVIEW_ITEM)
           .build();
 
   @Override

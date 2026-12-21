@@ -133,6 +133,7 @@ EXCLUDED_DEMO_TABLES = (
     # Notifications point at production results and job runs; the demo starts without them.
     "notification_events",
     "notification_reads",
+    "notification_targets",
     # Push subscriptions are production devices; the demo never sends pushes.
     "push_deliveries",
     "push_muted_types",

@@ -91,9 +91,9 @@ class AuctionLotReviewItemTest {
     var lot = lot();
     var end = DATE.plusDays(20);
 
-    assertThat(lot.expireAuctionWindow(end, 3L, end, AT)).isFalse();
-    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(1), AT)).isTrue();
-    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(2), AT)).isFalse();
+    assertThat(lot.expireAuctionWindow(end, 3L, end, AT)).isEmpty();
+    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(1), AT)).isPresent();
+    assertThat(lot.expireAuctionWindow(end, 3L, end.plusDays(2), AT)).isEmpty();
 
     assertThat(lot.getReviewItems())
         .singleElement()
@@ -112,7 +112,7 @@ class AuctionLotReviewItemTest {
     var lot = lot();
     lot.recordResult(DATE, null, AuctionAttemptStatus.FAILED, null, null, null, AT);
     lot.decideFollowUp(AuctionFollowUpMethod.REAUCTION, false, "결정자", "재경매", AT);
-    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(31), AT)).isTrue();
+    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(31), AT)).isPresent();
 
     lot.decideFollowUp(AuctionFollowUpMethod.REAUCTION, false, "결정자", "다시 재경매", AT);
     assertThat(lot.hasOpenReview()).isTrue();
@@ -139,7 +139,7 @@ class AuctionLotReviewItemTest {
     var item = lot.getReviewItems().getFirst();
     assertThat(item.getResolution()).isEqualTo(AuctionLotReviewResolution.RESULT);
     assertThat(lot.isWindowExpiryCandidate()).isFalse();
-    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(40), AT)).isFalse();
+    assertThat(lot.expireAuctionWindow(DATE.plusDays(30), 1L, DATE.plusDays(40), AT)).isEmpty();
   }
 
   @Test

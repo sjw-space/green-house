@@ -2245,6 +2245,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/{id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/summary": {
         parameters: {
             query?: never;
@@ -2655,6 +2671,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["group"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4259,7 +4291,7 @@ export interface components {
             message?: string;
         };
         NotificationResponse: components["schemas"]["NotificationResponseAuctionResultArrived"] | components["schemas"]["NotificationResponseAuctionRoundFailureInferred"] | components["schemas"]["NotificationResponseAuctionWindowExpired"];
-        NotificationSubjectResponse: {
+        NotificationTargetResponse: {
             kind?: string;
             ref?: string;
         };
@@ -6178,6 +6210,27 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ApiResponsePageResponseNotificationTargetStateResponse: {
+            data?: components["schemas"]["PageResponseNotificationTargetStateResponse"];
+            message?: string;
+        };
+        NotificationTargetStateResponse: {
+            kind?: components["schemas"]["NotificationTargetKind"];
+            ref?: string;
+            /** @enum {string} */
+            state?: "OPEN" | "CLOSED" | "GONE" | "NONE";
+        };
+        PageResponseNotificationTargetStateResponse: {
+            content?: components["schemas"]["NotificationTargetStateResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         ApiResponsePageResponseMaterialResponse: {
             data?: components["schemas"]["PageResponseMaterialResponse"];
             message?: string;
@@ -6804,6 +6857,10 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
         };
+        ApiResponseFaxAuctionResultGroup: {
+            data?: components["schemas"]["FaxAuctionResultGroup"];
+            message?: string;
+        };
         ApiResponseAutoMatchPreview: {
             data?: components["schemas"]["AutoMatchPreview"];
             message?: string;
@@ -7131,6 +7188,8 @@ export interface components {
         };
         /** @enum {string} */
         NotificationType: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+        /** @enum {string} */
+        NotificationTargetKind: "AUCTION_INFERRED_FAILURE" | "AUCTION_RESULT_DAY" | "AUCTION_REVIEW_ITEM";
         NotificationResponseAuctionResultArrived: {
             attributes: {
                 auctionDate?: string;
@@ -7155,7 +7214,18 @@ export interface components {
             /** @enum {string} */
             sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
             sourceName?: string;
-            subject?: components["schemas"]["NotificationSubjectResponse"];
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_RESULT_DAY";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -7184,7 +7254,18 @@ export interface components {
             /** @enum {string} */
             sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
             sourceName?: string;
-            subject?: components["schemas"]["NotificationSubjectResponse"];
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_INFERRED_FAILURE";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -7213,7 +7294,18 @@ export interface components {
             /** @enum {string} */
             sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
             sourceName?: string;
-            subject?: components["schemas"]["NotificationSubjectResponse"];
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_REVIEW_ITEM";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -11332,6 +11424,31 @@ export interface operations {
             };
         };
     };
+    targets: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePageResponseNotificationTargetStateResponse"];
+                };
+            };
+        };
+    };
     summary: {
         parameters: {
             query?: never;
@@ -11927,6 +12044,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroupPage"];
+                };
+            };
+        };
+    };
+    group: {
+        parameters: {
+            query?: {
+                auctionDate?: string;
+                auctionHouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroup"];
+                };
+            };
+            /** @description 해당 경매일·경매장의 결과가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

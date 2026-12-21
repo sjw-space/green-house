@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
+import com.greenhouse.backend.notification.api.NotificationTargetState;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService;
@@ -16,6 +17,8 @@ import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesServ
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.UpdateRules;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.VarietyAliasRule;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTargetReader;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService.Round;
 import com.greenhouse.backend.sales.auction.application.AuctionShipmentLifecycleService;
@@ -128,6 +131,12 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
 
     importRoundSale(AUCTION, "241-11", 2);
     assertThat(notification(arrived)).containsEntry("results", "2").containsEntry("occurrences", 2);
+    // The notification target opens this group directly, whatever list page it is on.
+    assertThat(results.group(AUCTION, eumseong))
+        .get()
+        .satisfies(group -> assertThat(group.resultCount()).isEqualTo(2));
+    assertThat(results.group(AUCTION, null)).isEmpty();
+    assertThat(results.group(AUCTION.plusDays(1), eumseong)).isEmpty();
 
     var round = new Round(eumseong, AUCTION, SHIPMENT);
     assertThat(roundFailures.infer(round)).isEqualTo(1);
@@ -139,7 +148,40 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             FROM notification_events WHERE type = 'AUCTION_ROUND_FAILURE_INFERRED'
             """);
     assertThat(inferred).containsEntry("lots", "1").containsEntry("occurrences", 1);
+
+    // Each notification points at what it reports; the auction module judges the state.
+    assertThat(targetsOf("AUCTION_RESULT_ARRIVED"))
+        .containsExactly("AUCTION_RESULT_DAY " + eumseong + ":" + AUCTION);
+    var failure = targetsOf("AUCTION_ROUND_FAILURE_INFERRED");
+    assertThat(failure).singleElement().asString().startsWith("AUCTION_INFERRED_FAILURE ");
+    String ref = failure.getFirst().substring("AUCTION_INFERRED_FAILURE ".length());
+    assertThat(targetReader.read(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref)))
+        .containsEntry(ref, NotificationTargetState.OPEN);
+    jdbc.update(
+        "UPDATE auction_result_lines SET inferred_failure_confirmed_at = now() WHERE id = ?",
+        Long.parseLong(ref.substring(ref.indexOf(':') + 1)));
+    assertThat(targetReader.read(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref)))
+        .containsEntry(ref, NotificationTargetState.CLOSED);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT target_count FROM notification_events WHERE group_key = ?",
+                Integer.class,
+                arrived))
+        .isOne();
   }
+
+  private List<String> targetsOf(String type) {
+    return jdbc.queryForList(
+        """
+        SELECT t.kind || ' ' || t.ref FROM notification_targets t
+          JOIN notification_events e ON e.id = t.notification_id
+         WHERE e.type = ? ORDER BY t.ref
+        """,
+        String.class,
+        type);
+  }
+
+  @Autowired AuctionNotificationTargetReader targetReader;
 
   private Map<String, Object> notification(String groupKey) {
     return jdbc.queryForMap(

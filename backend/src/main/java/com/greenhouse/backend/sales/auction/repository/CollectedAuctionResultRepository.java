@@ -398,6 +398,44 @@ public class CollectedAuctionResultRepository {
 
   public record GroupPage(List<Group> items, long totalElements) {}
 
+  private static final String GROUP_COLUMNS =
+      """
+      auction_date, auction_house_id, count(*) AS total,
+          count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
+          count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
+          count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
+          CAST(sum(CAST(raw ->> 'saleAmount' AS bigint)) AS bigint) AS total_sale_amount
+      """;
+
+  private static Group group(ResultSet rs) throws SQLException {
+    return new Group(
+        rs.getObject("auction_date", LocalDate.class),
+        rs.getObject("auction_house_id", Long.class),
+        rs.getLong("total"),
+        rs.getLong("pending"),
+        rs.getLong("review"),
+        rs.getLong("confirmed"),
+        rs.getObject("total_sale_amount", Long.class));
+  }
+
+  /** One group by its key; a null date or house matches results without one. */
+  public Optional<Group> group(LocalDate date, Long auctionHouseId) {
+    return jdbc.sql(
+            LISTED
+                + " SELECT "
+                + GROUP_COLUMNS
+                + """
+        FROM listed_rows
+        WHERE auction_date IS NOT DISTINCT FROM CAST(:date AS date)
+          AND auction_house_id IS NOT DISTINCT FROM CAST(:house AS bigint)
+        GROUP BY auction_date, auction_house_id
+        """)
+        .param("date", date)
+        .param("house", auctionHouseId)
+        .query((rs, row) -> group(rs))
+        .optional();
+  }
+
   public GroupPage groups(
       LocalDate from,
       LocalDate to,
@@ -410,11 +448,10 @@ public class CollectedAuctionResultRepository {
             LISTED
                 + """
         , result_groups AS (
-          SELECT auction_date, auction_house_id, count(*) AS total,
-               count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
-               count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
-               count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
-               CAST(sum(CAST(raw ->> 'saleAmount' AS bigint)) AS bigint) AS total_sale_amount
+        """
+                + " SELECT "
+                + GROUP_COLUMNS
+                + """
           FROM listed_rows
           WHERE (CAST(:from AS date) IS NULL OR auction_date >= :from)
             AND (CAST(:to AS date) IS NULL OR auction_date <= :to)
@@ -445,18 +482,8 @@ public class CollectedAuctionResultRepository {
               long totalElements = rs.getLong("group_count");
               var items = new ArrayList<Group>();
               do {
-                long total = rs.getLong("total");
-                if (!rs.wasNull()) {
-                  items.add(
-                      new Group(
-                          rs.getObject("auction_date", LocalDate.class),
-                          rs.getObject("auction_house_id", Long.class),
-                          total,
-                          rs.getLong("pending"),
-                          rs.getLong("review"),
-                          rs.getLong("confirmed"),
-                          rs.getObject("total_sale_amount", Long.class)));
-                }
+                rs.getLong("total");
+                if (!rs.wasNull()) items.add(group(rs));
               } while (rs.next());
               return new GroupPage(List.copyOf(items), totalElements);
             });

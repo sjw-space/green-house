@@ -25,10 +25,10 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
       value =
           """
           INSERT INTO notification_events (type, severity, recipient_role, recipient_username,
-              source_kind, source_name, subject_kind, subject_ref, group_key, occurrence_count,
-              first_occurred_at, last_occurred_at)
+              source_kind, source_name, group_key, occurrence_count, first_occurred_at,
+              last_occurred_at, target_count, targets_truncated)
           VALUES (:type, :severity, :recipientRole, :recipientUsername, :sourceKind,
-              :sourceName, :subjectKind, :subjectRef, :groupKey, 1, :occurredAt, :occurredAt)
+              :sourceName, :groupKey, 1, :occurredAt, :occurredAt, 0, false)
           ON CONFLICT DO NOTHING
           """,
       nativeQuery = true)
@@ -39,8 +39,6 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
       String recipientUsername,
       String sourceKind,
       String sourceName,
-      String subjectKind,
-      String subjectRef,
       String groupKey,
       LocalDateTime occurredAt);
 

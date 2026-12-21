@@ -56,12 +56,6 @@ public class NotificationEventEntity {
   @Column(nullable = false, length = 100)
   private String sourceName;
 
-  @Column(length = 50)
-  private String subjectKind;
-
-  @Column(length = 200)
-  private String subjectRef;
-
   @Column(nullable = false, unique = true, length = 200)
   private String groupKey;
 
@@ -83,6 +77,14 @@ public class NotificationEventEntity {
   @Column(nullable = false)
   private LocalDateTime lastOccurredAt;
 
+  /** Stored targets, at most {@code NotificationDraft.MAX_STORED_TARGETS}. */
+  @Column(nullable = false)
+  private int targetCount;
+
+  /** Some targets were left out because the notification already held the maximum. */
+  @Column(nullable = false)
+  private boolean targetsTruncated;
+
   /** Fills a freshly inserted row. */
   public void start(Map<String, Long> counts, Map<String, String> attributes) {
     this.counts = new HashMap<>(counts);
@@ -96,6 +98,12 @@ public class NotificationEventEntity {
     counts = merged;
     occurrenceCount++;
     if (occurredAt.isAfter(lastOccurredAt)) lastOccurredAt = occurredAt;
+  }
+
+  /** Records targets stored for this occurrence. */
+  public void addTargets(int stored, boolean truncated) {
+    targetCount += stored;
+    targetsTruncated |= truncated;
   }
 
   public Map<String, Long> getCounts() {

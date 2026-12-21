@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.greenhouse.backend.notification.domain.NotificationEventEntity;
 import com.greenhouse.backend.notification.dto.NotificationResponse;
+import com.greenhouse.backend.notification.dto.NotificationResponse.NotificationTargetResponse;
 import java.util.Map;
 
 /**
@@ -21,8 +22,8 @@ final class PushPayloads {
 
   private PushPayloads() {}
 
-  static byte[] notification(NotificationEventEntity event) {
-    NotificationResponse item = NotificationResponses.of(event, false);
+  static byte[] notification(NotificationEventEntity event, NotificationTargetResponse target) {
+    NotificationResponse item = NotificationResponses.of(event, false, target);
     return write(Map.of("kind", "notification", "notification", item));
   }
 
