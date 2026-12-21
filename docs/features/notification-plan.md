@@ -1,8 +1,8 @@
 # 알림 기반 계획
 
-- 기준일: 2026-12-20
+- 기준일: 2026-12-21
 - 기준 코드: `develop`, `cacee8df`
-- 상태: 1단계·4단계(Web Push) 구현. 2·3·5·6단계는 계획.
+- 상태: 1단계·4단계(Web Push) 구현. 대상·종류 등록(5절)과 2·3·5·6단계는 계획.
 - 작업 브랜치: `feature/notification-foundation`(1단계), `feature/web-push`(4단계)
 - 관련: [로드맵 알림](../08-roadmap.md#알림), [판매·경매·정산](sales-auction-settlement.md#알림-발행), [아키텍처](../04-architecture.md#notification)
 
@@ -58,7 +58,7 @@
 
 ```java
 publisher.publish(new NotificationDraft(
-    type,        // 사건 유형. 중요도·받는 역할·묶음 방식을 유형이 정한다.
+    type,        // 사건 유형. 중요도와 받는 역할을 유형이 정한다.
     source,      // 생산자 구분(SYSTEM_JOB, USER_ACTION, AI_AGENT, DEVICE)과 이름
     subject,     // 대상 종류 코드 + 식별자. 목록 화면을 가리키면 null
     groupKey,    // 묶음 기준. 업무일·경매일 같은 날짜를 넣어 한 알림이 끝없이 커지지 않게 한다.
@@ -159,9 +159,9 @@ publisher.publish(new NotificationDraft(
 | 재시도 | 429·5xx·네트워크 오류는 1분·5분·15분·1시간 뒤 다시 보낸다. 5번째 시도 또는 생성 후 1일이 지나면 `FAILED` |
 | 구독 만료 | 404·410이면 구독과 그 전달을 지운다 |
 | 거절 | 그 밖의 4xx는 다시 보내지 않는다(`FAILED`) |
+| 보존 | 끝난 전달은 7일, 알림이 삭제되면 함께 삭제 |
 
 수신 끄기·읽음·계정 확인은 모두 보낼 때 판정한다. 야간 보류나 재시도로 기다리던 전달에도 그 사이의 변경이 반영된다.
-| 보존 | 끝난 전달은 7일, 알림이 삭제되면 함께 삭제 |
 
 ### 4.3 저장 구조 (V65·V66)
 
@@ -200,7 +200,167 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 | 동시성·제약 | 같은 키 8개 동시 발행 → 기기당 대기 1건, CHECK·부분 UNIQUE·CASCADE, 유형 끄기 중복 무시와 조회 조인 (PostgreSQL E2E) |
 | 프론트 | 브라우저 지원 판정·키 변환·앱 열 때 재구독 판정·유형 이름 단위 테스트, 서비스워커 생성본 검사 |
 
-## 5. 인프라
+## 5. 대상·종류 등록 계획
+
+- 상태: A(종류 등록·받는 대상·프론트 렌더러) 구현. B·C·D는 계획.
+- 배경: 1단계의 알림은 대상을 기록하지 않아 프론트가 필터로 비슷한 목록을 연다. 알림 종류·내용 키·문구·이동 화면이 알림 모듈과 `features/notifications`에 모여 있어, 자동 매칭·스캔·AI 질문이 붙으면 알림 쪽이 모든 업무를 알게 된다.
+
+### 5.1 원칙
+
+- 알림은 대상을 가리키기만 한다. 대상의 현재 상태와 처리 명령은 소유 모듈이 가진다. 알림 안에 확정·취소·답변 버튼을 두지 않는다.
+- 알림 종류는 발행하는 모듈이 정의하고 알림 모듈에 등록한다. 알림 모듈과 `features/notifications`는 업무를 모른다.
+- 종류·내용 키·대상 종류는 한곳에서 선언하고 OpenAPI로 내보내 프론트 타입이 이를 따른다. 백엔드와 프론트가 같은 키 이름을 따로 적지 않는다.
+- 사람이 확인할 일은 모듈마다 모양이 달라도 된다(경매 검토 항목, 유찰 추정 결과 행, 이후의 매칭 검토·AI 질문). 알림·대시보드·AI가 보는 공통점은 아래 대상 상태 계약 하나다.
+
+### 5.2 종류 등록
+
+```java
+// sales.auction: 모듈이 자기 종류를 상수로 정의하고 bean으로 등록한다.
+static final NotificationTypeDefinition WINDOW_EXPIRED =
+    NotificationTypeDefinition.of("AUCTION_WINDOW_EXPIRED", WARNING)
+        .audience(Audience.role("ADMIN"))
+        .counts("lots")
+        .attributes(required("businessDate"))
+        .targets(AuctionTargetKinds.REVIEW_ITEM);
+```
+
+- 정의: 종류 코드, 중요도, 받는 대상 방식(5.3), counts 키, attributes 키(필수·선택), 허용 대상 종류.
+- 등록: 모듈이 `NotificationTypeCatalog` bean으로 정의 목록을 내놓고, 알림 모듈의 레지스트리가 시작할 때 모은다. 코드 중복, 형식(`[A-Z][A-Z0-9_]{2,59}`), 대상 종류의 상태 조회 구현 누락이면 시작에 실패한다.
+- 발행 검사: 등록되지 않은 종류, 선언에 없는 키, 필수 키 누락, 허용되지 않은 대상 종류, 받는 대상 방식 위반은 `publish`가 거절한다. 생산자 테스트에서 바로 드러난다.
+- 코드: 기존 세 코드는 그대로 둔다. DB가 이미 문자열로 저장해 데이터 변경이 없다. 새 코드는 소유 업무 접두어(`AUCTION_`, `SLIP_`, `MATCHING_`, `AI_`, `DEVICE_`)를 붙인다.
+- `NotificationType` enum은 없애고 엔티티·수신 끄기 테이블·API는 문자열 코드를 쓴다. 컴파일 시점의 누락 검사는 시작 검사와 프론트 타입 검사(5.6)로 대신한다.
+- OpenAPI: customizer가 레지스트리에서 종류 코드 enum과 종류별 응답 스키마(counts·attributes 속성과 필수 여부)를 만든다. 응답을 `type`으로 구분한 union이라 프론트가 종류를 좁히면 키 오타가 컴파일 오류다. 전송 JSON 모양은 바뀌지 않는다.
+- 내용 변경: 알림이 90일 남으므로 키는 선택 키로만 추가한다. 키 삭제·이름 변경·종류 삭제는 마이그레이션으로 기존 행을 바꾸거나 지운다(V67과 같은 방식). 버전 필드는 두지 않는다.
+- 묶음 키 앞부분은 종류 코드에서 만든다. 생산자는 뒤쪽 범위(업무일, `경매장:경매일`)만 넘긴다.
+
+### 5.3 받는 대상
+
+| 방식 | 뜻 | 예 |
+|---|---|---|
+| `role(R)` | 역할 R을 가진 모든 계정 | 경매 사건 3종(ADMIN) |
+| `person()` | 발행할 때 지정한 사람 하나(프로필을 쓰면 프로필 ID, 아니면 계정) | AI 질문, 장치 담당자 |
+
+- 정의가 방식을 고정한다. `person()` 종류는 draft에 받는 사람을 반드시 넣고, `role` 종류는 넣지 못한다.
+- 저장: `recipient_role`을 nullable로 바꾸고 `recipient_username`을 추가한다. 둘 중 하나만 있다(CHECK). 계정별 최신순 인덱스를 추가한다.
+- 한 알림의 받는 대상은 하나다. 여러 사람에게 보낼 일은 역할로 보내거나 사람마다 발행한다. 사람 대상의 묶음 키에는 받는 사람을 넣는다(`test-personal:user-a:<범위>`).
+- 목록·읽음·모두 읽음은 `recipient_role IN (내 역할) OR recipient_username = 나`로 고른다. 받는 대상이 아니면 404는 그대로다.
+- 푸시: 발행할 때 역할이 맞는 구독과 받는 사람이 맞는 구독에 전달 행을 만든다. 보낼 때 로그인 확인(`AccountDirectory`)은 구독의 사람·역할을 지금처럼 본다.
+- 받을 알림 설정: 내 역할이 받는 종류와 `person()` 종류를 보여 준다.
+
+### 5.4 대상 기록
+
+```java
+publisher.publish(NotificationDraft.of(WINDOW_EXPIRED, source)
+    .scope(today)                                       // 묶음 범위
+    .count("lots", items.size())
+    .attribute("businessDate", today)
+    .targets(items.stream().map(AuctionTargets::reviewItem).toList()));
+```
+
+- `NotificationTarget(kind, ref)`: 종류는 소유 모듈이 등록한 대상 종류 코드, ref는 소유 모듈이 정한 문자열이다. 열 때 필요한 상위 식별자를 포함할 수 있다(`4182:9931` = 품목:검토 항목). 형식은 소유 모듈의 백엔드와 프론트만 안다.
+- `subject`는 대상으로 바꾼다. 한 알림에 여러 종류의 대상이 섞일 수 있다(자동 매칭 결과 = 전표 + 품목 + 결과 행).
+- 저장: `notification_targets(notification_id, kind, ref, first_occurrence)`. PK (알림, 종류, ref), 알림 삭제 시 CASCADE. 병합할 때 알림 행 잠금 안에서 `ON CONFLICT DO NOTHING`으로 합집합을 만든다.
+- 상한: 알림 하나에 200개까지 저장하고 넘친 대상은 버리며 `targets_truncated`를 표시한다. 정확한 건수는 counts가 맡는다. 유찰 추정·기간 만료는 한 번에 2000건까지 판정한다.
+- 기존 subject 행은 대상으로 옮기고 subject 컬럼을 지운다. 대상이 없는 기존 경매 알림은 지금처럼 필터 목록으로 연다.
+
+| 종류 | 대상 종류 | ref | 생산 지점 변경 |
+|---|---|---|---|
+| `AUCTION_RESULT_ARRIVED` | `AUCTION_RESULT_DAY` | `경매장ID:경매일` | 없음(subject 이전) |
+| `AUCTION_ROUND_FAILURE_INFERRED` | `AUCTION_INFERRED_FAILURE` | `품목ID:결과행ID` | 추정 결과 행을 모아 flush 뒤 발행 |
+| `AUCTION_WINDOW_EXPIRED` | `AUCTION_REVIEW_ITEM` | `품목ID:검토항목ID` | 만든 검토 항목을 모아 flush 뒤 발행 |
+
+- 유찰 추정에 검토 항목을 새로 만들지 않는다. 대상 상태 계약이 모양 차이를 가리므로 기존 결과 행의 확정·취소 기록을 그대로 상태로 쓴다. 검토 필요 수와 정산 차단 규칙이 바뀌지 않는다.
+
+### 5.5 대상 상태 계약
+
+```java
+// notification.api: 대상을 가진 모듈이 대상 종류마다 구현한다.
+interface NotificationTargetReader {
+  String kind();
+  Map<String, TargetState> read(Collection<String> refs); // OPEN, CLOSED, GONE, NONE
+}
+```
+
+- 의존 방향은 지금처럼 발행 모듈 → `notification.api`다. 알림 모듈이 업무 모듈 API를 읽지 않아 순환이 없다.
+- 상태: `OPEN` 처리할 일이 남음, `CLOSED` 처리됨(확정·취소·해결), `GONE` 원본이 없어짐, `NONE` 처리 개념이 없음(결과 묶음).
+- 판정은 소유 모듈 한곳에서 한다. 프론트는 상태를 받아 표시만 한다.
+
+| 대상 종류 | 판정 |
+|---|---|
+| `AUCTION_REVIEW_ITEM` | 검토 항목 `OPEN`이면 OPEN, `RESOLVED`·`DISMISSED`면 CLOSED |
+| `AUCTION_INFERRED_FAILURE` | 확정·취소 기록이 없으면 OPEN, 있으면 CLOSED, 결과 행이 없어졌으면 GONE |
+| `AUCTION_RESULT_DAY` | NONE |
+
+- 읽기는 대상 묶음 단위의 `IN` 조회 한 번이다. 반복문 안에서 조회하지 않는다.
+- 같은 계약을 이후 대시보드 확인 필요 집계와 AI 에이전트의 "열린 일" 조회에 쓸 수 있다. 이번 범위에서는 알림만 쓴다.
+
+### 5.6 프론트 등록
+
+```ts
+// features/sales/lib/auctionNotificationWording.ts: 문구. 실행 시 import 없음(타입만)
+export const auctionNotificationWording = {
+  AUCTION_WINDOW_EXPIRED: {
+    title: "경매 기간 만료",                       // 받을 알림 설정의 이름도 된다
+    detail: ({ counts }) => `출하 품목 ${counts.lots}건 · …`,
+  },
+} satisfies NotificationWordings<"AUCTION_WINDOW_EXPIRED" | …>;
+
+// features/sales/lib/auctionNotificationRenderers.ts: 문구 + 열 화면. 공개 index로 내놓는다
+export const auctionNotificationRenderers = {
+  AUCTION_WINDOW_EXPIRED: {
+    ...wording.AUCTION_WINDOW_EXPIRED,
+    open: () => salesHref("auction", { reviewOnly: "true" }),
+    // B: 대상 1개 → 주소, C: TargetRow
+  },
+} satisfies NotificationRenderers<keyof typeof wording>;
+```
+
+- 종류별 응답 타입: 생성 타입의 `NotificationResponse`가 `type`으로 구분한 union이라 `NotificationContent<"AUCTION_WINDOW_EXPIRED">`의 `counts`는 `{ lots: number }`다. 선언 밖 키를 읽으면 컴파일 오류다.
+- `features/notifications`는 렌더러 타입, provider, 화면만 가진다. 판매 기능은 알림 기능의 타입만 가져오고, 알림 기능은 판매 기능을 모른다.
+- 조립: `widgets/app-shell/notificationRenderers.ts`가 기능별 렌더러를 모아 `satisfies NotificationRenderers`로 빠짐을 검사하고, `AppShell`이 `NotificationRenderersProvider`로 넘긴다. 헤더 알림, 휴대폰 알림 열기, 받을 알림 설정이 이 provider를 쓴다.
+- 주소 변환은 화면을 가진 기능이 한다. 알림 기능은 판매 화면의 URL 파라미터 이름을 모른다.
+- 서비스워커: `frontend/pwa/notification-wording.json`에 문구 모듈과 내보내는 이름을 적는다. `npm run sw:build`가 모듈마다 TypeScript를 변환해 자기 범위로 감싸 `public/sw.js`에 넣는다. 실행 시 import가 남거나, 모은 종류가 생성 타입의 `NotificationType`과 다르거나(빠짐·없는 종류), 같은 종류가 두 번 나오면 실패한다. 번들러를 새로 들이지 않는다.
+- 모르는 종류(새 서버)는 일반 문구 "새 알림"으로 보이고 이동하지 않는다. 서비스워커는 문구 함수가 실패해도 제목은 보인다.
+- 새 종류를 추가하는 순서: 백엔드 catalog에 정의 → `generate_openapi.py`·`npm run api:types` → 소유 기능에 문구·렌더러 → 조립 파일에 렌더러 → 새 문구 모듈이면 `notification-wording.json`에 추가 → `npm run sw:build`.
+
+### 5.7 열기와 알림 상세
+
+| 대상 | 동작 |
+|---|---|
+| 1개 | 소유 기능의 `open`으로 그 대상을 선택한 화면을 연다. 필터는 걸지 않는다 |
+| 여러 개 | 알림 상세 `/notifications/{id}`를 연다 |
+| 기록 없음(옛 알림) | 지금처럼 필터 목록을 연다 |
+
+- API: 목록 응답에 `targetCount`, `targetsTruncated`, 대상이 1개일 때 그 대상을 넣는다. `GET /api/notifications/{id}/targets?page&size`는 대상과 소유 모듈이 판정한 상태를 돌려준다. 받는 대상이 아니면 404.
+- 알림 상세: 제목·설명, 남음·처리됨 건수, 대상 목록(소유 기능의 `TargetRow`, 상태 표시, 열기). 지금 상태를 보여 주고 알림 이후 처리된 대상은 처리됨으로 표시한다.
+- 휴대폰 알림을 누르면 `/notifications/open/{id}`가 같은 규칙으로 이동한다.
+- 경매 결과 화면은 `group`이 현재 목록 페이지에 없으면 첫 묶음을 연다. 묶음을 키로 따로 조회하게 바꿔 다른 묶음이 열리지 않게 한다. 경매 관리는 `lotId`로 상세를 따로 조회하므로 그대로 쓴다.
+
+### 5.8 구현 순서
+
+| 순서 | 범위 | 동작 변화 |
+|---|---|---|
+| A (구현) | 종류 등록·레지스트리·발행 검사, 받는 대상(V68), OpenAPI 종류별 스키마, 프론트 렌더러 등록·서비스워커 문구 모음 | 없음 |
+| B | 대상 기록(V69: 대상 테이블, subject 이전·삭제), 대상 상태 계약과 경매 구현, 생산자 대상 전달, 목록 응답·대상 API, 대상 1개 바로 열기, 경매 결과 묶음 단건 조회 | 알림이 정확한 대상을 연다 |
+| C | 알림 상세 화면, 처리됨 표시 | 대상 여러 개 알림 |
+| D | 자동 매칭 예약 실행을 새 생산자로 붙여 다른 모듈의 등록을 검증한다([다음 단계](#7-다음-단계) 2단계) | 새 알림 |
+
+- A·B·C는 각각 PR 하나다. 데모 비식별화 허용 목록은 V68·V69의 컬럼 변경과 `notification_targets`(데모에서 비움)를 반영한다.
+- 후속: 보낼 시점에 대상이 모두 CLOSED면 푸시를 보내지 않는 규칙, 알림에서 연 화면의 "알림에서 열림" 띠(이전·다음 대상), 경매 결과의 새 결과 표시.
+
+### 5.9 검증
+
+| 범위 | 검증 |
+|---|---|
+| 등록 | 코드 중복·형식·대상 상태 조회 누락 시 시작 실패 (단위) |
+| 발행 검사 | 미등록 종류, 선언 밖 키, 필수 키 누락, 허용 밖 대상, 받는 대상 방식 위반 거절 (H2 통합) |
+| 받는 대상 | 역할·계정 대상별 목록·읽음·모두 읽음·404, 계정 대상 푸시 생성과 계정 삭제 시 구독 정리 (H2 통합) |
+| 대상 | 병합 시 합집합, 동시 발행 시 중복 없음, 200개 상한, subject 이전, CHECK (PostgreSQL E2E) |
+| 상태 계약 | 경매 대상 종류별 OPEN·CLOSED·GONE 판정, 대상 수와 무관한 쿼리 수 (PostgreSQL E2E·쿼리 수 회귀) |
+| OpenAPI | 종류별 스키마 생성, 생성 TypeScript가 `type`으로 좁혀지는지 (`npm run api:types` 후 타입 검사) |
+| 프론트 | 렌더러 빠짐 컴파일 오류, 대상 1개·여러 개·기록 없음 열기, 경매 결과 묶음 직접 선택 (단위), 서비스워커 번들 생성본 검사 |
+
+## 6. 인프라
 
 ### 1단계
 
@@ -226,11 +386,12 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 
 | 단계 | 인프라 |
 |---|---|
+| 대상·종류 등록 | V68(받는 대상 컬럼)·V69(`notification_targets`, subject 컬럼 삭제). 데모 비식별화 허용 목록 갱신. 새 인프라 없음 |
 | 3 SSE | 기존 AI 전표 SSE 경로(Traefik → Next.js `/api` 프록시, 버퍼링 없음, 10분 재연결)를 재사용한다. replica 1개라 메모리 전달로 충분하고, 늘어나면 PostgreSQL `LISTEN/NOTIFY`를 검토한다. |
 | 5 AI 질문 | sub-pc의 `ai-runtime`을 사건 발생 시 backend가 호출한다. |
 | 6 스캐너 | 장치에서 backend로 들어오는 경로(운영 도메인 + 장치 토큰 또는 LAN 전용 Ingress)와 장치 응답 없음 감시 위치를 정한다. |
 
-## 6. 다음 단계
+## 7. 다음 단계
 
 | 단계 | 범위 |
 |---|---|
@@ -243,11 +404,11 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 
 외부 상시 에이전트(dots 등)를 붙이더라도 질문·답변·감사의 원본은 GMS에 둔다. 외부 에이전트에는 읽기와 "GMS에 질문 생성" 계약만 연다.
 
-## 7. 남은 결정
+## 8. 남은 결정
 
 | 항목 | 현재 |
 |---|---|
-| 받는 역할 | 경매 사건 3종 모두 ADMIN. WORKER 확대는 사용 확인 후 유형 정의만 바꾼다. |
+| 받는 역할 | 경매 사건 3종 모두 ADMIN. WORKER 확대는 사용 확인 후 종류 정의만 바꾼다. |
 | 보존 기간 | 90일 |
 | 실패 알림 규칙 | `notification-retention`·`push-delivery` 실패 규칙을 home-infra에 추가하면 GMS `docs/contracts.md`의 지표 이름 계약도 갱신한다. |
 | 알림 받을 기기 | 실제 기기(Android Chrome, iPhone 홈 화면 PWA)로 운영 HTTPS에서 확인한다. |

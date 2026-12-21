@@ -88,7 +88,7 @@ docs/
 | [`features/orchid-group-mutation-transition.md`](features/orchid-group-mutation-transition.md) | 난 묶음 단일 writer·원장 보존·복원 경계 |
 | [`features/backend-refactoring-plan.md`](features/backend-refactoring-plan.md) | 전체 13개 백엔드 모듈의 현황 진단, 확장 경계와 단계별 리팩터링 계획 |
 | [`features/orchid-group-mutation-refactoring-detail.md`](features/orchid-group-mutation-refactoring-detail.md) | 전체 계획에 포함된 Mutation Engine 및 호출부의 상세 변경·검증 계획 |
-| [`features/notification-plan.md`](features/notification-plan.md) | 알림 기반(1단계)·Web Push(4단계) 구현과 이후 단계 범위 |
+| [`features/notification-plan.md`](features/notification-plan.md) | 알림 기반(1단계)·Web Push(4단계) 구현, 대상·종류 등록 계획과 이후 단계 범위 |
 | [`features/demo-operations.md`](features/demo-operations.md) | 운영 PC의 데모 DB·Kubernetes·초기화·모니터링 절차 |
 
 구현이 완료된 계획서와 과거 설계는 `archive/`에 보관한다. 백엔드 아키텍처 전환의 현행 기준은 [04-architecture.md](04-architecture.md), 결정·검증 기록은 [ADR-004](adr/ADR-004-backend-architecture-migration.md)다. [최초 목표 설계](archive/plans/green-house-backend-architecture-final.md)는 참고용으로 보관한다.

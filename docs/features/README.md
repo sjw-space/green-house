@@ -11,7 +11,7 @@
 - [ADR-004: 백엔드 아키텍처 전환](../adr/ADR-004-backend-architecture-migration.md) — 완료된 공개 API·SPI·기능 우선 패키지 전환의 결정·검증 기록
 - [Mutation Engine 리팩터링 상세](orchid-group-mutation-refactoring-detail.md) — 전체 계획의 하위 상세
 - [설정 화면 개선 계획](settings-improvement-plan.md) — 경로 탭 전환, 작업 유형 정책, 경매 규칙 화면, 설정 기반 경매장 일반화
-- [알림 기반 계획](notification-plan.md) — 사건 저장·묶음·읽음, 생산자 계약, Web Push 전달, 단계별 확장 범위
+- [알림 기반 계획](notification-plan.md) — 사건 저장·묶음·읽음, 생산자 계약, Web Push 전달, 대상·종류 등록 계획, 단계별 확장 범위
 - [데모 환경 운영](demo-operations.md)
 - [운영 사진 저장소와 Drive 백업](production-photo-backup.md) — 고정 hostPath·일반 계정·원격 백업·복원
 
