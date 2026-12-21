@@ -66,6 +66,7 @@ publisher.publish(new NotificationDraft(
     attributes)) // 화면이 쓸 식별 값(ID, 날짜, 발행 시점 이름). 화면 문구는 넣지 않는다.
 ```
 
+- 1단계 당시 형태다. 현재 형태는 [5.2](#52-종류-등록)·[5.4](#54-대상-기록)를 따른다(등록된 종류 정의, 묶음 범위, 대상 목록).
 - `publish`는 호출자의 트랜잭션에 참여(`MANDATORY`)한다. 업무가 롤백되면 알림도 남지 않고, 트랜잭션 밖 호출은 실패한다.
 - 같은 `groupKey`가 다른 유형에 쓰이면 거절한다.
 
@@ -202,7 +203,7 @@ VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `P
 
 ## 5. 대상·종류 등록 계획
 
-- 상태: A(종류 등록·받는 대상·프론트 렌더러) 구현. B·C·D는 계획.
+- 상태: A(종류 등록·받는 대상·프론트 렌더러)·B(대상 기록·상태 계약·대상 1개 바로 열기) 구현. C·D는 계획.
 - 배경: 1단계의 알림은 대상을 기록하지 않아 프론트가 필터로 비슷한 목록을 연다. 알림 종류·내용 키·문구·이동 화면이 알림 모듈과 `features/notifications`에 모여 있어, 자동 매칭·스캔·AI 질문이 붙으면 알림 쪽이 모든 업무를 알게 된다.
 
 ### 5.1 원칙
@@ -254,33 +255,40 @@ publisher.publish(NotificationDraft.of(WINDOW_EXPIRED, source)
     .scope(today)                                       // 묶음 범위
     .count("lots", items.size())
     .attribute("businessDate", today)
-    .targets(items.stream().map(AuctionTargets::reviewItem).toList()));
+    .targets(items.stream()
+        .map(item -> new NotificationTarget(REVIEW_ITEM, item.getLot().getId() + ":" + item.getId()))
+        .toList()));
 ```
 
 - `NotificationTarget(kind, ref)`: 종류는 소유 모듈이 등록한 대상 종류 코드, ref는 소유 모듈이 정한 문자열이다. 열 때 필요한 상위 식별자를 포함할 수 있다(`4182:9931` = 품목:검토 항목). 형식은 소유 모듈의 백엔드와 프론트만 안다.
 - `subject`는 대상으로 바꾼다. 한 알림에 여러 종류의 대상이 섞일 수 있다(자동 매칭 결과 = 전표 + 품목 + 결과 행).
-- 저장: `notification_targets(notification_id, kind, ref, first_occurrence)`. PK (알림, 종류, ref), 알림 삭제 시 CASCADE. 병합할 때 알림 행 잠금 안에서 `ON CONFLICT DO NOTHING`으로 합집합을 만든다.
+- 저장: `notification_targets(notification_id, kind, ref, first_occurrence)`. PK (알림, 종류, ref), 알림 삭제 시 CASCADE. 병합할 때 알림 행 잠금 안에서 이미 있는 ref를 종류별 `IN` 조회로 거른 뒤 새 대상만 넣어 합집합을 만든다. 잠금 안이라 동시 발행에도 중복이 생기지 않고, PK가 마지막 방어선이다.
+- 알림 행의 `target_count`·`targets_truncated`가 저장된 대상 수와 상한 초과 여부를 가진다. 목록은 `target_count = 1`인 알림의 대상만 페이지 ID로 한 번에 읽는다.
 - 상한: 알림 하나에 200개까지 저장하고 넘친 대상은 버리며 `targets_truncated`를 표시한다. 정확한 건수는 counts가 맡는다. 유찰 추정·기간 만료는 한 번에 2000건까지 판정한다.
-- 기존 subject 행은 대상으로 옮기고 subject 컬럼을 지운다. 대상이 없는 기존 경매 알림은 지금처럼 필터 목록으로 연다.
+- 기존 subject 행은 V69에서 대상으로 옮기고(`first_occurrence` 1, `target_count` 1) subject 컬럼을 지운다. 대상이 없는 기존 경매 알림은 지금처럼 필터 목록으로 연다.
 
 | 종류 | 대상 종류 | ref | 생산 지점 변경 |
 |---|---|---|---|
 | `AUCTION_RESULT_ARRIVED` | `AUCTION_RESULT_DAY` | `경매장ID:경매일` | 없음(subject 이전) |
-| `AUCTION_ROUND_FAILURE_INFERRED` | `AUCTION_INFERRED_FAILURE` | `품목ID:결과행ID` | 추정 결과 행을 모아 flush 뒤 발행 |
-| `AUCTION_WINDOW_EXPIRED` | `AUCTION_REVIEW_ITEM` | `품목ID:검토항목ID` | 만든 검토 항목을 모아 flush 뒤 발행 |
+| `AUCTION_ROUND_FAILURE_INFERRED` | `AUCTION_INFERRED_FAILURE` | `품목ID:결과행ID` | `inferRoundFailure`가 결과 행을 돌려주고, 모아 flush 뒤 발행 |
+| `AUCTION_WINDOW_EXPIRED` | `AUCTION_REVIEW_ITEM` | `품목ID:검토항목ID` | `expireAuctionWindow`가 검토 항목을 돌려주고, 모아 flush 뒤 발행 |
+
+- 대상 종류 코드는 `AuctionNotificationTypes`의 상수다. 종류 정의의 `.targets(...)`에 없는 대상 종류는 발행이 거절한다.
 
 - 유찰 추정에 검토 항목을 새로 만들지 않는다. 대상 상태 계약이 모양 차이를 가리므로 기존 결과 행의 확정·취소 기록을 그대로 상태로 쓴다. 검토 필요 수와 정산 차단 규칙이 바뀌지 않는다.
 
 ### 5.5 대상 상태 계약
 
 ```java
-// notification.api: 대상을 가진 모듈이 대상 종류마다 구현한다.
+// notification.api: 대상을 가진 모듈이 구현한다. 한 bean이 여러 대상 종류를 판정할 수 있다.
 interface NotificationTargetReader {
-  String kind();
-  Map<String, TargetState> read(Collection<String> refs); // OPEN, CLOSED, GONE, NONE
+  Set<String> kinds();
+  Map<String, NotificationTargetState> read(String kind, Collection<String> refs);
 }
 ```
 
+- 종류 정의가 가리키는 대상 종류마다 reader가 정확히 하나 있어야 한다. 없거나 둘이면 시작에 실패한다. 경매는 `AuctionNotificationTargetReader` 하나가 세 종류를 판정한다.
+- 결과에 없는 ref(행이 지워짐, 형식이 틀림)는 GONE으로 본다. reader가 없어진 종류의 옛 대상도 GONE이다.
 - 의존 방향은 지금처럼 발행 모듈 → `notification.api`다. 알림 모듈이 업무 모듈 API를 읽지 않아 순환이 없다.
 - 상태: `OPEN` 처리할 일이 남음, `CLOSED` 처리됨(확정·취소·해결), `GONE` 원본이 없어짐, `NONE` 처리 개념이 없음(결과 묶음).
 - 판정은 소유 모듈 한곳에서 한다. 프론트는 상태를 받아 표시만 한다.
@@ -288,7 +296,7 @@ interface NotificationTargetReader {
 | 대상 종류 | 판정 |
 |---|---|
 | `AUCTION_REVIEW_ITEM` | 검토 항목 `OPEN`이면 OPEN, `RESOLVED`·`DISMISSED`면 CLOSED |
-| `AUCTION_INFERRED_FAILURE` | 확정·취소 기록이 없으면 OPEN, 있으면 CLOSED, 결과 행이 없어졌으면 GONE |
+| `AUCTION_INFERRED_FAILURE` | 확정·취소 기록이 없고 수량이 남아 있으면 OPEN, 확정·취소되었거나 실제 결과로 수량이 0이 되면 CLOSED, 결과 행이 없어졌으면 GONE |
 | `AUCTION_RESULT_DAY` | NONE |
 
 - 읽기는 대상 묶음 단위의 `IN` 조회 한 번이다. 반복문 안에서 조회하지 않는다.
@@ -310,7 +318,7 @@ export const auctionNotificationRenderers = {
   AUCTION_WINDOW_EXPIRED: {
     ...wording.AUCTION_WINDOW_EXPIRED,
     open: () => salesHref("auction", { reviewOnly: "true" }),
-    // B: 대상 1개 → 주소, C: TargetRow
+    openTarget: ({ ref }) => lotHref(ref),          // 대상 1개 → 그 품목. C: TargetRow
   },
 } satisfies NotificationRenderers<keyof typeof wording>;
 ```
@@ -327,21 +335,23 @@ export const auctionNotificationRenderers = {
 
 | 대상 | 동작 |
 |---|---|
-| 1개 | 소유 기능의 `open`으로 그 대상을 선택한 화면을 연다. 필터는 걸지 않는다 |
-| 여러 개 | 알림 상세 `/notifications/{id}`를 연다 |
+| 1개 | 소유 기능의 `openTarget`으로 그 대상을 선택한 화면을 연다. 필터는 걸지 않는다 |
+| 여러 개 | C 이전: `open`으로 필터 목록을 연다. C: 알림 상세 `/notifications/{id}`를 연다 |
 | 기록 없음(옛 알림) | 지금처럼 필터 목록을 연다 |
 
 - API: 목록 응답에 `targetCount`, `targetsTruncated`, 대상이 1개일 때 그 대상을 넣는다. `GET /api/notifications/{id}/targets?page&size`는 대상과 소유 모듈이 판정한 상태를 돌려준다. 받는 대상이 아니면 404.
 - 알림 상세: 제목·설명, 남음·처리됨 건수, 대상 목록(소유 기능의 `TargetRow`, 상태 표시, 열기). 지금 상태를 보여 주고 알림 이후 처리된 대상은 처리됨으로 표시한다.
 - 휴대폰 알림을 누르면 `/notifications/open/{id}`가 같은 규칙으로 이동한다.
-- 경매 결과 화면은 `group`이 현재 목록 페이지에 없으면 첫 묶음을 연다. 묶음을 키로 따로 조회하게 바꿔 다른 묶음이 열리지 않게 한다. 경매 관리는 `lotId`로 상세를 따로 조회하므로 그대로 쓴다.
+- 경매 결과 화면: 대상 `경매장ID:경매일|none`을 `?group=["경매일",경매장ID]`로 연다(날짜 없으면 `""`). `group`이 현재 목록 페이지에 없으면 `GET /api/auction-results/group?auctionDate&auctionHouseId`로 그 묶음을 따로 조회해 연다. 조회 중에는 다른 묶음을 먼저 보이지 않고, 묶음이 없어졌으면(404) 첫 묶음을 연다.
+- 경매 관리: 대상 `품목ID:…`를 `?lotId=품목ID`로 연다. 목록 필터와 무관하게 상세를 따로 조회한다.
+- OpenAPI: 종류별 응답 스키마의 `target.kind`가 그 종류가 선언한 대상 종류 enum이다. 프론트 `openTarget`은 대상 종류가 있는 종류에만 필요하고 빠지면 컴파일 오류다.
 
 ### 5.8 구현 순서
 
 | 순서 | 범위 | 동작 변화 |
 |---|---|---|
 | A (구현) | 종류 등록·레지스트리·발행 검사, 받는 대상(V68), OpenAPI 종류별 스키마, 프론트 렌더러 등록·서비스워커 문구 모음 | 없음 |
-| B | 대상 기록(V69: 대상 테이블, subject 이전·삭제), 대상 상태 계약과 경매 구현, 생산자 대상 전달, 목록 응답·대상 API, 대상 1개 바로 열기, 경매 결과 묶음 단건 조회 | 알림이 정확한 대상을 연다 |
+| B (구현) | 대상 기록(V69: 대상 테이블, subject 이전·삭제), 대상 상태 계약과 경매 구현, 생산자 대상 전달, 목록 응답·대상 API, 대상 1개 바로 열기, 경매 결과 묶음 단건 조회 | 알림이 정확한 대상을 연다 |
 | C | 알림 상세 화면, 처리됨 표시 | 대상 여러 개 알림 |
 | D | 자동 매칭 예약 실행을 새 생산자로 붙여 다른 모듈의 등록을 검증한다([다음 단계](#7-다음-단계) 2단계) | 새 알림 |
 
