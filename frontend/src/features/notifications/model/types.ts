@@ -2,9 +2,7 @@ import type { components } from "@/shared/api/generated/openapi";
 
 type Schemas = components["schemas"];
 
-export type NotificationType = NonNullable<
-  Schemas["NotificationResponse"]["type"]
->;
+export type NotificationType = Schemas["NotificationType"];
 
 export type NotificationSeverity = NonNullable<
   Schemas["NotificationResponse"]["severity"]

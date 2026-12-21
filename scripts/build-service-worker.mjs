@@ -1,61 +1,117 @@
 #!/usr/bin/env node
-// Writes frontend/public/sw.js from frontend/pwa/sw.template.js and the app's notification
-// wording, so phone notifications and the header panel never drift apart.
+// Writes frontend/public/sw.js from frontend/pwa/sw.template.js and the features' notification
+// wording listed in frontend/pwa/notification-wording.json, so phone notifications and the app
+// never drift apart. Fails when the wording misses or invents a type of the API.
 //   node scripts/build-service-worker.mjs           write public/sw.js
 //   node scripts/build-service-worker.mjs --check   fail when public/sw.js is out of date
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
-const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repositoryRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 const frontend = path.join(repositoryRoot, "frontend");
 const require = createRequire(path.join(frontend, "package.json"));
 const ts = require("typescript");
 const prettier = require("prettier");
 
 const templatePath = path.join(frontend, "pwa/sw.template.js");
-const textPath = path.join(frontend, "src/features/notifications/lib/notificationText.ts");
+const manifestPath = path.join(frontend, "pwa/notification-wording.json");
+const typesPath = path.join(frontend, "src/shared/api/generated/openapi.d.ts");
 const outputPath = path.join(frontend, "public/sw.js");
-const marker = "/* __NOTIFICATION_TEXT__ */";
+const marker = "/* __NOTIFICATION_WORDING__ */";
 
-const source = readFileSync(textPath, "utf-8");
-const { outputText, diagnostics } = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext },
-  reportDiagnostics: true,
-  fileName: textPath,
-});
-if (diagnostics?.length) {
-  console.error(ts.formatDiagnosticsWithColorAndContext(diagnostics, ts.createCompilerHost({})));
+function fail(message) {
+  console.error(message);
   process.exit(1);
 }
-const wording = outputText
-  .replace(/^export \{\};?\s*$/gm, "")
-  .replace(/^export /gm, "")
-  .trim();
-if (/^\s*import\s/m.test(wording)) {
-  console.error(`${path.relative(repositoryRoot, textPath)} must not import anything.`);
-  process.exit(1);
+
+/** One wording module as an expression: its code runs in its own scope and yields the export. */
+function wordingModule({ module, export: name }) {
+  const modulePath = path.join(frontend, module);
+  const source = readFileSync(modulePath, "utf-8");
+  const { outputText, diagnostics } = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2020,
+      module: ts.ModuleKind.ESNext,
+    },
+    reportDiagnostics: true,
+    fileName: modulePath,
+  });
+  if (diagnostics?.length)
+    fail(
+      ts.formatDiagnosticsWithColorAndContext(
+        diagnostics,
+        ts.createCompilerHost({}),
+      ),
+    );
+  const code = outputText
+    .replace(/^export \{\};?\s*$/gm, "")
+    .replace(/^export /gm, "")
+    .trim();
+  if (/^\s*import\s/m.test(code))
+    fail(`${module} must import nothing but types.`);
+  if (!new RegExp(`^const ${name} = `, "m").test(code))
+    fail(`${module} does not export ${name}.`);
+  return `// ${module}\n(() => {\n${code}\nreturn ${name};\n})()`;
 }
+
+const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+const wording = `const NOTIFICATION_WORDING = Object.freeze(Object.assign({},\n${manifest
+  .map(wordingModule)
+  .join(",\n")}\n));`;
+
+// Every type of the API has wording, and no wording names a type the API lacks.
+const modules = manifest.map((entry) =>
+  Object.keys(
+    vm.runInNewContext(
+      `${wordingModule(entry)}`,
+      {},
+      { filename: entry.module },
+    ),
+  ),
+);
+const keys = modules.flat();
+const duplicated = keys.filter((key, index) => keys.indexOf(key) !== index);
+if (duplicated.length)
+  fail(`Notification wording defined twice: ${duplicated.join(", ")}`);
+const declared = readFileSync(typesPath, "utf-8").match(
+  /^\s*NotificationType: ([^;]+);/m,
+);
+if (!declared) fail("The generated API types lack NotificationType.");
+const apiTypes = [...declared[1].matchAll(/"([^"]+)"/g)].map(
+  (match) => match[1],
+);
+const missing = apiTypes.filter((type) => !keys.includes(type));
+const unknown = keys.filter((type) => !apiTypes.includes(type));
+if (missing.length || unknown.length)
+  fail(
+    `${path.relative(repositoryRoot, manifestPath)} does not match the API types.` +
+      (missing.length ? ` Missing: ${missing.join(", ")}.` : "") +
+      (unknown.length ? ` Not in the API: ${unknown.join(", ")}.` : ""),
+  );
 
 const template = readFileSync(templatePath, "utf-8");
-if (!template.includes(marker)) {
-  console.error(`${path.relative(repositoryRoot, templatePath)} lacks ${marker}`);
-  process.exit(1);
-}
+if (!template.includes(marker))
+  fail(`${path.relative(repositoryRoot, templatePath)} lacks ${marker}`);
 const header =
   "// Generated by scripts/build-service-worker.mjs from frontend/pwa/sw.template.js.\n" +
   "// Do not edit; run `npm run sw:build` in frontend.\n";
-const generated = await prettier.format(header + template.replace(marker, wording), {
-  ...(await prettier.resolveConfig(outputPath)),
-  filepath: outputPath,
-});
+const generated = await prettier.format(
+  header + template.replace(marker, wording),
+  {
+    ...(await prettier.resolveConfig(outputPath)),
+    filepath: outputPath,
+  },
+);
 
 if (process.argv.includes("--check")) {
-  if (readFileSync(outputPath, "utf-8") !== generated) {
-    console.error("public/sw.js is out of date. Run `npm run sw:build` in frontend.");
-    process.exit(1);
-  }
+  if (readFileSync(outputPath, "utf-8") !== generated)
+    fail("public/sw.js is out of date. Run `npm run sw:build` in frontend.");
 } else {
   writeFileSync(outputPath, generated);
 }

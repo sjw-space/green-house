@@ -1,7 +1,9 @@
-import {
-  notificationText,
-  type KnownNotificationType,
-} from "./notificationText";
+import type { Route } from "next";
+import type {
+  NotificationContent,
+  NotificationRenderer,
+  NotificationRenderers,
+} from "../model/renderers";
 import type {
   NotificationItem,
   NotificationSeverity,
@@ -10,18 +12,12 @@ import type {
 
 export type NotificationTone = "critical" | "warning" | "info";
 
-/** Screen a notification opens; it shows the current state, not the state at notification time. */
-export type NotificationTarget = {
-  kind: "sales";
-  tab: "auction" | "auction-results";
-  params: Record<string, string>;
-};
-
 export type NotificationView = {
   title: string;
   detail: string;
   tone: NotificationTone;
-  target: NotificationTarget | null;
+  /** Null for types this app does not know (a newer server). */
+  href: Route | null;
 };
 
 const SEVERITY_TONE = {
@@ -30,56 +26,45 @@ const SEVERITY_TONE = {
   INFO: "info",
 } as const satisfies Record<NotificationSeverity, NotificationTone>;
 
-type Target = (item: NotificationItem) => NotificationTarget;
+/** Title of types this app does not know; the service worker template uses the same. */
+export const UNKNOWN_NOTIFICATION_TITLE = "새 알림";
 
-// Every API type needs wording in notificationText.ts and a target here.
-const TARGET: Record<NotificationType & KnownNotificationType, Target> = {
-  AUCTION_RESULT_ARRIVED: (item) => {
-    const date = item.attributes.auctionDate;
-    const params: Record<string, string> = {};
-    if (item.attributes.auctionHouseId)
-      params.auctionHouseId = item.attributes.auctionHouseId;
-    if (date) Object.assign(params, { from: date, to: date });
-    return { kind: "sales", tab: "auction-results", params };
-  },
-  AUCTION_ROUND_FAILURE_INFERRED: () => ({
-    kind: "sales",
-    tab: "auction",
-    params: { waitingOnly: "true" },
-  }),
-  AUCTION_WINDOW_EXPIRED: () => ({
-    kind: "sales",
-    tab: "auction",
-    params: { reviewOnly: "true" },
-  }),
-};
-
-// Fails to compile when the API gains a type the wording does not know, or loses one.
-const SAME_TYPES: [NotificationType] extends [KnownNotificationType]
-  ? [KnownNotificationType] extends [NotificationType]
-    ? true
-    : never
-  : never = true;
-void SAME_TYPES;
+function rendererOf(renderers: Partial<NotificationRenderers>, type: string) {
+  return Object.hasOwn(renderers, type)
+    ? (renderers[type as NotificationType] as
+        | NotificationRenderer<NotificationType>
+        | undefined)
+    : undefined;
+}
 
 /**
- * Display text and target for a notification. Unknown types (a newer server) still show,
- * without a target.
+ * Display text and screen of a notification. Unknown types (a newer server) still show, with a
+ * generic title and nowhere to go.
  */
-export function describeNotification(item: NotificationItem): NotificationView {
-  const target = TARGET[
-    item.type as NotificationType & KnownNotificationType
-  ] as Target | undefined;
+export function describeNotification(
+  item: NotificationItem,
+  renderers: Partial<NotificationRenderers>,
+): NotificationView {
+  const tone = SEVERITY_TONE[item.severity] ?? "info";
+  const renderer = rendererOf(renderers, item.type);
+  if (!renderer)
+    return { title: UNKNOWN_NOTIFICATION_TITLE, detail: "", tone, href: null };
+  // The server checked the keys of this type when it published the notification.
+  const content = item as unknown as NotificationContent<NotificationType>;
   return {
-    ...notificationText(item),
-    target: target ? target(item) : null,
-    tone: SEVERITY_TONE[item.severity] ?? "info",
+    title: renderer.title,
+    detail: renderer.detail(content as never),
+    tone,
+    href: renderer.open(content as never),
   };
 }
 
 /** Name of a notification type, for settings. */
-export function notificationTypeName(type: string) {
-  return notificationText({ type, counts: {}, attributes: {} }).title;
+export function notificationTypeName(
+  type: string,
+  renderers: Partial<NotificationRenderers>,
+) {
+  return rendererOf(renderers, type)?.title ?? UNKNOWN_NOTIFICATION_TITLE;
 }
 
 /**

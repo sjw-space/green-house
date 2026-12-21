@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { COMMON_ROUTES } from "@/shared/config/routes";
 import { InlineError } from "@/shared/ui/InlineError";
-import { notificationHref } from "../lib/notificationLinks";
 import { describeNotification } from "../lib/notificationView";
 import { useMarkNotificationRead } from "../model/useNotifications";
+import { useNotificationRenderers } from "./NotificationRenderersProvider";
 
 /**
  * Where a tapped phone notification lands: marks it read and moves on to the screen it points
@@ -16,6 +16,7 @@ import { useMarkNotificationRead } from "../model/useNotifications";
 export function NotificationOpenPage({ id }: { id: number }) {
   const router = useRouter();
   const markRead = useMarkNotificationRead();
+  const renderers = useNotificationRenderers();
   const started = useRef(false);
 
   useEffect(() => {
@@ -23,11 +24,11 @@ export function NotificationOpenPage({ id }: { id: number }) {
     started.current = true;
     markRead.mutate(id, {
       onSuccess: (item) => {
-        const target = describeNotification(item).target;
-        router.replace(target ? notificationHref(target) : COMMON_ROUTES.home);
+        const href = describeNotification(item, renderers).href;
+        router.replace(href ?? COMMON_ROUTES.home);
       },
     });
-  }, [id, markRead, router]);
+  }, [id, markRead, renderers, router]);
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">

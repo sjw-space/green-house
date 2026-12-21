@@ -10,6 +10,7 @@ import { SessionUserPanel } from "@/features/auth";
 import {
   forgetPushDevice,
   NotificationBell,
+  NotificationRenderersProvider,
   PushDeviceSync,
 } from "@/features/notifications";
 import {
@@ -21,6 +22,7 @@ import {
 import { getVisibleNavigation } from "@/shared/config/visibleNavigation";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
 import { PageHeader } from "@/widgets/page-header";
+import { notificationRenderers } from "./notificationRenderers";
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 
 function getCurrentPageMeta(pathname: string) {
@@ -290,246 +292,248 @@ export function AppShell({
       : undefined;
 
   return (
-    <div
-      className="app-shell-root relative flex bg-muted"
-      style={demoMode ? { height: "100%" } : undefined}
-    >
-      {pushSync}
-      <aside
-        className={`app-shell-sidebar sticky top-0 z-750 hidden shrink-0 flex-col bg-[#003b1f] px-2 py-4 transition-[width,box-shadow] duration-200 lg:flex lg:max-2xl:absolute lg:max-2xl:left-0 ${
-          sidebarCollapsed ? "w-12 cursor-pointer" : "w-44"
-        } ${sidebarCollapsed ? "" : "lg:max-2xl:shadow-xl"}`}
+    <NotificationRenderersProvider renderers={notificationRenderers}>
+      <div
+        className="app-shell-root relative flex bg-muted"
         style={demoMode ? { height: "100%" } : undefined}
-        tabIndex={-1}
-        onClick={(event) => {
-          if (sidebarCollapsed) {
-            setOpenSubNavFlyoutHref(null);
-            setSidebarExpanded(true);
-            event.currentTarget.focus();
-          }
-        }}
-        onMouseMove={scheduleSidebarIdleCollapse}
-        onFocus={(event) => {
-          if (
-            event.target === event.currentTarget &&
-            compactDesktopHeader &&
-            sidebarCollapsed
-          ) {
-            setOpenSubNavFlyoutHref(null);
-            setSidebarExpanded(true);
-          }
-        }}
-        onBlur={(event) => {
-          const nextTarget = event.relatedTarget;
-          if (
-            compactDesktopHeader &&
-            (!nextTarget || !event.currentTarget.contains(nextTarget))
-          ) {
-            setOpenSubNavFlyoutHref(null);
-            setSidebarExpanded(false);
-          }
-        }}
       >
-        <div
-          className="group grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3"
-          onClick={(event) => event.stopPropagation()}
+        {pushSync}
+        <aside
+          className={`app-shell-sidebar sticky top-0 z-750 hidden shrink-0 flex-col bg-[#003b1f] px-2 py-4 transition-[width,box-shadow] duration-200 lg:flex lg:max-2xl:absolute lg:max-2xl:left-0 ${
+            sidebarCollapsed ? "w-12 cursor-pointer" : "w-44"
+          } ${sidebarCollapsed ? "" : "lg:max-2xl:shadow-xl"}`}
+          style={demoMode ? { height: "100%" } : undefined}
+          tabIndex={-1}
+          onClick={(event) => {
+            if (sidebarCollapsed) {
+              setOpenSubNavFlyoutHref(null);
+              setSidebarExpanded(true);
+              event.currentTarget.focus();
+            }
+          }}
+          onMouseMove={scheduleSidebarIdleCollapse}
+          onFocus={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              compactDesktopHeader &&
+              sidebarCollapsed
+            ) {
+              setOpenSubNavFlyoutHref(null);
+              setSidebarExpanded(true);
+            }
+          }}
+          onBlur={(event) => {
+            const nextTarget = event.relatedTarget;
+            if (
+              compactDesktopHeader &&
+              (!nextTarget || !event.currentTarget.contains(nextTarget))
+            ) {
+              setOpenSubNavFlyoutHref(null);
+              setSidebarExpanded(false);
+            }
+          }}
         >
-          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-            <Image src="/flower.png" alt="Logo" width={40} height={40} />
-            {sidebarCollapsed ? (
+          <div
+            className="group grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+              <Image src="/flower.png" alt="Logo" width={40} height={40} />
+              {sidebarCollapsed ? (
+                <button
+                  className="absolute flex h-10 w-10 items-center justify-center rounded-md bg-[#003b1f]/85 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                  type="button"
+                  aria-label="사이드바 펼치기"
+                  title="펼치기"
+                  onClick={() => {
+                    setOpenSubNavFlyoutHref(null);
+                    setSidebarExpanded(true);
+                  }}
+                >
+                  <PanelLeftOpen
+                    className="h-4 w-4"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : null}
+            </div>
+
+            <div
+              className={`flex min-w-0 items-start justify-between gap-2 overflow-hidden transition-[max-width,opacity] duration-200 ease-out ${
+                sidebarCollapsed ? "max-w-0 opacity-0" : "max-w-32 opacity-100"
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-base leading-none font-semibold whitespace-nowrap text-white">
+                  농장
+                </p>
+                <p className="mt-2 text-xs whitespace-nowrap text-[#c8d8cd]">
+                  관리 시스템
+                </p>
+              </div>
               <button
-                className="absolute flex h-10 w-10 items-center justify-center rounded-md bg-[#003b1f]/85 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#dcebe0] hover:bg-white/10 hover:text-white"
                 type="button"
-                aria-label="사이드바 펼치기"
-                title="펼치기"
+                aria-label="사이드바 접기"
+                title="접기"
+                tabIndex={sidebarCollapsed ? -1 : 0}
                 onClick={() => {
                   setOpenSubNavFlyoutHref(null);
-                  setSidebarExpanded(true);
+                  setSidebarExpanded(false);
                 }}
               >
-                <PanelLeftOpen
+                <PanelLeftClose
                   className="h-4 w-4"
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
               </button>
-            ) : null}
+            </div>
           </div>
 
-          <div
-            className={`flex min-w-0 items-start justify-between gap-2 overflow-hidden transition-[max-width,opacity] duration-200 ease-out ${
-              sidebarCollapsed ? "max-w-0 opacity-0" : "max-w-32 opacity-100"
+          <nav
+            className={`scrollbar-hidden mt-5 min-h-0 flex-1 space-y-3 ${
+              compactDesktopHeader ? "overflow-visible" : "overflow-y-auto"
             }`}
           >
-            <div className="min-w-0">
-              <p className="text-base leading-none font-semibold whitespace-nowrap text-white">
-                농장
-              </p>
-              <p className="mt-2 text-xs whitespace-nowrap text-[#c8d8cd]">
-                관리 시스템
-              </p>
-            </div>
-            <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#dcebe0] hover:bg-white/10 hover:text-white"
-              type="button"
-              aria-label="사이드바 접기"
-              title="접기"
-              tabIndex={sidebarCollapsed ? -1 : 0}
-              onClick={() => {
-                setOpenSubNavFlyoutHref(null);
-                setSidebarExpanded(false);
-              }}
-            >
-              <PanelLeftClose
-                className="h-4 w-4"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </div>
-
-        <nav
-          className={`scrollbar-hidden mt-5 min-h-0 flex-1 space-y-3 ${
-            compactDesktopHeader ? "overflow-visible" : "overflow-y-auto"
-          }`}
-        >
-          {navigationItems.map((item) => {
-            const active = isNavigationActive(pathname, item);
-            const subNavItems = item.children;
-            const flyoutOpen =
-              sidebarCollapsed &&
-              active &&
-              item.sectionHref !== undefined &&
-              openSubNavFlyoutHref === item.sectionHref;
-            const activeFlyoutOpen = !sidebarCollapsed && active;
-            const shouldShowInlineSubNav =
-              !compactDesktopHeader && !sidebarCollapsed && active;
-
-            return (
-              <div className="group/nav-item relative" key={item.href}>
-                <NavItem
-                  href={item.href as Route}
-                  label={item.label}
-                  icon={item.icon}
-                  active={active}
-                  collapsed={sidebarCollapsed}
-                  onClick={(event) => {
-                    if (
-                      compactDesktopHeader &&
-                      sidebarCollapsed &&
-                      active &&
-                      item.sectionHref &&
-                      subNavItems
-                    ) {
-                      event.preventDefault();
-                      setOpenSubNavFlyoutHref(item.sectionHref);
-                    }
-                  }}
-                />
-
-                {compactDesktopHeader &&
-                subNavItems &&
-                (!sidebarCollapsed || flyoutOpen) ? (
-                  <SubNavFlyout
-                    items={subNavItems}
-                    activeTabPath={activeTabPath}
-                    open={flyoutOpen || activeFlyoutOpen}
-                  />
-                ) : null}
-
-                {shouldShowInlineSubNav && subNavItems ? (
-                  <div className="mt-2 space-y-1 pl-3">
-                    {subNavItems.map((subItem) => (
-                      <SalesSubNavItem
-                        key={subItem.href}
-                        href={subItem.href as Route}
-                        label={subItem.label}
-                        active={activeTabPath === subItem.tab}
-                      />
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </nav>
-
-        {sidebarCollapsed ? null : (
-          <SessionUserPanel
-            demoMode={demoMode}
-            onBeforeLogout={demoMode ? undefined : forgetPushDevice}
-          />
-        )}
-      </aside>
-
-      <div className="app-shell-main min-w-0 flex-1 lg:max-2xl:ml-12">
-        <header className="border-b border-[#d7ddd4] bg-white px-4 py-4 lg:hidden">
-          <p className="text-xl font-semibold">농장 관리</p>
-
-          <nav className="mt-3 flex gap-2 overflow-x-auto">
             {navigationItems.map((item) => {
-              const Icon = item.icon;
               const active = isNavigationActive(pathname, item);
+              const subNavItems = item.children;
+              const flyoutOpen =
+                sidebarCollapsed &&
+                active &&
+                item.sectionHref !== undefined &&
+                openSubNavFlyoutHref === item.sectionHref;
+              const activeFlyoutOpen = !sidebarCollapsed && active;
+              const shouldShowInlineSubNav =
+                !compactDesktopHeader && !sidebarCollapsed && active;
 
               return (
-                <Link
-                  key={item.href}
-                  href={item.href as Route}
-                  className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-base font-medium ${
-                    active
-                      ? "bg-accent text-accent-foreground"
-                      : "bg-neutral-soft text-[#435047]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </Link>
+                <div className="group/nav-item relative" key={item.href}>
+                  <NavItem
+                    href={item.href as Route}
+                    label={item.label}
+                    icon={item.icon}
+                    active={active}
+                    collapsed={sidebarCollapsed}
+                    onClick={(event) => {
+                      if (
+                        compactDesktopHeader &&
+                        sidebarCollapsed &&
+                        active &&
+                        item.sectionHref &&
+                        subNavItems
+                      ) {
+                        event.preventDefault();
+                        setOpenSubNavFlyoutHref(item.sectionHref);
+                      }
+                    }}
+                  />
+
+                  {compactDesktopHeader &&
+                  subNavItems &&
+                  (!sidebarCollapsed || flyoutOpen) ? (
+                    <SubNavFlyout
+                      items={subNavItems}
+                      activeTabPath={activeTabPath}
+                      open={flyoutOpen || activeFlyoutOpen}
+                    />
+                  ) : null}
+
+                  {shouldShowInlineSubNav && subNavItems ? (
+                    <div className="mt-2 space-y-1 pl-3">
+                      {subNavItems.map((subItem) => (
+                        <SalesSubNavItem
+                          key={subItem.href}
+                          href={subItem.href as Route}
+                          label={subItem.label}
+                          active={activeTabPath === subItem.tab}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </nav>
 
-          {activeSubNavigation ? (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
-              {activeSubNavigation.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href as Route}
-                  className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${
-                    activeTabPath === item.tab
-                      ? "bg-[#dcefe1] text-[#1c5f33]"
-                      : "bg-neutral-soft text-[#435047]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-        </header>
+          {sidebarCollapsed ? null : (
+            <SessionUserPanel
+              demoMode={demoMode}
+              onBeforeLogout={demoMode ? undefined : forgetPushDevice}
+            />
+          )}
+        </aside>
 
-        <main
-          className={
-            isFarmStatusPage
-              ? "app-content farm-status-content p-0"
-              : "app-content p-3"
-          }
-        >
-          <PageHeader
-            title={currentPage.title}
-            description={currentPage.description}
-            breadcrumbs={breadcrumbs}
-            compactSubNavigation={compactHeaderSubNavigation}
+        <div className="app-shell-main min-w-0 flex-1 lg:max-2xl:ml-12">
+          <header className="border-b border-[#d7ddd4] bg-white px-4 py-4 lg:hidden">
+            <p className="text-xl font-semibold">농장 관리</p>
+
+            <nav className="mt-3 flex gap-2 overflow-x-auto">
+              {navigationItems.map((item) => {
+                const Icon = item.icon;
+                const active = isNavigationActive(pathname, item);
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href as Route}
+                    className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-base font-medium ${
+                      active
+                        ? "bg-accent text-accent-foreground"
+                        : "bg-neutral-soft text-[#435047]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {activeSubNavigation ? (
+              <div className="mt-3 flex gap-2 overflow-x-auto">
+                {activeSubNavigation.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href as Route}
+                    className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${
+                      activeTabPath === item.tab
+                        ? "bg-[#dcefe1] text-[#1c5f33]"
+                        : "bg-neutral-soft text-[#435047]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </header>
+
+          <main
             className={
-              sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
+              isFarmStatusPage
+                ? "app-content farm-status-content p-0"
+                : "app-content p-3"
             }
-            collapsed={thinDesktopHeader || sidebarCollapsed}
-            actions={notificationBell}
-          />
+          >
+            <PageHeader
+              title={currentPage.title}
+              description={currentPage.description}
+              breadcrumbs={breadcrumbs}
+              compactSubNavigation={compactHeaderSubNavigation}
+              className={
+                sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
+              }
+              collapsed={thinDesktopHeader || sidebarCollapsed}
+              actions={notificationBell}
+            />
 
-          {children}
-        </main>
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </NotificationRenderersProvider>
   );
 }
