@@ -16,7 +16,16 @@ const NOTIFICATION_WORDING = Object.freeze(
           detail: ({ counts, attributes }) => {
             const house = attributes.auctionHouseName ?? "경매장";
             const date = attributes.auctionDate;
-            return `${house}${date ? ` · ${date.slice(5)} 경매` : ""} ${count(counts.results)}건`;
+            // Older notifications have no auto-match counts.
+            const matched = counts.matched ?? 0;
+            const review = counts.review ?? 0;
+            return [
+              `${house}${date ? ` · ${date.slice(5)} 경매` : ""} ${count(counts.results)}건`,
+              matched > 0 ? `자동 연결 ${count(matched)}건` : null,
+              review > 0 ? `검토 필요 ${count(review)}건` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
           },
         },
         AUCTION_ROUND_FAILURE_INFERRED: {

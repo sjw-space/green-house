@@ -93,11 +93,16 @@ public class NotificationEventEntity {
 
   /** Adds another occurrence of the same group. Attributes of the first occurrence are kept. */
   public void accumulate(Map<String, Long> added, LocalDateTime occurredAt) {
+    supplement(added);
+    occurrenceCount++;
+    if (occurredAt.isAfter(lastOccurredAt)) lastOccurredAt = occurredAt;
+  }
+
+  /** Adds counts found later about the current occurrence; it stays the same occurrence. */
+  public void supplement(Map<String, Long> added) {
     var merged = new HashMap<String, Long>(counts == null ? Map.of() : counts);
     added.forEach((key, value) -> merged.merge(key, value, Long::sum));
     counts = merged;
-    occurrenceCount++;
-    if (occurredAt.isAfter(lastOccurredAt)) lastOccurredAt = occurredAt;
   }
 
   /** Records targets stored for this occurrence. */

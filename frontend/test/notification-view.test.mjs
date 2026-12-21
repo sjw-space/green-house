@@ -70,6 +70,35 @@ test("auction results open the results of that house and date", () => {
   );
 });
 
+test("results show what the scheduled auto-match did with them", () => {
+  const detail = (counts) =>
+    describeNotification(
+      {
+        ...base,
+        type: "AUCTION_RESULT_ARRIVED",
+        counts,
+        attributes: {
+          auctionHouseId: "3",
+          auctionHouseName: "음성",
+          auctionDate: "2026-12-20",
+        },
+      },
+      renderers,
+    ).detail;
+  assert.equal(
+    detail({ results: 13, matched: 11, review: 2 }),
+    "음성 · 12-20 경매 13건 · 자동 연결 11건 · 검토 필요 2건",
+  );
+  assert.equal(
+    detail({ results: 13, matched: 0, review: 1 }),
+    "음성 · 12-20 경매 13건 · 검토 필요 1건",
+  );
+  assert.equal(
+    detail({ results: 13, matched: 0, review: 0 }),
+    "음성 · 12-20 경매 13건",
+  );
+});
+
 test("results without a date or name still describe the house", () => {
   const view = describeNotification(
     {

@@ -39,11 +39,14 @@ public class AuctionNotificationTypes implements NotificationTypeCatalog {
 
   private static final NotificationAudience ADMIN = NotificationAudience.role("ADMIN");
 
-  /** New fax result rows for one auction house and auction date. */
+  /**
+   * New fax result rows for one auction house and auction date, with the rows the scheduled
+   * auto-match connected ({@code matched}) and sent to review ({@code review}).
+   */
   public static final NotificationTypeDefinition RESULT_ARRIVED =
       NotificationTypeDefinition.of("AUCTION_RESULT_ARRIVED", INFO)
           .audience(ADMIN)
-          .counts("results")
+          .counts("results", "matched", "review")
           .attributes(
               required("auctionHouseId"), optional("auctionDate"), optional("auctionHouseName"))
           .targets(RESULT_DAY)

@@ -98,6 +98,32 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   @Test
+  void aSupplementAddsCountsToTheSameOccurrence() throws Exception {
+    // Nothing to add to: a supplement never starts a notification.
+    supplement(autoMatched("1:2026-12-20", 1, 0));
+    assertThat(events.count()).isZero();
+
+    publish(arrived("1:2026-12-20", 3));
+    var before = events.findAll().getFirst();
+    long id = before.getId();
+    mockMvc.perform(post("/api/notifications/" + id + "/read").with(ADMIN));
+
+    supplement(autoMatched("1:2026-12-20", 2, 0));
+    supplement(autoMatched("1:2026-12-20", 0, 1));
+
+    mockMvc
+        .perform(get("/api/notifications/" + id).with(ADMIN))
+        .andExpect(jsonPath("$.data.counts.results").value(3))
+        .andExpect(jsonPath("$.data.counts.matched").value(2))
+        .andExpect(jsonPath("$.data.counts.review").value(1))
+        .andExpect(jsonPath("$.data.occurrenceCount").value(1))
+        .andExpect(jsonPath("$.data.targetCount").value(1))
+        .andExpect(jsonPath("$.data.read").value(true));
+    assertThat(events.findAll().getFirst().getLastOccurredAt())
+        .isEqualTo(before.getLastOccurredAt());
+  }
+
+  @Test
   void onlyRegisteredTypesWithTheirDeclaredKeysArePublished() {
     var unregistered =
         NotificationTypeDefinition.of("AUCTION_RESULT_ARRIVED", NotificationSeverity.INFO)
@@ -110,6 +136,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
                     NotificationDraft.of(unregistered, NotificationSource.systemJob("test"))
                         .scope("1:2026-12-20")
                         .count("results", 1)
+                        .count("matched", 0)
+                        .count("review", 0)
                         .build()))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
@@ -127,6 +155,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
                         AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
                     .scope("1:2026-12-20")
                     .count("results", 1)
+                    .count("matched", 0)
+                    .count("review", 0)
                     .build())
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
@@ -136,6 +166,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
                     .scope("1:2026-12-20")
                     .recipient("admin")
                     .count("results", 1)
+                    .count("matched", 0)
+                    .count("review", 0)
                     .attribute("auctionHouseId", "1")
                     .build())
         .isInstanceOf(IllegalArgumentException.class);
@@ -145,6 +177,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
                         AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
                     .scope("1:2026-12-20")
                     .count("results", 1)
+                    .count("matched", 0)
+                    .count("review", 0)
                     .attribute("auctionHouseId", "1")
                     .target(AuctionNotificationTypes.REVIEW_ITEM, "1:2")
                     .build())
@@ -349,6 +383,24 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
     new TransactionTemplate(transactionManager).executeWithoutResult(s -> publisher.publish(draft));
   }
 
+  private void supplement(NotificationDraft draft) {
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(s -> publisher.supplement(draft));
+  }
+
+  private static NotificationDraft autoMatched(String ref, long matched, long review) {
+    return NotificationDraft.of(
+            AuctionNotificationTypes.RESULT_ARRIVED,
+            NotificationSource.systemJob("fax-result-import"))
+        .target(AuctionNotificationTypes.RESULT_DAY, ref)
+        .scope(ref)
+        .count("results", 0)
+        .count("matched", matched)
+        .count("review", review)
+        .attribute("auctionHouseId", ref.substring(0, ref.indexOf(':')))
+        .build();
+  }
+
   private static NotificationDraft arrived(String ref, long results) {
     return NotificationDraft.of(
             AuctionNotificationTypes.RESULT_ARRIVED,
@@ -356,6 +408,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
         .target(AuctionNotificationTypes.RESULT_DAY, ref)
         .scope(ref)
         .count("results", results)
+        .count("matched", 0)
+        .count("review", 0)
         .attribute("auctionHouseId", ref.substring(0, ref.indexOf(':')))
         .build();
   }

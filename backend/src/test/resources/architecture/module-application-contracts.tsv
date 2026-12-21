@@ -603,6 +603,7 @@ METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.count(j
 METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.scope(java.lang.String)
 METHOD	com.greenhouse.backend.notification.api.NotificationDraft.of(com.greenhouse.backend.notification.api.NotificationTypeDefinition, com.greenhouse.backend.notification.api.NotificationSource)
 METHOD	com.greenhouse.backend.notification.api.NotificationPublisher.publish(com.greenhouse.backend.notification.api.NotificationDraft)
+METHOD	com.greenhouse.backend.notification.api.NotificationPublisher.supplement(com.greenhouse.backend.notification.api.NotificationDraft)
 METHOD	com.greenhouse.backend.notification.api.NotificationSource.systemJob(java.lang.String)
 METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.attributes([Lcom.greenhouse.backend.notification.api.NotificationTypeDefinition$AttributeKey;)
 METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.audience(com.greenhouse.backend.notification.api.NotificationAudience)

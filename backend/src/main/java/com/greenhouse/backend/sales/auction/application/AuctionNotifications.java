@@ -30,20 +30,41 @@ class AuctionNotifications {
 
   void resultsArrived(long auctionHouseId, LocalDate auctionDate, int newResults) {
     if (newResults <= 0) return;
-    String ref = auctionHouseId + ":" + (auctionDate == null ? "none" : auctionDate.toString());
     // The name at the time of the first result, so the list needs no partner lookup.
     var house = partners.getIdentities(Set.of(auctionHouseId)).get(auctionHouseId);
     publisher.publish(
-        NotificationDraft.of(
-                AuctionNotificationTypes.RESULT_ARRIVED,
-                NotificationSource.systemJob(CollectedAuctionImportJob.METRIC_TASK))
-            .target(AuctionNotificationTypes.RESULT_DAY, ref)
-            .scope(ref)
+        resultDay(auctionHouseId, auctionDate)
             .count("results", newResults)
-            .attribute("auctionHouseId", Long.toString(auctionHouseId))
-            .attribute("auctionDate", auctionDate == null ? null : auctionDate.toString())
+            .count("matched", 0)
+            .count("review", 0)
             .attribute("auctionHouseName", house == null ? null : house.name())
             .build());
+  }
+
+  /**
+   * What the scheduled auto-match did with results of one auction house and date: rows it connected
+   * and rows it newly sent to review. Adds to that day's arrival notification without notifying
+   * again.
+   */
+  void resultsAutoMatched(long auctionHouseId, LocalDate auctionDate, int matched, int review) {
+    if (matched <= 0 && review <= 0) return;
+    publisher.supplement(
+        resultDay(auctionHouseId, auctionDate)
+            .count("results", 0)
+            .count("matched", matched)
+            .count("review", review)
+            .build());
+  }
+
+  private static NotificationDraft.Builder resultDay(long auctionHouseId, LocalDate auctionDate) {
+    String ref = auctionHouseId + ":" + (auctionDate == null ? "none" : auctionDate.toString());
+    return NotificationDraft.of(
+            AuctionNotificationTypes.RESULT_ARRIVED,
+            NotificationSource.systemJob(CollectedAuctionImportJob.METRIC_TASK))
+        .target(AuctionNotificationTypes.RESULT_DAY, ref)
+        .scope(ref)
+        .attribute("auctionHouseId", Long.toString(auctionHouseId))
+        .attribute("auctionDate", auctionDate == null ? null : auctionDate.toString());
   }
 
   /** Points at each inferred failure; the result lines must have their ids. */

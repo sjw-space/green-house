@@ -169,6 +169,12 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
         .extracting(PushDeliveryEntity::getStatus)
         .containsOnly(PushDeliveryStatus.SENT);
 
+    // A later finding about the same occurrence adds to the counts without another push.
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(s -> publisher.supplement(autoMatched(4, 1)));
+    assertThat(delivery.due()).isEmpty();
+    assertThat(events.findAll().getFirst().getCounts()).containsEntry("matched", 4L);
+
     // A later occurrence queues a new push.
     publish(arrived(1));
     assertThat(delivery.due()).hasSize(2);
@@ -389,6 +395,18 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
         .executeWithoutResult(status -> publisher.publish(draft));
   }
 
+  private static NotificationDraft autoMatched(long matched, long review) {
+    return NotificationDraft.of(
+            AuctionNotificationTypes.RESULT_ARRIVED,
+            NotificationSource.systemJob("fax-result-import"))
+        .scope("1:2026-12-20")
+        .count("results", 0)
+        .count("matched", matched)
+        .count("review", review)
+        .attribute("auctionHouseId", "1")
+        .build();
+  }
+
   private static NotificationDraft arrived(long results) {
     return NotificationDraft.of(
             AuctionNotificationTypes.RESULT_ARRIVED,
@@ -396,6 +414,8 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
         .target(AuctionNotificationTypes.RESULT_DAY, "1:2026-12-20")
         .scope("1:2026-12-20")
         .count("results", results)
+        .count("matched", 0)
+        .count("review", 0)
         .attribute("auctionHouseId", "1")
         .build();
   }

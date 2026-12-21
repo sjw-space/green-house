@@ -7215,7 +7215,11 @@ export interface components {
             };
             counts: {
                 /** Format: int64 */
+                matched: number;
+                /** Format: int64 */
                 results: number;
+                /** Format: int64 */
+                review: number;
             };
             /** Format: date-time */
             firstOccurredAt?: string;

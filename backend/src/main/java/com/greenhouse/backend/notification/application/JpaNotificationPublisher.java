@@ -61,4 +61,23 @@ class JpaNotificationPublisher implements NotificationPublisher {
         draft.groupKey(),
         event.getOccurrenceCount());
   }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void supplement(NotificationDraft draft) {
+    types.requireRegistered(draft.type());
+    var found = events.findByGroupKeyForUpdate(draft.groupKey());
+    if (found.isEmpty()) return;
+    var event = found.get();
+    if (!event.getType().equals(draft.type().code()))
+      throw new IllegalArgumentException(
+          "notification group key " + draft.groupKey() + " belongs to " + event.getType());
+    event.supplement(draft.counts());
+    targets.add(event, draft.targets());
+    log.info(
+        "event=NOTIFICATION_SUPPLEMENTED notificationId={} type={} groupKey={}",
+        event.getId(),
+        draft.type(),
+        draft.groupKey());
+  }
 }

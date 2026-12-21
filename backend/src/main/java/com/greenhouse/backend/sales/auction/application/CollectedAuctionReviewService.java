@@ -58,6 +58,7 @@ public class CollectedAuctionReviewService {
   private final Clock clock;
   private final CollectedAuctionMatchingService matching;
   private final AuctionMatchingRulesService rules;
+  private final AuctionNotifications notifications;
 
   public record CollectedAuctionCandidate(
       long lotId,
@@ -525,20 +526,35 @@ public class CollectedAuctionReviewService {
         List.copyOf(matches), List.copyOf(reviews), searchLimitReached, configuration.version());
   }
 
+  /**
+   * @param notify adds the connected row to its day's arrival notification (scheduled runs only: a
+   *     person who pressed the button already sees the result)
+   */
   @Transactional
-  boolean confirmAutomaticMatch(AutomaticMatch match, String actor) {
+  boolean confirmAutomaticMatch(AutomaticMatch match, String actor, boolean notify) {
     var current = lock(match.source().id());
     if (!canApplyAutomaticPlan(current, match.source(), match.correctionId())) return false;
     saveConfirmation(current, match.marketId(), match.confirmation(), actor);
+    if (notify && current.auctionHouseId() != null)
+      notifications.resultsAutoMatched(current.auctionHouseId(), current.raw().auctionDate(), 1, 0);
     return true;
   }
 
+  /**
+   * @param notify adds a row newly sent to review to its day's arrival notification (scheduled runs
+   *     only)
+   */
   @Transactional
-  boolean recordAutomaticReview(AutomaticReview review, long rulesVersion) {
+  boolean recordAutomaticReview(AutomaticReview review, long rulesVersion, boolean notify) {
     var current = lock(review.source().id());
-    return canApplyAutomaticPlan(current, review.source(), review.correctionId())
-        && collected.recordMatchReview(
-            current, review.correctionId(), rulesVersion, review.reasons());
+    if (!canApplyAutomaticPlan(current, review.source(), review.correctionId())
+        || !collected.recordMatchReview(
+            current, review.correctionId(), rulesVersion, review.reasons())) return false;
+    boolean newlyInReview =
+        current.automaticReviewReasons().isEmpty() && !review.reasons().isEmpty();
+    if (notify && newlyInReview && current.auctionHouseId() != null)
+      notifications.resultsAutoMatched(current.auctionHouseId(), current.raw().auctionDate(), 0, 1);
+    return true;
   }
 
   private boolean canApplyAutomaticPlan(Current current, Current expected, Long correctionId) {

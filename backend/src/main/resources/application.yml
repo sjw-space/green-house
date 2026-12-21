@@ -120,6 +120,9 @@ sales:
     round-failure:
       enabled: ${SALES_AUCTION_ROUND_FAILURE_ENABLED:false}
       cron: ${SALES_AUCTION_ROUND_FAILURE_CRON:0 0 7 * * *}
+    # Auto-matches fax results right after new rows are stored, as the results screen's button does.
+    auto-match:
+      enabled: ${SALES_AUCTION_AUTO_MATCH_ENABLED:false}
     fax:
       jdbc-url: ${SALES_AUCTION_FAX_JDBC_URL:}
       username: ${SALES_AUCTION_FAX_USERNAME:}

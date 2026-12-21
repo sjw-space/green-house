@@ -314,11 +314,19 @@ components:
           type: object
           additionalProperties: false
           properties:
+            matched:
+              type: integer
+              format: int64
             results:
               type: integer
               format: int64
+            review:
+              type: integer
+              format: int64
           required:
+          - matched
           - results
+          - review
         firstOccurredAt:
           type: string
           format: date-time
