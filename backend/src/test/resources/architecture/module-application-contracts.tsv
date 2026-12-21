@@ -605,3 +605,6 @@ TYPE	com.greenhouse.backend.notification.api.NotificationPublisher
 TYPE	com.greenhouse.backend.notification.api.NotificationSource
 TYPE	com.greenhouse.backend.notification.api.NotificationSubject
 TYPE	com.greenhouse.backend.notification.api.NotificationType
+# Push delivery checks that a subscriber still signs in (account or profile) through the auth implementation.
+METHOD	com.greenhouse.backend.common.application.SignInDirectory.holds(java.lang.String, java.lang.String)
+TYPE	com.greenhouse.backend.common.application.SignInDirectory

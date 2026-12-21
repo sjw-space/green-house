@@ -23,6 +23,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 @Configuration
@@ -38,6 +39,7 @@ public class SecurityConfig {
       AuthProperties authProperties,
       DemoProperties demoProperties,
       ErrorResponseWriter errorResponseWriter,
+      AuthProfiles profiles,
       Clock clock)
       throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)
@@ -76,7 +78,9 @@ public class SecurityConfig {
       return http.build();
     }
 
-    http.exceptionHandling(
+    http.addFilterAfter(
+            new ProfileRequiredFilter(profiles, errorResponseWriter), AuthorizationFilter.class)
+        .exceptionHandling(
             exceptions ->
                 exceptions
                     .authenticationEntryPoint(

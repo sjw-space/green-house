@@ -5,11 +5,17 @@ import { logout } from "../api/authApi";
 
 type LogoutButtonProps = {
   variant?: "header" | "sidebar";
+  onBeforeLogout?: () => Promise<void>;
 };
 
-export function LogoutButton({ variant = "header" }: LogoutButtonProps) {
+export function LogoutButton({
+  variant = "header",
+  onBeforeLogout,
+}: LogoutButtonProps) {
   async function handleLogout() {
     try {
+      // Best effort: the logout goes ahead whatever happens here.
+      await onBeforeLogout?.().catch(() => undefined);
       await logout();
     } finally {
       document.cookie = "JSESSIONID=; Path=/; Max-Age=0; SameSite=Lax";

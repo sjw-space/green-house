@@ -92,6 +92,8 @@ export default async function RootLayout({
                     <AppShell
                       demoMode={demoMode}
                       canManageOperations={canManageOperations(user)}
+                      username={user?.username ?? null}
+                      profileRequired={user?.profileRequired ?? false}
                     >
                       {children}
                     </AppShell>

@@ -10,6 +10,8 @@
     "test": "node --experimental-strip-types --test test/**/*.test.mjs",
     "api:types": "openapi-typescript ../docs/api/openapi.yaml -o src/shared/api/generated/openapi.d.ts",
     "api:types:check": "node ../scripts/check-openapi-types.js",
+    "sw:build": "node ../scripts/build-service-worker.mjs",
+    "sw:check": "node ../scripts/build-service-worker.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "node ../scripts/check-frontend.js",

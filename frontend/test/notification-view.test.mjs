@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
+import { registerHooks } from "node:module";
+
+// notificationView.ts imports its sibling without an extension, as the app does.
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    return nextResolve(
+      specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)
+        ? `${specifier}.ts`
+        : specifier,
+      context,
+    );
+  },
+});
+const {
   badgeLabel,
   describeNotification,
   formatOccurredAt,
-} from "../src/features/notifications/lib/notificationView.ts";
+  notificationTypeName,
+} = await import("../src/features/notifications/lib/notificationView.ts");
+hooks.deregister();
 
 const base = {
   id: 1,
@@ -84,4 +99,16 @@ test("badge hides zero and caps large counts", () => {
   assert.equal(badgeLabel(0), null);
   assert.equal(badgeLabel(7), "7");
   assert.equal(badgeLabel(120), "99+");
+});
+
+test("settings name notification types with the panel titles", () => {
+  assert.equal(
+    notificationTypeName("AUCTION_RESULT_ARRIVED"),
+    "경매 결과 도착",
+  );
+  assert.equal(
+    notificationTypeName("AUCTION_WINDOW_EXPIRED"),
+    "경매 기간 만료",
+  );
+  assert.equal(notificationTypeName("SOMETHING_NEW"), "새 알림");
 });

@@ -27,9 +27,6 @@ class AuctionNotifications {
   /** Subject: one auction house's results of one auction date, {@code <houseId>:<date|none>}. */
   static final String AUCTION_RESULT_DAY = "AUCTION_RESULT_DAY";
 
-  /** Subject: one fax OCR document by its id. */
-  static final String FAX_DOCUMENT = "FAX_DOCUMENT";
-
   private final NotificationPublisher publisher;
   private final BusinessPartnerQueryApi partners;
   private final Clock clock;
@@ -52,17 +49,6 @@ class AuctionNotifications {
             "auction-result-arrived:" + ref,
             Map.of("results", (long) newResults),
             attributes));
-  }
-
-  void faxResultHeld(String documentId) {
-    publisher.publish(
-        new NotificationDraft(
-            NotificationType.FAX_RESULT_HELD,
-            NotificationSource.systemJob(CollectedAuctionImportJob.METRIC_TASK),
-            new NotificationSubject(FAX_DOCUMENT, documentId),
-            "fax-result-held:" + documentId,
-            Map.of(),
-            Map.of("documentId", documentId)));
   }
 
   void roundFailuresInferred(int lots) {

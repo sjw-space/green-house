@@ -94,24 +94,14 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   @Test
-  void onceDraftsKeepTheFirstNotification() {
-    publish(held("doc-1"));
-    publish(held("doc-1"));
-
-    var stored = events.findAll();
-    assertThat(stored).hasSize(1);
-    assertThat(stored.getFirst().getOccurrenceCount()).isEqualTo(1);
-  }
-
-  @Test
   void aGroupKeyBelongsToOneType() {
-    publish(held("doc-1"));
+    publish(arrived("1:2026-12-20", 1));
     var conflicting =
         new NotificationDraft(
             NotificationType.AUCTION_WINDOW_EXPIRED,
             NotificationSource.systemJob("test"),
             null,
-            "fax-result-held:doc-1",
+            "auction-result-arrived:1:2026-12-20",
             Map.of(),
             Map.of());
     assertThatThrownBy(() -> publish(conflicting)).isInstanceOf(IllegalArgumentException.class);
@@ -148,9 +138,9 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   @Test
   void readAllStopsAtTheNewestNotificationTheUserCouldHaveSeen() throws Exception {
     publish(arrived("1:2026-12-20", 1));
-    publish(held("doc-1"));
+    publish(arrived("2:2026-12-20", 1));
     long seen = events.findAll().stream().mapToLong(e -> e.getId()).max().orElseThrow();
-    publish(held("doc-2"));
+    publish(arrived("3:2026-12-20", 1));
 
     mockMvc
         .perform(
@@ -163,7 +153,7 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
     mockMvc
         .perform(get("/api/notifications").param("unreadOnly", "true").with(ADMIN))
         .andExpect(jsonPath("$.data.totalElements").value(1))
-        .andExpect(jsonPath("$.data.content[0].attributes.documentId").value("doc-2"));
+        .andExpect(jsonPath("$.data.content[0].attributes.auctionHouseId").value("3"));
 
     // A merge after reading everything makes that notification unread again.
     publish(arrived("1:2026-12-20", 1));
@@ -178,8 +168,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
 
   @Test
   void retentionDeletesNotificationsWhoseLastOccurrenceIsTooOld() throws Exception {
-    publish(held("old"));
-    publish(held("recent"));
+    publish(arrived("1:old", 1));
+    publish(arrived("1:recent", 1));
     long old =
         events.findAll().stream()
             .filter(e -> e.getGroupKey().endsWith("old"))
@@ -198,7 +188,7 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
     assertThat(retention.deleteExpired()).isZero();
     assertThat(events.findAll())
         .extracting(e -> e.getGroupKey())
-        .containsExactly("fax-result-held:recent");
+        .containsExactly("auction-result-arrived:1:recent");
     assertThat(reads.count()).isZero();
   }
 
@@ -228,15 +218,5 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
         "auction-result-arrived:" + ref,
         Map.of("results", results),
         Map.of("auctionHouseId", ref.substring(0, ref.indexOf(':'))));
-  }
-
-  private static NotificationDraft held(String documentId) {
-    return new NotificationDraft(
-        NotificationType.FAX_RESULT_HELD,
-        NotificationSource.systemJob("fax-result-import"),
-        new NotificationSubject("FAX_DOCUMENT", documentId),
-        "fax-result-held:" + documentId,
-        Map.of(),
-        Map.of("documentId", documentId));
   }
 }

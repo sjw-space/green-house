@@ -63,6 +63,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/push/subscriptions:
+    put:
+      tags:
+      - push-controller
+      operationId: subscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
+  /api/push/preferences/{type}:
+    put:
+      tags:
+      - push-controller
+      operationId: updatePreference
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushPreferenceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/business-partners/{partnerId}:
     put:
       tags:
@@ -174,6 +220,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZonePlacementProfileResponse'
+  /api/auth/profile:
+    put:
+      tags:
+      - auth-controller
+      operationId: selectProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auction-matching-rules:
     get:
       tags:
@@ -1361,6 +1425,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipImagePreview'
+  /api/push/test:
+    post:
+      tags:
+      - push-controller
+      operationId: test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushTestResponse'
+  /api/push/subscriptions/remove:
+    post:
+      tags:
+      - push-controller
+      operationId: unsubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushUnsubscribeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/orchid-groups:
     get:
       tags:
@@ -3630,6 +3724,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListAuctionShipmentOptionResponse'
+  /api/push/preferences:
+    get:
+      tags:
+      - push-controller
+      operationId: preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
+  /api/push/config:
+    get:
+      tags:
+      - push-controller
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/physical-beds:
     get:
       tags:
@@ -4593,6 +4711,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZoneResponse'
+  /api/auth/profiles:
+    get:
+      tags:
+      - auth-controller
+      operationId: profiles
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListAuthProfileResponse'
   /api/auth/me:
     get:
       tags:
@@ -5742,6 +5872,82 @@ components:
           type: integer
           format: int32
           description: 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
+    PushSubscriptionKeys:
+      type: object
+      properties:
+        auth:
+          type: string
+          maxLength: 100
+          minLength: 0
+        p256dh:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - auth
+      - p256dh
+    PushSubscriptionRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        keys:
+          $ref: '#/components/schemas/PushSubscriptionKeys'
+      required:
+      - endpoint
+      - keys
+    ApiResponsePushConfigResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushConfigResponse'
+        message:
+          type: string
+    PushConfigResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+        quietEnd:
+          type: string
+        quietStart:
+          type: string
+    PushPreferenceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    ApiResponsePushPreferencesResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushPreferencesResponse'
+        message:
+          type: string
+    PushPreferencesResponse:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushTypePreference'
+    PushTypePreference:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
     BusinessPartnerUpdateRequest:
       type: object
       properties:
@@ -6041,6 +6247,38 @@ components:
         positionUnitCount:
           type: number
         positionUnitLabel:
+          type: string
+    ProfileSelectRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          minLength: 1
+      required:
+      - profileId
+    ApiResponseAuthenticatedUserResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthenticatedUserResponse'
+        message:
+          type: string
+    AuthenticatedUserResponse:
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - 'null'
+        profileRequired:
+          type: boolean
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WORKER
+          - DEMO
+        username:
           type: string
     HouseRuleSettings:
       type: object
@@ -7895,6 +8133,31 @@ components:
         y:
           type: number
           format: double
+    ApiResponsePushTestResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushTestResponse'
+        message:
+          type: string
+    PushTestResponse:
+      type: object
+      properties:
+        delivered:
+          type: integer
+          format: int32
+        subscriptions:
+          type: integer
+          format: int32
+    PushUnsubscribeRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - endpoint
     OrchidGroupCreateRequest:
       type: object
       properties:
@@ -8244,7 +8507,6 @@ components:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
-          - FAX_RESULT_HELD
           - AUCTION_ROUND_FAILURE_INFERRED
           - AUCTION_WINDOW_EXPIRED
     NotificationSubjectResponse:
@@ -8841,24 +9103,6 @@ components:
       required:
       - password
       - username
-    ApiResponseAuthenticatedUserResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/AuthenticatedUserResponse'
-        message:
-          type: string
-    AuthenticatedUserResponse:
-      type: object
-      properties:
-        role:
-          type: string
-          enum:
-          - ADMIN
-          - WORKER
-          - DEMO
-        username:
-          type: string
     CorrectCollectedAuctionResult:
       type: object
       properties:
@@ -13279,6 +13523,22 @@ components:
         data:
           $ref: '#/components/schemas/BedZoneResponse'
         message:
+          type: string
+    ApiResponseListAuthProfileResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProfileResponse'
+        message:
+          type: string
+    AuthProfileResponse:
+      type: object
+      properties:
+        displayName:
+          type: string
+        id:
           type: string
     ApiResponseApplicationContextResponse:
       type: object

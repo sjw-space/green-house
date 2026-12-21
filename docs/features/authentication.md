@@ -30,12 +30,29 @@ admin / admin
 worker / worker
 ```
 
+## 프로필 (`AUTH_PROFILES`)
+
+운영은 공용 계정 하나로 로그인한 뒤 사용하는 사람의 프로필을 고른다. 알림 읽음, 휴대폰 알림 구독, 받을 알림 설정, 감사 기록이 사람별로 남아야 하지만, 가족이 쓰는 앱이라 사람마다 비밀번호를 두지 않는다.
+
+```text
+AUTH_PROFILES=<id>:<표시 이름>, ... (쉼표 또는 줄바꿈으로 구분)
+```
+
+- id는 영문 소문자·숫자·`.`·`_`·`-` 1~30자다. 기록은 id로 남으므로 표시 이름만 바꾸면 기록이 이어지고, id를 바꾸면 이전 id의 읽음·구독·설정은 이어지지 않는다.
+- 형식이 틀리면 backend가 시작하지 않는다. 오류에는 몇 번째 항목인지 나온다.
+- 비우면 프로필 없이 로그인한 계정이 사용자다(로컬 개발·테스트 기본).
+- 프로필에는 비밀번호와 역할이 없다. 고르면 세션의 사용자 이름이 프로필 id로 바뀌고 역할은 로그인한 계정의 것을 그대로 쓴다. 운영은 ADMIN 계정 하나로 로그인한다.
+- 로그인 뒤 프로필을 고르기 전에는 `/api/auth/**` 밖의 API가 `403 PROFILE_REQUIRED`다. 화면은 프로필 선택(`/profiles`)으로 이동한다.
+- 브라우저는 마지막에 고른 프로필을 기억해 다음 로그인 때 묻지 않고 고른다. 사이드바의 `프로필 바꾸기`로 다른 사람으로 바꾸며, 이때 이 기기의 휴대폰 알림 구독은 로그아웃처럼 해제된다.
+- 프로필을 바꾸면 세션 ID를 새로 발급한다. 세션은 메모리에 있으므로 목록을 바꿔 backend를 재시작하면 모두 다시 로그인한다.
+
 ## 환경변수
 
 ```text
 AUTH_ENABLED=true
 SESSION_TIMEOUT=7d
 SESSION_COOKIE_MAX_AGE=7d
+AUTH_PROFILES=
 FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 ```
 
@@ -54,6 +71,7 @@ FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 ## 권한
 
 - `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`: 인증 API
+- `GET /api/auth/profiles`, `PUT /api/auth/profile`: 로그인 필요. 프로필 목록과 이 세션의 프로필 선택
 - `/api/auth/context`: 인증 여부와 무관하게 농장 업무일자와 시간대를 제공하는 런타임 컨텍스트 API
 - `GET /api/work-types` (활성 목록): 로그인 필요. 작업 등록과 난 묶음 자리 이동이 사용한다.
 - 그 외 `/api/work-types/**`(`includeInactive=true` 조회, 메타데이터, 변경)와 `/api/auction-matching-rules`: `ADMIN` 전용

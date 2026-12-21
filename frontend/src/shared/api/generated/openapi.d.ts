@@ -21,6 +21,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["subscribe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/preferences/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/business-partners/{partnerId}": {
         parameters: {
             query?: never;
@@ -62,6 +94,22 @@ export interface paths {
         };
         get: operations["get_1"];
         put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["selectProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -688,6 +736,38 @@ export interface paths {
         put?: never;
         /** @description 원본은 보존하고 전표 사진의 보정·문서 분리·빈 행 제거 결과를 임시 미리보기로 생성합니다. 판매 저장과 AI 입력에는 반영하지 않습니다. 미리보기는 5분 후 만료됩니다. */
         post: operations["prepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unsubscribe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1881,6 +1961,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/physical-beds": {
         parameters: {
             query?: never;
@@ -2415,6 +2527,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getBedZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profiles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3038,6 +3166,39 @@ export interface components {
              */
             totalAmount?: number;
         };
+        PushSubscriptionKeys: {
+            auth: string;
+            p256dh: string;
+        };
+        PushSubscriptionRequest: {
+            endpoint: string;
+            keys: components["schemas"]["PushSubscriptionKeys"];
+        };
+        ApiResponsePushConfigResponse: {
+            data?: components["schemas"]["PushConfigResponse"];
+            message?: string;
+        };
+        PushConfigResponse: {
+            enabled?: boolean;
+            publicKey?: string;
+            quietEnd?: string;
+            quietStart?: string;
+        };
+        PushPreferenceRequest: {
+            enabled: boolean;
+        };
+        ApiResponsePushPreferencesResponse: {
+            data?: components["schemas"]["PushPreferencesResponse"];
+            message?: string;
+        };
+        PushPreferencesResponse: {
+            types?: components["schemas"]["PushTypePreference"][];
+        };
+        PushTypePreference: {
+            enabled?: boolean;
+            /** @enum {string} */
+            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+        };
         BusinessPartnerUpdateRequest: {
             address?: string;
             memo?: string;
@@ -3170,6 +3331,20 @@ export interface components {
             physicalBedNumber?: number;
             positionUnitCount?: number;
             positionUnitLabel?: string;
+        };
+        ProfileSelectRequest: {
+            profileId: string;
+        };
+        ApiResponseAuthenticatedUserResponse: {
+            data?: components["schemas"]["AuthenticatedUserResponse"];
+            message?: string;
+        };
+        AuthenticatedUserResponse: {
+            displayName?: string | null;
+            profileRequired?: boolean;
+            /** @enum {string} */
+            role?: "ADMIN" | "WORKER" | "DEMO";
+            username?: string;
         };
         HouseRuleSettings: {
             /** Format: int64 */
@@ -3939,6 +4114,19 @@ export interface components {
             /** Format: double */
             y?: number;
         };
+        ApiResponsePushTestResponse: {
+            data?: components["schemas"]["PushTestResponse"];
+            message?: string;
+        };
+        PushTestResponse: {
+            /** Format: int32 */
+            delivered?: number;
+            /** Format: int32 */
+            subscriptions?: number;
+        };
+        PushUnsubscribeRequest: {
+            endpoint: string;
+        };
         OrchidGroupCreateRequest: {
             /** Format: int32 */
             ageYear?: number;
@@ -4094,7 +4282,7 @@ export interface components {
             sourceName?: string;
             subject?: components["schemas"]["NotificationSubjectResponse"];
             /** @enum {string} */
-            type?: "AUCTION_RESULT_ARRIVED" | "FAX_RESULT_HELD" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
         };
         NotificationSubjectResponse: {
             kind?: string;
@@ -4337,15 +4525,6 @@ export interface components {
         LoginRequest: {
             password: string;
             username: string;
-        };
-        ApiResponseAuthenticatedUserResponse: {
-            data?: components["schemas"]["AuthenticatedUserResponse"];
-            message?: string;
-        };
-        AuthenticatedUserResponse: {
-            /** @enum {string} */
-            role?: "ADMIN" | "WORKER" | "DEMO";
-            username?: string;
         };
         CorrectCollectedAuctionResult: {
             grade?: string;
@@ -6522,6 +6701,14 @@ export interface components {
             data?: components["schemas"]["BedZoneResponse"];
             message?: string;
         };
+        ApiResponseListAuthProfileResponse: {
+            data?: components["schemas"]["AuthProfileResponse"][];
+            message?: string;
+        };
+        AuthProfileResponse: {
+            displayName?: string;
+            id?: string;
+        };
         ApiResponseApplicationContextResponse: {
             data?: components["schemas"]["ApplicationContextResponse"];
             message?: string;
@@ -7042,6 +7229,56 @@ export interface operations {
             };
         };
     };
+    subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
+                };
+            };
+        };
+    };
+    updatePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
+                };
+            };
+        };
+    };
     update: {
         parameters: {
             query?: never;
@@ -7160,6 +7397,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseBedZonePlacementProfileResponse"];
+                };
+            };
+        };
+    };
+    selectProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSelectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuthenticatedUserResponse"];
                 };
             };
         };
@@ -8334,6 +8595,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseSalesSlipImagePreview"];
+                };
+            };
+        };
+    };
+    test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushTestResponse"];
+                };
+            };
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushUnsubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
                 };
             };
         };
@@ -10562,6 +10867,46 @@ export interface operations {
             };
         };
     };
+    preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
+                };
+            };
+        };
+    };
+    config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
+                };
+            };
+        };
+    };
     getPhysicalBeds: {
         parameters: {
             query: {
@@ -11326,6 +11671,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseBedZoneResponse"];
+                };
+            };
+        };
+    };
+    profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListAuthProfileResponse"];
                 };
             };
         };

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { Route } from "next";
 import { UserRound } from "lucide-react";
 import { getCurrentUser, type AuthenticatedUser } from "../api/authApi";
 import { LogoutButton } from "./LogoutButton";
@@ -12,7 +14,14 @@ function getRoleLabel(role: AuthenticatedUser["role"]) {
   return role === "DEMO" ? "데모 사용자" : "작업자";
 }
 
-export function SessionUserPanel({ demoMode }: { demoMode: boolean }) {
+export function SessionUserPanel({
+  demoMode,
+  onBeforeLogout,
+}: {
+  demoMode: boolean;
+  /** Runs before the session ends, e.g. to stop pushes to this device. */
+  onBeforeLogout?: () => Promise<void>;
+}) {
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
 
   useEffect(() => {
@@ -38,7 +47,7 @@ export function SessionUserPanel({ demoMode }: { demoMode: boolean }) {
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold whitespace-nowrap text-white">
-              {user?.username ?? "로그인 계정"}
+              {user?.displayName ?? user?.username ?? "로그인 계정"}
             </p>
             <p className="mt-0.5 truncate text-xs whitespace-nowrap text-[#b9cbbf]">
               {user ? getRoleLabel(user.role) : "권한 확인 중"}
@@ -46,7 +55,17 @@ export function SessionUserPanel({ demoMode }: { demoMode: boolean }) {
           </div>
         </div>
 
-        {demoMode ? null : <LogoutButton variant="sidebar" />}
+        {user?.displayName ? (
+          <Link
+            href={"/profiles?switch=1" as Route}
+            className="mt-3 flex h-8 w-full items-center justify-center overflow-hidden rounded-md bg-white/10 px-2 text-xs font-medium whitespace-nowrap text-white hover:bg-white/15"
+          >
+            프로필 바꾸기
+          </Link>
+        ) : null}
+        {demoMode ? null : (
+          <LogoutButton variant="sidebar" onBeforeLogout={onBeforeLogout} />
+        )}
       </div>
     </div>
   );

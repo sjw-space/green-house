@@ -73,6 +73,7 @@ app:
     admin-password: ${ADMIN_PASSWORD:admin}
     worker-username: ${WORKER_USERNAME:worker}
     worker-password: ${WORKER_PASSWORD:worker}
+    profiles: ${AUTH_PROFILES:}
   demo:
     enabled: ${DEMO_MODE:false}
     username: ${DEMO_USERNAME:demo}
@@ -129,3 +130,12 @@ sales:
       storage:
         type: ${SALES_PHOTO_STORAGE_TYPE:local}
         root: ${SALES_PHOTO_STORAGE_ROOT:./data/slip-photos}
+
+# Web Push is off until all three VAPID values are set (scripts/generate-vapid-keys.mjs).
+notification:
+  push:
+    vapid-public-key: ${PUSH_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${PUSH_VAPID_PRIVATE_KEY:}
+    vapid-subject: ${PUSH_VAPID_SUBJECT:}
+    quiet-start: ${PUSH_QUIET_START:22:00}
+    quiet-end: ${PUSH_QUIET_END:07:00}

@@ -3,12 +3,22 @@ import type {
   NotificationItem,
   NotificationPage,
   NotificationSummary,
+  NotificationType,
+  PushConfig,
+  PushPreferences,
+  PushSubscriptionPayload,
+  PushTestResult,
 } from "../model/types";
 
 export const notificationQueryKeys = {
   all: ["notifications"] as const,
   summary: () => [...notificationQueryKeys.all, "summary"] as const,
   list: (size: number) => [...notificationQueryKeys.all, "list", size] as const,
+};
+
+export const pushQueryKeys = {
+  config: () => ["push", "config"] as const,
+  preferences: () => ["push", "preferences"] as const,
 };
 
 export function getNotificationSummary(signal?: AbortSignal) {
@@ -38,5 +48,57 @@ export function markAllNotificationsRead(upToId: number) {
       body: JSON.stringify({ upToId }),
     },
     "알림을 모두 읽음으로 표시하지 못했습니다.",
+  );
+}
+
+export function getPushConfig(signal?: AbortSignal) {
+  return fetchApi<PushConfig>("/push/config", { signal });
+}
+
+export function savePushSubscription(subscription: PushSubscriptionPayload) {
+  return requestApi<PushConfig>(
+    "/push/subscriptions",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(subscription),
+    },
+    "이 기기의 알림 설정을 저장하지 못했습니다.",
+  );
+}
+
+export function removePushSubscription(endpoint: string) {
+  return requestApi<PushConfig>(
+    "/push/subscriptions/remove",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint }),
+    },
+    "이 기기의 알림을 끄지 못했습니다.",
+  );
+}
+
+export function getPushPreferences(signal?: AbortSignal) {
+  return fetchApi<PushPreferences>("/push/preferences", { signal });
+}
+
+export function updatePushPreference(type: NotificationType, enabled: boolean) {
+  return requestApi<PushPreferences>(
+    `/push/preferences/${type}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    },
+    "받을 알림 설정을 저장하지 못했습니다.",
+  );
+}
+
+export function sendTestPush() {
+  return requestApi<PushTestResult>(
+    "/push/test",
+    { method: "POST" },
+    "테스트 알림을 보내지 못했습니다.",
   );
 }

@@ -25,6 +25,7 @@ import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotificationList,
+  useNotificationPushSignal,
   useNotificationSummary,
 } from "../model/useNotifications";
 
@@ -43,6 +44,7 @@ const TONE_DOT: Record<NotificationTone, string> = {
 export function NotificationBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const summary = useNotificationSummary(true);
+  useNotificationPushSignal();
   const list = useNotificationList(open);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();

@@ -6,6 +6,82 @@ servers:
 - url: http://localhost:8080
   description: Generated server url
 paths:
+  /api/push/subscriptions:
+    put:
+      tags:
+      - push-controller
+      operationId: subscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
+  /api/push/preferences/{type}:
+    put:
+      tags:
+      - push-controller
+      operationId: updatePreference
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushPreferenceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
+  /api/push/test:
+    post:
+      tags:
+      - push-controller
+      operationId: test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushTestResponse'
+  /api/push/subscriptions/remove:
+    post:
+      tags:
+      - push-controller
+      operationId: unsubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushUnsubscribeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/notifications/{id}/read:
     post:
       tags:
@@ -43,6 +119,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
+  /api/push/preferences:
+    get:
+      tags:
+      - push-controller
+      operationId: preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
+  /api/push/config:
+    get:
+      tags:
+      - push-controller
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/notifications:
     get:
       tags:
@@ -111,6 +211,27 @@ components:
           $ref: '#/components/schemas/PageResponseNotificationResponse'
         message:
           type: string
+    ApiResponsePushConfigResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushConfigResponse'
+        message:
+          type: string
+    ApiResponsePushPreferencesResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushPreferencesResponse'
+        message:
+          type: string
+    ApiResponsePushTestResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushTestResponse'
+        message:
+          type: string
     NotificationReadAllRequest:
       type: object
       properties:
@@ -167,7 +288,6 @@ components:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
-          - FAX_RESULT_HELD
           - AUCTION_ROUND_FAILURE_INFERRED
           - AUCTION_WINDOW_EXPIRED
     NotificationSubjectResponse:
@@ -207,3 +327,83 @@ components:
         totalPages:
           type: integer
           format: int32
+    PushConfigResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+        quietEnd:
+          type: string
+        quietStart:
+          type: string
+    PushPreferenceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    PushPreferencesResponse:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushTypePreference'
+    PushSubscriptionKeys:
+      type: object
+      properties:
+        auth:
+          type: string
+          maxLength: 100
+          minLength: 0
+        p256dh:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - auth
+      - p256dh
+    PushSubscriptionRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        keys:
+          $ref: '#/components/schemas/PushSubscriptionKeys'
+      required:
+      - endpoint
+      - keys
+    PushTestResponse:
+      type: object
+      properties:
+        delivered:
+          type: integer
+          format: int32
+        subscriptions:
+          type: integer
+          format: int32
+    PushTypePreference:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+          - AUCTION_ROUND_FAILURE_INFERRED
+          - AUCTION_WINDOW_EXPIRED
+    PushUnsubscribeRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - endpoint

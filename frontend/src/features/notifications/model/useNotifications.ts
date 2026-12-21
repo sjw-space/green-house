@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   getNotifications,
   getNotificationSummary,
@@ -9,7 +10,7 @@ import {
   notificationQueryKeys,
 } from "../api/notificationApi";
 
-/** Header polling; SSE (phase 3) will replace the interval with server signals. */
+/** Header polling; a push received while the app is open refreshes right away. */
 const SUMMARY_REFRESH_MS = 60_000;
 
 export const NOTIFICATION_LIST_SIZE = 10;
@@ -50,4 +51,21 @@ export function useMarkAllNotificationsRead() {
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: notificationQueryKeys.all }),
   });
+}
+
+/** Refreshes notifications when the service worker receives a push while the app is open. */
+export function useNotificationPushSignal() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "notification-push")
+        void queryClient.invalidateQueries({
+          queryKey: notificationQueryKeys.all,
+        });
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [queryClient]);
 }

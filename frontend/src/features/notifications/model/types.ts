@@ -35,3 +35,29 @@ export type NotificationSummary = {
   unreadCount: number;
   latestId: number | null;
 };
+
+export type PushConfig = {
+  enabled: boolean;
+  publicKey: string | null;
+  /** Farm-time quiet hours, "HH:mm"; equal values mean none. */
+  quietStart: string;
+  quietEnd: string;
+};
+
+export type PushSubscriptionPayload = {
+  endpoint: Schemas["PushSubscriptionRequest"]["endpoint"];
+  keys: { p256dh: string; auth: string };
+};
+
+export type PushTypePreference = {
+  type: NotificationType;
+  /** False when the user muted pushes of this type; the app still lists them. */
+  enabled: boolean;
+};
+
+export type PushPreferences = { types: PushTypePreference[] };
+
+export type PushTestResult = {
+  subscriptions: number;
+  delivered: number;
+};

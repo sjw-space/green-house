@@ -92,15 +92,6 @@ public class CollectedAuctionImportService {
     return true;
   }
 
-  /**
-   * Notifies once per document that its auction house could not be determined. The import job keeps
-   * retrying the document; the notification stays as a record after it is stored.
-   */
-  @Transactional
-  public void notifyHeld(Document document) {
-    notifications.faxResultHeld(document.id());
-  }
-
   private Optional<Long> auctionHouse(Document document) {
     String sender = FaxSenderNumber.normalize(text(document.payload(), "senderFaxNumber"));
     var registered = sender == null ? Optional.<Long>empty() : senders.houseOf(sender);

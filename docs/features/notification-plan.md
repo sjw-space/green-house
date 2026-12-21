@@ -2,8 +2,8 @@
 
 - 기준일: 2026-12-20
 - 기준 코드: `develop`, `cacee8df`
-- 상태: 1단계 구현. 2단계 이후는 계획.
-- 작업 브랜치: `feature/notification-foundation`
+- 상태: 1단계·4단계(Web Push) 구현. 2·3·5·6단계는 계획.
+- 작업 브랜치: `feature/notification-foundation`(1단계), `feature/web-push`(4단계)
 - 관련: [로드맵 알림](../08-roadmap.md#알림), [판매·경매·정산](sales-auction-settlement.md#알림-발행), [아키텍처](../04-architecture.md#notification)
 
 ## 1. 목적
@@ -71,10 +71,7 @@ publisher.publish(new NotificationDraft(
 
 ### 3.3 묶음과 읽음
 
-| 묶음 방식 | 같은 `groupKey`가 다시 들어오면 |
-|---|---|
-| `ACCUMULATE` | counts를 더하고 발생 횟수(`occurrence_count`)와 마지막 발생 시각을 올린다. |
-| `ONCE` | 무시한다. |
+- 같은 `groupKey`가 다시 들어오면 counts를 더하고 발생 횟수(`occurrence_count`)와 마지막 발생 시각을 올린다. 한 번만 알릴 사건은 사건마다 다른 키를 쓴다. 같은 사실을 반복 발행하는 생산자는 처음만 발행하도록 스스로 막는다.
 
 - 행은 `INSERT … ON CONFLICT DO NOTHING`으로 만든 뒤 행 잠금(`SELECT … FOR UPDATE`)을 잡고 채우거나 병합한다. 같은 키의 동시 발행도 건수를 잃지 않는다. H2 테스트와 PostgreSQL에서 같은 SQL이 동작한다.
 - 받는 대상은 사건 유형이 정한 계정 역할로 저장한다(`recipient_role`). 계정이 메모리 설정이라 사용자 목록을 고정 저장하지 않는다. 새 계정은 보존 기간 안의 기존 알림을 본다.
@@ -86,7 +83,7 @@ publisher.publish(new NotificationDraft(
 - `notification_events`: 유형, 중요도, 받는 역할, 생산자, 대상, `group_key`(UNIQUE), counts·attributes(jsonb object), 발생 횟수(1 이상), 최초·마지막 발생 시각(UTC). 대상 종류와 식별자는 함께 있거나 함께 없다(CHECK).
 - `notification_reads`: (알림, 사용자) PK, 읽은 발생 횟수, 읽은 시각. 알림 삭제 시 함께 삭제(CASCADE).
 - 인덱스: 역할별 최신순 목록, 보존 기간 정리용 마지막 발생 시각.
-- 4단계의 전달 기록과 푸시 구독은 별도 테이블로 추가한다.
+- 4단계의 전달 기록과 푸시 구독은 V65 별도 테이블로 추가했다([4단계](#4-4단계-web-push-구현)).
 
 ### 3.5 API
 
@@ -103,14 +100,13 @@ publisher.publish(new NotificationDraft(
 
 | 유형 | 생산 지점 | 묶음 | 대상 | 받는 역할 | 중요도 |
 |---|---|---|---|---|---|
-| `AUCTION_RESULT_ARRIVED` | 팩스 결과 저장에서 새 결과 행이 생겼을 때 | `ACCUMULATE`, 경매장·경매일 | `AUCTION_RESULT_DAY` | ADMIN | INFO |
-| `FAX_RESULT_HELD` | 경매장을 정하지 못한 문서를 처음 보류할 때 | `ONCE`, 문서 | `FAX_DOCUMENT` | ADMIN | WARNING |
-| `AUCTION_ROUND_FAILURE_INFERRED` | 회차별 유찰 추정 기록 | `ACCUMULATE`, 업무일 | 없음 | ADMIN | WARNING |
-| `AUCTION_WINDOW_EXPIRED` | 경매 기간 만료 검토 항목 생성 | `ACCUMULATE`, 업무일 | 없음 | ADMIN | WARNING |
+| `AUCTION_RESULT_ARRIVED` | 팩스 결과 저장에서 새 결과 행이 생겼을 때 | 경매장·경매일 | `AUCTION_RESULT_DAY` | ADMIN | INFO |
+| `AUCTION_ROUND_FAILURE_INFERRED` | 회차별 유찰 추정 기록 | 업무일 | 없음 | ADMIN | WARNING |
+| `AUCTION_WINDOW_EXPIRED` | 경매 기간 만료 검토 항목 생성 | 업무일 | 없음 | ADMIN | WARNING |
 
 - 팩스 수집은 30초마다 문서를 다시 훑는다. 결과 저장이 새 결과 행 여부를 반환하게 바꾸고 새 행만 센다. 같은 판본의 재조회, 기존 결과의 새 판본, 기존 결과로 합쳐진 행은 세지 않는다.
 - 경매 결과 도착에는 첫 발행 시점의 경매장 이름을 속성으로 남겨 목록이 거래처를 다시 조회하지 않게 한다.
-- 팩스 보류 알림은 별도 트랜잭션에서 기록하며, 실패해도 수집은 계속한다.
+- 경매장을 알 수 없는 팩스 보류는 알림으로 보내지 않는다(V67에서 기존 알림 삭제). 쓰는 경매장이 적어 사용자가 직접 확인하며, 수집 작업이 문서마다 한 번 경고 로그를 남긴다.
 - 경매 발행은 `sales.auction`의 `AuctionNotifications`가 묶음 키와 대상 코드를 한곳에서 정한다.
 
 ### 3.7 보존 기간
@@ -121,16 +117,16 @@ publisher.publish(new NotificationDraft(
 
 - `features/notifications`: 타입, API, React Query 훅, 표시 순수 함수, 이동 경로, 벨 UI.
 - 벨은 `PageHeader`의 `actions`에 두어 모든 화면 크기에서 보인다. 데모에서는 표시하지 않는다. 받는 대상 판정은 서버가 하므로 역할로 벨을 숨기지 않는다.
-- summary는 60초마다, 그리고 창에 포커스가 돌아올 때 조회한다. 패널을 열면 최근 10건을 조회한다. 3단계 SSE가 생기면 신호로 무효화하는 방식으로 바꾼다.
+- summary는 60초마다, 창에 포커스가 돌아올 때, 그리고 서비스워커가 푸시를 받았을 때 조회한다. 패널을 열면 최근 10건을 조회한다. 3단계 SSE가 생기면 신호로 무효화하는 방식으로 바꾼다.
 - 유형별 문구·이동 경로는 순수 함수(`notificationView`)로 두고 단위 테스트한다. 모르는 유형은 일반 문구로 표시하고 이동하지 않는다.
-- 이동 경로: 경매 결과 도착 → 경매 결과(경매장·경매일), 팩스 보류 → 설정 경매 매칭 규칙(발신 번호), 유찰 추정 → 경매 관리 대기, 기간 만료 → 경매 관리 검토 필요.
+- 이동 경로: 경매 결과 도착 → 경매 결과(경매장·경매일), 유찰 추정 → 경매 관리 대기, 기간 만료 → 경매 관리 검토 필요.
 
 ### 3.9 검증
 
 | 범위 | 검증 |
 |---|---|
 | 트랜잭션 | 트랜잭션 밖 발행 거부, 업무 롤백 시 알림 없음 (H2 통합) |
-| 묶음 | ACCUMULATE 합산·다시 안 읽음, ONCE 무시, 유형 충돌 거절 (H2 통합) |
+| 묶음 | 합산·다시 안 읽음, 유형 충돌 거절 (H2 통합) |
 | 동시성 | 같은 키 8개 동시 발행 → 1행, 건수 8 (PostgreSQL E2E) |
 | 제약 | 발생 횟수·대상 짝·읽음 횟수 CHECK, CASCADE (PostgreSQL E2E) |
 | 생산자 | 같은 팩스 재수집 시 건수 불변, 새 문서만 합산, 경매장 이름, 유찰 추정 알림 (PostgreSQL E2E) |
@@ -139,7 +135,72 @@ publisher.publish(new NotificationDraft(
 | 데모 | 비식별화 허용 목록·제외 테이블 (실제 PostgreSQL 비식별화 테스트) |
 | 프론트 | 표시 순수 함수 단위 테스트, `npm run check` |
 
-## 4. 인프라
+## 4. 4단계 Web Push 구현
+
+알림이 생기면 구독한 기기로 Web Push를 보낸다. 알림함이 원본이고 푸시는 알림을 가리키는 신호다. 푸시가 늦거나 빠져도 벨과 알림함에서 확인할 수 있다.
+
+### 4.1 구조
+
+- 발행과 같은 트랜잭션에서 받는 역할의 구독마다 전달 행(`push_deliveries`)을 만든다(outbox). 업무가 롤백되면 전달도 없다.
+- 같은 알림·구독에는 대기 전달이 하나만 있다. 병합으로 다시 발행돼도 대기 중이면 새로 만들지 않는다(PostgreSQL 부분 UNIQUE + 알림 행 잠금 안의 `NOT EXISTS`).
+- `PushDeliveryJob`이 10초마다 만기 전달을 최대 50건씩, 한 번에 10묶음까지 보낸다. 보낼 때는 트랜잭션을 열지 않고 결과만 별도 트랜잭션으로 기록한다. 보낸 뒤 기록 전에 죽으면 다시 보낸다(최소 한 번). 같은 알림의 푸시는 `topic`으로 기기에서 하나로 합쳐진다.
+- 외부 호출은 `application/port/out/PushGateway`와 `integration/WebPushGateway`로 분리한다. 암호화(RFC 8291 aes128gcm)와 VAPID(RFC 8292 ES256)는 JDK로 구현하고 RFC 시험 벡터로 검증한다.
+- 구독 주소는 https이고 알려진 푸시 서비스 호스트(FCM, Apple, Mozilla, Windows)일 때만 받는다.
+
+### 4.2 전달 규칙
+
+| 항목 | 규칙 |
+|---|---|
+| 대상 | 알림의 받는 역할과 구독 계정의 역할이 같은 구독. 계정이 끈 유형은 보내지 않는다(`SKIPPED`) |
+| 야간 | 22:00~07:00(농장 시간)에 생긴 전달은 07:00에 보낸다(`PUSH_QUIET_START`·`PUSH_QUIET_END`) |
+| 이미 읽음 | 보낼 시점에 구독 계정이 그 발생 횟수까지 읽었으면 보내지 않는다(`SKIPPED`) |
+| 계정 변경 | 보낼 시점에 구독 계정이 없어졌거나 그 역할이 아니면 구독을 지운다(`AccountDirectory` port). 프로필을 쓰면 프로필이 설정에서 빠졌을 때 지운다. 남은 계정은 다음에 앱을 열 때 현재 역할로 다시 구독된다 |
+| 긴급도 | `INFO`는 normal, 그 외 high. TTL 1일 |
+| 재시도 | 429·5xx·네트워크 오류는 1분·5분·15분·1시간 뒤 다시 보낸다. 5번째 시도 또는 생성 후 1일이 지나면 `FAILED` |
+| 구독 만료 | 404·410이면 구독과 그 전달을 지운다 |
+| 거절 | 그 밖의 4xx는 다시 보내지 않는다(`FAILED`) |
+
+수신 끄기·읽음·계정 확인은 모두 보낼 때 판정한다. 야간 보류나 재시도로 기다리던 전달에도 그 사이의 변경이 반영된다.
+| 보존 | 끝난 전달은 7일, 알림이 삭제되면 함께 삭제 |
+
+### 4.3 저장 구조 (V65·V66)
+
+- `push_subscriptions`: 계정, 구독 당시 역할, endpoint(UNIQUE), 공개키·인증 비밀. 같은 기기에서 다른 계정으로 구독하면 그 계정으로 옮긴다.
+- `push_deliveries`: 알림·구독(CASCADE), 상태, 시도 횟수, 보낼 시각, 끝난 시각, 마지막 오류. 대기 상태와 끝난 시각 유무가 일치한다(CHECK).
+- `push_muted_types`(V66): (계정, 알림 유형) PK. 계정 단위라 그 계정의 모든 기기에 적용된다. 알림 자체는 그대로 저장·표시된다.
+
+### 4.4 API
+
+| API | 설명 |
+|---|---|
+| `GET /api/push/config` | 사용 여부, VAPID 공개키, 야간 시간 |
+| `PUT /api/push/subscriptions` | 이 기기 구독 저장. 앱을 열 때마다 다시 보내 브라우저가 바꾼 구독을 반영한다. |
+| `POST /api/push/subscriptions/remove` | 내 구독 해제 |
+| `GET /api/push/preferences` | 내 역할이 받는 유형과 유형별 푸시 여부 |
+| `PUT /api/push/preferences/{type}` | `{ "enabled": … }`로 유형별 푸시를 켜고 끈다. 내 역할이 받지 않는 유형은 400 |
+| `POST /api/push/test` | 내 모든 기기로 즉시 테스트 푸시. 야간 제한을 받지 않는다. |
+
+VAPID 키가 없으면 사용 안 함으로 응답하고 구독·테스트는 `PUSH_DISABLED`(409)다. 인증이 꺼진 요청은 `PUSH_ACCOUNT_REQUIRED`(409)다.
+
+### 4.5 프론트
+
+- 설정 `휴대폰 알림` 탭에서 기기별로 켜고 끄며 테스트 알림을 보낸다. 모든 역할이 쓴다. 지원하지 않는 브라우저, iPhone 홈 화면 미설치, 권한 차단, http 접속은 이유를 안내한다. 같은 탭의 `받을 알림`에서 계정 단위로 유형별 푸시를 끈다.
+- 앱 셸(`PushDeviceSync`)이 페이지를 처음 열 때 이 브라우저 구독을 서버에 다시 보낸다. 브라우저가 구독을 바꿔도 설정 화면을 열지 않고 복구된다.
+- 로그아웃하면 이 브라우저 구독을 서버와 브라우저에서 해제한다(최대 3초 기다린 뒤 로그아웃 진행). 켠 계정은 `localStorage`에 남겨 같은 사람이 다시 로그인하면 묻지 않고 다시 구독하고, 다른 계정의 로그인은 구독을 가져가지 않는다. 프로필을 쓰면 계정은 프로필이고, 프로필을 바꿀 때도 로그아웃과 같이 해제한다.
+- 푸시 문구는 `notificationText.ts` 하나에서 정한다. `public/sw.js`는 `pwa/sw.template.js`와 이 모듈로 생성하며(`npm run sw:build`), `npm run check`가 생성본 일치를 검사한다.
+- 알림을 누르면 `/notifications/open/{id}`가 읽음 처리 뒤 대상 화면으로 이동한다. 열린 창이 있으면 그 창을 쓴다.
+
+### 4.6 검증
+
+| 범위 | 검증 |
+|---|---|
+| 암호화·VAPID | RFC 8291 부록 A 벡터, 로컬 HTTP 서버로 보낸 요청 복호화·서명 검증, 응답 분류 (단위) |
+| 설정 | VAPID 값 짝, 야간 경계, endpoint 허용 (단위) |
+| 전달 | 역할별 대기 생성, 야간 보류, 읽음 생략, 유형 끄기(대기 중 변경 포함), 계정 삭제·역할 변경 시 구독 삭제, 재시도·포기, 만료 구독 삭제, 구독 이동·해제, 비활성 (H2 통합) |
+| 동시성·제약 | 같은 키 8개 동시 발행 → 기기당 대기 1건, CHECK·부분 UNIQUE·CASCADE, 유형 끄기 중복 무시와 조회 조인 (PostgreSQL E2E) |
+| 프론트 | 브라우저 지원 판정·키 변환·앱 열 때 재구독 판정·유형 이름 단위 테스트, 서비스워커 생성본 검사 |
+
+## 5. 인프라
 
 ### 1단계
 
@@ -150,33 +211,43 @@ publisher.publish(new NotificationDraft(
 | 모니터링 | `notification-retention` 지표 추가. 실패 알림 규칙은 아직 없다(후속) |
 | 데모 | 두 테이블을 비식별화 허용 목록에 추가하고 데모 복사본에서 비운다. 데모 backend는 알림을 만드는 수집·추정 작업이 없다 |
 
+### 4단계
+
+| 항목 | 영향 |
+|---|---|
+| DB | V65·V66으로 테이블 3개 추가. 백업 dump에 자동 포함 |
+| Secret | `PUSH_VAPID_PUBLIC_KEY`·`PUSH_VAPID_PRIVATE_KEY`·`PUSH_VAPID_SUBJECT`. `scripts/generate-vapid-keys.mjs`로 만들고 Secret과 별도로 백업한다. 키를 바꾸거나 잃으면 모든 기기가 다시 구독해야 한다. 없으면 푸시만 꺼진다 |
+| 네트워크 | backend에서 푸시 서비스로 나가는 HTTPS. 운영 NetworkPolicy 없음 |
+| 접속 | 휴대폰 구독은 HTTPS 접속에서만 된다. iPhone은 홈 화면에 설치한 PWA에서만 받는다. `sw.js`는 이미 프록시 예외다 |
+| 모니터링 | `push-delivery` 지표 추가. 실패 알림 규칙은 아직 없다(후속) |
+| 데모 | 세 테이블을 허용 목록에 추가하고 데모 복사본에서 비운다. 데모에는 VAPID 키를 두지 않아 발송이 꺼진다 |
+
 ### 이후 단계
 
 | 단계 | 인프라 |
 |---|---|
 | 3 SSE | 기존 AI 전표 SSE 경로(Traefik → Next.js `/api` 프록시, 버퍼링 없음, 10분 재연결)를 재사용한다. replica 1개라 메모리 전달로 충분하고, 늘어나면 PostgreSQL `LISTEN/NOTIFY`를 검토한다. |
-| 4 Web Push | backend에서 푸시 서버로 나가는 HTTPS(운영 NetworkPolicy 없음, 데모는 발송 끔). VAPID 키는 k8s Secret으로 두고 별도로 백업한다. 키를 잃으면 모든 구독을 다시 받아야 한다. `sw.js`는 이미 프록시 예외다. |
 | 5 AI 질문 | sub-pc의 `ai-runtime`을 사건 발생 시 backend가 호출한다. |
 | 6 스캐너 | 장치에서 backend로 들어오는 경로(운영 도메인 + 장치 토큰 또는 LAN 전용 Ingress)와 장치 응답 없음 감시 위치를 정한다. |
 
-## 5. 다음 단계
+## 6. 다음 단계
 
 | 단계 | 범위 |
 |---|---|
 | 2 | 자동 매칭 예약 실행(시스템 실행자, 규칙 버전), 실행 결과 요약 알림(도착·연결·검토 필요) |
 | 3 | 사용자별 SSE로 새 알림 신호 전달 |
-| 4 | Web Push(구독 저장, VAPID Secret, 서비스워커 push 처리), 전달 기록과 재시도, 사용자별 수신 설정, 야간 제한 |
+| 4 | 구현 |
 | 5 | AI 에이전트 질문(질문 대상 모듈, 구조화된 선택지, 답변 → 기존 도메인 명령) |
 | 6 | 전표 자동 스캔 장치 연동(장치 인증, 수집 경로, 장치 응답 없음 감시) |
 | 별도 | aT 결과 수집 알림. 신규 판정 방법을 확인한 뒤 붙인다. |
 
 외부 상시 에이전트(dots 등)를 붙이더라도 질문·답변·감사의 원본은 GMS에 둔다. 외부 에이전트에는 읽기와 "GMS에 질문 생성" 계약만 연다.
 
-## 6. 남은 결정
+## 7. 남은 결정
 
 | 항목 | 현재 |
 |---|---|
-| 받는 역할 | 경매 사건 4종 모두 ADMIN. WORKER 확대는 사용 확인 후 유형 정의만 바꾼다. |
+| 받는 역할 | 경매 사건 3종 모두 ADMIN. WORKER 확대는 사용 확인 후 유형 정의만 바꾼다. |
 | 보존 기간 | 90일 |
-| 실패 알림 규칙 | `notification-retention` 실패 규칙을 home-infra에 추가하면 GMS `docs/contracts.md`의 지표 이름 계약도 갱신한다. |
-| 알림 받을 기기 | 4단계 전에 확인한다(iPhone은 홈 화면 설치 PWA에서만 푸시 수신). |
+| 실패 알림 규칙 | `notification-retention`·`push-delivery` 실패 규칙을 home-infra에 추가하면 GMS `docs/contracts.md`의 지표 이름 계약도 갱신한다. |
+| 알림 받을 기기 | 실제 기기(Android Chrome, iPhone 홈 화면 PWA)로 운영 HTTPS에서 확인한다. |

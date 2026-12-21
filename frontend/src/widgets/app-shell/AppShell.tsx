@@ -3,11 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEventHandler } from "react";
 import { SessionUserPanel } from "@/features/auth";
-import { NotificationBell } from "@/features/notifications";
+import {
+  forgetPushDevice,
+  NotificationBell,
+  PushDeviceSync,
+} from "@/features/notifications";
 import {
   NAVIGATION,
   PAGE_META,
@@ -163,15 +167,32 @@ export function AppShell({
   children,
   demoMode,
   canManageOperations,
+  username,
+  profileRequired,
 }: {
   children: React.ReactNode;
   demoMode: boolean;
   canManageOperations: boolean;
+  /** Signed-in user (profile id with profiles); null on the login page and when authentication is off. */
+  username: string | null;
+  /** Signed in but no profile chosen; every screen waits on the profile page. */
+  profileRequired: boolean;
 }) {
   const appEnvironment = useAppEnvironment();
   const pathname = usePathname();
+  const router = useRouter();
+  const bareScreen = pathname === "/login" || pathname === "/profiles";
+  const waitingForProfile = profileRequired && !bareScreen;
+  useEffect(() => {
+    if (waitingForProfile)
+      router.replace(`/profiles?next=${encodeURIComponent(pathname)}` as Route);
+  }, [pathname, router, waitingForProfile]);
   // The server decides who receives what; the demo has no notification producers.
   const notificationBell = demoMode ? null : <NotificationBell />;
+  const pushSync =
+    demoMode || !username || profileRequired ? null : (
+      <PushDeviceSync username={username} />
+    );
   const navigationItems = getVisibleNavigation(NAVIGATION, {
     developmentMode: appEnvironment === "dev",
     canManageOperations,
@@ -244,9 +265,11 @@ export function AppShell({
     return clearSidebarIdleTimer;
   }, [clearSidebarIdleTimer, scheduleSidebarIdleCollapse]);
 
-  if (pathname === "/login") {
+  if (bareScreen) {
     return <>{children}</>;
   }
+  // Screens would only get 403 PROFILE_REQUIRED until a profile is chosen.
+  if (waitingForProfile) return null;
 
   const currentPage = getCurrentPageMeta(pathname);
   const breadcrumbs = getBreadcrumbs(pathname, currentPage.title);
@@ -271,6 +294,7 @@ export function AppShell({
       className="app-shell-root relative flex bg-muted"
       style={demoMode ? { height: "100%" } : undefined}
     >
+      {pushSync}
       <aside
         className={`app-shell-sidebar sticky top-0 z-750 hidden shrink-0 flex-col bg-[#003b1f] px-2 py-4 transition-[width,box-shadow] duration-200 lg:flex lg:max-2xl:absolute lg:max-2xl:left-0 ${
           sidebarCollapsed ? "w-12 cursor-pointer" : "w-44"
@@ -431,7 +455,12 @@ export function AppShell({
           })}
         </nav>
 
-        {sidebarCollapsed ? null : <SessionUserPanel demoMode={demoMode} />}
+        {sidebarCollapsed ? null : (
+          <SessionUserPanel
+            demoMode={demoMode}
+            onBeforeLogout={demoMode ? undefined : forgetPushDevice}
+          />
+        )}
       </aside>
 
       <div className="app-shell-main min-w-0 flex-1 lg:max-2xl:ml-12">
