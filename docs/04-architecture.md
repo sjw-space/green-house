@@ -233,6 +233,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - `auth`가 데모 필터를 조립하며 `demo`는 `auth` 타입을 참조하지 않아 모듈 순환을 만들지 않는다.
 - 로그인·로그아웃의 세션 lifecycle은 AuthService, 쿠키 생성·갱신·만료는 한 writer가 담당한다.
 - 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다.
+- 프로필을 쓰면 세션의 인증 주체를 프로필로 바꿔 업무 모듈이 사용자 이름만 읽어도 사람별로 기록되게 한다. 요청 밖 작업이 사용자 존재를 확인할 때는 `common`의 `SignInDirectory`(auth 구현)를 쓴다.
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.
 
@@ -242,7 +243,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 생산자는 `notification.api.NotificationPublisher`로 발행한다. 발행은 호출자의 트랜잭션에 참여(`MANDATORY`)하므로 업무 변경과 알림이 함께 커밋·롤백된다. `notification`은 `common`에만 의존한다.
 - 같은 `groupKey`의 발행은 한 알림으로 묶어 건수를 합산하고 다시 안 읽음으로 만든다. 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
 - 받는 대상은 사건 유형이 정한 계정 역할로 저장하고, 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
-- Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 Spring Security 계정 목록만 읽는다.
+- Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 `common`의 `SignInDirectory`로 계정·프로필을 확인한다.
 - 표시 문구와 이동 화면은 프론트가 유형으로 정한다. 푸시 문구도 같은 모듈(`notificationText.ts`)에서 서비스워커를 생성해 쓴다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
 
 ### dashboard / analytics

@@ -80,7 +80,7 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION`을 설정한다. 조건을 만족하지 못한
 인스턴스는 startup guard에서 기동이 거부된다. guard 비활성화는 읽기 전용 대사 명령 내부에서만 사용한다. Legacy 모드는 제거됐으며 기본 writer version은 `2.0.0`이다. 원장 없는 기존 난 묶음이나 PREPARING coverage가 있으면 현재 release로 업무 서버를 시작하지 않고 ACTIVE 원장이 포함된 백업과 복원 절차를 확인한다.
 
-운영 로그인 계정은 Secret에서 관리한다. 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
+운영 로그인 계정은 Secret에서 관리하고, 사용하는 사람은 Secret의 `AUTH_PROFILES`에 프로필로 둔다([인증](features/authentication.md#프로필-auth_profiles)). 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
 
 휴대폰 알림(Web Push)은 Secret의 `PUSH_VAPID_PUBLIC_KEY`·`PUSH_VAPID_PRIVATE_KEY`·`PUSH_VAPID_SUBJECT`(`mailto:` 또는 `https://`)로 켠다. 키는 `node scripts/generate-vapid-keys.mjs`로 한 번 만들고 Secret과 별도로 보관한다. 키를 바꾸거나 잃으면 모든 기기가 설정 화면에서 다시 켜야 한다. 셋 다 비우면 푸시만 꺼지고 알림함은 그대로 동작하며, 하나만 있으면 backend가 시작하지 않는다. backend는 푸시 서비스(FCM·Apple·Mozilla·Windows)로 HTTPS를 내보내야 하고, 기기 구독은 HTTPS 접속에서만 된다. 야간 보류 시간은 `PUSH_QUIET_START`·`PUSH_QUIET_END`(기본 22:00~07:00, 농장 시간)로 바꾼다. 데모에는 키를 두지 않는다.
 
@@ -206,7 +206,7 @@ PostgreSQL
 
 적용 전 확인:
 
-- `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경
+- `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경과 `AUTH_PROFILES`
 - 휴대폰 알림을 쓰면 `PUSH_VAPID_*` 추가와 키 별도 보관
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
 - Traefik TLS secret 이름 확인
