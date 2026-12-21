@@ -117,6 +117,10 @@ OCR은 이 부여 전에는 실행되지 않고, 발신 번호를 등록하고 �
 
 `SALES_AUCTION_ROUND_FAILURE_ENABLED=true`로 켠다. 기본값은 비활성이며 데모에서는 실행하지 않는다. aT 실적 수집 결과를 개최 근거로 사용하므로 실적 수집을 함께 켠다. 기본 일정은 한국시간 매일 07:00(`SALES_AUCTION_ROUND_FAILURE_CRON`)이며, 개최가 확인된 전날까지 최근 7일의 회차를 매번 다시 확인한다. 이미 추정한 LOT·회차는 건너뛰므로 재실행해도 중복 등록하지 않는다. 회차 상한은 매칭 설정의 공통 최대 회차(기본 6)를 매칭과 함께 사용한다. 회차별 실패와 대상 상한 초과는 작업 로그에 남기고 다음 실행에서 다시 처리한다.
 
+### 팩스 결과 자동 매칭
+
+`SALES_AUCTION_AUTO_MATCH_ENABLED=true`로 켠다. 기본값은 비활성이며 데모에서는 실행하지 않는다. 팩스 결과 수집 작업이 새 결과 행을 저장한 주기에 바로 자동 매칭을 실행한다. 규칙은 경매 결과 화면의 `자동 매칭` 버튼과 같고(현재 매칭 규칙 버전, 확실한 행만 확정, 애매한 행은 검토 필요), 실행자는 비어 있으며 확정 기록의 `automatic`과 규칙 버전으로 구분한다. 연결한 행과 새로 검토 필요가 된 행은 그 경매장·경매일의 `경매 결과 도착` 알림 건수에 더하며 다시 알리지 않는다. 실패는 작업 로그와 `fax-result-auto-match` 지표에 남기고, 남은 행은 다음 도착 때나 버튼으로 처리한다.
+
 ### 운영 AI 설정
 
 운영 `ai-runtime`은 k3s의 `green-house-ai-runtime` Deployment로 실행한다. backend는 `http://green-house-ai-runtime:8091`, runtime의 조회 도구·진행 알림은 `http://green-house-backend:8080`을 사용한다. Service는 ClusterIP이며 Ingress·NodePort로 공개하지 않는다. 개발 PC 주소나 host의 별도 Node 프로세스에 의존하지 않는다.
