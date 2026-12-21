@@ -33,7 +33,9 @@ hooks.deregister();
 const base = {
   id: 1,
   severity: "INFO",
-  subject: null,
+  targetCount: 0,
+  targetsTruncated: false,
+  target: null,
   counts: {},
   attributes: {},
   occurrenceCount: 1,
@@ -93,6 +95,49 @@ test("expiry opens the review filter with the server severity", () => {
   assert.equal(view.detail, "출하 품목 4건 · 반환 여부 검토 필요");
   assert.equal(view.tone, "warning");
   assert.equal(view.href, "/sales/auction?reviewOnly=true");
+});
+
+test("a notification with one target opens that target", () => {
+  const result = (ref) =>
+    describeNotification(
+      {
+        ...base,
+        type: "AUCTION_RESULT_ARRIVED",
+        counts: { results: 2 },
+        attributes: { auctionHouseId: "3" },
+        targetCount: 1,
+        target: { kind: "AUCTION_RESULT_DAY", ref },
+      },
+      renderers,
+    ).href;
+  assert.equal(
+    decodeURIComponent(result("3:2026-12-20")),
+    '/sales/auction-results?group=["2026-12-20",3]',
+  );
+  assert.equal(
+    decodeURIComponent(result("3:none")),
+    '/sales/auction-results?group=["",3]',
+  );
+
+  const expiry = {
+    ...base,
+    type: "AUCTION_WINDOW_EXPIRED",
+    severity: "WARNING",
+    counts: { lots: 1 },
+    attributes: { businessDate: "2026-12-20" },
+    targetCount: 1,
+    target: { kind: "AUCTION_REVIEW_ITEM", ref: "41:9" },
+  };
+  assert.equal(
+    describeNotification(expiry, renderers).href,
+    "/sales/auction?lotId=41",
+  );
+  // Several targets (or none recorded) open the filtered list.
+  assert.equal(
+    describeNotification({ ...expiry, targetCount: 2, target: null }, renderers)
+      .href,
+    "/sales/auction?reviewOnly=true",
+  );
 });
 
 test("unknown types from a newer server show without a target", () => {

@@ -25,15 +25,28 @@ export type NotificationWordings<T extends NotificationType> = {
   [K in T]: NotificationWording<K>;
 };
 
+/** The one target of a notification of this type, as the owning feature reads it. */
+export type NotificationTargetOf<T extends NotificationType> = NonNullable<
+  Extract<Schemas["NotificationResponse"], { type: T }>["target"]
+>;
+
 /**
  * How the app shows one type. The feature that owns the type's screens provides it; it alone
  * knows their URL parameters.
  */
 export type NotificationRenderer<T extends NotificationType> =
   NotificationWording<T> & {
-    /** Screen the notification opens; it shows the current state, not the state then. */
+    /**
+     * Screen listing what the notification is about, for notifications with several targets or
+     * none. It shows the current state, not the state then.
+     */
     open: (item: NotificationContent<T>) => Route;
-  };
+  } & ([NotificationTargetOf<T>] extends [never]
+      ? unknown
+      : {
+          /** Screen with the one target selected, for notifications with exactly one. */
+          openTarget: (target: NotificationTargetOf<T>) => Route;
+        });
 
 /** Renderers of some types; the app shell checks that together they cover every type. */
 export type NotificationRenderers<

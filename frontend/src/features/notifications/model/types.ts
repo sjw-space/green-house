@@ -12,7 +12,10 @@ export type NotificationItem = {
   id: number;
   type: NotificationType;
   severity: NotificationSeverity;
-  subject: { kind: string; ref: string } | null;
+  /** Stored targets (at most 200); `target` is set when there is exactly one. */
+  targetCount: number;
+  targetsTruncated: boolean;
+  target: { kind: string; ref: string } | null;
   counts: Record<string, number>;
   attributes: Record<string, string>;
   occurrenceCount: number;

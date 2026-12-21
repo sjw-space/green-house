@@ -51,11 +51,21 @@ export function describeNotification(
     return { title: UNKNOWN_NOTIFICATION_TITLE, detail: "", tone, href: null };
   // The server checked the keys of this type when it published the notification.
   const content = item as unknown as NotificationContent<NotificationType>;
+  const openTarget =
+    "openTarget" in renderer
+      ? (renderer.openTarget as (target: {
+          kind: string;
+          ref: string;
+        }) => Route)
+      : null;
   return {
     title: renderer.title,
     detail: renderer.detail(content as never),
     tone,
-    href: renderer.open(content as never),
+    href:
+      openTarget && item.targetCount === 1 && item.target
+        ? openTarget(item.target)
+        : renderer.open(content as never),
   };
 }
 
