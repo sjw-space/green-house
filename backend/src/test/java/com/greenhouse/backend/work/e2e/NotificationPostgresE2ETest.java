@@ -6,9 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
-import com.greenhouse.backend.notification.api.NotificationType;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import java.util.ArrayList;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -56,7 +55,7 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
     var row =
         jdbc.queryForMap(
             "SELECT counts ->> 'lots' AS lots, occurrence_count, count(*) OVER () AS total"
-                + " FROM notification_events WHERE group_key = 'window:concurrent'");
+                + " FROM notification_events WHERE group_key = 'auction-window-expired:concurrent'");
     assertThat(row.get("total")).isEqualTo(1L);
     assertThat(row.get("lots")).isEqualTo(String.valueOf(producers));
     assertThat(row.get("occurrence_count")).isEqualTo(producers);
@@ -69,7 +68,7 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
         .executeWithoutResult(status -> publisher.publish(draft("checked", 2)));
     long id =
         jdbc.queryForObject(
-            "SELECT id FROM notification_events WHERE group_key = 'window:checked'", Long.class);
+            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'", Long.class);
 
     assertThatThrownBy(
             () ->
@@ -79,6 +78,17 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
             () ->
                 jdbc.update(
                     "UPDATE notification_events SET subject_kind = 'AUCTION_LOT' WHERE id = ?", id))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    // Exactly one of a role and a person receives it.
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE notification_events SET recipient_username = 'admin' WHERE id = ?", id))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE notification_events SET recipient_role = NULL WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(
             () ->
@@ -97,12 +107,11 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
   }
 
   private static NotificationDraft draft(String key, long lots) {
-    return new NotificationDraft(
-        NotificationType.AUCTION_WINDOW_EXPIRED,
-        NotificationSource.systemJob("test"),
-        null,
-        "window:" + key,
-        Map.of("lots", lots),
-        Map.of());
+    return NotificationDraft.of(
+            AuctionNotificationTypes.WINDOW_EXPIRED, NotificationSource.systemJob("test"))
+        .scope(key)
+        .count("lots", lots)
+        .attribute("businessDate", "2026-12-20")
+        .build();
   }
 }

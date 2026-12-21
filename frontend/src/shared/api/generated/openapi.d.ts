@@ -3196,8 +3196,7 @@ export interface components {
         };
         PushTypePreference: {
             enabled?: boolean;
-            /** @enum {string} */
-            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+            type?: components["schemas"]["NotificationType"];
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
@@ -4259,31 +4258,7 @@ export interface components {
             data?: components["schemas"]["NotificationResponse"];
             message?: string;
         };
-        NotificationResponse: {
-            attributes?: {
-                [key: string]: string;
-            };
-            counts?: {
-                [key: string]: number;
-            };
-            /** Format: date-time */
-            firstOccurredAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: date-time */
-            lastOccurredAt?: string;
-            /** Format: int32 */
-            occurrenceCount?: number;
-            read?: boolean;
-            /** @enum {string} */
-            severity?: "CRITICAL" | "WARNING" | "INFO";
-            /** @enum {string} */
-            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
-            sourceName?: string;
-            subject?: components["schemas"]["NotificationSubjectResponse"];
-            /** @enum {string} */
-            type?: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
-        };
+        NotificationResponse: components["schemas"]["NotificationResponseAuctionResultArrived"] | components["schemas"]["NotificationResponseAuctionRoundFailureInferred"] | components["schemas"]["NotificationResponseAuctionWindowExpired"];
         NotificationSubjectResponse: {
             kind?: string;
             ref?: string;
@@ -7154,6 +7129,97 @@ export interface components {
             query?: string;
             tool?: string;
         };
+        /** @enum {string} */
+        NotificationType: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+        NotificationResponseAuctionResultArrived: {
+            attributes: {
+                auctionDate?: string;
+                auctionHouseId: string;
+                auctionHouseName?: string;
+            };
+            counts: {
+                /** Format: int64 */
+                results: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            subject?: components["schemas"]["NotificationSubjectResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_RESULT_ARRIVED";
+        };
+        NotificationResponseAuctionRoundFailureInferred: {
+            attributes: {
+                businessDate: string;
+            };
+            counts: {
+                /** Format: int64 */
+                lots: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            subject?: components["schemas"]["NotificationSubjectResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_ROUND_FAILURE_INFERRED";
+        };
+        NotificationResponseAuctionWindowExpired: {
+            attributes: {
+                businessDate: string;
+            };
+            counts: {
+                /** Format: int64 */
+                lots: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            subject?: components["schemas"]["NotificationSubjectResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_WINDOW_EXPIRED";
+        };
     };
     responses: never;
     parameters: never;
@@ -7258,7 +7324,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                type: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+                type: components["schemas"]["NotificationType"];
             };
             cookie?: never;
         };

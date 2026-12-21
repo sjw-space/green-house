@@ -2,7 +2,6 @@ package com.greenhouse.backend.notification.domain;
 
 import com.greenhouse.backend.notification.api.NotificationSeverity;
 import com.greenhouse.backend.notification.api.NotificationSourceKind;
-import com.greenhouse.backend.notification.api.NotificationType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -35,16 +34,20 @@ public class NotificationEventEntity {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Enumerated(EnumType.STRING)
+  /** Code of a registered {@code NotificationTypeDefinition}. */
   @Column(nullable = false, length = 60)
-  private NotificationType type;
+  private String type;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private NotificationSeverity severity;
 
-  @Column(nullable = false, length = 30)
+  /** Set for role audiences; otherwise {@link #recipientUsername} names the one person. */
+  @Column(length = 30)
   private String recipientRole;
+
+  @Column(length = 100)
+  private String recipientUsername;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)

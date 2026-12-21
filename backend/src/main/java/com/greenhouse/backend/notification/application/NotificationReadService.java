@@ -30,7 +30,7 @@ public class NotificationReadService {
     var event =
         recipient.anonymous()
             ? null
-            : events.findByIdAndRecipientRoleIn(id, recipient.roles()).orElse(null);
+            : events.findForRecipient(id, recipient.username(), recipient.roles()).orElse(null);
     if (event == null) throw new NotFoundException("알림을 찾을 수 없습니다.");
     var now = TimeConfig.utcNow(clock);
     int occurrence = event.getOccurrenceCount();

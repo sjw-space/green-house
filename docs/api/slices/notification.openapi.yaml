@@ -34,11 +34,7 @@ paths:
         in: path
         required: true
         schema:
-          type: string
-          enum:
-          - AUCTION_RESULT_ARRIVED
-          - AUCTION_ROUND_FAILURE_INFERRED
-          - AUCTION_WINDOW_EXPIRED
+          $ref: '#/components/schemas/NotificationType'
       requestBody:
         content:
           application/json:
@@ -241,17 +237,41 @@ components:
       required:
       - upToId
     NotificationResponse:
+      discriminator:
+        propertyName: type
+        mapping:
+          AUCTION_RESULT_ARRIVED: '#/components/schemas/NotificationResponseAuctionResultArrived'
+          AUCTION_ROUND_FAILURE_INFERRED: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+          AUCTION_WINDOW_EXPIRED: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+      oneOf:
+      - $ref: '#/components/schemas/NotificationResponseAuctionResultArrived'
+      - $ref: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+      - $ref: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+    NotificationResponseAuctionResultArrived:
       type: object
+      additionalProperties: false
       properties:
         attributes:
           type: object
-          additionalProperties:
-            type: string
+          additionalProperties: false
+          properties:
+            auctionDate:
+              type: string
+            auctionHouseId:
+              type: string
+            auctionHouseName:
+              type: string
+          required:
+          - auctionHouseId
         counts:
           type: object
-          additionalProperties:
-            type: integer
-            format: int64
+          additionalProperties: false
+          properties:
+            results:
+              type: integer
+              format: int64
+          required:
+          - results
         firstOccurredAt:
           type: string
           format: date-time
@@ -288,8 +308,132 @@ components:
           type: string
           enum:
           - AUCTION_RESULT_ARRIVED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionRoundFailureInferred:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        subject:
+          type: 'null'
+          $ref: '#/components/schemas/NotificationSubjectResponse'
+        type:
+          type: string
+          enum:
           - AUCTION_ROUND_FAILURE_INFERRED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionWindowExpired:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        subject:
+          type: 'null'
+          $ref: '#/components/schemas/NotificationSubjectResponse'
+        type:
+          type: string
+          enum:
           - AUCTION_WINDOW_EXPIRED
+      required:
+      - attributes
+      - counts
+      - type
     NotificationSubjectResponse:
       type: object
       properties:
@@ -308,6 +452,12 @@ components:
         unreadCount:
           type: integer
           format: int64
+    NotificationType:
+      type: string
+      enum:
+      - AUCTION_RESULT_ARRIVED
+      - AUCTION_ROUND_FAILURE_INFERRED
+      - AUCTION_WINDOW_EXPIRED
     PageResponseNotificationResponse:
       type: object
       properties:
@@ -393,11 +543,7 @@ components:
         enabled:
           type: boolean
         type:
-          type: string
-          enum:
-          - AUCTION_RESULT_ARRIVED
-          - AUCTION_ROUND_FAILURE_INFERRED
-          - AUCTION_WINDOW_EXPIRED
+          $ref: '#/components/schemas/NotificationType'
     PushUnsubscribeRequest:
       type: object
       properties:

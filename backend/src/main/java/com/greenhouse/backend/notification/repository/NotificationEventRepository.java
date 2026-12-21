@@ -24,11 +24,11 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
   @Query(
       value =
           """
-          INSERT INTO notification_events (type, severity, recipient_role, source_kind,
-              source_name, subject_kind, subject_ref, group_key, occurrence_count,
+          INSERT INTO notification_events (type, severity, recipient_role, recipient_username,
+              source_kind, source_name, subject_kind, subject_ref, group_key, occurrence_count,
               first_occurred_at, last_occurred_at)
-          VALUES (:type, :severity, :recipientRole, :sourceKind, :sourceName, :subjectKind,
-              :subjectRef, :groupKey, 1, :occurredAt, :occurredAt)
+          VALUES (:type, :severity, :recipientRole, :recipientUsername, :sourceKind,
+              :sourceName, :subjectKind, :subjectRef, :groupKey, 1, :occurredAt, :occurredAt)
           ON CONFLICT DO NOTHING
           """,
       nativeQuery = true)
@@ -36,6 +36,7 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
       String type,
       String severity,
       String recipientRole,
+      String recipientUsername,
       String sourceKind,
       String sourceName,
       String subjectKind,
@@ -47,7 +48,13 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
   @Query("select e from NotificationEventEntity e where e.groupKey = :groupKey")
   Optional<NotificationEventEntity> findByGroupKeyForUpdate(String groupKey);
 
-  Optional<NotificationEventEntity> findByIdAndRecipientRoleIn(Long id, Collection<String> roles);
+  @Query(
+      """
+      select e from NotificationEventEntity e
+      where e.id = :id and (e.recipientRole in :roles or e.recipientUsername = :username)
+      """)
+  Optional<NotificationEventEntity> findForRecipient(
+      Long id, String username, Collection<String> roles);
 
   @Query(
       value =
@@ -57,7 +64,7 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
           from NotificationEventEntity e
           left join NotificationReadEntity r
               on r.id.eventId = e.id and r.id.username = :username
-          where e.recipientRole in :roles
+          where (e.recipientRole in :roles or e.recipientUsername = :username)
             and (:unreadOnly = false or r.readOccurrence is null
                  or r.readOccurrence < e.occurrenceCount)
           order by e.lastOccurredAt desc, e.id desc
@@ -67,7 +74,7 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
           select count(e) from NotificationEventEntity e
           left join NotificationReadEntity r
               on r.id.eventId = e.id and r.id.username = :username
-          where e.recipientRole in :roles
+          where (e.recipientRole in :roles or e.recipientUsername = :username)
             and (:unreadOnly = false or r.readOccurrence is null
                  or r.readOccurrence < e.occurrenceCount)
           """)
@@ -77,7 +84,7 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
   @Query(
       """
       select count(e) from NotificationEventEntity e
-      where e.recipientRole in :roles
+      where (e.recipientRole in :roles or e.recipientUsername = :username)
         and not exists (
             select 1 from NotificationReadEntity r
             where r.id.eventId = e.id and r.id.username = :username
@@ -85,8 +92,10 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
       """)
   long countUnread(String username, Collection<String> roles);
 
-  @Query("select max(e.id) from NotificationEventEntity e where e.recipientRole in :roles")
-  Optional<Long> findLatestId(Collection<String> roles);
+  @Query(
+      "select max(e.id) from NotificationEventEntity e"
+          + " where e.recipientRole in :roles or e.recipientUsername = :username")
+  Optional<Long> findLatestId(String username, Collection<String> roles);
 
   @Modifying
   @Query("delete from NotificationEventEntity e where e.lastOccurredAt < :cutoff")

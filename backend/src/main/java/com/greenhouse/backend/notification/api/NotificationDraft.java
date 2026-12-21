@@ -1,39 +1,105 @@
 package com.greenhouse.backend.notification.api;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * A fact to notify about.
+ * A fact to notify about. Drafts of the same type, scope and recipient merge into one notification:
+ * counts add up, attributes of the first draft are kept.
  *
  * @param subject what the notification points at; null when it points at a list screen
- * @param groupKey drafts with the same key become one notification (see {@link
- *     NotificationGrouping}); include a business date to bound how much one notification gathers
- * @param counts numbers that accumulate, e.g. {@code results=3}
- * @param attributes identifying values for the client, e.g. an auction house id; never display text
+ * @param scope what bounds one notification, e.g. a business date or {@code houseId:auctionDate}
+ * @param recipient the person receiving it, for {@link NotificationAudience#person()} types only
+ * @param counts numbers that accumulate, exactly the type's count keys
+ * @param attributes identifying values for the client (ids, dates, names at publish time); never
+ *     display text
  */
 public record NotificationDraft(
-    NotificationType type,
+    NotificationTypeDefinition type,
     NotificationSource source,
     NotificationSubject subject,
-    String groupKey,
+    String scope,
+    String recipient,
     Map<String, Long> counts,
     Map<String, String> attributes) {
 
-  private static final int MAX_ENTRIES = 10;
+  private static final int MAX_GROUP_KEY = 200;
 
   public NotificationDraft {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(source, "source");
-    if (groupKey == null || groupKey.isBlank() || groupKey.length() > 200)
-      throw new IllegalArgumentException("notification group key must be 1-200 characters");
+    if (scope == null || scope.isBlank())
+      throw new IllegalArgumentException("notification scope is required");
+    if (recipient != null && (recipient.isBlank() || recipient.length() > 100))
+      throw new IllegalArgumentException("notification recipient must be 1-100 characters");
     counts = Map.copyOf(counts == null ? Map.of() : counts);
     attributes = Map.copyOf(attributes == null ? Map.of() : attributes);
-    if (counts.size() > MAX_ENTRIES || attributes.size() > MAX_ENTRIES)
-      throw new IllegalArgumentException("notification has too many counts or attributes");
     if (counts.values().stream().anyMatch(value -> value < 0))
       throw new IllegalArgumentException("notification counts must not be negative");
     if (attributes.values().stream().anyMatch(value -> value.length() > 200))
       throw new IllegalArgumentException("notification attribute values must be at most 200");
+    type.check(recipient, counts, attributes);
+    if (groupKey(type, recipient, scope).length() > MAX_GROUP_KEY)
+      throw new IllegalArgumentException("notification group key must be at most 200 characters");
+  }
+
+  public static Builder of(NotificationTypeDefinition type, NotificationSource source) {
+    return new Builder(type, source);
+  }
+
+  /** Drafts with the same key become one notification. */
+  public String groupKey() {
+    return groupKey(type, recipient, scope);
+  }
+
+  private static String groupKey(NotificationTypeDefinition type, String recipient, String scope) {
+    return type.groupPrefix() + (recipient == null ? "" : ":" + recipient) + ":" + scope;
+  }
+
+  public static final class Builder {
+
+    private final NotificationTypeDefinition type;
+    private final NotificationSource source;
+    private NotificationSubject subject;
+    private String scope;
+    private String recipient;
+    private final Map<String, Long> counts = new LinkedHashMap<>();
+    private final Map<String, String> attributes = new LinkedHashMap<>();
+
+    private Builder(NotificationTypeDefinition type, NotificationSource source) {
+      this.type = type;
+      this.source = source;
+    }
+
+    public Builder subject(NotificationSubject subject) {
+      this.subject = subject;
+      return this;
+    }
+
+    public Builder scope(String scope) {
+      this.scope = scope;
+      return this;
+    }
+
+    public Builder recipient(String recipient) {
+      this.recipient = recipient;
+      return this;
+    }
+
+    public Builder count(String key, long value) {
+      counts.put(key, value);
+      return this;
+    }
+
+    /** A null value leaves an optional attribute out. */
+    public Builder attribute(String key, String value) {
+      if (value != null) attributes.put(key, value);
+      return this;
+    }
+
+    public NotificationDraft build() {
+      return new NotificationDraft(type, source, subject, scope, recipient, counts, attributes);
+    }
   }
 }

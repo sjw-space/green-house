@@ -25,6 +25,7 @@ class PushDeliveryQueue {
     deliveries.enqueue(
         event.getId(),
         event.getRecipientRole(),
+        event.getRecipientUsername(),
         properties.releaseAt(clock.instant()),
         TimeConfig.utcNow(clock));
   }

@@ -12,9 +12,10 @@ import org.springframework.data.jpa.repository.Query;
 public interface PushDeliveryRepository extends JpaRepository<PushDeliveryEntity, Long> {
 
   /**
-   * Queues the notification for every subscription of the recipient role that has no pending
-   * delivery of it yet. Callers hold the notification's row lock, so concurrent occurrences of one
-   * notification never queue twice; the partial unique index guards it in PostgreSQL too.
+   * Queues the notification for every subscription of the recipient role, or of the recipient
+   * person when {@code role} is null, that has no pending delivery of it yet. Callers hold the
+   * notification's row lock, so concurrent occurrences of one notification never queue twice; the
+   * partial unique index guards it in PostgreSQL too.
    */
   @Modifying
   @Query(
@@ -24,13 +25,14 @@ public interface PushDeliveryRepository extends JpaRepository<PushDeliveryEntity
               (event_id, subscription_id, status, attempts, not_before, created_at)
           SELECT :eventId, s.id, 'PENDING', 0, :notBefore, :now
           FROM push_subscriptions s
-          WHERE s.role = :role
+          WHERE (s.role = :role OR s.username = :username)
             AND NOT EXISTS (
               SELECT 1 FROM push_deliveries d
               WHERE d.event_id = :eventId AND d.subscription_id = s.id AND d.status = 'PENDING')
           """,
       nativeQuery = true)
-  int enqueue(long eventId, String role, LocalDateTime notBefore, LocalDateTime now);
+  int enqueue(
+      long eventId, String role, String username, LocalDateTime notBefore, LocalDateTime now);
 
   @Query(
       """

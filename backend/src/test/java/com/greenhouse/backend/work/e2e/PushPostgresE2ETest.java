@@ -7,13 +7,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
-import com.greenhouse.backend.notification.api.NotificationType;
 import com.greenhouse.backend.notification.repository.PushDeliveryRepository;
 import com.greenhouse.backend.notification.repository.PushDue;
 import com.greenhouse.backend.notification.repository.PushMutedTypeRepository;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -90,7 +89,7 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
         .executeWithoutResult(status -> publisher.publish(draft("checked")));
     long event =
         jdbc.queryForObject(
-            "SELECT id FROM notification_events WHERE group_key = 'window:checked'", Long.class);
+            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'", Long.class);
 
     assertThatThrownBy(
             () ->
@@ -137,16 +136,13 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
     var tx = new TransactionTemplate(transactionManager);
     tx.executeWithoutResult(
         status -> {
-          muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
-          muted.mute("user-a", NotificationType.AUCTION_WINDOW_EXPIRED.name(), LocalDateTime.now());
-          muted.mute(
-              "user-b",
-              NotificationType.AUCTION_ROUND_FAILURE_INFERRED.name(),
-              LocalDateTime.now());
+          muted.mute("user-a", "AUCTION_WINDOW_EXPIRED", LocalDateTime.now());
+          muted.mute("user-a", "AUCTION_WINDOW_EXPIRED", LocalDateTime.now());
+          muted.mute("user-b", "AUCTION_ROUND_FAILURE_INFERRED", LocalDateTime.now());
           publisher.publish(draft("muted"));
         });
     assertThat(muted.findTypesOf("user-a"))
-        .containsExactly(NotificationType.AUCTION_WINDOW_EXPIRED);
+        .containsExactly("AUCTION_WINDOW_EXPIRED");
 
     var due =
         tx.execute(
@@ -169,12 +165,11 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
   }
 
   private static NotificationDraft draft(String key) {
-    return new NotificationDraft(
-        NotificationType.AUCTION_WINDOW_EXPIRED,
-        NotificationSource.systemJob("test"),
-        null,
-        "window:" + key,
-        Map.of("lots", 1L),
-        Map.of());
+    return NotificationDraft.of(
+            AuctionNotificationTypes.WINDOW_EXPIRED, NotificationSource.systemJob("test"))
+        .scope(key)
+        .count("lots", 1)
+        .attribute("businessDate", "2026-12-20")
+        .build();
   }
 }

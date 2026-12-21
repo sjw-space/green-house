@@ -8,15 +8,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.greenhouse.backend.notification.api.NotificationAudience;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
+import com.greenhouse.backend.notification.api.NotificationSeverity;
 import com.greenhouse.backend.notification.api.NotificationSource;
 import com.greenhouse.backend.notification.api.NotificationSubject;
-import com.greenhouse.backend.notification.api.NotificationType;
+import com.greenhouse.backend.notification.api.NotificationTypeDefinition;
 import com.greenhouse.backend.notification.application.NotificationRetentionService;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
 import com.greenhouse.backend.notification.repository.NotificationReadRepository;
-import java.util.Map;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
+import com.greenhouse.backend.support.TestNotificationTypes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,17 +97,85 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   @Test
-  void aGroupKeyBelongsToOneType() {
-    publish(arrived("1:2026-12-20", 1));
-    var conflicting =
-        new NotificationDraft(
-            NotificationType.AUCTION_WINDOW_EXPIRED,
-            NotificationSource.systemJob("test"),
-            null,
-            "auction-result-arrived:1:2026-12-20",
-            Map.of(),
-            Map.of());
-    assertThatThrownBy(() -> publish(conflicting)).isInstanceOf(IllegalArgumentException.class);
+  void onlyRegisteredTypesWithTheirDeclaredKeysArePublished() {
+    var unregistered =
+        NotificationTypeDefinition.of("AUCTION_RESULT_ARRIVED", NotificationSeverity.INFO)
+            .audience(NotificationAudience.role("ADMIN"))
+            .counts("results")
+            .build();
+    assertThatThrownBy(
+            () ->
+                publish(
+                    NotificationDraft.of(unregistered, NotificationSource.systemJob("test"))
+                        .scope("1:2026-12-20")
+                        .count("results", 1)
+                        .build()))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                NotificationDraft.of(
+                        AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
+                    .scope("1:2026-12-20")
+                    .count("lots", 1)
+                    .attribute("auctionHouseId", "1")
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                NotificationDraft.of(
+                        AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
+                    .scope("1:2026-12-20")
+                    .count("results", 1)
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () ->
+                NotificationDraft.of(
+                        AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("t"))
+                    .scope("1:2026-12-20")
+                    .recipient("admin")
+                    .count("results", 1)
+                    .attribute("auctionHouseId", "1")
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(events.count()).isZero();
+  }
+
+  @Test
+  void aPersonalNotificationReachesOnlyItsRecipient() throws Exception {
+    publish(personal("admin", 1));
+    publish(personal("admin", 2));
+    publish(personal("owner", 1));
+    assertThat(events.findAll())
+        .extracting(e -> e.getGroupKey())
+        .containsExactlyInAnyOrder("test-personal:admin:today", "test-personal:owner:today");
+    long adminId =
+        events.findAll().stream()
+            .filter(e -> "admin".equals(e.getRecipientUsername()))
+            .findFirst()
+            .orElseThrow()
+            .getId();
+
+    mockMvc
+        .perform(get("/api/notifications").with(ADMIN))
+        .andExpect(jsonPath("$.data.totalElements").value(1))
+        .andExpect(jsonPath("$.data.content[0].type").value("TEST_PERSONAL"))
+        .andExpect(jsonPath("$.data.content[0].counts.items").value(3));
+    mockMvc
+        .perform(get("/api/notifications/summary").with(OTHER_ADMIN))
+        .andExpect(jsonPath("$.data.unreadCount").value(1));
+    mockMvc
+        .perform(post("/api/notifications/" + adminId + "/read").with(OTHER_ADMIN))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(post("/api/notifications/" + adminId + "/read").with(ADMIN))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/notifications/summary").with(ADMIN))
+        .andExpect(jsonPath("$.data.unreadCount").value(0));
+    mockMvc
+        .perform(get("/api/notifications/summary").with(WORKER))
+        .andExpect(jsonPath("$.data.unreadCount").value(0));
   }
 
   @Test
@@ -211,12 +282,20 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   private static NotificationDraft arrived(String ref, long results) {
-    return new NotificationDraft(
-        NotificationType.AUCTION_RESULT_ARRIVED,
-        NotificationSource.systemJob("fax-result-import"),
-        new NotificationSubject("AUCTION_RESULT_DAY", ref),
-        "auction-result-arrived:" + ref,
-        Map.of("results", results),
-        Map.of("auctionHouseId", ref.substring(0, ref.indexOf(':'))));
+    return NotificationDraft.of(
+            AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
+        .subject(new NotificationSubject("AUCTION_RESULT_DAY", ref))
+        .scope(ref)
+        .count("results", results)
+        .attribute("auctionHouseId", ref.substring(0, ref.indexOf(':')))
+        .build();
+  }
+
+  private static NotificationDraft personal(String recipient, long items) {
+    return NotificationDraft.of(TestNotificationTypes.PERSONAL, NotificationSource.systemJob("test"))
+        .scope("today")
+        .recipient(recipient)
+        .count("items", items)
+        .build();
   }
 }

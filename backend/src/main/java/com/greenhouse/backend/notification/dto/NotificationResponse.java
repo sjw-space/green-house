@@ -2,7 +2,6 @@ package com.greenhouse.backend.notification.dto;
 
 import com.greenhouse.backend.notification.api.NotificationSeverity;
 import com.greenhouse.backend.notification.api.NotificationSourceKind;
-import com.greenhouse.backend.notification.api.NotificationType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -13,7 +12,7 @@ import java.util.Map;
  */
 public record NotificationResponse(
     Long id,
-    NotificationType type,
+    String type,
     NotificationSeverity severity,
     NotificationSourceKind sourceKind,
     String sourceName,

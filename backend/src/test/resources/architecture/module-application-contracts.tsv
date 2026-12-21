@@ -595,16 +595,34 @@ TYPE	com.greenhouse.backend.sales.api.document.SalesSpecGrade
 TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotResult
 TYPE	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board
 
-# Auction jobs publish notifications in their own transactions through the notification API.
-CONSTRUCTOR	com.greenhouse.backend.notification.api.NotificationDraft.<init>(com.greenhouse.backend.notification.api.NotificationType, com.greenhouse.backend.notification.api.NotificationSource, com.greenhouse.backend.notification.api.NotificationSubject, java.lang.String, java.util.Map, java.util.Map)
+# Auction jobs declare their notification types and publish drafts in their own transactions through the notification API.
 CONSTRUCTOR	com.greenhouse.backend.notification.api.NotificationSubject.<init>(java.lang.String, java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationAudience.role(java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.attribute(java.lang.String, java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.build()
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.count(java.lang.String, long)
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.scope(java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft$Builder.subject(com.greenhouse.backend.notification.api.NotificationSubject)
+METHOD	com.greenhouse.backend.notification.api.NotificationDraft.of(com.greenhouse.backend.notification.api.NotificationTypeDefinition, com.greenhouse.backend.notification.api.NotificationSource)
 METHOD	com.greenhouse.backend.notification.api.NotificationPublisher.publish(com.greenhouse.backend.notification.api.NotificationDraft)
 METHOD	com.greenhouse.backend.notification.api.NotificationSource.systemJob(java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.attributes([Lcom.greenhouse.backend.notification.api.NotificationTypeDefinition$AttributeKey;)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.audience(com.greenhouse.backend.notification.api.NotificationAudience)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.build()
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder.counts([Ljava.lang.String;)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition.of(java.lang.String, com.greenhouse.backend.notification.api.NotificationSeverity)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition.optional(java.lang.String)
+METHOD	com.greenhouse.backend.notification.api.NotificationTypeDefinition.required(java.lang.String)
+TYPE	com.greenhouse.backend.notification.api.NotificationAudience
 TYPE	com.greenhouse.backend.notification.api.NotificationDraft
+TYPE	com.greenhouse.backend.notification.api.NotificationDraft$Builder
 TYPE	com.greenhouse.backend.notification.api.NotificationPublisher
+TYPE	com.greenhouse.backend.notification.api.NotificationSeverity
 TYPE	com.greenhouse.backend.notification.api.NotificationSource
 TYPE	com.greenhouse.backend.notification.api.NotificationSubject
-TYPE	com.greenhouse.backend.notification.api.NotificationType
+TYPE	com.greenhouse.backend.notification.api.NotificationTypeCatalog
+TYPE	com.greenhouse.backend.notification.api.NotificationTypeDefinition
+TYPE	com.greenhouse.backend.notification.api.NotificationTypeDefinition$Builder
 # Push delivery checks that a subscriber still signs in (account or profile) through the auth implementation.
 METHOD	com.greenhouse.backend.common.application.SignInDirectory.holds(java.lang.String, java.lang.String)
 TYPE	com.greenhouse.backend.common.application.SignInDirectory

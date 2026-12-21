@@ -34,6 +34,6 @@ public class NotificationQueryService {
     if (recipient.anonymous()) return new NotificationSummaryResponse(0, null);
     return new NotificationSummaryResponse(
         events.countUnread(recipient.username(), recipient.roles()),
-        events.findLatestId(recipient.roles()).orElse(null));
+        events.findLatestId(recipient.username(), recipient.roles()).orElse(null));
   }
 }

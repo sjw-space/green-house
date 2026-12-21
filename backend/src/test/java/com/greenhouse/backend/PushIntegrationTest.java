@@ -19,7 +19,6 @@ import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
 import com.greenhouse.backend.notification.api.NotificationSubject;
-import com.greenhouse.backend.notification.api.NotificationType;
 import com.greenhouse.backend.notification.application.PushDeliveryService;
 import com.greenhouse.backend.notification.application.port.out.AccountDirectory;
 import com.greenhouse.backend.notification.application.port.out.PushGateway;
@@ -34,9 +33,10 @@ import com.greenhouse.backend.notification.repository.NotificationReadRepository
 import com.greenhouse.backend.notification.repository.PushDeliveryRepository;
 import com.greenhouse.backend.notification.repository.PushMutedTypeRepository;
 import com.greenhouse.backend.notification.repository.PushSubscriptionRepository;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
+import com.greenhouse.backend.support.TestNotificationTypes;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Map;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -261,17 +261,37 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   @Test
+  void aPersonalNotificationIsPushedOnlyToItsRecipientsDevices() throws Exception {
+    subscribe(ADMIN, endpoint("a"), P256DH, AUTH).andExpect(status().isOk());
+    subscribe(OTHER_ADMIN, endpoint("b"), P256DH, AUTH).andExpect(status().isOk());
+    subscribe(WORKER, endpoint("c"), P256DH, AUTH).andExpect(status().isOk());
+    publish(
+        NotificationDraft.of(TestNotificationTypes.PERSONAL, NotificationSource.systemJob("test"))
+            .scope("today")
+            .recipient("user-c")
+            .count("items", 1)
+            .build());
+
+    delivery.due().forEach(delivery::deliver);
+    var target = ArgumentCaptor.forClass(PushTarget.class);
+    verify(gateway, times(1)).send(target.capture(), any(), any());
+    assertThat(target.getValue().endpoint()).isEqualTo(endpoint("c"));
+  }
+
+  @Test
   void mutedTypesAreSkippedForThatUserOnly() throws Exception {
     mockMvc
         .perform(get("/api/push/preferences").with(ADMIN))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.types.length()").value(NotificationType.values().length))
+        // Three auction types for the role, plus the test type addressed to people.
+        .andExpect(jsonPath("$.data.types.length()").value(4))
         .andExpect(jsonPath("$.data.types[0].type").value("AUCTION_RESULT_ARRIVED"))
         .andExpect(jsonPath("$.data.types[0].enabled").value(true));
-    // Workers receive none of the current types.
+    // Workers receive only types addressed to a person.
     mockMvc
         .perform(get("/api/push/preferences").with(WORKER))
-        .andExpect(jsonPath("$.data.types.length()").value(0));
+        .andExpect(jsonPath("$.data.types.length()").value(1))
+        .andExpect(jsonPath("$.data.types[0].type").value("TEST_PERSONAL"));
     preference(WORKER, "AUCTION_RESULT_ARRIVED", false).andExpect(status().isBadRequest());
     preference(ADMIN, "NO_SUCH_TYPE", false).andExpect(status().isBadRequest());
 
@@ -371,12 +391,12 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
   }
 
   private static NotificationDraft arrived(long results) {
-    return new NotificationDraft(
-        NotificationType.AUCTION_RESULT_ARRIVED,
-        NotificationSource.systemJob("fax-result-import"),
-        new NotificationSubject("AUCTION_RESULT_DAY", "1:2026-12-20"),
-        "auction-result-arrived:1:2026-12-20",
-        Map.of("results", results),
-        Map.of("auctionHouseId", "1"));
+    return NotificationDraft.of(
+            AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
+        .subject(new NotificationSubject("AUCTION_RESULT_DAY", "1:2026-12-20"))
+        .scope("1:2026-12-20")
+        .count("results", results)
+        .attribute("auctionHouseId", "1")
+        .build();
   }
 }

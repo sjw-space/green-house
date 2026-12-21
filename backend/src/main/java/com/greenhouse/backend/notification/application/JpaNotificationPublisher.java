@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class JpaNotificationPublisher implements NotificationPublisher {
 
+  private final NotificationTypeRegistry types;
   private final NotificationEventRepository events;
   private final PushDeliveryQueue pushes;
   private final Clock clock;
@@ -26,13 +27,15 @@ class JpaNotificationPublisher implements NotificationPublisher {
   @Transactional(propagation = Propagation.MANDATORY)
   public void publish(NotificationDraft draft) {
     var type = draft.type();
+    types.requireRegistered(type);
     var now = TimeConfig.utcNow(clock);
     var subject = Optional.ofNullable(draft.subject());
     boolean inserted =
         events.insertIfAbsent(
-                type.name(),
+                type.code(),
                 type.severity().name(),
-                type.recipientRole(),
+                type.audience().role(),
+                draft.recipient(),
                 draft.source().kind().name(),
                 draft.source().name(),
                 subject.map(NotificationSubject::kind).orElse(null),
@@ -45,7 +48,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
         events
             .findByGroupKeyForUpdate(draft.groupKey())
             .orElseThrow(() -> new IllegalStateException("notification group vanished"));
-    if (event.getType() != type)
+    if (!event.getType().equals(type.code()))
       throw new IllegalArgumentException(
           "notification group key " + draft.groupKey() + " belongs to " + event.getType());
     if (inserted) {
