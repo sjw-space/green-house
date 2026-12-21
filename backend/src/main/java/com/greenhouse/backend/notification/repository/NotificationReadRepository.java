@@ -45,7 +45,8 @@ public interface NotificationReadRepository
           WHERE r.username = :username
             AND r.event_id IN (
                 SELECT e.id FROM notification_events e
-                WHERE e.recipient_role IN (:roles) AND e.id <= :upToId
+                WHERE (e.recipient_role IN (:roles) OR e.recipient_username = :username)
+                  AND e.id <= :upToId
                   AND e.occurrence_count > r.read_occurrence)
           """,
       nativeQuery = true)
@@ -58,7 +59,8 @@ public interface NotificationReadRepository
           """
           INSERT INTO notification_reads (event_id, username, read_occurrence, read_at)
           SELECT e.id, :username, e.occurrence_count, :readAt FROM notification_events e
-          WHERE e.recipient_role IN (:roles) AND e.id <= :upToId
+          WHERE (e.recipient_role IN (:roles) OR e.recipient_username = :username)
+                  AND e.id <= :upToId
             AND NOT EXISTS (
                 SELECT 1 FROM notification_reads x
                 WHERE x.event_id = e.id AND x.username = :username)

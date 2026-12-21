@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
+import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
@@ -92,15 +93,14 @@ public class AuctionRoundFailureInferenceService {
     var candidates = lots.findRoundLotsWithAttempts(ids);
     // Initialize both collection levels in batches, without joining two collections at once.
     attempts.findAllWithResultLinesByLotIdIn(ids);
-    int inferred = 0;
+    var inferred = new ArrayList<AuctionResultLine>();
     for (var lot : candidates) {
       int quantity = lot.unknownRoundQuantity(round.auctionDate());
-      if (quantity > 0) {
-        lot.inferRoundFailure(round.auctionDate(), quantity);
-        inferred++;
-      }
+      if (quantity > 0) inferred.add(lot.inferRoundFailure(round.auctionDate(), quantity));
     }
+    // The notification points at the new result lines, so they need their ids first.
+    lots.flush();
     notifications.roundFailuresInferred(inferred);
-    return inferred;
+    return inferred.size();
   }
 }

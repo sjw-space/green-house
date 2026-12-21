@@ -6,7 +6,20 @@ import {
   pushSyncAction,
   subscribedWithKey,
 } from "../src/features/notifications/lib/pushSupport.ts";
-import { notificationText } from "../src/features/notifications/lib/notificationText.ts";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { auctionNotificationWording } from "../src/features/sales/lib/auctionNotificationWording.ts";
+
+// The built service worker, run without a browser to reach its notificationText.
+const worker = vm.createContext({
+  self: { addEventListener() {} },
+  clients: {},
+});
+vm.runInContext(
+  readFileSync(new URL("../public/sw.js", import.meta.url), "utf-8"),
+  worker,
+);
+const { notificationText } = worker;
 
 const desktop = {
   secureContext: true,
@@ -61,18 +74,34 @@ test("VAPID keys decode from base64url and match subscriptions", () => {
   assert.equal(subscribedWithKey(null, key), true);
 });
 
-test("phone notifications use the panel wording", () => {
+test("phone notifications use the app's wording", () => {
+  const item = {
+    type: "AUCTION_RESULT_ARRIVED",
+    counts: { results: 1200 },
+    attributes: { auctionHouseName: "음성", auctionDate: "2026-12-20" },
+  };
   assert.deepEqual(
-    notificationText({
-      type: "AUCTION_RESULT_ARRIVED",
-      counts: { results: 1200 },
-      attributes: { auctionHouseName: "음성", auctionDate: "2026-12-20" },
-    }),
+    { ...notificationText(item) },
     { title: "경매 결과 도착", detail: "음성 · 12-20 경매 1,200건" },
   );
+  assert.equal(
+    notificationText(item).detail,
+    auctionNotificationWording.AUCTION_RESULT_ARRIVED.detail(item),
+  );
   assert.deepEqual(
-    notificationText({ type: "SOMETHING_NEW", counts: {}, attributes: {} }),
+    {
+      ...notificationText({
+        type: "SOMETHING_NEW",
+        counts: {},
+        attributes: {},
+      }),
+    },
     { title: "새 알림", detail: "" },
+  );
+  // A malformed message still shows its title.
+  assert.deepEqual(
+    { ...notificationText({ type: "AUCTION_RESULT_ARRIVED", counts: {} }) },
+    { title: "경매 결과 도착", detail: "" },
   );
 });
 

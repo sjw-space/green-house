@@ -1,4 +1,5 @@
 ﻿export { SalesAuctionPage } from "./ui/SalesAuctionPage";
+export { auctionNotificationRenderers } from "./lib/auctionNotificationRenderers";
 export { invalidateCollectedAuctionReviews } from "./model/salesQueryKeys";
 export { SalesPartnersPage } from "./ui/SalesPartnersPage";
 export { SalesRoutePage } from "./SalesRoutePage";

@@ -1,8 +1,21 @@
 // Service worker source. scripts/build-service-worker.mjs writes public/sw.js from this file and
-// the app's notification wording (src/features/notifications/lib/notificationText.ts).
+// the features' notification wording (pwa/notification-wording.json).
 /* global self, clients */
 
-/* __NOTIFICATION_TEXT__ */
+/* __NOTIFICATION_WORDING__ */
+
+/** Same text as the app's header panel; types this worker does not know get a generic title. */
+function notificationText(item) {
+  const wording = Object.hasOwn(NOTIFICATION_WORDING, item.type)
+    ? NOTIFICATION_WORDING[item.type]
+    : null;
+  if (!wording) return { title: "새 알림", detail: "" };
+  try {
+    return { title: wording.title, detail: wording.detail(item) };
+  } catch {
+    return { title: wording.title, detail: "" };
+  }
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();

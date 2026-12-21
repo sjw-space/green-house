@@ -2,7 +2,6 @@ package com.greenhouse.backend.notification.domain;
 
 import com.greenhouse.backend.notification.api.NotificationSeverity;
 import com.greenhouse.backend.notification.api.NotificationSourceKind;
-import com.greenhouse.backend.notification.api.NotificationType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -35,16 +34,20 @@ public class NotificationEventEntity {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Enumerated(EnumType.STRING)
+  /** Code of a registered {@code NotificationTypeDefinition}. */
   @Column(nullable = false, length = 60)
-  private NotificationType type;
+  private String type;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private NotificationSeverity severity;
 
-  @Column(nullable = false, length = 30)
+  /** Set for role audiences; otherwise {@link #recipientUsername} names the one person. */
+  @Column(length = 30)
   private String recipientRole;
+
+  @Column(length = 100)
+  private String recipientUsername;
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
@@ -52,12 +55,6 @@ public class NotificationEventEntity {
 
   @Column(nullable = false, length = 100)
   private String sourceName;
-
-  @Column(length = 50)
-  private String subjectKind;
-
-  @Column(length = 200)
-  private String subjectRef;
 
   @Column(nullable = false, unique = true, length = 200)
   private String groupKey;
@@ -80,6 +77,14 @@ public class NotificationEventEntity {
   @Column(nullable = false)
   private LocalDateTime lastOccurredAt;
 
+  /** Stored targets, at most {@code NotificationDraft.MAX_STORED_TARGETS}. */
+  @Column(nullable = false)
+  private int targetCount;
+
+  /** Some targets were left out because the notification already held the maximum. */
+  @Column(nullable = false)
+  private boolean targetsTruncated;
+
   /** Fills a freshly inserted row. */
   public void start(Map<String, Long> counts, Map<String, String> attributes) {
     this.counts = new HashMap<>(counts);
@@ -88,11 +93,22 @@ public class NotificationEventEntity {
 
   /** Adds another occurrence of the same group. Attributes of the first occurrence are kept. */
   public void accumulate(Map<String, Long> added, LocalDateTime occurredAt) {
+    supplement(added);
+    occurrenceCount++;
+    if (occurredAt.isAfter(lastOccurredAt)) lastOccurredAt = occurredAt;
+  }
+
+  /** Adds counts found later about the current occurrence; it stays the same occurrence. */
+  public void supplement(Map<String, Long> added) {
     var merged = new HashMap<String, Long>(counts == null ? Map.of() : counts);
     added.forEach((key, value) -> merged.merge(key, value, Long::sum));
     counts = merged;
-    occurrenceCount++;
-    if (occurredAt.isAfter(lastOccurredAt)) lastOccurredAt = occurredAt;
+  }
+
+  /** Records targets stored for this occurrence. */
+  public void addTargets(int stored, boolean truncated) {
+    targetCount += stored;
+    targetsTruncated |= truncated;
   }
 
   public Map<String, Long> getCounts() {

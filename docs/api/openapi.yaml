@@ -91,11 +91,7 @@ paths:
         in: path
         required: true
         schema:
-          type: string
-          enum:
-          - AUCTION_RESULT_ARRIVED
-          - AUCTION_ROUND_FAILURE_INFERRED
-          - AUCTION_WINDOW_EXPIRED
+          $ref: '#/components/schemas/NotificationType'
       requestBody:
         content:
           application/json:
@@ -4259,6 +4255,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/{id}:
+    get:
+      tags:
+      - notification-controller
+      operationId: notification
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
+  /api/notifications/{id}/targets:
+    get:
+      tags:
+      - notification-controller
+      operationId: targets
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListNotificationTargetStateResponse'
   /api/notifications/summary:
     get:
       tags:
@@ -4919,6 +4953,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupPage'
+  /api/auction-results/group:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: group
+      parameters:
+      - name: auctionDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionHouseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupLocation'
+        '404':
+          description: 해당 경매일·경매장의 결과가 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/auction-results/auto-match/preview:
     get:
       tags:
@@ -5943,11 +6008,7 @@ components:
         enabled:
           type: boolean
         type:
-          type: string
-          enum:
-          - AUCTION_RESULT_ARRIVED
-          - AUCTION_ROUND_FAILURE_INFERRED
-          - AUCTION_WINDOW_EXPIRED
+          $ref: '#/components/schemas/NotificationType'
     BusinessPartnerUpdateRequest:
       type: object
       properties:
@@ -8460,56 +8521,17 @@ components:
         message:
           type: string
     NotificationResponse:
-      type: object
-      properties:
-        attributes:
-          type: object
-          additionalProperties:
-            type: string
-        counts:
-          type: object
-          additionalProperties:
-            type: integer
-            format: int64
-        firstOccurredAt:
-          type: string
-          format: date-time
-        id:
-          type: integer
-          format: int64
-        lastOccurredAt:
-          type: string
-          format: date-time
-        occurrenceCount:
-          type: integer
-          format: int32
-        read:
-          type: boolean
-        severity:
-          type: string
-          enum:
-          - CRITICAL
-          - WARNING
-          - INFO
-        sourceKind:
-          type: string
-          enum:
-          - SYSTEM_JOB
-          - USER_ACTION
-          - AI_AGENT
-          - DEVICE
-        sourceName:
-          type: string
-        subject:
-          type: 'null'
-          $ref: '#/components/schemas/NotificationSubjectResponse'
-        type:
-          type: string
-          enum:
-          - AUCTION_RESULT_ARRIVED
-          - AUCTION_ROUND_FAILURE_INFERRED
-          - AUCTION_WINDOW_EXPIRED
-    NotificationSubjectResponse:
+      discriminator:
+        propertyName: type
+        mapping:
+          AUCTION_RESULT_ARRIVED: '#/components/schemas/NotificationResponseAuctionResultArrived'
+          AUCTION_ROUND_FAILURE_INFERRED: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+          AUCTION_WINDOW_EXPIRED: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+      oneOf:
+      - $ref: '#/components/schemas/NotificationResponseAuctionResultArrived'
+      - $ref: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+      - $ref: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+    NotificationTargetResponse:
       type: object
       properties:
         kind:
@@ -12587,6 +12609,34 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponseListNotificationTargetStateResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTargetStateResponse'
+        message:
+          type: string
+    NotificationTargetStateResponse:
+      type: object
+      properties:
+        facts:
+          type: object
+          additionalProperties:
+            type: string
+          description: 소유 모듈이 알려 주는 표시용 값(이름·날짜·수량). 없으면 비어 있다
+        kind:
+          $ref: '#/components/schemas/NotificationTargetKind'
+        ref:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - CLOSED
+          - GONE
+          - NONE
     ApiResponsePageResponseMaterialResponse:
       type: object
       properties:
@@ -13746,6 +13796,22 @@ components:
         totalElements:
           type: integer
           format: int64
+    ApiResponseFaxAuctionResultGroupLocation:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FaxAuctionResultGroupLocation'
+        message:
+          type: string
+    FaxAuctionResultGroupLocation:
+      type: object
+      properties:
+        group:
+          $ref: '#/components/schemas/FaxAuctionResultGroup'
+        position:
+          type: integer
+          format: int64
+          description: 필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다
     ApiResponseAutoMatchPreview:
       type: object
       properties:
@@ -14348,3 +14414,267 @@ components:
           type: string
         tool:
           type: string
+    NotificationType:
+      type: string
+      enum:
+      - AUCTION_RESULT_ARRIVED
+      - AUCTION_ROUND_FAILURE_INFERRED
+      - AUCTION_WINDOW_EXPIRED
+    NotificationTargetKind:
+      type: string
+      enum:
+      - AUCTION_INFERRED_FAILURE
+      - AUCTION_RESULT_DAY
+      - AUCTION_REVIEW_ITEM
+    NotificationResponseAuctionResultArrived:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            auctionDate:
+              type: string
+            auctionHouseId:
+              type: string
+            auctionHouseName:
+              type: string
+          required:
+          - auctionHouseId
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            matched:
+              type: integer
+              format: int64
+            results:
+              type: integer
+              format: int64
+            review:
+              type: integer
+              format: int64
+          required:
+          - matched
+          - results
+          - review
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_RESULT_DAY
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionRoundFailureInferred:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_INFERRED_FAILURE
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_ROUND_FAILURE_INFERRED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionWindowExpired:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_REVIEW_ITEM
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_WINDOW_EXPIRED
+      required:
+      - attributes
+      - counts
+      - type

@@ -1,7 +1,6 @@
 package com.greenhouse.backend.notification.controller;
 
 import com.greenhouse.backend.common.api.ApiResponse;
-import com.greenhouse.backend.notification.api.NotificationType;
 import com.greenhouse.backend.notification.application.PushPreferenceService;
 import com.greenhouse.backend.notification.application.PushSubscriptionService;
 import com.greenhouse.backend.notification.dto.PushConfigResponse;
@@ -56,7 +55,7 @@ public class PushController {
 
   @PutMapping("/preferences/{type}")
   public ApiResponse<PushPreferencesResponse> updatePreference(
-      @PathVariable NotificationType type,
+      @PathVariable String type,
       @Valid @RequestBody PushPreferenceRequest request,
       Authentication authentication) {
     return ApiResponse.ok(

@@ -13,7 +13,6 @@ import {
   PopoverTrigger,
 } from "@/shared/ui/primitives/popover";
 import { cn } from "@/shared/lib/cn";
-import { notificationHref } from "../lib/notificationLinks";
 import {
   badgeLabel,
   describeNotification,
@@ -21,6 +20,7 @@ import {
   type NotificationTone,
 } from "../lib/notificationView";
 import type { NotificationItem } from "../model/types";
+import { useNotificationRenderers } from "./NotificationRenderersProvider";
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -159,7 +159,7 @@ function NotificationRow({
   timeZone: string;
   onOpen: () => void;
 }) {
-  const view = describeNotification(item);
+  const view = describeNotification(item, useNotificationRenderers());
   const content = (
     <>
       <span
@@ -196,12 +196,8 @@ function NotificationRow({
 
   return (
     <li>
-      {view.target ? (
-        <Link
-          href={notificationHref(view.target)}
-          className={rowClass}
-          onClick={onOpen}
-        >
+      {view.href ? (
+        <Link href={view.href} className={rowClass} onClick={onOpen}>
           {content}
         </Link>
       ) : (

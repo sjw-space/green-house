@@ -3,7 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
+  getNotification,
   getNotifications,
+  getNotificationTargets,
   getNotificationSummary,
   markAllNotificationsRead,
   markNotificationRead,
@@ -31,6 +33,24 @@ export function useNotificationList(open: boolean) {
     queryKey: notificationQueryKeys.list(NOTIFICATION_LIST_SIZE),
     queryFn: ({ signal }) => getNotifications(NOTIFICATION_LIST_SIZE, signal),
     enabled: open,
+    staleTime: 0,
+  });
+}
+
+export function useNotification(id: number) {
+  return useQuery({
+    queryKey: notificationQueryKeys.detail(id),
+    queryFn: ({ signal }) => getNotification(id, signal),
+    retry: false,
+  });
+}
+
+/** Refetched on every visit: targets handled elsewhere show as handled on return. */
+export function useNotificationTargets(id: number) {
+  return useQuery({
+    queryKey: notificationQueryKeys.targets(id),
+    queryFn: ({ signal }) => getNotificationTargets(id, signal),
+    retry: false,
     staleTime: 0,
   });
 }

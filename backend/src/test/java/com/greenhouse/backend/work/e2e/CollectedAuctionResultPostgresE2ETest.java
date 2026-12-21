@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
+import com.greenhouse.backend.notification.api.NotificationTargetState;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService;
@@ -16,6 +17,8 @@ import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesServ
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.UpdateRules;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingRulesService.VarietyAliasRule;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTargetReader;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService;
 import com.greenhouse.backend.sales.auction.application.AuctionRoundFailureInferenceService.Round;
 import com.greenhouse.backend.sales.auction.application.AuctionShipmentLifecycleService;
@@ -128,6 +131,16 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
 
     importRoundSale(AUCTION, "241-11", 2);
     assertThat(notification(arrived)).containsEntry("results", "2").containsEntry("occurrences", 2);
+    // The notification target opens this group directly, whatever list page it is on.
+    assertThat(results.group(AUCTION, eumseong))
+        .get()
+        .satisfies(
+            located -> {
+              assertThat(located.group().resultCount()).isEqualTo(2);
+              assertThat(located.position()).isZero();
+            });
+    assertThat(results.group(AUCTION, null)).isEmpty();
+    assertThat(results.group(AUCTION.plusDays(1), eumseong)).isEmpty();
 
     var round = new Round(eumseong, AUCTION, SHIPMENT);
     assertThat(roundFailures.infer(round)).isEqualTo(1);
@@ -139,7 +152,55 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             FROM notification_events WHERE type = 'AUCTION_ROUND_FAILURE_INFERRED'
             """);
     assertThat(inferred).containsEntry("lots", "1").containsEntry("occurrences", 1);
+
+    // Each notification points at what it reports; the auction module judges the state.
+    assertThat(targetsOf("AUCTION_RESULT_ARRIVED"))
+        .containsExactly("AUCTION_RESULT_DAY " + eumseong + ":" + AUCTION);
+    var failure = targetsOf("AUCTION_ROUND_FAILURE_INFERRED");
+    assertThat(failure).singleElement().asString().startsWith("AUCTION_INFERRED_FAILURE ");
+    String ref = failure.getFirst().substring("AUCTION_INFERRED_FAILURE ".length());
+    assertThat(targetReader.read(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref)))
+        .containsEntry(ref, NotificationTargetState.OPEN);
+    // The detail shows each target by names and dates the auction module looks up.
+    String day = eumseong + ":" + AUCTION;
+    assertThat(targetReader.describe(AuctionNotificationTypes.RESULT_DAY, List.of(day, "broken")))
+        .containsOnlyKeys(day)
+        .extractingByKey(day)
+        .isEqualTo(Map.of("auctionHouseName", "음성", "auctionDate", AUCTION.toString()));
+    assertThat(
+            targetReader
+                .describe(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref, "1:0"))
+                .get(ref))
+        .containsEntry("auctionHouseName", "음성")
+        .containsEntry("auctionDate", AUCTION.toString())
+        .containsKeys("shipmentDate", "itemName", "quantity", "failedQuantity");
+    assertThat(targetReader.describe(AuctionNotificationTypes.INFERRED_FAILURE, List.of("1:0")))
+        .isEmpty();
+    jdbc.update(
+        "UPDATE auction_result_lines SET inferred_failure_confirmed_at = now() WHERE id = ?",
+        Long.parseLong(ref.substring(ref.indexOf(':') + 1)));
+    assertThat(targetReader.read(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref)))
+        .containsEntry(ref, NotificationTargetState.CLOSED);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT target_count FROM notification_events WHERE group_key = ?",
+                Integer.class,
+                arrived))
+        .isOne();
   }
+
+  private List<String> targetsOf(String type) {
+    return jdbc.queryForList(
+        """
+        SELECT t.kind || ' ' || t.ref FROM notification_targets t
+          JOIN notification_events e ON e.id = t.notification_id
+         WHERE e.type = ? ORDER BY t.ref
+        """,
+        String.class,
+        type);
+  }
+
+  @Autowired AuctionNotificationTargetReader targetReader;
 
   private Map<String, Object> notification(String groupKey) {
     return jdbc.queryForMap(
@@ -434,7 +495,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
                     document.version(),
                     document.finishedAt(),
                     payload)))
-        .isTrue();
+        .isPresent();
   }
 
   private void seedInferredFailures(long lotId, int quantity, LocalDate... dates) {
@@ -736,6 +797,89 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(results.rows(AUCTION, auctionHouse("음성"), "sold", null, 0, 1).getFirst().status())
         .isEqualTo("CONFIRMED");
     assertThat(sales.getSalesSlip(chosen.slip()).totalAmount()).isEqualTo(75000);
+  }
+
+  @Test
+  void theScheduledAutoMatchAddsConnectedAndReviewRowsToTheArrivalNotification() throws Exception {
+    long house = auctionHouse("음성");
+    var partner = partners.findById(house).orElseThrow();
+    shipment(partner.getId(), 15);
+    store(
+        new Document(
+            "scheduled-sold",
+            "scheduled-sold/fax.tif",
+            1,
+            Instant.EPOCH,
+            new ObjectMapper()
+                .readTree(
+                    """
+        {"schemaVersion":2,"auctionDate":"2026-06-21","market":"음성","rows":[
+          {"page":1,"row":1,"auctionNumber":"sold","itemName":"미니퍼플",
+           "grade":"2송이","quantity":15,"unitPrice":5000,"saleAmount":75000}]}
+        """)));
+    String arrived = "auction-result-arrived:" + house + ":" + AUCTION;
+    long id =
+        jdbc.queryForObject(
+            "SELECT id FROM notification_events WHERE group_key = ?", Long.class, arrived);
+    jdbc.update("UPDATE push_deliveries SET status = 'SENT' WHERE event_id = ?", id);
+
+    assertThat(autoMatch.autoMatchArrivals().confirmedCount()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForMap(
+                """
+                SELECT confirmed_by, confirmation ->> 'automatic' AS automatic
+                FROM auction_collected_results WHERE identity_key LIKE '%:sold'
+                """))
+        .containsEntry("confirmed_by", null)
+        .containsEntry("automatic", "true");
+    var counts =
+        """
+        SELECT counts ->> 'results' AS results, counts ->> 'matched' AS matched,
+               counts ->> 'review' AS review, occurrence_count AS occurrences
+        FROM notification_events WHERE id = ?
+        """;
+    assertThat(jdbc.queryForMap(counts, id))
+        .containsEntry("results", "1")
+        .containsEntry("matched", "1")
+        .containsEntry("review", "0")
+        .containsEntry("occurrences", 1);
+    // The arrival push went out already; the supplement queues none.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM push_deliveries WHERE event_id = ? AND status = 'PENDING'",
+                Long.class,
+                id))
+        .isZero();
+
+    // A later sheet of the same day fits only two lots together, which waits for review.
+    shipment(partner.getId(), 12);
+    shipment(partner.getId(), 18);
+    store(
+        new Document(
+            "scheduled-split",
+            "scheduled-split/fax.tif",
+            1,
+            Instant.EPOCH,
+            new ObjectMapper()
+                .readTree(
+                    """
+        {"schemaVersion":2,"auctionDate":"2026-06-21","market":"음성","rows":[
+          {"page":1,"row":1,"auctionNumber":"split","itemName":"미니퍼플",
+           "grade":"2송이","quantity":30,"unitPrice":5000,"saleAmount":150000}]}
+        """)));
+    assertThat(autoMatch.autoMatchArrivals().reviewCount()).isEqualTo(1);
+    assertThat(jdbc.queryForMap(counts, id))
+        .containsEntry("results", "2")
+        .containsEntry("matched", "1")
+        .containsEntry("review", "1")
+        .containsEntry("occurrences", 2);
+
+    // A later run counts a row already in review once; the button's run adds nothing.
+    autoMatch.autoMatchArrivals();
+    autoMatch.autoMatch("reviewer", null);
+    assertThat(jdbc.queryForMap(counts, id))
+        .containsEntry("matched", "1")
+        .containsEntry("review", "1");
   }
 
   @ParameterizedTest
@@ -1170,6 +1314,10 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     assertThat(pastEnd.items()).isEmpty();
     assertThat(results.groups(null, null, auctionHouse("음성"), null, false, 0, 1).totalElements())
         .isZero();
+    // A group opened by its key knows its place in the unfiltered list, newest date first.
+    long house = auctionHouse("유통(양재)");
+    assertThat(results.group(nextDate, house).orElseThrow().position()).isZero();
+    assertThat(results.group(AUCTION, house).orElseThrow().position()).isOne();
   }
 
   @Test
@@ -1461,7 +1609,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         """);
     var document = new Document("sender", "sender/fax.tif", 1, Instant.EPOCH, unprinted);
 
-    assertThat(imports.store(document)).isFalse();
+    assertThat(imports.store(document)).isEmpty();
     assertThat(jdbc.queryForObject("SELECT count(*) FROM auction_collected_results", Long.class))
         .isZero();
 
@@ -1469,7 +1617,7 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         "INSERT INTO auction_house_fax_senders (sender_number, auction_house_id) VALUES (?, ?)",
         "05099990000",
         yangjae);
-    assertThat(imports.store(document)).isTrue();
+    assertThat(imports.store(document)).hasValue(1);
     var stored =
         jdbc.queryForMap(
             "SELECT identity_key, market, auction_house_id FROM auction_collected_results");
@@ -1487,14 +1635,14 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
             imports.store(
                 new Document(
                     "sender", "sender/fax.tif", 2, Instant.EPOCH.plusSeconds(1), unprinted)))
-        .isTrue();
+        .isPresent();
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM auction_collected_observations WHERE document_id = 'sender'",
                 Long.class))
         .isEqualTo(2);
     assertThat(imports.store(new Document("other", "other/fax.tif", 1, Instant.EPOCH, unprinted)))
-        .isFalse();
+        .isEmpty();
   }
 
   @Test

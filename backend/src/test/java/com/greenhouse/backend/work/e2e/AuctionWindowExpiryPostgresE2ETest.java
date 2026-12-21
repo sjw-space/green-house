@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.greenhouse.backend.common.config.TimeConfig;
+import com.greenhouse.backend.notification.api.NotificationTargetState;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AtAuctionObservationService;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTargetReader;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import com.greenhouse.backend.sales.auction.application.AuctionWindowExpiryService;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation;
 import com.greenhouse.backend.sales.auction.domain.AtAuctionObservation.Source;
@@ -17,6 +20,7 @@ import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
+import java.sql.ResultSet;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,6 +48,24 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
   @Autowired AuctionShipmentRepository shipments;
   @Autowired JdbcTemplate jdbc;
   @Autowired Clock clock;
+  @Autowired AuctionNotificationTargetReader targetReader;
+
+  /** Review item targets of today's expiry notification, by lot. */
+  private Map<Long, String> expiryTargets(Set<Long> lotIds) {
+    var refs = new HashMap<Long, String>();
+    jdbc.query(
+        """
+        SELECT t.ref, i.lot_id FROM notification_targets t
+          JOIN notification_events e ON e.id = t.notification_id
+          JOIN auction_lot_review_items i ON t.ref = i.lot_id || ':' || i.id
+         WHERE e.type = 'AUCTION_WINDOW_EXPIRED' AND t.kind = 'AUCTION_REVIEW_ITEM'
+        """,
+        (ResultSet rs) -> {
+          long lot = rs.getLong("lot_id");
+          if (lotIds.contains(lot)) refs.put(lot, rs.getString("ref"));
+        });
+    return refs;
+  }
 
   @Test
   void opensOneExpiryPerLotWhoseWindowEndedByRoundsOrAge() {
@@ -127,6 +149,25 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
                 roundsEnded))
         .isEqualTo(10);
 
+    // The day's notification points at each opened item, and the auction module judges them.
+    var targets = expiryTargets(Set.of(roundsEnded, reauctioned, ageEnded));
+    assertThat(targets).hasSize(3);
+    assertThat(targetReader.read(AuctionNotificationTypes.REVIEW_ITEM, targets.values()))
+        .containsOnlyKeys(targets.values())
+        .allSatisfy((ref, state) -> assertThat(state).isEqualTo(NotificationTargetState.OPEN));
+    // The detail shows each item by its lot, in one batch.
+    assertThat(targetReader.describe(AuctionNotificationTypes.REVIEW_ITEM, targets.values()))
+        .containsOnlyKeys(targets.values())
+        .allSatisfy(
+            (ref, facts) ->
+                assertThat(facts)
+                    .containsKeys("shipmentDate", "itemName", "quantity", "windowEndDate"));
+    assertThat(
+            targetReader
+                .describe(AuctionNotificationTypes.REVIEW_ITEM, List.of(targets.get(roundsEnded)))
+                .get(targets.get(roundsEnded)))
+        .containsEntry("windowEndDate", today.minusDays(8).toString());
+
     // The window ends once: the database keeps a second expiry item out even once resolved.
     jdbc.update(
         """
@@ -135,6 +176,11 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
          WHERE lot_id = ?
         """,
         roundsEnded);
+    assertThat(
+            targetReader.read(
+                AuctionNotificationTypes.REVIEW_ITEM,
+                List.of(targets.get(roundsEnded), roundsEnded + ":0", "broken")))
+        .containsExactlyEntriesOf(Map.of(targets.get(roundsEnded), NotificationTargetState.CLOSED));
     assertThatThrownBy(
             () ->
                 jdbc.update(

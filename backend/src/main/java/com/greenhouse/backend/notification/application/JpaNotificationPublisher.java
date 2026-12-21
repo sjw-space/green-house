@@ -3,10 +3,8 @@ package com.greenhouse.backend.notification.application;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
-import com.greenhouse.backend.notification.api.NotificationSubject;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
 import java.time.Clock;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -18,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class JpaNotificationPublisher implements NotificationPublisher {
 
+  private final NotificationTypeRegistry types;
   private final NotificationEventRepository events;
+  private final NotificationTargets targets;
   private final PushDeliveryQueue pushes;
   private final Clock clock;
 
@@ -26,17 +26,16 @@ class JpaNotificationPublisher implements NotificationPublisher {
   @Transactional(propagation = Propagation.MANDATORY)
   public void publish(NotificationDraft draft) {
     var type = draft.type();
+    types.requireRegistered(type);
     var now = TimeConfig.utcNow(clock);
-    var subject = Optional.ofNullable(draft.subject());
     boolean inserted =
         events.insertIfAbsent(
-                type.name(),
+                type.code(),
                 type.severity().name(),
-                type.recipientRole(),
+                type.audience().role(),
+                draft.recipient(),
                 draft.source().kind().name(),
                 draft.source().name(),
-                subject.map(NotificationSubject::kind).orElse(null),
-                subject.map(NotificationSubject::ref).orElse(null),
                 draft.groupKey(),
                 now)
             == 1;
@@ -45,7 +44,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
         events
             .findByGroupKeyForUpdate(draft.groupKey())
             .orElseThrow(() -> new IllegalStateException("notification group vanished"));
-    if (event.getType() != type)
+    if (!event.getType().equals(type.code()))
       throw new IllegalArgumentException(
           "notification group key " + draft.groupKey() + " belongs to " + event.getType());
     if (inserted) {
@@ -53,6 +52,7 @@ class JpaNotificationPublisher implements NotificationPublisher {
     } else {
       event.accumulate(draft.counts(), now);
     }
+    targets.add(event, draft.targets());
     pushes.enqueue(event);
     log.info(
         "event=NOTIFICATION_PUBLISHED notificationId={} type={} groupKey={} occurrence={}",
@@ -60,5 +60,24 @@ class JpaNotificationPublisher implements NotificationPublisher {
         type,
         draft.groupKey(),
         event.getOccurrenceCount());
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void supplement(NotificationDraft draft) {
+    types.requireRegistered(draft.type());
+    var found = events.findByGroupKeyForUpdate(draft.groupKey());
+    if (found.isEmpty()) return;
+    var event = found.get();
+    if (!event.getType().equals(draft.type().code()))
+      throw new IllegalArgumentException(
+          "notification group key " + draft.groupKey() + " belongs to " + event.getType());
+    event.supplement(draft.counts());
+    targets.add(event, draft.targets());
+    log.info(
+        "event=NOTIFICATION_SUPPLEMENTED notificationId={} type={} groupKey={}",
+        event.getId(),
+        draft.type(),
+        draft.groupKey());
   }
 }

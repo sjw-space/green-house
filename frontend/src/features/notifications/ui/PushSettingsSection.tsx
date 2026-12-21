@@ -9,6 +9,7 @@ import {
   usePushDevice,
   usePushPreferences,
 } from "../model/usePushDevice";
+import { useNotificationRenderers } from "./NotificationRenderersProvider";
 
 const UNAVAILABLE: Record<Exclude<PushAvailability, "supported">, string> = {
   insecure: "보안 연결(HTTPS)로 접속한 화면에서만 알림을 켤 수 있습니다.",
@@ -121,6 +122,7 @@ export function PushSettingsSection({ username }: { username: string | null }) {
 /** Per-type push switch for the account. Muted types still appear in the header panel. */
 function PushTypeSettings() {
   const { preferences, update } = usePushPreferences(true);
+  const renderers = useNotificationRenderers();
 
   return (
     <fieldset
@@ -156,7 +158,7 @@ function PushTypeSettings() {
                   })
                 }
               />
-              {notificationTypeName(preference.type)}
+              {notificationTypeName(preference.type, renderers)}
             </label>
           ))}
         </div>

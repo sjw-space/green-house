@@ -1,6 +1,5 @@
 package com.greenhouse.backend.notification.dto;
 
-import com.greenhouse.backend.notification.api.NotificationType;
-
 /** Whether the user's devices receive pushes of one notification type. */
-public record PushTypePreference(NotificationType type, boolean enabled) {}
+/** {@code type} is a notification type code; the OpenAPI document lists the codes. */
+public record PushTypePreference(String type, boolean enabled) {}

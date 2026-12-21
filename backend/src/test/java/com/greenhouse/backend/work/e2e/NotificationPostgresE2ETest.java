@@ -6,9 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.greenhouse.backend.notification.api.NotificationDraft;
 import com.greenhouse.backend.notification.api.NotificationPublisher;
 import com.greenhouse.backend.notification.api.NotificationSource;
-import com.greenhouse.backend.notification.api.NotificationType;
+import com.greenhouse.backend.sales.auction.application.AuctionNotificationTypes;
 import java.util.ArrayList;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -38,12 +37,14 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
     try {
       var done = new ArrayList<Future<?>>();
       for (int i = 0; i < producers; i++) {
+        String own = "7:" + i;
         done.add(
             pool.submit(
                 () -> {
                   start.await();
                   new TransactionTemplate(transactionManager)
-                      .executeWithoutResult(status -> publisher.publish(draft("concurrent", 1)));
+                      .executeWithoutResult(
+                          status -> publisher.publish(draft("concurrent", 1, "7:shared", own)));
                   return null;
                 }));
       }
@@ -56,10 +57,21 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
     var row =
         jdbc.queryForMap(
             "SELECT counts ->> 'lots' AS lots, occurrence_count, count(*) OVER () AS total"
-                + " FROM notification_events WHERE group_key = 'window:concurrent'");
+                + " FROM notification_events WHERE group_key = 'auction-window-expired:concurrent'");
     assertThat(row.get("total")).isEqualTo(1L);
     assertThat(row.get("lots")).isEqualTo(String.valueOf(producers));
     assertThat(row.get("occurrence_count")).isEqualTo(producers);
+    // Targets merge into a union: the shared one once, each producer's own once.
+    var targets =
+        jdbc.queryForMap(
+            """
+            SELECT e.target_count, count(t.ref) AS stored, count(DISTINCT t.ref) AS distinct_refs
+            FROM notification_events e JOIN notification_targets t ON t.notification_id = e.id
+            WHERE e.group_key = 'auction-window-expired:concurrent' GROUP BY e.target_count
+            """);
+    assertThat(targets.get("target_count")).isEqualTo(producers + 1);
+    assertThat(targets.get("stored")).isEqualTo((long) producers + 1);
+    assertThat(targets.get("distinct_refs")).isEqualTo((long) producers + 1);
   }
 
   @Test
@@ -69,16 +81,26 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
         .executeWithoutResult(status -> publisher.publish(draft("checked", 2)));
     long id =
         jdbc.queryForObject(
-            "SELECT id FROM notification_events WHERE group_key = 'window:checked'", Long.class);
+            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'",
+            Long.class);
 
     assertThatThrownBy(
             () ->
                 jdbc.update("UPDATE notification_events SET occurrence_count = 0 WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(
+            () -> jdbc.update("UPDATE notification_events SET target_count = 201 WHERE id = ?", id))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    // Exactly one of a role and a person receives it.
+    assertThatThrownBy(
             () ->
                 jdbc.update(
-                    "UPDATE notification_events SET subject_kind = 'AUCTION_LOT' WHERE id = ?", id))
+                    "UPDATE notification_events SET recipient_username = 'admin' WHERE id = ?", id))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    "UPDATE notification_events SET recipient_role = NULL WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(
             () ->
@@ -96,13 +118,14 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
     assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_reads", Long.class)).isZero();
   }
 
-  private static NotificationDraft draft(String key, long lots) {
-    return new NotificationDraft(
-        NotificationType.AUCTION_WINDOW_EXPIRED,
-        NotificationSource.systemJob("test"),
-        null,
-        "window:" + key,
-        Map.of("lots", lots),
-        Map.of());
+  private static NotificationDraft draft(String key, long lots, String... reviewItems) {
+    var draft =
+        NotificationDraft.of(
+                AuctionNotificationTypes.WINDOW_EXPIRED, NotificationSource.systemJob("test"))
+            .scope(key)
+            .count("lots", lots)
+            .attribute("businessDate", "2026-12-20");
+    for (String ref : reviewItems) draft.target(AuctionNotificationTypes.REVIEW_ITEM, ref);
+    return draft.build();
   }
 }

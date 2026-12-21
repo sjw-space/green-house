@@ -31,6 +31,20 @@ public interface AuctionLotReviewItemRepository extends JpaRepository<AuctionLot
       @Param("open") AuctionLotReviewStatus open,
       @Param("lotTypes") Collection<AuctionLotReviewType> lotTypes);
 
+  /** Ids among the given ones whose item is still open. */
+  @Query(
+      "select item.id from AuctionLotReviewItem item where item.id in :ids and item.status = :open")
+  List<Long> findOpenIdsIn(
+      @Param("ids") Collection<Long> ids, @Param("open") AuctionLotReviewStatus open);
+
+  @Query("select item.id from AuctionLotReviewItem item where item.id in :ids")
+  List<Long> findExistingIdsIn(@Param("ids") Collection<Long> ids);
+
+  @Query(
+      "select item from AuctionLotReviewItem item join fetch item.lot lot"
+          + " join fetch lot.shipment where item.id in :ids")
+  List<AuctionLotReviewItem> findAllWithLotByIdIn(@Param("ids") Collection<Long> ids);
+
   default List<Long> findReviewBlockedResultLineIds(Collection<Long> ids) {
     return findReviewBlockedResultLineIds(
         ids, AuctionLotReviewStatus.OPEN, AuctionLotReviewType.lotProceedsBlockers());

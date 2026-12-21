@@ -39,6 +39,7 @@ public class PushDeliveryService {
   private final PushDeliveryRecorder recorder;
   private final PushGateway gateway;
   private final AccountDirectory accounts;
+  private final NotificationTargets targets;
   private final Clock clock;
 
   @Transactional(readOnly = true)
@@ -70,7 +71,7 @@ public class PushDeliveryService {
     var result =
         send(
             subscription,
-            PushPayloads.notification(event),
+            PushPayloads.notification(event, targets.single(List.of(event)).get(event.getId())),
             new PushOptions(TTL, urgency, "n" + event.getId()));
     switch (result.outcome()) {
       case DELIVERED -> recorder.finish(due.deliveryId(), PushDeliveryStatus.SENT, 1, null);

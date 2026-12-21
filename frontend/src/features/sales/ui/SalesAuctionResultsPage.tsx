@@ -27,6 +27,12 @@ import { TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { BusinessPartnerSelect } from "./common/BusinessPartnerSelect";
 import { businessPartnerOptionQueryOptions } from "../model/salesQueryOptions";
+import {
+  auctionResultGroupKey,
+  parseAuctionResultGroupKey,
+  requestedGroupPage,
+  selectAuctionResultGroup,
+} from "../lib/auctionResultGroupKey";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 const emptyGroupFilters = () => ({
@@ -107,9 +113,7 @@ function pageNumber(value: string | null) {
     : 0;
 }
 
-function groupKey(group: Group) {
-  return JSON.stringify([group.auctionDate ?? "", group.auctionHouseId ?? ""]);
-}
+const groupKey = auctionResultGroupKey;
 
 function groupQueryString(values: Record<string, string | number>) {
   return new URLSearchParams(
@@ -207,8 +211,45 @@ export function SalesAuctionResultsPage() {
   }, [page, totalPages, write]);
 
   const items = groups.data?.items ?? [];
-  const selected =
-    items.find((item) => groupKey(item) === params.get("group")) ?? items[0];
+  const requestedGroup = params.get("group");
+  const listedGroup = items.some((item) => groupKey(item) === requestedGroup);
+  // A group opened by its key (a notification) may be on another page of the list.
+  const requestedKey = parseAuctionResultGroupKey(requestedGroup);
+  const directQuery = requestedKey
+    ? groupQueryString({
+        auctionDate: requestedKey.auctionDate ?? "",
+        auctionHouseId: requestedKey.auctionHouseId ?? "",
+      })
+    : "";
+  const directGroup = useQuery({
+    queryKey: salesQueryKeys.collectedResults.group(directQuery),
+    queryFn: ({ signal }) =>
+      requestApi<components["schemas"]["FaxAuctionResultGroupLocation"]>(
+        `/auction-results/group?${directQuery}`,
+        { signal },
+      ),
+    enabled: requestedKey !== null && groups.isSuccess && !listedGroup,
+  });
+  // Move the list to the page that holds the requested group, so it is listed and selected.
+  const jumpPage = requestedGroupPage({
+    listed: listedGroup,
+    filtered: Boolean(
+      from || to || auctionHouseId || auctionNumber || reviewOnly,
+    ),
+    position: directGroup.data?.position,
+    size,
+    page,
+  });
+  useEffect(() => {
+    if (jumpPage === null) return;
+    write((url) => url.set("page", String(jumpPage)));
+  }, [jumpPage, write]);
+  const selected = selectAuctionResultGroup({
+    items,
+    requested: requestedGroup,
+    listLoaded: groups.isSuccess,
+    direct: { data: directGroup.data?.group, settled: !directGroup.isPending },
+  });
   const selectedGroupKey = selected ? groupKey(selected) : undefined;
   const detailQuery = groupQueryString({
     auctionDate: selected?.auctionDate ?? "",

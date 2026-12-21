@@ -2,9 +2,7 @@ import type { components } from "@/shared/api/generated/openapi";
 
 type Schemas = components["schemas"];
 
-export type NotificationType = NonNullable<
-  Schemas["NotificationResponse"]["type"]
->;
+export type NotificationType = Schemas["NotificationType"];
 
 export type NotificationSeverity = NonNullable<
   Schemas["NotificationResponse"]["severity"]
@@ -14,13 +12,29 @@ export type NotificationItem = {
   id: number;
   type: NotificationType;
   severity: NotificationSeverity;
-  subject: { kind: string; ref: string } | null;
+  /** Stored targets (at most 200); `target` is set when there is exactly one. */
+  targetCount: number;
+  targetsTruncated: boolean;
+  target: { kind: string; ref: string } | null;
   counts: Record<string, number>;
   attributes: Record<string, string>;
   occurrenceCount: number;
   firstOccurredAt: string;
   lastOccurredAt: string;
   read: boolean;
+};
+
+/** Where a target stands now, judged by the module that owns it. */
+export type NotificationTargetState = NonNullable<
+  Schemas["NotificationTargetStateResponse"]["state"]
+>;
+
+/** A target with its state now and the values its module shows it by. */
+export type NotificationTargetStatus = {
+  kind: string;
+  ref: string;
+  state: NotificationTargetState;
+  facts: Record<string, string>;
 };
 
 export type NotificationPage = {

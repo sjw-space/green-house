@@ -1,6 +1,5 @@
 package com.greenhouse.backend.notification.repository;
 
-import com.greenhouse.backend.notification.api.NotificationType;
 import com.greenhouse.backend.notification.domain.PushMutedTypeEntity;
 import com.greenhouse.backend.notification.domain.PushMutedTypeId;
 import java.time.LocalDateTime;
@@ -13,7 +12,7 @@ public interface PushMutedTypeRepository
     extends JpaRepository<PushMutedTypeEntity, PushMutedTypeId> {
 
   @Query("select m.id.notificationType from PushMutedTypeEntity m where m.id.username = :username")
-  List<NotificationType> findTypesOf(String username);
+  List<String> findTypesOf(String username);
 
   /** Mutes the type for the user; muting it again changes nothing. */
   @Modifying
@@ -31,5 +30,5 @@ public interface PushMutedTypeRepository
   @Query(
       "delete from PushMutedTypeEntity m where m.id.username = :username"
           + " and m.id.notificationType = :type")
-  int unmute(String username, NotificationType type);
+  int unmute(String username, String type);
 }

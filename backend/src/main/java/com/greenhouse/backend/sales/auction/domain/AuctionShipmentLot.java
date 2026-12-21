@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -392,12 +393,15 @@ public class AuctionShipmentLot extends BaseEntity {
   }
 
   /** Records an unconfirmed failure inference. It keeps the lot quantities and status. */
-  public void inferRoundFailure(LocalDate date, int quantity) {
+  /** Records the inference and returns its result line; its id is assigned when flushed. */
+  public AuctionResultLine inferRoundFailure(LocalDate date, int quantity) {
     if (quantity <= 0 || quantity != unknownRoundQuantity(date))
       throw new ConflictException("AUCTION_ROUND_FAILURES_CHANGED", "유찰 추정 가능 수량이 바뀌었습니다.");
     var attempt = collectedAttempt(date);
-    attempt.addResultLine(AuctionResultLine.inferredFailure(date, quantity));
+    var line = AuctionResultLine.inferredFailure(date, quantity);
+    attempt.addResultLine(line);
     attempt.recalculateStatus();
+    return line;
   }
 
   public void confirmInferredRoundFailure(
@@ -757,12 +761,14 @@ public class AuctionShipmentLot extends BaseEntity {
    * Opens a return-inference review when the auction window ended before {@code today}. Quantities
    * and status stay unchanged; the remainder stays waiting (ADR-005 3.6).
    */
-  public boolean expireAuctionWindow(
+  /** Opens the expiry review when the window has ended; its id is assigned when flushed. */
+  public Optional<AuctionLotReviewItem> expireAuctionWindow(
       LocalDate windowEndDate, long ruleVersion, LocalDate today, LocalDateTime at) {
     if (windowEndDate == null || !windowEndDate.isBefore(today) || !isWindowExpiryCandidate())
-      return false;
-    reviewItems.add(AuctionLotReviewItem.windowExpired(this, windowEndDate, ruleVersion, at));
-    return true;
+      return Optional.empty();
+    var item = AuctionLotReviewItem.windowExpired(this, windowEndDate, ruleVersion, at);
+    reviewItems.add(item);
+    return Optional.of(item);
   }
 
   private void openReview(

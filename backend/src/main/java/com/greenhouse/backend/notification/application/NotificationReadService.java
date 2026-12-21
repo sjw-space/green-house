@@ -7,6 +7,7 @@ import com.greenhouse.backend.notification.dto.NotificationSummaryResponse;
 import com.greenhouse.backend.notification.repository.NotificationEventRepository;
 import com.greenhouse.backend.notification.repository.NotificationReadRepository;
 import java.time.Clock;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ public class NotificationReadService {
   private final NotificationEventRepository events;
   private final NotificationReadRepository reads;
   private final NotificationQueryService queries;
+  private final NotificationTargets targets;
   private final Clock clock;
 
   @Transactional
@@ -30,13 +32,13 @@ public class NotificationReadService {
     var event =
         recipient.anonymous()
             ? null
-            : events.findByIdAndRecipientRoleIn(id, recipient.roles()).orElse(null);
+            : events.findForRecipient(id, recipient.username(), recipient.roles()).orElse(null);
     if (event == null) throw new NotFoundException("알림을 찾을 수 없습니다.");
     var now = TimeConfig.utcNow(clock);
     int occurrence = event.getOccurrenceCount();
     if (reads.insertIfAbsent(id, recipient.username(), occurrence, now) == 0)
       reads.raise(id, recipient.username(), occurrence, now);
-    return NotificationResponses.of(event, true);
+    return NotificationResponses.of(event, true, targets.single(List.of(event)).get(id));
   }
 
   @Transactional
