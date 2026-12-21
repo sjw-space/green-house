@@ -22,8 +22,11 @@ const hooks = registerHooks({
 });
 const {
   badgeLabel,
+  countTargetStates,
   describeNotification,
+  describeTargets,
   formatOccurredAt,
+  notificationListHref,
   notificationTypeName,
 } = await import("../src/features/notifications/lib/notificationView.ts");
 const { auctionNotificationRenderers: renderers } =
@@ -132,11 +135,113 @@ test("a notification with one target opens that target", () => {
     describeNotification(expiry, renderers).href,
     "/sales/auction?lotId=41",
   );
-  // Several targets (or none recorded) open the filtered list.
+  // Several targets open the notification detail; none recorded (old ones) the filtered list.
   assert.equal(
     describeNotification({ ...expiry, targetCount: 2, target: null }, renderers)
       .href,
+    "/notifications/1",
+  );
+  assert.equal(
+    describeNotification({ ...expiry, targetCount: 0, target: null }, renderers)
+      .href,
     "/sales/auction?reviewOnly=true",
+  );
+  assert.equal(
+    notificationListHref({ ...expiry, targetCount: 2 }, renderers),
+    "/sales/auction?reviewOnly=true",
+  );
+});
+
+test("the detail lists each target by the facts of its module", () => {
+  const rows = describeTargets(
+    "AUCTION_WINDOW_EXPIRED",
+    [
+      {
+        kind: "AUCTION_REVIEW_ITEM",
+        ref: "41:9",
+        state: "OPEN",
+        facts: {
+          auctionHouseName: "음성",
+          shipmentDate: "2026-06-01",
+          itemName: "카틀레야",
+          varietyName: "CA15",
+          grade: "특",
+          quantity: "1200",
+          windowEndDate: "2026-06-20",
+        },
+      },
+      { kind: "AUCTION_REVIEW_ITEM", ref: "42:10", state: "GONE", facts: {} },
+    ],
+    renderers,
+  );
+  assert.deepEqual(rows[0], {
+    key: "AUCTION_REVIEW_ITEM 41:9",
+    label: "카틀레야 CA15 특",
+    details: ["음성 26-06-01 출하 1,200분", "26-06-20 기간 종료"],
+    state: "OPEN",
+    href: "/sales/auction?lotId=41",
+  });
+  // A target that no longer exists shows by its id and opens nothing.
+  assert.equal(rows[1].label, "출하 품목 #42");
+  assert.deepEqual(rows[1].details, []);
+  assert.equal(rows[1].href, null);
+
+  const [failure] = describeTargets(
+    "AUCTION_ROUND_FAILURE_INFERRED",
+    [
+      {
+        kind: "AUCTION_INFERRED_FAILURE",
+        ref: "41:77",
+        state: "CLOSED",
+        facts: {
+          itemName: "석곡",
+          auctionDate: "2026-06-08",
+          failedQuantity: "30",
+        },
+      },
+    ],
+    renderers,
+  );
+  assert.equal(failure.label, "석곡");
+  assert.deepEqual(failure.details, ["26-06-08 유찰 추정 30분"]);
+
+  const [day] = describeTargets(
+    "AUCTION_RESULT_ARRIVED",
+    [
+      {
+        kind: "AUCTION_RESULT_DAY",
+        ref: "3:2026-06-08",
+        state: "NONE",
+        facts: { auctionHouseName: "유통(양재)", auctionDate: "2026-06-08" },
+      },
+    ],
+    renderers,
+  );
+  assert.equal(day.label, "유통(양재) · 26-06-08 경매");
+  assert.equal(
+    decodeURIComponent(day.href),
+    '/sales/auction-results?group=["2026-06-08",3]',
+  );
+
+  // Unknown types (a newer server) still list their targets, by ref.
+  const [unknown] = describeTargets(
+    "SOMETHING_NEW",
+    [{ kind: "NEW_KIND", ref: "7", state: "OPEN", facts: {} }],
+    renderers,
+  );
+  assert.equal(unknown.label, "7");
+  assert.equal(unknown.href, null);
+});
+
+test("target states are counted for the detail summary", () => {
+  assert.deepEqual(
+    countTargetStates([
+      { state: "OPEN" },
+      { state: "CLOSED" },
+      { state: "CLOSED" },
+      { state: "GONE" },
+    ]),
+    { OPEN: 1, CLOSED: 2, GONE: 1, NONE: 0 },
   );
 });
 

@@ -3,6 +3,7 @@ import type {
   NotificationItem,
   NotificationPage,
   NotificationSummary,
+  NotificationTargetStatus,
   NotificationType,
   PushConfig,
   PushPreferences,
@@ -14,6 +15,9 @@ export const notificationQueryKeys = {
   all: ["notifications"] as const,
   summary: () => [...notificationQueryKeys.all, "summary"] as const,
   list: (size: number) => [...notificationQueryKeys.all, "list", size] as const,
+  detail: (id: number) => [...notificationQueryKeys.all, "detail", id] as const,
+  targets: (id: number) =>
+    [...notificationQueryKeys.all, "targets", id] as const,
 };
 
 export const pushQueryKeys = {
@@ -27,6 +31,17 @@ export function getNotificationSummary(signal?: AbortSignal) {
 
 export function getNotifications(size: number, signal?: AbortSignal) {
   return fetchApi<NotificationPage>(`/notifications?page=0&size=${size}`, {
+    signal,
+  });
+}
+
+export function getNotification(id: number, signal?: AbortSignal) {
+  return fetchApi<NotificationItem>(`/notifications/${id}`, { signal });
+}
+
+/** Every target (at most 200) with its state now. */
+export function getNotificationTargets(id: number, signal?: AbortSignal) {
+  return fetchApi<NotificationTargetStatus[]>(`/notifications/${id}/targets`, {
     signal,
   });
 }

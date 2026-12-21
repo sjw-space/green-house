@@ -1,12 +1,16 @@
 import type { Route } from "next";
+import { COMMON_ROUTES } from "@/shared/config/routes";
 import type {
   NotificationContent,
   NotificationRenderer,
   NotificationRenderers,
+  NotificationTargetText,
 } from "../model/renderers";
 import type {
   NotificationItem,
   NotificationSeverity,
+  NotificationTargetState,
+  NotificationTargetStatus,
   NotificationType,
 } from "../model/types";
 
@@ -29,12 +33,25 @@ const SEVERITY_TONE = {
 /** Title of types this app does not know; the service worker template uses the same. */
 export const UNKNOWN_NOTIFICATION_TITLE = "새 알림";
 
+type AnyTarget = { kind: string; ref: string };
+
+/** The parts of a renderer that do not depend on its type. */
+type LooseRenderer = NotificationRenderer<NotificationType> & {
+  openTarget?: (target: AnyTarget) => Route;
+  describeTarget?: (
+    target: AnyTarget & { facts: Record<string, string> },
+  ) => NotificationTargetText;
+};
+
 function rendererOf(renderers: Partial<NotificationRenderers>, type: string) {
   return Object.hasOwn(renderers, type)
-    ? (renderers[type as NotificationType] as
-        | NotificationRenderer<NotificationType>
-        | undefined)
+    ? (renderers[type as NotificationType] as LooseRenderer | undefined)
     : undefined;
+}
+
+/** Detail screen of a notification: its targets with their state now. */
+export function notificationDetailHref(id: number) {
+  return `${COMMON_ROUTES.notifications}/${id}` as Route;
 }
 
 /**
@@ -49,24 +66,83 @@ export function describeNotification(
   const renderer = rendererOf(renderers, item.type);
   if (!renderer)
     return { title: UNKNOWN_NOTIFICATION_TITLE, detail: "", tone, href: null };
-  // The server checked the keys of this type when it published the notification.
-  const content = item as unknown as NotificationContent<NotificationType>;
-  const openTarget =
-    "openTarget" in renderer
-      ? (renderer.openTarget as (target: {
-          kind: string;
-          ref: string;
-        }) => Route)
-      : null;
   return {
     title: renderer.title,
-    detail: renderer.detail(content as never),
+    detail: renderer.detail(contentOf(item)),
     tone,
-    href:
-      openTarget && item.targetCount === 1 && item.target
-        ? openTarget(item.target)
-        : renderer.open(content as never),
+    href: hrefOf(item, renderer),
   };
+}
+
+// The server checked the keys of this type when it published the notification.
+function contentOf(item: NotificationItem) {
+  return item as unknown as NotificationContent<NotificationType> as never;
+}
+
+/**
+ * One target opens it, several open the notification detail, none (old notifications) open the
+ * type's list.
+ */
+function hrefOf(item: NotificationItem, renderer: LooseRenderer): Route {
+  if (renderer.openTarget) {
+    if (item.targetCount === 1 && item.target)
+      return renderer.openTarget(item.target);
+    if (item.targetCount > 1) return notificationDetailHref(item.id);
+  }
+  return renderer.open(contentOf(item));
+}
+
+/** Screen listing what the notification is about, the way it opened before targets. */
+export function notificationListHref(
+  item: NotificationItem,
+  renderers: Partial<NotificationRenderers>,
+): Route | null {
+  return rendererOf(renderers, item.type)?.open(contentOf(item)) ?? null;
+}
+
+export type NotificationTargetRow = NotificationTargetText & {
+  key: string;
+  state: NotificationTargetState;
+  /** Null for targets that no longer exist. */
+  href: Route | null;
+};
+
+/** Rows of the notification detail, as the feature owning the targets words them. */
+export function describeTargets(
+  type: string,
+  targets: NotificationTargetStatus[],
+  renderers: Partial<NotificationRenderers>,
+): NotificationTargetRow[] {
+  const renderer = rendererOf(renderers, type);
+  return targets.map((target) => {
+    const text = renderer?.describeTarget?.(target) ?? {
+      label: target.ref,
+      details: [],
+    };
+    return {
+      ...text,
+      key: `${target.kind} ${target.ref}`,
+      state: target.state,
+      href:
+        target.state === "GONE"
+          ? null
+          : (renderer?.openTarget?.(target) ?? null),
+    };
+  });
+}
+
+/** How many targets are in each state. */
+export function countTargetStates(
+  targets: { state: NotificationTargetState }[],
+) {
+  const counts: Record<NotificationTargetState, number> = {
+    OPEN: 0,
+    CLOSED: 0,
+    GONE: 0,
+    NONE: 0,
+  };
+  for (const target of targets) counts[target.state] += 1;
+  return counts;
 }
 
 /** Name of a notification type, for settings. */

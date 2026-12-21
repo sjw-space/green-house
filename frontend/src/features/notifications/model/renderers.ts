@@ -31,6 +31,11 @@ export type NotificationTargetOf<T extends NotificationType> = NonNullable<
 >;
 
 /**
+ * How the notification detail lists one target: a name, then details that each stay on one line.
+ */
+export type NotificationTargetText = { label: string; details: string[] };
+
+/**
  * How the app shows one type. The feature that owns the type's screens provides it; it alone
  * knows their URL parameters.
  */
@@ -44,8 +49,18 @@ export type NotificationRenderer<T extends NotificationType> =
   } & ([NotificationTargetOf<T>] extends [never]
       ? unknown
       : {
-          /** Screen with the one target selected, for notifications with exactly one. */
+          /**
+           * Screen with the target selected: for notifications with exactly one, and for each row
+           * of the notification detail.
+           */
           openTarget: (target: NotificationTargetOf<T>) => Route;
+          /**
+           * Text of a target in the notification detail, from the values its module sent. They
+           * are missing for targets that no longer exist.
+           */
+          describeTarget: (
+            target: NotificationTargetOf<T> & { facts: Record<string, string> },
+          ) => NotificationTargetText;
         });
 
 /** Renderers of some types; the app shell checks that together they cover every type. */

@@ -5,5 +5,6 @@ export const COMMON_ROUTES = {
   orchidGroups: "/orchid-groups",
   workRecords: "/work-records",
   mutationLab: "/mutation-lab",
+  notifications: "/notifications",
   settings: "/settings",
 } as const;

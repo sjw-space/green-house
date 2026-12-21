@@ -24,6 +24,19 @@ export type NotificationItem = {
   read: boolean;
 };
 
+/** Where a target stands now, judged by the module that owns it. */
+export type NotificationTargetState = NonNullable<
+  Schemas["NotificationTargetStateResponse"]["state"]
+>;
+
+/** A target with its state now and the values its module shows it by. */
+export type NotificationTargetStatus = {
+  kind: string;
+  ref: string;
+  state: NotificationTargetState;
+  facts: Record<string, string>;
+};
+
 export type NotificationPage = {
   content: NotificationItem[];
   page: number;
