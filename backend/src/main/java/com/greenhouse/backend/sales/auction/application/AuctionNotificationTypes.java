@@ -18,13 +18,23 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuctionNotificationTypes implements NotificationTypeCatalog {
 
-  /** One auction house's results of one auction date: {@code <houseId>:<date|none>}. */
+  /**
+   * One auction house's results of one auction date: {@code <houseId>:<date|none>}. Facts: {@code
+   * auctionHouseName}, {@code auctionDate}.
+   */
   public static final String RESULT_DAY = "AUCTION_RESULT_DAY";
 
-  /** An expiry review item: {@code <lotId>:<reviewItemId>}. */
+  /**
+   * An expiry review item: {@code <lotId>:<reviewItemId>}. Facts: the lot's ({@code
+   * auctionHouseName}, {@code shipmentDate}, {@code itemName}, {@code varietyName}, {@code grade},
+   * {@code quantity}) and {@code windowEndDate}.
+   */
   public static final String REVIEW_ITEM = "AUCTION_REVIEW_ITEM";
 
-  /** A result line recording an inferred failure: {@code <lotId>:<resultLineId>}. */
+  /**
+   * A result line recording an inferred failure: {@code <lotId>:<resultLineId>}. Facts: the lot's
+   * and {@code auctionDate}, {@code failedQuantity} (as inferred).
+   */
   public static final String INFERRED_FAILURE = "AUCTION_INFERRED_FAILURE";
 
   private static final NotificationAudience ADMIN = NotificationAudience.role("ADMIN");

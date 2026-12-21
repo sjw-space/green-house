@@ -4255,6 +4255,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/{id}:
+    get:
+      tags:
+      - notification-controller
+      operationId: notification
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
   /api/notifications/{id}/targets:
     get:
       tags:
@@ -4267,27 +4286,13 @@ paths:
         schema:
           type: integer
           format: int64
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 50
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponsePageResponseNotificationTargetStateResponse'
+                $ref: '#/components/schemas/ApiResponseListNotificationTargetStateResponse'
   /api/notifications/summary:
     get:
       tags:
@@ -12604,16 +12609,23 @@ components:
         totalPages:
           type: integer
           format: int32
-    ApiResponsePageResponseNotificationTargetStateResponse:
+    ApiResponseListNotificationTargetStateResponse:
       type: object
       properties:
         data:
-          $ref: '#/components/schemas/PageResponseNotificationTargetStateResponse'
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTargetStateResponse'
         message:
           type: string
     NotificationTargetStateResponse:
       type: object
       properties:
+        facts:
+          type: object
+          additionalProperties:
+            type: string
+          description: 소유 모듈이 알려 주는 표시용 값(이름·날짜·수량). 없으면 비어 있다
         kind:
           $ref: '#/components/schemas/NotificationTargetKind'
         ref:
@@ -12625,25 +12637,6 @@ components:
           - CLOSED
           - GONE
           - NONE
-    PageResponseNotificationTargetStateResponse:
-      type: object
-      properties:
-        content:
-          type: array
-          items:
-            $ref: '#/components/schemas/NotificationTargetStateResponse'
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
     ApiResponsePageResponseMaterialResponse:
       type: object
       properties:

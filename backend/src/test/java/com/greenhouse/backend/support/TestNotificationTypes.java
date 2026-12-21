@@ -17,7 +17,7 @@ import java.util.Set;
 /**
  * A person-addressed type pointing at test items, so tests cover recipients and targets no
  * production type uses. Item refs starting with {@code open}/{@code closed} have that state; others
- * are gone.
+ * are gone. Open items are described by their ref as {@code label}.
  */
 public class TestNotificationTypes implements NotificationTypeCatalog, NotificationTargetReader {
 
@@ -49,5 +49,12 @@ public class TestNotificationTypes implements NotificationTypeCatalog, Notificat
       if (ref.startsWith("closed")) states.put(ref, NotificationTargetState.CLOSED);
     }
     return states;
+  }
+
+  @Override
+  public Map<String, Map<String, String>> describe(String kind, Collection<String> refs) {
+    var facts = new HashMap<String, Map<String, String>>();
+    for (String ref : refs) if (ref.startsWith("open")) facts.put(ref, Map.of("label", ref));
+    return facts;
   }
 }

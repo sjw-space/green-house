@@ -2245,6 +2245,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/{id}/targets": {
         parameters: {
             query?: never;
@@ -6210,26 +6226,19 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
-        ApiResponsePageResponseNotificationTargetStateResponse: {
-            data?: components["schemas"]["PageResponseNotificationTargetStateResponse"];
+        ApiResponseListNotificationTargetStateResponse: {
+            data?: components["schemas"]["NotificationTargetStateResponse"][];
             message?: string;
         };
         NotificationTargetStateResponse: {
+            /** @description 소유 모듈이 알려 주는 표시용 값(이름·날짜·수량). 없으면 비어 있다 */
+            facts?: {
+                [key: string]: string;
+            };
             kind?: components["schemas"]["NotificationTargetKind"];
             ref?: string;
             /** @enum {string} */
             state?: "OPEN" | "CLOSED" | "GONE" | "NONE";
-        };
-        PageResponseNotificationTargetStateResponse: {
-            content?: components["schemas"]["NotificationTargetStateResponse"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
         };
         ApiResponsePageResponseMaterialResponse: {
             data?: components["schemas"]["PageResponseMaterialResponse"];
@@ -11432,12 +11441,9 @@ export interface operations {
             };
         };
     };
-    targets: {
+    notification: {
         parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id: number;
@@ -11452,7 +11458,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponsePageResponseNotificationTargetStateResponse"];
+                    "application/json": components["schemas"]["ApiResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    targets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListNotificationTargetStateResponse"];
                 };
             };
         };

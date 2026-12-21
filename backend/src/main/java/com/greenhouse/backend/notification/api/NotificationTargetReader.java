@@ -18,4 +18,13 @@ public interface NotificationTargetReader {
    * treated as {@link NotificationTargetState#GONE}.
    */
   Map<String, NotificationTargetState> read(String kind, Collection<String> refs);
+
+  /**
+   * Facts the client shows next to each target, such as names, dates and quantities, in one batch
+   * query. Values only: the client words and formats them. Refs missing from the result show by
+   * their ref. Default: no facts.
+   */
+  default Map<String, Map<String, String>> describe(String kind, Collection<String> refs) {
+    return Map.of();
+  }
 }

@@ -20,6 +20,7 @@ import com.greenhouse.backend.sales.auction.domain.AuctionShipmentLot;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 import com.greenhouse.backend.sales.partner.repository.BusinessPartnerRepository;
+import java.sql.ResultSet;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -59,7 +60,7 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
           JOIN auction_lot_review_items i ON t.ref = i.lot_id || ':' || i.id
          WHERE e.type = 'AUCTION_WINDOW_EXPIRED' AND t.kind = 'AUCTION_REVIEW_ITEM'
         """,
-        (java.sql.ResultSet rs) -> {
+        (ResultSet rs) -> {
           long lot = rs.getLong("lot_id");
           if (lotIds.contains(lot)) refs.put(lot, rs.getString("ref"));
         });
@@ -154,6 +155,18 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
     assertThat(targetReader.read(AuctionNotificationTypes.REVIEW_ITEM, targets.values()))
         .containsOnlyKeys(targets.values())
         .allSatisfy((ref, state) -> assertThat(state).isEqualTo(NotificationTargetState.OPEN));
+    // The detail shows each item by its lot, in one batch.
+    assertThat(targetReader.describe(AuctionNotificationTypes.REVIEW_ITEM, targets.values()))
+        .containsOnlyKeys(targets.values())
+        .allSatisfy(
+            (ref, facts) ->
+                assertThat(facts)
+                    .containsKeys("shipmentDate", "itemName", "quantity", "windowEndDate"));
+    assertThat(
+            targetReader
+                .describe(AuctionNotificationTypes.REVIEW_ITEM, List.of(targets.get(roundsEnded)))
+                .get(targets.get(roundsEnded)))
+        .containsEntry("windowEndDate", today.minusDays(8).toString());
 
     // The window ends once: the database keeps a second expiry item out even once resolved.
     jdbc.update(
@@ -167,8 +180,7 @@ class AuctionWindowExpiryPostgresE2ETest extends WorkE2ETestBase {
             targetReader.read(
                 AuctionNotificationTypes.REVIEW_ITEM,
                 List.of(targets.get(roundsEnded), roundsEnded + ":0", "broken")))
-        .containsExactlyEntriesOf(
-            Map.of(targets.get(roundsEnded), NotificationTargetState.CLOSED));
+        .containsExactlyEntriesOf(Map.of(targets.get(roundsEnded), NotificationTargetState.CLOSED));
     assertThatThrownBy(
             () ->
                 jdbc.update(

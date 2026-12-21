@@ -161,6 +161,21 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
     String ref = failure.getFirst().substring("AUCTION_INFERRED_FAILURE ".length());
     assertThat(targetReader.read(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref)))
         .containsEntry(ref, NotificationTargetState.OPEN);
+    // The detail shows each target by names and dates the auction module looks up.
+    String day = eumseong + ":" + AUCTION;
+    assertThat(targetReader.describe(AuctionNotificationTypes.RESULT_DAY, List.of(day, "broken")))
+        .containsOnlyKeys(day)
+        .extractingByKey(day)
+        .isEqualTo(Map.of("auctionHouseName", "음성", "auctionDate", AUCTION.toString()));
+    assertThat(
+            targetReader
+                .describe(AuctionNotificationTypes.INFERRED_FAILURE, List.of(ref, "1:0"))
+                .get(ref))
+        .containsEntry("auctionHouseName", "음성")
+        .containsEntry("auctionDate", AUCTION.toString())
+        .containsKeys("shipmentDate", "itemName", "quantity", "failedQuantity");
+    assertThat(targetReader.describe(AuctionNotificationTypes.INFERRED_FAILURE, List.of("1:0")))
+        .isEmpty();
     jdbc.update(
         "UPDATE auction_result_lines SET inferred_failure_confirmed_at = now() WHERE id = ?",
         Long.parseLong(ref.substring(ref.indexOf(':') + 1)));

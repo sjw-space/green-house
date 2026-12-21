@@ -157,11 +157,12 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
     publish(personal("admin", 1, "open-1", "open-2"));
     publish(personal("admin", 1, "open-2", "closed-3"));
     long id = events.findAll().getFirst().getId();
-    assertThat(jdbc.queryForList(
-            "SELECT ref || '@' || first_occurrence FROM notification_targets"
-                + " WHERE notification_id = ? ORDER BY ref",
-            String.class,
-            id))
+    assertThat(
+            jdbc.queryForList(
+                "SELECT ref || '@' || first_occurrence FROM notification_targets"
+                    + " WHERE notification_id = ? ORDER BY ref",
+                String.class,
+                id))
         .containsExactly("closed-3@2", "open-1@1", "open-2@1");
 
     mockMvc
@@ -171,11 +172,13 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
     mockMvc
         .perform(get("/api/notifications/" + id + "/targets").with(ADMIN))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.totalElements").value(3))
-        .andExpect(jsonPath("$.data.content[0].ref").value("open-1"))
-        .andExpect(jsonPath("$.data.content[0].state").value("OPEN"))
-        .andExpect(jsonPath("$.data.content[2].ref").value("closed-3"))
-        .andExpect(jsonPath("$.data.content[2].state").value("CLOSED"));
+        .andExpect(jsonPath("$.data.length()").value(3))
+        .andExpect(jsonPath("$.data[0].ref").value("open-1"))
+        .andExpect(jsonPath("$.data[0].state").value("OPEN"))
+        .andExpect(jsonPath("$.data[0].facts.label").value("open-1"))
+        .andExpect(jsonPath("$.data[2].ref").value("closed-3"))
+        .andExpect(jsonPath("$.data[2].state").value("CLOSED"))
+        .andExpect(jsonPath("$.data[2].facts").isEmpty());
     mockMvc
         .perform(get("/api/notifications/" + id + "/targets").with(OTHER_ADMIN))
         .andExpect(status().isNotFound());
@@ -190,12 +193,10 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
         .andExpect(jsonPath("$.data.content[0].targetsTruncated").value(true))
         .andExpect(jsonPath("$.data.content[0].counts.items").value(3));
     mockMvc
-        .perform(
-            get("/api/notifications/" + id + "/targets")
-                .param("page", "3")
-                .param("size", "50")
-                .with(ADMIN))
-        .andExpect(jsonPath("$.data.content[49].state").value("GONE"));
+        .perform(get("/api/notifications/" + id + "/targets").with(ADMIN))
+        .andExpect(jsonPath("$.data.length()").value(200))
+        .andExpect(jsonPath("$.data[199].state").value("GONE"))
+        .andExpect(jsonPath("$.data[199].facts").isEmpty());
   }
 
   @Test
@@ -225,8 +226,18 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
         .perform(post("/api/notifications/" + adminId + "/read").with(OTHER_ADMIN))
         .andExpect(status().isNotFound());
     mockMvc
+        .perform(get("/api/notifications/" + adminId).with(OTHER_ADMIN))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/notifications/" + adminId).with(ADMIN))
+        .andExpect(jsonPath("$.data.type").value("TEST_PERSONAL"))
+        .andExpect(jsonPath("$.data.read").value(false));
+    mockMvc
         .perform(post("/api/notifications/" + adminId + "/read").with(ADMIN))
         .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/notifications/" + adminId).with(ADMIN))
+        .andExpect(jsonPath("$.data.read").value(true));
     mockMvc
         .perform(get("/api/notifications/summary").with(ADMIN))
         .andExpect(jsonPath("$.data.unreadCount").value(0));
@@ -340,7 +351,8 @@ class NotificationIntegrationTest extends AbstractBackendIntegrationTest {
 
   private static NotificationDraft arrived(String ref, long results) {
     return NotificationDraft.of(
-            AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
+            AuctionNotificationTypes.RESULT_ARRIVED,
+            NotificationSource.systemJob("fax-result-import"))
         .target(AuctionNotificationTypes.RESULT_DAY, ref)
         .scope(ref)
         .count("results", results)

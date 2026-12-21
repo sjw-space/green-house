@@ -55,6 +55,17 @@ public interface NotificationEventRepository extends JpaRepository<NotificationE
       Long id, String username, Collection<String> roles);
 
   @Query(
+      """
+      select new com.greenhouse.backend.notification.repository.NotificationRow(
+          e, r.readOccurrence)
+      from NotificationEventEntity e
+      left join NotificationReadEntity r
+          on r.id.eventId = e.id and r.id.username = :username
+      where e.id = :id and (e.recipientRole in :roles or e.recipientUsername = :username)
+      """)
+  Optional<NotificationRow> findRowForRecipient(Long id, String username, Collection<String> roles);
+
+  @Query(
       value =
           """
           select new com.greenhouse.backend.notification.repository.NotificationRow(

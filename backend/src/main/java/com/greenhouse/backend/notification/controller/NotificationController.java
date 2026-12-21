@@ -9,6 +9,7 @@ import com.greenhouse.backend.notification.dto.NotificationResponse;
 import com.greenhouse.backend.notification.dto.NotificationSummaryResponse;
 import com.greenhouse.backend.notification.dto.NotificationTargetStateResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,14 +43,21 @@ public class NotificationController {
     return ApiResponse.ok(queries.summary(Recipients.of(authentication)));
   }
 
-  /** Targets of one notification and their state now. Not a recipient: 404. */
+  /** One notification, for its detail screen. Not a recipient: 404. */
+  @GetMapping("/{id}")
+  public ApiResponse<NotificationResponse> notification(
+      @PathVariable long id, Authentication authentication) {
+    return ApiResponse.ok(queries.get(Recipients.of(authentication), id));
+  }
+
+  /**
+   * Every target of one notification (at most 200) with its state now and facts to show it by. Not
+   * a recipient: 404.
+   */
   @GetMapping("/{id}/targets")
-  public ApiResponse<PageResponse<NotificationTargetStateResponse>> targets(
-      @PathVariable long id,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "50") int size,
-      Authentication authentication) {
-    return ApiResponse.ok(queries.targets(Recipients.of(authentication), id, page, size));
+  public ApiResponse<List<NotificationTargetStateResponse>> targets(
+      @PathVariable long id, Authentication authentication) {
+    return ApiResponse.ok(queries.targets(Recipients.of(authentication), id));
   }
 
   @PostMapping("/{id}/read")
