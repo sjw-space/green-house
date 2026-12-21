@@ -57,8 +57,7 @@ class NotificationTargets {
 
   /** The target of each notification that has exactly one. */
   Map<Long, NotificationTargetResponse> single(Collection<NotificationEventEntity> events) {
-    var ids =
-        events.stream().filter(e -> e.getTargetCount() == 1).map(e -> e.getId()).toList();
+    var ids = events.stream().filter(e -> e.getTargetCount() == 1).map(e -> e.getId()).toList();
     if (ids.isEmpty()) return Map.of();
     return targets.findByNotificationIds(ids).stream()
         .collect(

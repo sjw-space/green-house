@@ -89,7 +89,8 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
         .executeWithoutResult(status -> publisher.publish(draft("checked")));
     long event =
         jdbc.queryForObject(
-            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'", Long.class);
+            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'",
+            Long.class);
 
     assertThatThrownBy(
             () ->
@@ -141,8 +142,7 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
           muted.mute("user-b", "AUCTION_ROUND_FAILURE_INFERRED", LocalDateTime.now());
           publisher.publish(draft("muted"));
         });
-    assertThat(muted.findTypesOf("user-a"))
-        .containsExactly("AUCTION_WINDOW_EXPIRED");
+    assertThat(muted.findTypesOf("user-a")).containsExactly("AUCTION_WINDOW_EXPIRED");
 
     var due =
         tx.execute(

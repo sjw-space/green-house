@@ -43,7 +43,8 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
                 () -> {
                   start.await();
                   new TransactionTemplate(transactionManager)
-                      .executeWithoutResult(status -> publisher.publish(draft("concurrent", 1, "7:shared", own)));
+                      .executeWithoutResult(
+                          status -> publisher.publish(draft("concurrent", 1, "7:shared", own)));
                   return null;
                 }));
       }
@@ -80,16 +81,15 @@ class NotificationPostgresE2ETest extends WorkE2ETestBase {
         .executeWithoutResult(status -> publisher.publish(draft("checked", 2)));
     long id =
         jdbc.queryForObject(
-            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'", Long.class);
+            "SELECT id FROM notification_events WHERE group_key = 'auction-window-expired:checked'",
+            Long.class);
 
     assertThatThrownBy(
             () ->
                 jdbc.update("UPDATE notification_events SET occurrence_count = 0 WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
     assertThatThrownBy(
-            () ->
-                jdbc.update(
-                    "UPDATE notification_events SET target_count = 201 WHERE id = ?", id))
+            () -> jdbc.update("UPDATE notification_events SET target_count = 201 WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
     // Exactly one of a role and a person receives it.
     assertThatThrownBy(

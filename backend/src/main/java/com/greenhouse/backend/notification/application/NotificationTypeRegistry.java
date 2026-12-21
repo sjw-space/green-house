@@ -32,7 +32,11 @@ public class NotificationTypeRegistry {
         for (String kind : type.targetKinds())
           if (!readers.containsKey(kind))
             throw new IllegalStateException(
-                "notification type " + type.code() + " points at " + kind + ", which no reader judges");
+                "notification type "
+                    + type.code()
+                    + " points at "
+                    + kind
+                    + ", which no reader judges");
       }
     }
   }

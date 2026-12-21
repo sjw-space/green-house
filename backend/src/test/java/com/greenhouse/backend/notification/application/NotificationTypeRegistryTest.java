@@ -70,7 +70,8 @@ class NotificationTypeRegistryTest {
                 new NotificationTypeRegistry(
                     List.of(catalog(pointing)), List.of(reader("TEST_ITEM"), reader("TEST_ITEM"))))
         .isInstanceOf(IllegalStateException.class);
-    var registry = new NotificationTypeRegistry(List.of(catalog(pointing)), List.of(reader("TEST_ITEM")));
+    var registry =
+        new NotificationTypeRegistry(List.of(catalog(pointing)), List.of(reader("TEST_ITEM")));
     assertThat(registry.reader("TEST_ITEM")).isPresent();
     assertThat(registry.reader("OTHER")).isEmpty();
   }
@@ -92,8 +93,7 @@ class NotificationTypeRegistryTest {
   @Test
   void definitionsCheckTheirCodeKeysAndAudience() {
     assertThatThrownBy(() -> type("lower_case")).isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () -> NotificationTypeDefinition.of("TEST_A", INFO).counts("items").build())
+    assertThatThrownBy(() -> NotificationTypeDefinition.of("TEST_A", INFO).counts("items").build())
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () ->

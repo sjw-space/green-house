@@ -391,7 +391,8 @@ class PushIntegrationTest extends AbstractBackendIntegrationTest {
 
   private static NotificationDraft arrived(long results) {
     return NotificationDraft.of(
-            AuctionNotificationTypes.RESULT_ARRIVED, NotificationSource.systemJob("fax-result-import"))
+            AuctionNotificationTypes.RESULT_ARRIVED,
+            NotificationSource.systemJob("fax-result-import"))
         .target(AuctionNotificationTypes.RESULT_DAY, "1:2026-12-20")
         .scope("1:2026-12-20")
         .count("results", results)

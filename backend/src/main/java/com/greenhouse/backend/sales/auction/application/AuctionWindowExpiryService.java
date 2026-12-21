@@ -68,7 +68,8 @@ public class AuctionWindowExpiryService {
     var now = TimeConfig.utcNow(clock);
     var opened = new ArrayList<AuctionLotReviewItem>();
     for (var lot : lots.findWithReviewItemsByIdIn(ids)) {
-      lot.expireAuctionWindow(ends.get(lot.getId()), ruleVersion, today, now).ifPresent(opened::add);
+      lot.expireAuctionWindow(ends.get(lot.getId()), ruleVersion, today, now)
+          .ifPresent(opened::add);
     }
     // The notification points at the new items, so they need their ids first.
     lots.flush();

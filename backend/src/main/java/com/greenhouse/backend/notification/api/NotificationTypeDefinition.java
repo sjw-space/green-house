@@ -162,7 +162,8 @@ public final class NotificationTypeDefinition {
     public Builder targets(String... kinds) {
       for (String kind : kinds) {
         if (kind == null || !NotificationTarget.KIND.matcher(kind).matches())
-          throw new IllegalArgumentException(code + " target kind must match " + NotificationTarget.KIND);
+          throw new IllegalArgumentException(
+              code + " target kind must match " + NotificationTarget.KIND);
         if (!targetKinds.add(kind)) throw duplicate(kind);
       }
       return this;
