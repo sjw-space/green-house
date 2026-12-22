@@ -14,39 +14,17 @@ set -euo pipefail
 # Options (env):
 #   SKIP_CONFIRM=true  apply without the confirmation prompt
 
-NAMESPACE=green-house-staging
-ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-300s}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-ENV_FILE="${STAGING_ENV_FILE:-$HOME/.config/green-house/staging.env}"
-
-fail() {
-  echo "[ERROR] $*" >&2
-  exit 1
-}
-
-log() {
-  echo
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-}
+# shellcheck source=scripts/staging/common.sh
+source "${ROOT}/scripts/staging/common.sh"
 
 [[ $# -eq 1 ]] || { echo "Usage: $0 <image-tag>" >&2; exit 1; }
 TAG="$1"
 [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || fail "Invalid image tag: ${TAG}"
 
-for command in kubectl curl; do
-  command -v "$command" >/dev/null 2>&1 || fail "Command not found: ${command}"
-done
-
-[[ -f "$ENV_FILE" ]] || fail "Not found: ${ENV_FILE} (copy scripts/staging/staging.env.example)"
-# shellcheck source=/dev/null
-source "$ENV_FILE"
+load_config curl
 [[ "${STAGING_HOST:-}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fail "STAGING_HOST is missing or invalid"
-[[ -f "${STAGING_KUBECONFIG:-}" ]] || fail "STAGING_KUBECONFIG not found: ${STAGING_KUBECONFIG:-}"
 [[ -f "${STAGING_SECRET_FILE:-}" ]] || fail "STAGING_SECRET_FILE not found: ${STAGING_SECRET_FILE:-}"
-
-k() {
-  kubectl --kubeconfig "$STAGING_KUBECONFIG" --namespace "$NAMESPACE" "$@"
-}
 
 # value of a key in the Secret file, or empty
 secret_value() {
@@ -65,18 +43,10 @@ check_secret_file() {
   done
 }
 
-check_access() {
-  [[ "$(k auth can-i patch deployments.apps 2>/dev/null)" == yes ]] \
-    || fail "The staging kubeconfig cannot deploy to ${NAMESPACE}"
-  # An admin kubeconfig would also work, and would also reach production by mistake.
-  [[ "$(kubectl --kubeconfig "$STAGING_KUBECONFIG" -n green-house auth can-i patch deployments.apps 2>/dev/null)" != yes ]] \
-    || fail "STAGING_KUBECONFIG can change production. Use the kubeconfig limited to ${NAMESPACE}"
-  k get secret ghcr-secret -o name >/dev/null \
-    || fail "ghcr-secret not found in ${NAMESPACE} (private GHCR images)"
-}
-
 check_secret_file
 check_access
+k get secret ghcr-secret -o name >/dev/null \
+  || fail "ghcr-secret not found in ${NAMESPACE} (private GHCR images)"
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -110,13 +80,8 @@ k apply -f "$MANIFEST"
 
 log "Waiting for rollout"
 k rollout status statefulset/green-house-postgres --timeout="$ROLLOUT_TIMEOUT"
-for deployment in green-house-backend green-house-frontend; do
-  if ! k rollout status "deployment/${deployment}" --timeout="$ROLLOUT_TIMEOUT"; then
-    k get pods -o wide >&2 || true
-    k logs "deployment/${deployment}" --tail=40 >&2 || true
-    fail "${deployment} did not become ready"
-  fi
-done
+wait_deployment green-house-backend
+wait_deployment green-house-frontend
 k get pods -o wide
 
 log "Checking https://${STAGING_HOST}"
