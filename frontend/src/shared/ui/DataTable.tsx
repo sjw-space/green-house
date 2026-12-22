@@ -66,6 +66,12 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   totalPages?: number;
   onPageChange?: (pageIndex: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
+  /**
+   * Below 1024px rows show as cards instead of the table, which a phone would cut off. A function
+   * draws the card: put only what tells rows apart, the detail holds the rest. "fields" lists the
+   * visible columns as label and value, for tables without a detail of their own.
+   */
+  mobileCard?: ((row: TData) => ReactNode) | "fields";
 };
 
 const ROW_NUMBER_COLUMN_SIZE = 40;
@@ -97,6 +103,7 @@ export function DataTable<TData>({
   totalPages,
   onPageChange,
   onPageSizeChange,
+  mobileCard,
 }: DataTableProps<TData>) {
   const tableBodyRef = useRef<HTMLDivElement | null>(null);
   const resizeTouchRef = useRef<{ columnId: string; time: number } | null>(
@@ -210,6 +217,50 @@ export function DataTable<TData>({
     header.getResizeHandler()(event);
   }
 
+  function renderMobileCard(row: Row<TData>) {
+    if (typeof mobileCard === "function") return mobileCard(row.original);
+    const [first, ...rest] = row
+      .getVisibleCells()
+      .filter((cell) => cell.column.id !== ROW_NUMBER_COLUMN_ID)
+      // An accessor column with nothing in it only adds a "-" line to the card.
+      .filter((cell, index) => {
+        if (index === 0 || !cell.column.accessorFn) return true;
+        const value = cell.getValue();
+        return value != null && value !== "";
+      });
+    return (
+      <>
+        {first ? (
+          <span className="block text-base font-bold">
+            {flexRender(first.column.columnDef.cell, first.getContext())}
+          </span>
+        ) : null}
+        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+          {rest.map((cell) => {
+            const header = table
+              .getFlatHeaders()
+              .find((item) => item.column.id === cell.column.id);
+            return (
+              <div key={cell.id} className="contents">
+                <dt className="text-muted-foreground">
+                  {header
+                    ? flexRender(
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )
+                    : cell.column.id}
+                </dt>
+                <dd className="min-w-0 text-right break-words">
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </>
+    );
+  }
+
   const hasPagination =
     pageIndex != null && pageSize != null && totalPages != null && onPageChange;
   const columnSettings = (
@@ -249,7 +300,53 @@ export function DataTable<TData>({
         ) : null}
       </div>
 
-      <div ref={tableBodyRef} className="min-h-0 flex-1 overflow-auto bg-white">
+      {mobileCard ? (
+        <div className="min-h-0 flex-1 overflow-auto bg-muted lg:hidden">
+          {isLoading || errorMessage || data.length === 0 ? (
+            <div className="bg-white px-3 py-14 text-center text-sm text-muted-foreground">
+              {isLoading ? (
+                "불러오는 중입니다."
+              ) : errorMessage ? (
+                errorMessage
+              ) : (
+                <EmptyListState
+                  message={emptyMessage}
+                  filteredMessage={filteredEmptyMessage}
+                  hasAppliedFilters={hasAppliedFilters}
+                  action={emptyAction}
+                />
+              )}
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-2 p-2">
+              {table.getRowModel().rows.map((row) => (
+                <li key={row.id}>
+                  {onRowClick ? (
+                    <button
+                      type="button"
+                      className="block w-full rounded-md border border-border bg-white px-3.5 py-3 text-left shadow-sm hover:bg-secondary"
+                      onClick={() => onRowClick(row.original)}
+                    >
+                      {renderMobileCard(row)}
+                    </button>
+                  ) : (
+                    <div className="rounded-md border border-border bg-white px-3.5 py-3 shadow-sm">
+                      {renderMobileCard(row)}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      <div
+        ref={tableBodyRef}
+        className={`min-h-0 flex-1 overflow-auto bg-white ${
+          mobileCard ? "max-lg:hidden" : ""
+        }`}
+      >
         <table
           className="w-full table-fixed border-collapse text-left text-xs"
           style={{
