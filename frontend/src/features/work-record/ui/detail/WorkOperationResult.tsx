@@ -62,7 +62,7 @@ export function OperationResult({
 
   return (
     <div
-      className={`${className} rounded-md border border-[#cfe0d2] bg-white p-4`}
+      className={`${className} rounded-md border border-[#cfe0d2] bg-white p-4 mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:p-3`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">

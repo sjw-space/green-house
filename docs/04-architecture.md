@@ -659,7 +659,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 휴대폰 화면 기준은 1024px 미만(`shared/config/mobileLayout.ts`, Tailwind `lg`)이다. 등록·수정 폼과 다이얼로그는 태블릿 기준을 유지하고, 조회 화면과 휴대폰에서 자주 쓰는 흐름만 휴대폰용으로 바꾼다.
 
-- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다.
+- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
 - 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount하고, 값이 정해지기 전(null)에는 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다.

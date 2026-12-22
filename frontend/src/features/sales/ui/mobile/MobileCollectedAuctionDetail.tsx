@@ -69,14 +69,11 @@ export function MobileCollectedAuctionDetail({
     );
 
   return (
-    <section
-      aria-label="경매 결과 상세"
-      className="flex min-w-0 flex-col gap-2 pb-3"
-    >
+    <section aria-label="경매 결과 상세" className="flex min-w-0 flex-col pb-3">
       <GroupSummary group={group} />
       <ViewTabs detail={detail} />
       {detail.view === "source" ? (
-        <div className="flex h-[70dvh] min-h-80 flex-col">
+        <div className="flex h-[70dvh] min-h-80 flex-col px-3 pt-2">
           <CollectedAuctionSourcePanel
             documents={detail.documents}
             selected={detail.selected}
@@ -111,7 +108,7 @@ function GroupSummary({ group }: { group: Group }) {
   const total = group.resultCount ?? 0;
   const review = group.reviewCount ?? 0;
   return (
-    <section className="min-w-0 rounded-md border border-border bg-white shadow-sm">
+    <section className="min-w-0 bg-white">
       <DetailHeader
         meta={["경매 결과", group.auctionDate ?? "날짜 미확인"]}
         title={group.auctionHouseName ?? "경매장 미확인"}
@@ -182,7 +179,7 @@ function ViewTabs({ detail }: { detail: CollectedAuctionDetailView }) {
     <div
       role="group"
       aria-label="결과 행 보기"
-      className="scrollbar-hidden -mx-3 flex overflow-x-auto border-y border-border bg-white px-1.5"
+      className="scrollbar-hidden flex overflow-x-auto border-y border-border bg-white px-1.5"
     >
       {filters.map(({ value, count }) => (
         <ViewTab
@@ -258,7 +255,7 @@ function ResultRows({
       role="region"
       tabIndex={-1}
       aria-label="수집된 결과 행"
-      className="flex flex-col gap-2 outline-none"
+      className="flex flex-col gap-2 px-3 pt-2 outline-none"
     >
       {error ? (
         <p role="alert" className="py-6 text-center text-sm text-destructive">

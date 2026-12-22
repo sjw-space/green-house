@@ -29,7 +29,7 @@ export function DetailCard({
   return (
     <section
       aria-label={label}
-      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm ${className}`}
+      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none ${className}`}
     >
       {children}
     </section>
@@ -105,7 +105,7 @@ export function DetailHeader({
 
 export function DetailEmpty({ children }: { children: ReactNode }) {
   return (
-    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground">
+    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none">
       {children}
     </section>
   );

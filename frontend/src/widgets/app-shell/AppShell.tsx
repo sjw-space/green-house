@@ -489,7 +489,7 @@ export function AppShell({
             className={
               isFarmStatusPage
                 ? "app-content farm-status-content p-0"
-                : "app-content p-3"
+                : `app-content p-3 ${mobileDetailOpen ? "max-lg:p-0" : ""}`
             }
           >
             <PageHeader

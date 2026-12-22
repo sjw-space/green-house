@@ -110,7 +110,12 @@ function MobileDetailSplit({
       className={`grid min-h-0 min-w-0 flex-1 ${gap} ${columns}`}
     >
       <div className={open ? "contents max-lg:hidden" : "contents"}>{list}</div>
-      <div className={open ? "contents" : "contents max-lg:hidden"}>{rest}</div>
+      <div
+        data-mobile-detail=""
+        className={open ? "contents" : "contents max-lg:hidden"}
+      >
+        {rest}
+      </div>
     </div>
   );
 }

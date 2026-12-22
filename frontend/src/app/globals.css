@@ -3,6 +3,18 @@
 /* Wide and tall enough to lay a page out in one screen without scrolling. */
 @custom-variant fit-screen (@media (min-width: 64rem) and (min-height: 44rem));
 
+/*
+ * Phones: inside the detail pane of a list/detail screen (TabSplit mobileDetail). The page drops
+ * its padding while the detail is open, so the detail's outer frame runs edge to edge.
+ */
+@custom-variant mobile-detail {
+  @media (width < 64rem) {
+    &:where([data-mobile-detail] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #f7f8f6;
   --foreground: #17251b;
