@@ -373,15 +373,15 @@ git archive FETCH_HEAD -- scripts/staging deploy/systemd \
   | sudo tar --no-same-owner --no-same-permissions -xf - -C /opt/green-house/staging
 ```
 
-처음 한 번은 환경 파일과 timer도 설치한다. `/etc/green-house/staging.kubeconfig`는 home-infra `k3s/staging/README.md`의 절차로 `root:sjw`, `0640`으로 만든다.
+처음 한 번은 환경 파일과 timer도 설치한다. timer를 켜기 전에 service를 실행하면 systemd가 실행 기록을 남기지 않아 작업 지표에 잡히지 않는다. `/etc/green-house/staging.kubeconfig`는 home-infra `k3s/staging/README.md`의 절차로 `root:sjw`, `0640`으로 만든다.
 
 ```bash
 cd /opt/green-house/staging/deploy/systemd
 sudo install -o root -g sjw -m 0640 staging-refresh.env.example /etc/green-house/staging-refresh.env
 sudo install -m 0644 green-house-staging-refresh.service green-house-staging-refresh.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start green-house-staging-refresh.service   # 바로 한 번 실행해 확인
 sudo systemctl enable --now green-house-staging-refresh.timer
+sudo systemctl start green-house-staging-refresh.service   # 바로 한 번 실행해 확인
 journalctl -u green-house-staging-refresh.service -n 50 --no-pager
 ```
 
