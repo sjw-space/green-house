@@ -1,5 +1,7 @@
 name: Publish GHCR Images
 
+# - 릴리스 tag push: 운영·데모용 이미지를 발행하고 운영 배포 PR을 연다.
+# - 브랜치에서 수동 실행: 스테이징용 이미지만 발행한다. 배포 PR은 열지 않는다.
 on:
   workflow_dispatch:
   push:
@@ -20,18 +22,12 @@ concurrency:
 jobs:
   publish:
     name: Build and push images
-    # 수동 실행도 릴리스 tag에서만 허용한다. 운영·데모는 릴리스 tag 이미지만 사용한다.
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref_type == 'branch'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        include:
-          - component: backend
-            context: backend
-          - component: frontend
-            context: frontend
-          - component: ai-runtime
-            context: ai-runtime
+        # 스테이징은 AI runtime을 배포하지 않는다.
+        component: ${{ fromJSON(github.ref_type == 'tag' && '["backend","frontend","ai-runtime"]' || '["backend","frontend"]') }}
 
     steps:
       - name: Checkout
@@ -47,18 +43,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # 브랜치 이미지는 develop-<sha 8자리> 또는 branch-<sha 8자리>다. 릴리스 tag와 겹치지 않는다.
+      - name: Staging image tag
+        id: staging
+        if: github.ref_type == 'branch'
+        run: |
+          prefix=branch
+          [[ "$GITHUB_REF" == refs/heads/develop ]] && prefix=develop
+          echo "tag=$prefix-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.component }}
-          tags: |
-            type=ref,event=tag
+          tags: ${{ github.ref_type == 'tag' && 'type=ref,event=tag' || format('type=raw,value={0}', steps.staging.outputs.tag) }}
 
       - name: Build and push ${{ matrix.component }}
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ${{ matrix.component }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
