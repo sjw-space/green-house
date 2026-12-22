@@ -61,6 +61,7 @@ export function FarmHouseFeature({
   onSelectHouse,
   onSelectOrchidGroup,
   onSelectPhysicalBed,
+  selectHouseWhenZoomedOut = false,
 }: {
   geometry: FarmHouseGeometry;
   filterMatches: FarmStatusFilterMatches;
@@ -79,6 +80,8 @@ export function FarmHouseFeature({
   onSelectHouse: (house: HouseStatusSummary) => void;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
   onSelectPhysicalBed: (bed: PhysicalBed) => void;
+  /** Phone: below bed zoom a tap anywhere in the house selects the house, not what is under it. */
+  selectHouseWhenZoomedOut?: boolean;
 }) {
   const selected =
     selectedHouseId === house.houseId ||
@@ -91,6 +94,14 @@ export function FarmHouseFeature({
   const showOrchidLabels = mapZoom >= ORCHID_VISIBLE_ZOOM;
   const detailSource = getHouseDetailSource(house, zoomData);
   const bedGeometries = getBedGeometries(geometry, detailSource.physicalBeds);
+  const selectHouseFirst = selectHouseWhenZoomedOut && !showBedLabels;
+  const selectHouse = () => onSelectHouse(house);
+  // Orchid blocks are too small to aim at below bed zoom, so a tap there does nothing.
+  const selectOrchidGroup = selectHouseFirst
+    ? selectHouse
+    : showBedLabels
+      ? onSelectOrchidGroup
+      : () => undefined;
 
   return (
     <>
@@ -167,15 +178,15 @@ export function FarmHouseFeature({
           showOrchidLabels={showOrchidLabels}
           showZoneLabels={showZoneLabels}
           onSelectBed={(selectedBed) => {
-            if (detailSource.isReal) {
+            if (detailSource.isReal && !selectHouseFirst) {
               onSelectPhysicalBed(selectedBed);
               return;
             }
 
             onSelectHouse(house);
           }}
-          onSelectBedZone={onSelectBedZone}
-          onSelectOrchidGroup={onSelectOrchidGroup}
+          onSelectBedZone={selectHouseFirst ? selectHouse : onSelectBedZone}
+          onSelectOrchidGroup={selectOrchidGroup}
         />
       ))}
     </>
@@ -394,9 +405,7 @@ function FarmZoneFeature({
                 eventHandlers={{
                   click: (event) => {
                     stopLeafletClick(event);
-                    if (mapZoom >= BED_VISIBLE_ZOOM) {
-                      onSelectOrchidGroup(toFarmStatusItem(group, zone));
-                    }
+                    onSelectOrchidGroup(toFarmStatusItem(group, zone));
                   },
                 }}
                 pathOptions={{

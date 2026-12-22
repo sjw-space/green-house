@@ -8,17 +8,20 @@ import type {
 } from "@/entities/farm/types";
 import { hasHouseWarning } from "../../lib/farmStatusView";
 import type { SelectedFarmStatusOrchidGroup } from "../../model/types";
+import { cn } from "@/shared/lib/cn";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 
 export function SelectionSummaryPanel({
   selection,
   selectedOrchidGroup,
   selectedHouse,
+  className,
   onSelectOrchidGroup,
 }: {
   selection: FarmStatusOrchidGroupList | null;
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
   selectedHouse: HouseStatusSummary | null;
+  className?: string;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
 }) {
   const items = selection?.items ?? [];
@@ -29,7 +32,12 @@ export function SelectionSummaryPanel({
   const managementHref = createManagementHref(selection, selectedHouse);
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#d9e2d5] bg-white shadow-sm">
+    <aside
+      className={cn(
+        "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#d9e2d5] bg-white shadow-sm",
+        className,
+      )}
+    >
       <div className="flex items-start justify-between gap-3 border-b border-border-subtle p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">

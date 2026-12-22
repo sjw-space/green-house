@@ -12,6 +12,8 @@ const LeafletFarmMap = dynamic(() => import("./LeafletFarmMap"), {
   ),
 });
 
+export type { FarmMapControls } from "./LeafletFarmMap";
+
 export default function FarmMapCanvas(props: LeafletFarmMapProps) {
   return <LeafletFarmMap {...props} />;
 }

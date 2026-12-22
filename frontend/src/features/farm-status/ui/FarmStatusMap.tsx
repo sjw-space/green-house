@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Pin, PinOff, X } from "lucide-react";
 import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import {
   useFarmStatusMap,
   type FarmStatusScreen,
@@ -16,10 +17,12 @@ import type {
 import FarmMapCanvas from "./components/FarmMapCanvas";
 import { FarmStatusSearchPanel } from "./components/FarmStatusSearchPanel";
 import { SelectionSummaryPanel } from "./components/StatusPanels";
+import { MobileFarmStatus } from "./mobile/MobileFarmStatus";
 
 export function FarmStatusMap(props: FarmStatusMapProps) {
   const { mapData } = props;
   const houses = useMemo(() => hydrateMapHouses(mapData), [mapData]);
+  // The state lives here so the selection survives a tablet rotating across the phone breakpoint.
   const map = useFarmStatusMap({
     ...props,
     mapData: { ...mapData, houses },
@@ -27,6 +30,7 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
   const [layoutMode, setLayoutMode] =
     useState<FarmStatusLayoutMode>("NORMALIZED");
   const [colorMode, setColorMode] = useState<FarmStatusColorMode>("STATUS");
+  const mobile = useMobileLayout();
   const view: FarmStatusView = {
     colorMode,
     houses,
@@ -35,7 +39,12 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
     onLayoutModeChange: setLayoutMode,
   };
 
-  return <DesktopFarmStatus map={map} view={view} />;
+  if (mobile === null) return null;
+  return mobile ? (
+    <MobileFarmStatus map={map} view={view} />
+  ) : (
+    <DesktopFarmStatus map={map} view={view} />
+  );
 }
 
 function DesktopFarmStatus({

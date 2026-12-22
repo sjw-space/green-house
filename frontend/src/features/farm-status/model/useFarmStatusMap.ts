@@ -507,6 +507,10 @@ export function useFarmStatusMap({
     }
   }
 
+  function clearSelectedOrchidGroup() {
+    setSelectedOrchidGroup(null);
+  }
+
   function updateSearchFilter<K extends keyof FarmStatusSearchState>(
     field: K,
     value: FarmStatusSearchState[K],
@@ -551,6 +555,7 @@ export function useFarmStatusMap({
     zoomData,
     zoomLevel,
     clearSearch,
+    clearSelectedOrchidGroup,
     handleSelectBedZone,
     handleSelectHouse,
     handleSelectOrchidGroup,
