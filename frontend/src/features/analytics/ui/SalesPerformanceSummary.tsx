@@ -14,6 +14,10 @@ export const SALES_TYPE_COLORS = {
   AUCTION: "#286aa6",
 } as const;
 
+// Phones put the three small cards in one row, so their values and notes shrink.
+const smallValue =
+  "text-xl leading-tight tabular-nums max-md:truncate max-md:text-base";
+
 export function SalesPerformanceSummary({
   total,
   netOfCommission,
@@ -29,12 +33,12 @@ export function SalesPerformanceSummary({
   return (
     <section
       aria-label="합계"
-      className="grid grid-cols-2 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]"
+      className="grid grid-cols-3 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]"
     >
       <Card
         label="매출"
         badge={netOfCommission ? "경매 수수료 차감 추정" : undefined}
-        className="col-span-2 md:col-span-1"
+        className="col-span-3 md:col-span-1"
       >
         <strong className="text-xl leading-tight tabular-nums">
           {formatWon(amount)}
@@ -69,7 +73,7 @@ export function SalesPerformanceSummary({
         </p>
       </Card>
       <Card label="판매 수량" note="경매는 낙찰 수량">
-        <strong className="text-xl leading-tight tabular-nums">
+        <strong className={smallValue}>
           {formatNumber(total.quantity ?? 0)}
         </strong>
       </Card>
@@ -82,12 +86,12 @@ export function SalesPerformanceSummary({
           )
           .join(" · ")}
       >
-        <strong className="text-xl leading-tight tabular-nums">
+        <strong className={smallValue}>
           {formatNumber(total.slipCount ?? 0)}건
         </strong>
       </Card>
       <Card label="평균 단가" note="매출 ÷ 판매 수량">
-        <strong className="text-xl leading-tight tabular-nums">
+        <strong className={smallValue}>
           {formatWon(total.averageUnitPrice)}
         </strong>
       </Card>
@@ -110,7 +114,7 @@ function Card({
 }) {
   return (
     <div
-      className={`flex min-h-25 min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-white px-3 py-2.5 ${className}`}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-white px-3 py-2.5 md:min-h-25 ${className}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-foreground-subtle">
@@ -122,7 +126,9 @@ function Card({
       </div>
       {children}
       {note !== undefined ? (
-        <span className="min-h-4 text-xs text-muted-foreground">{note}</span>
+        <span className="min-h-4 text-xs text-muted-foreground max-md:hidden">
+          {note}
+        </span>
       ) : null}
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { TabError } from "@/shared/ui/TabLayout";
+import { MobileSalesPerformance } from "./mobile/MobileSalesPerformance";
 import { SalesPerformanceConditions } from "./SalesPerformanceConditions";
 import { SalesPerformanceReport } from "./SalesPerformanceReport";
 import { SalesPerformanceSummary } from "./SalesPerformanceSummary";
@@ -10,8 +12,15 @@ import {
 } from "./useSalesPerformanceScreen";
 
 export function SalesPerformancePage() {
+  // The chart value survives a tablet rotating across the phone breakpoint.
   const screen = useSalesPerformanceScreen();
-  return <DesktopSalesPerformance screen={screen} />;
+  const mobile = useMobileLayout();
+  if (mobile === null) return null;
+  return mobile ? (
+    <MobileSalesPerformance screen={screen} />
+  ) : (
+    <DesktopSalesPerformance screen={screen} />
+  );
 }
 
 function DesktopSalesPerformance({
