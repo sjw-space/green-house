@@ -4,7 +4,10 @@ set -euo pipefail
 # Deploy the staging environment.
 #
 # Usage:
-#   ./scripts/staging/deploy.sh <image-tag>
+#   ./scripts/staging/deploy.sh [image-tag]
+#
+# Without a tag it deploys the image of the current origin/develop commit. Publish it first:
+#   gh workflow run publish-ghcr.yml --ref develop
 #
 # Reads ~/.config/green-house/staging.env (see staging.env.example); STAGING_ENV_FILE overrides it.
 # Applies green-house-secret and k8s/overlays/staging, then waits for the rollout. Every run
@@ -18,11 +21,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/staging/common.sh
 source "${ROOT}/scripts/staging/common.sh"
 
-[[ $# -eq 1 ]] || { echo "Usage: $0 <image-tag>" >&2; exit 1; }
-TAG="$1"
+[[ $# -le 1 ]] || { echo "Usage: $0 [image-tag]" >&2; exit 1; }
+if [[ $# -eq 1 ]]; then
+  TAG="$1"
+else
+  sha="$(git -C "$ROOT" ls-remote origin refs/heads/develop | cut -c1-8)"
+  [[ "$sha" =~ ^[0-9a-f]{8}$ ]] || fail "Cannot read origin/develop"
+  TAG="develop-${sha}"
+fi
 [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || fail "Invalid image tag: ${TAG}"
 
-load_config curl
+load_config curl gh
 [[ "${STAGING_HOST:-}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fail "STAGING_HOST is missing or invalid"
 [[ -f "${STAGING_SECRET_FILE:-}" ]] || fail "STAGING_SECRET_FILE not found: ${STAGING_SECRET_FILE:-}"
 
@@ -47,6 +56,14 @@ check_secret_file
 check_access
 k get secret ghcr-secret -o name >/dev/null \
   || fail "ghcr-secret not found in ${NAMESPACE} (private GHCR images)"
+
+# The backend is stopped before its replacement starts, so a missing image would leave staging down.
+for component in backend frontend; do
+  tags="$(gh api "orgs/sjw-space/packages/container/green-house-${component}/versions?per_page=100" \
+    --jq '.[].metadata.container.tags[]')" || fail "Cannot list ${component} images (gh needs the read:packages scope)"
+  grep -qxF "$TAG" <<<"$tags" \
+    || fail "green-house-${component}:${TAG} is not published. Run: gh workflow run publish-ghcr.yml --ref <branch>"
+done
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
