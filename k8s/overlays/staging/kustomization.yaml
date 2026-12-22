@@ -1,0 +1,122 @@
+# Pre-release check of develop on the production cluster. Rendered and applied only by
+# scripts/staging/deploy.sh, which fills in the host and image tag placeholders.
+# The namespace, its quota and the deployer's RBAC belong to sjw-space/home-infra (k3s/staging).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: green-house-staging
+resources:
+  - ../../base
+  - postgres.yaml
+patches:
+  - path: environment-patches.yaml
+  # Owned by home-infra, or never shared with production.
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: green-house-secret
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: green-house-postgres-host
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Endpoints
+      metadata:
+        name: green-house-postgres-host
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: PersistentVolume
+      metadata:
+        name: green-house-fax-originals
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: green-house-fax-originals
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: green-house-ai-runtime
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: green-house-ai-runtime
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: green-house-ai-codex-nfs
+        namespace: green-house
+      $patch: delete
+  - target:
+      kind: PersistentVolumeClaim
+      name: green-house-sales-photos-nfs
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: green-house-sales-photos
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path
+  - target:
+      kind: Ingress
+      name: green-house
+    patch: |-
+      - op: replace
+        path: /spec/rules
+        value:
+          - host: staging-host.invalid
+            http:
+              paths:
+                - path: /api
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: green-house-backend
+                      port:
+                        number: 8080
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: green-house-frontend
+                      port:
+                        number: 3000
+  # Stay on the secondary node; never fall back to the production node.
+  - target:
+      kind: Deployment|StatefulSet
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          workload-tier: secondary
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - key: workload-tier
+            operator: Equal
+            value: secondary
+            effect: NoSchedule
