@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Replace the staging database with the latest production backup.
+# Replace the staging database with the latest production backup and copy the slip photos.
 #
 # Usage:
 #   ./scripts/staging/refresh-db.sh
@@ -14,6 +14,8 @@ set -euo pipefail
 # 3. Stop the backend and swap: greenhouse -> greenhouse_prev, greenhouse_next -> greenhouse.
 # 4. Start the backend. Flyway applies the migrations production does not have yet.
 # 5. Copy the test devices' push subscriptions back from greenhouse_prev, then drop it.
+#
+# 6. Copy the production slip photos into the staging volume (STAGING_PHOTOS_DIR, empty: skip).
 #
 # If step 4 fails, greenhouse_prev stays and the next run takes the subscriptions from it.
 #
@@ -28,12 +30,14 @@ POD=green-house-postgres-0
 DB=greenhouse
 NEXT=greenhouse_next
 PREV=greenhouse_prev
+PHOTOS_ROOT=/var/lib/greenhouse/slip-photos
 SUBSCRIPTION_COLUMNS="username, role, endpoint, p256dh, auth, created_at, updated_at"
 LOCK_FILE="${STAGING_REFRESH_LOCK_FILE:-/tmp/green-house-staging-refresh.lock}"
 
 [[ $# -eq 0 ]] || { echo "Usage: $0" >&2; exit 1; }
 load_config gzip flock
 [[ "${STAGING_BACKUP_DIR:-}" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "STAGING_BACKUP_DIR must be an absolute path"
+[[ "${STAGING_PHOTOS_DIR:-}" =~ ^(/[A-Za-z0-9._/-]+)?$ ]] || fail "STAGING_PHOTOS_DIR must be an absolute path or empty"
 
 exec 9>"$LOCK_FILE"
 flock -n 9 || fail "Another staging refresh is running: ${LOCK_FILE}"
@@ -120,5 +124,17 @@ if has_subscriptions_table "$PREV"; then
   echo "Kept test device subscriptions: $(sql "$DB" "SELECT count(*) FROM push_subscriptions")"
 fi
 sql postgres "DROP DATABASE ${PREV} WITH (FORCE)"
+
+if [[ -n "${STAGING_PHOTOS_DIR:-}" ]]; then
+  log "Copying slip photos"
+  # Published photos only (<shard>/<uuid>.<ext>): uploads in progress have another name. Files never
+  # change once published. Photos added on staging stay on disk without a reference.
+  on_backup_host "set -o pipefail; cd '${STAGING_PHOTOS_DIR}' && find . -mindepth 2 -maxdepth 2 -type f -name '[0-9a-f]*' -print0 | tar --null -T - -cf -" |
+    k exec -i deployment/green-house-backend -- tar -C "$PHOTOS_ROOT" --no-same-permissions -xf -
+  keys="$(sql "$DB" "SELECT storage_key FROM sales_slip_photos ORDER BY 1")"
+  missing="$(k exec -i deployment/green-house-backend -- sh -c "cd ${PHOTOS_ROOT} && while read -r key; do [ -z \"\$key\" ] || [ -s \"\$key\" ] || echo \"\$key\"; done" <<<"$keys" | wc -l)"
+  echo "Photos: $(grep -c . <<<"$keys" || true) referenced, ${missing} missing"
+  [[ "$missing" == 0 ]] || echo "[WARN] Some photos were removed from production after the backup"
+fi
 
 log "Refreshed from ${dump}: V${version} -> V$(sql "$DB" "SELECT max(version::int) FROM flyway_schema_history WHERE success")"
