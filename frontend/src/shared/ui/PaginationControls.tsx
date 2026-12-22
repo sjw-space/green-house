@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import ReactPaginate from "react-paginate";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { pageItems, pageSlots } from "@/shared/lib/pageRange";
 
 type PaginationControlsProps = {
   pageCount: number;
@@ -24,41 +24,90 @@ export function PaginationControls({
   onPageChange,
   onPageSizeChange,
 }: PaginationControlsProps) {
-  const pageRangeDisplayed = useResponsivePageRange();
   const normalizedPageCount = Math.max(0, Math.floor(pageCount));
   const normalizedPageIndex = Math.max(
     0,
     Math.min(pageIndex, normalizedPageCount - 1),
   );
+  const navRef = useRef<HTMLElement>(null);
+  const width = useElementWidth(navRef);
+  const items =
+    normalizedPageCount > 0
+      ? pageItems(
+          normalizedPageCount,
+          normalizedPageIndex,
+          width == null ? 5 : pageSlots(width, normalizedPageCount),
+        )
+      : [];
+  const edgeButton =
+    "inline-flex h-8 min-w-11 shrink-0 items-center justify-center rounded border border-input px-2 text-xs font-semibold text-foreground-subtle disabled:pointer-events-none disabled:opacity-40";
 
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-3">
-      {normalizedPageCount > 0 ? (
-        <ReactPaginate
-          breakLabel={"..."}
-          containerClassName="flex items-center gap-1"
-          disabledClassName="pointer-events-none opacity-40"
-          forcePage={normalizedPageIndex}
-          nextClassName="h-8"
-          nextLabel={nextLabel}
-          nextLinkClassName="inline-flex h-8 min-w-8 items-center justify-center rounded border border-input px-2 text-xs font-semibold text-foreground-subtle"
-          pageClassName="h-8"
-          pageCount={normalizedPageCount}
-          pageLinkClassName="inline-flex h-8 min-w-8 items-center justify-center rounded border border-input px-2 text-xs text-foreground-subtle"
-          marginPagesDisplayed={1}
-          pageRangeDisplayed={pageRangeDisplayed}
-          previousClassName="h-8"
-          previousLabel={previousLabel}
-          previousLinkClassName="inline-flex h-8 min-w-8 items-center justify-center rounded border border-input px-2 text-xs font-semibold text-foreground-subtle"
-          activeClassName="[&>a]:border-primary [&>a]:bg-primary [&>a]:font-bold [&>a]:text-white"
-          onPageChange={({ selected }) => onPageChange(selected)}
-        />
-      ) : (
-        <span />
-      )}
+    <div className="flex w-full items-center gap-3">
+      <nav ref={navRef} aria-label="페이지" className="min-w-0 flex-1">
+        {normalizedPageCount > 0 ? (
+          <div className="flex w-full items-center gap-1">
+            <button
+              type="button"
+              className={edgeButton}
+              disabled={normalizedPageIndex === 0}
+              onClick={() => onPageChange(normalizedPageIndex - 1)}
+            >
+              {previousLabel}
+            </button>
+            {items.length === 1 && normalizedPageCount > 1 ? (
+              <p className="min-w-0 flex-1 text-center text-xs font-semibold text-foreground-subtle tabular-nums">
+                {normalizedPageIndex + 1} / {normalizedPageCount}
+              </p>
+            ) : (
+              <ol className="flex min-w-0 flex-1 items-center justify-center gap-1">
+                {items.map((item) =>
+                  typeof item === "number" ? (
+                    <li key={item} className="shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`${item + 1}페이지`}
+                        aria-current={
+                          item === normalizedPageIndex ? "page" : undefined
+                        }
+                        className={`inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 text-xs tabular-nums ${
+                          item === normalizedPageIndex
+                            ? "border-primary bg-primary font-bold text-white"
+                            : "border-input text-foreground-subtle"
+                        }`}
+                        onClick={() => {
+                          if (item !== normalizedPageIndex) onPageChange(item);
+                        }}
+                      >
+                        {item + 1}
+                      </button>
+                    </li>
+                  ) : (
+                    <li
+                      key={item}
+                      aria-hidden="true"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center text-xs text-muted-foreground"
+                    >
+                      …
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
+            <button
+              type="button"
+              className={edgeButton}
+              disabled={normalizedPageIndex >= normalizedPageCount - 1}
+              onClick={() => onPageChange(normalizedPageIndex + 1)}
+            >
+              {nextLabel}
+            </button>
+          </div>
+        ) : null}
+      </nav>
 
       {pageSize && pageSizeOptions && onPageSizeChange ? (
-        <label className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs font-semibold text-foreground-subtle">
+        <label className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border px-3 py-2 text-xs font-semibold text-foreground-subtle">
           <span>페이지당</span>
           <select
             className="bg-white font-bold outline-none"
@@ -77,23 +126,19 @@ export function PaginationControls({
   );
 }
 
-function useResponsivePageRange() {
-  const [pageRangeDisplayed, setPageRangeDisplayed] = useState(5);
+function useElementWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState<number | null>(null);
 
-  useEffect(() => {
-    const lgRangeQuery = window.matchMedia(
-      "(min-width: 64rem) and (max-width: 79.999rem)",
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    setWidth(element.clientWidth);
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.floor(entry.contentRect.width)),
     );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
 
-    function syncPageRange() {
-      setPageRangeDisplayed(lgRangeQuery.matches ? 2 : 5);
-    }
-
-    syncPageRange();
-    lgRangeQuery.addEventListener("change", syncPageRange);
-
-    return () => lgRangeQuery.removeEventListener("change", syncPageRange);
-  }, []);
-
-  return pageRangeDisplayed;
+  return width;
 }
