@@ -221,7 +221,7 @@ function IconAction({
   );
 }
 
-function OrchidStatusBadge({
+export function OrchidStatusBadge({
   category,
   value,
 }: {
@@ -234,7 +234,7 @@ function OrchidStatusBadge({
   return <StatusBadge tone={tone}>{value}</StatusBadge>;
 }
 
-function formatOrchidMeta(orchidGroup: OrchidGroup) {
+export function formatOrchidMeta(orchidGroup: OrchidGroup) {
   return [
     orchidGroup.potSize,
     orchidGroup.ageYear ? `${orchidGroup.ageYear}년생` : null,

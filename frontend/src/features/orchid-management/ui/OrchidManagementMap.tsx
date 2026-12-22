@@ -1,6 +1,7 @@
 "use client";
 
 import { WorkOperationRegistrationDialog } from "@/features/work-record";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import type { OrchidManagementMapProps } from "../model/types";
 import BedNavigationToolbar from "./components/BedNavigationToolbar";
 import BulkOrchidGroupCorrectionPanel from "./components/BulkOrchidGroupCorrectionPanel";
@@ -10,13 +11,16 @@ import OrchidSelectionPanel from "./components/OrchidSelectionPanel";
 import OrchidGroupStockCountDialog from "./components/OrchidGroupStockCountDialog";
 import SelectedOrchidGroupsInfo from "./components/SelectedOrchidGroupsInfo";
 import SelectedZoneInfo from "./components/SelectedZoneInfo";
+import { MobileOrchidManagement } from "./mobile/MobileOrchidManagement";
 import {
   useOrchidManagementScreen,
   type OrchidManagementScreen,
 } from "./useOrchidManagementScreen";
 
 export function OrchidManagementMap(props: OrchidManagementMapProps) {
+  // The state lives here so selection survives a tablet rotating across the phone breakpoint.
   const screen = useOrchidManagementScreen(props);
+  const mobile = useMobileLayout();
   return (
     <>
       {screen.workRegistrationPreset ? (
@@ -34,7 +38,11 @@ export function OrchidManagementMap(props: OrchidManagementMapProps) {
           onSaved={screen.refreshAfterWork}
         />
       ) : null}
-      <DesktopOrchidManagement screen={screen} />
+      {mobile === null ? null : mobile ? (
+        <MobileOrchidManagement screen={screen} />
+      ) : (
+        <DesktopOrchidManagement screen={screen} />
+      )}
     </>
   );
 }
