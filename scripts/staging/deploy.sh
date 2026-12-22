@@ -101,10 +101,15 @@ wait_deployment green-house-backend
 wait_deployment green-house-frontend
 k get pods -o wide
 
+# Right after a rollout Traefik may still send a request to the pod that just stopped, which hangs.
+http_status() {
+  curl -sS -o /dev/null -w '%{http_code}' --max-time 5 --retry 6 --retry-delay 2 --retry-all-errors "$@"
+}
+
 log "Checking https://${STAGING_HOST}"
-page="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -L "https://${STAGING_HOST}/")" \
+page="$(http_status -L "https://${STAGING_HOST}/")" \
   || fail "HTTPS check failed. Check the DNS record and the certificate."
 [[ "$page" == 200 ]] || fail "Page returned ${page}"
-api="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://${STAGING_HOST}/api/orchid-groups")"
+api="$(http_status "https://${STAGING_HOST}/api/orchid-groups")" || fail "The API did not respond"
 [[ "$api" == 401 ]] || fail "The API must reject requests without a sign-in (expected 401, got ${api})"
 log "Deployed ${TAG}"
