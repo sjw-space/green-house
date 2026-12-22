@@ -250,7 +250,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
 
 릴리스 절차:
 
-1. `develop` → `main` PR(`release: vYYYY.MM.DD`)을 머지한다.
+1. [스테이징](#스테이징-배포)에서 `develop` 최신 커밋을 확인한 뒤 `develop` → `main` PR(`release: vYYYY.MM.DD`)을 머지한다. 확인을 시작한 뒤 `develop`에 새 변경이 들어가면 다시 배포해 확인한다.
 2. `main`의 머지 commit에 annotated tag를 push한다.
 
    ```bash
@@ -359,6 +359,33 @@ gh workflow run publish-ghcr.yml --ref develop
 - backend가 시작하면서 운영에 없는 migration을 적용한다. 실패하면 backend가 내려간 채로 끝나고 이전 DB는 `greenhouse_prev`로 남는다. 고친 이미지를 배포하고 다시 실행한다.
 - 스테이징에서 입력한 업무 데이터는 사라진다. 전표 사진 파일은 백업 dump에 없어 표시되지 않는다.
 - 미확정 migration이 있는 기능 브랜치를 올렸다면 `develop`으로 되돌린 뒤 갱신한다.
+
+#### 스테이징 DB 자동 갱신
+
+운영 호스트의 `green-house-staging-refresh.timer`가 매일 04:00(Asia/Seoul)에 같은 스크립트를 실행한다. 운영 백업이 아직 돌고 있으면 끝난 뒤 시작한다. 운영에 없는 migration을 매일 운영 데이터에 적용해 보는 셈이므로, 실패하면 release PR을 머지하기 전에 원인을 고친다. 실패는 다음 성공까지 호스트 작업 알림으로 남는다. 호스트가 꺼져 있어 놓친 실행은 다음 날까지 건너뛴다.
+
+`develop`의 스크립트를 쓰므로 운영 릴리스인 `/opt/green-house/current`와 별도로 `/opt/green-house/staging`에 설치한다. `scripts/staging/`이 바뀌면 첫 명령 묶음만 다시 실행한다. 운영 호스트의 저장소에서 실행하며 checkout은 바꾸지 않는다.
+
+```bash
+git fetch origin develop
+sudo install -d -m 0755 /opt/green-house/staging
+git archive FETCH_HEAD -- scripts/staging deploy/systemd \
+  | sudo tar --no-same-owner --no-same-permissions -xf - -C /opt/green-house/staging
+```
+
+처음 한 번은 환경 파일과 timer도 설치한다. `/etc/green-house/staging.kubeconfig`는 home-infra `k3s/staging/README.md`의 절차로 `root:sjw`, `0640`으로 만든다.
+
+```bash
+cd /opt/green-house/staging/deploy/systemd
+sudo install -o root -g sjw -m 0640 staging-refresh.env.example /etc/green-house/staging-refresh.env
+sudo install -m 0644 green-house-staging-refresh.service green-house-staging-refresh.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start green-house-staging-refresh.service   # 바로 한 번 실행해 확인
+sudo systemctl enable --now green-house-staging-refresh.timer
+journalctl -u green-house-staging-refresh.service -n 50 --no-pager
+```
+
+갱신 중복 방지 lock은 호스트마다 따로다. 04:00 전후에는 dev PC에서 갱신하거나 배포하지 않는다.
 
 ### NFS 동적 볼륨
 

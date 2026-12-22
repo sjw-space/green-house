@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the Green House staging database every day after the backup
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Asia/Seoul
+# A missed run is skipped, not caught up: it would replace the database in the middle of a test.
+Persistent=false
+
+[Install]
+WantedBy=timers.target
