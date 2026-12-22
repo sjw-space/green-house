@@ -5,6 +5,39 @@ import { Button } from "@/shared/ui/primitives/button";
 import type { MatchingLot } from "./auctionMatchingQueries";
 import { formatAmount } from "./matchingPaneStyles";
 
+type LotHistory = Pick<AuctionLot, "attempts" | "failedCount">;
+
+export function compareWithWaiting(
+  waiting: number | undefined,
+  count: number,
+  quantity: number,
+) {
+  if (waiting == null || count === 0) return undefined;
+  if (quantity === waiting)
+    return { color: "text-green-700", label: "대기 수량과 같음" };
+  return quantity > waiting
+    ? { color: "text-red-700", label: "대기 수량보다 많음" }
+    : { color: "text-yellow-700", label: "대기 수량보다 적음" };
+}
+
+export function auctionHistorySummary(
+  lotDetail: LotHistory | undefined,
+  unavailable: boolean,
+) {
+  if (!lotDetail)
+    return unavailable
+      ? "경매 이력을 불러오지 못했습니다"
+      : "경매 이력 조회 중…";
+  const lastRound = lotDetail.attempts.reduce(
+    (latest, attempt) =>
+      attempt.attemptStatus === "RETURN_INFERRED"
+        ? latest
+        : Math.max(latest, attempt.attemptNo),
+    0,
+  );
+  return `${lastRound ? `경매 ${formatAmount(lastRound)}회차까지 진행` : "경매 이력 없음"} · 유찰 ${formatAmount(lotDetail.failedCount)}회`;
+}
+
 export function MatchingActionBar({
   lot,
   lotDetail,
@@ -22,7 +55,7 @@ export function MatchingActionBar({
   onConfirm,
 }: {
   lot?: MatchingLot;
-  lotDetail?: Pick<AuctionLot, "attempts" | "failedCount">;
+  lotDetail?: LotHistory;
   historyUnavailable: boolean;
   resultNumber?: string;
   count: number;
@@ -38,21 +71,7 @@ export function MatchingActionBar({
 }) {
   const confirmDescriptionId = useId();
   const waiting = lot?.waiting;
-  const lastRound = lotDetail?.attempts.reduce(
-    (latest, attempt) =>
-      attempt.attemptStatus === "RETURN_INFERRED"
-        ? latest
-        : Math.max(latest, attempt.attemptNo),
-    0,
-  );
-  const quantityComparison =
-    waiting == null || count === 0
-      ? undefined
-      : quantity === waiting
-        ? { color: "text-green-700", label: "대기 수량과 같음" }
-        : quantity > waiting
-          ? { color: "text-red-700", label: "대기 수량보다 많음" }
-          : { color: "text-yellow-700", label: "대기 수량보다 적음" };
+  const quantityComparison = compareWithWaiting(waiting, count, quantity);
   const message = error ?? notice;
   const MessageIcon = error ? CircleAlert : Info;
   const busy = pending || directPending;
@@ -79,11 +98,7 @@ export function MatchingActionBar({
               </span>
             </p>
             <p className="text-xs text-[#5c6960] tabular-nums">
-              {lotDetail
-                ? `${lastRound ? `경매 ${formatAmount(lastRound)}회차까지 진행` : "경매 이력 없음"} · 유찰 ${formatAmount(lotDetail.failedCount)}회`
-                : historyUnavailable
-                  ? "경매 이력을 불러오지 못했습니다"
-                  : "경매 이력 조회 중…"}
+              {auctionHistorySummary(lotDetail, historyUnavailable)}
             </p>
           </>
         ) : (
