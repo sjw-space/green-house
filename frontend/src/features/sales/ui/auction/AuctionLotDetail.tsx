@@ -211,25 +211,26 @@ export function AuctionLotDetail({
               ]}
             />
           }
+          primaryAction={
+            <DetailActionButton
+              icon={Plus}
+              tone="primary"
+              onClick={(event) => {
+                matchingTrigger.current = event.currentTarget;
+                setShowMatching(true);
+              }}
+            >
+              경매 결과 입력
+            </DetailActionButton>
+          }
           actions={
-            <>
-              <DetailActionButton
-                icon={Plus}
-                onClick={(event) => {
-                  matchingTrigger.current = event.currentTarget;
-                  setShowMatching(true);
-                }}
-              >
-                경매 결과 입력
-              </DetailActionButton>
-              <DetailActionButton
-                icon={SlidersHorizontal}
-                disabled={loading || !canAdjustQuantity}
-                onClick={() => setShowQuantityAdjustment(true)}
-              >
-                수량 보정
-              </DetailActionButton>
-            </>
+            <DetailActionButton
+              icon={SlidersHorizontal}
+              disabled={loading || !canAdjustQuantity}
+              onClick={() => setShowQuantityAdjustment(true)}
+            >
+              수량 보정
+            </DetailActionButton>
           }
         />
 

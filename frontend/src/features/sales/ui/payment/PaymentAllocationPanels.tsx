@@ -249,24 +249,24 @@ export function PaymentAllocationPanels({
                   />
                 ) : null
               }
+              primaryAction={
+                <Button
+                  size="sm"
+                  disabled={addDisabled}
+                  onClick={(e) => onAdd(e.currentTarget)}
+                >
+                  배분 추가
+                </Button>
+              }
               actions={
-                <>
-                  <Button
-                    size="sm"
-                    disabled={addDisabled}
-                    onClick={(e) => onAdd(e.currentTarget)}
-                  >
-                    배분 추가
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={correctionDisabled}
-                    onClick={(e) => onCorrect(e.currentTarget)}
-                  >
-                    선택 배분 정정
-                  </Button>
-                </>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={correctionDisabled}
+                  onClick={(e) => onCorrect(e.currentTarget)}
+                >
+                  선택 배분 정정
+                </Button>
               }
             />
             <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 py-2">

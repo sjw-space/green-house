@@ -303,6 +303,24 @@ function SalesSlipLoadedDetail({
   const canEdit = salesSlip.availableActions.includes("EDIT");
   const canCancel = salesSlip.availableActions.includes("CANCEL");
   const itemView = useSalesSlipItemView(salesSlip.id);
+  const completeButton = (
+    <DetailActionButton
+      disabled={updatingSalesStatus}
+      icon={Truck}
+      tone="primary"
+      onClick={() => void onCompleteSalesSlip(salesSlip.id)}
+    >
+      {salesSlip.salesType === "AUCTION" ? "출하 완료" : "출고 완료"}
+    </DetailActionButton>
+  );
+  const printButton = (
+    <DetailActionButton
+      icon={Printer}
+      onClick={() => setPrintPreviewOpen(true)}
+    >
+      인쇄
+    </DetailActionButton>
+  );
   // TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정.
   return (
     <>
@@ -346,8 +364,11 @@ function SalesSlipLoadedDetail({
               ]}
             />
           }
+          // 출고·출하 완료가 가능하면 그 단추를, 아니면 인쇄를 고정한다.
+          primaryAction={canComplete ? completeButton : printButton}
           actions={
             <>
+              {canComplete ? printButton : null}
               {canEdit ? (
                 <DetailActionButton
                   icon={Pencil}
@@ -356,18 +377,7 @@ function SalesSlipLoadedDetail({
                   전표 수정
                 </DetailActionButton>
               ) : null}
-              {canComplete ? (
-                <DetailActionButton
-                  disabled={updatingSalesStatus}
-                  icon={Truck}
-                  tone="primary"
-                  onClick={() => void onCompleteSalesSlip(salesSlip.id)}
-                >
-                  {salesSlip.salesType === "AUCTION"
-                    ? "출하 완료"
-                    : "출고 완료"}
-                </DetailActionButton>
-              ) : null}
+              {changes.actions}
               {canCancel ? (
                 <DetailActionButton
                   disabled={updatingSalesStatus}
@@ -390,13 +400,6 @@ function SalesSlipLoadedDetail({
                   전표 취소
                 </DetailActionButton>
               ) : null}
-              {changes.actions}
-              <DetailActionButton
-                icon={Printer}
-                onClick={() => setPrintPreviewOpen(true)}
-              >
-                인쇄
-              </DetailActionButton>
             </>
           }
         />

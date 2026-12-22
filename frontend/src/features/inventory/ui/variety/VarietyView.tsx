@@ -269,45 +269,50 @@ export function VarietyView({
                 </DetailActionButton>
               }
               actions={
-                <>
-                  <DetailActionButton
-                    icon={Trash2}
-                    tone="danger"
-                    onClick={async () => {
-                      if (
-                        !(await confirm({
-                          title: "이 품종을 삭제할까요?",
-                          confirmLabel: "삭제",
-                          tone: "destructive",
-                        }))
-                      )
-                        return;
-                      setActionError(null);
-                      void onDelete(selected.id).catch((error: Error) => {
-                        setActionError({
-                          id: selected.id,
-                          message: error.message,
-                        });
-                      });
-                    }}
-                  >
-                    삭제
-                  </DetailActionButton>
-                  {selected.status === "ACTIVE" ? (
+                // 되돌릴 수 없는 작업은 뒤에 두어 폭이 좁으면 먼저 ⋯ 메뉴로 접힌다.
+                editing ? null : (
+                  <>
+                    {selected.status === "ACTIVE" ? (
+                      <DetailActionButton
+                        tone="danger"
+                        onClick={async () => {
+                          if (
+                            !(await confirm({
+                              title: `${selected.name} 품종을 비활성화할까요?`,
+                              confirmLabel: "비활성화",
+                              tone: "destructive",
+                            }))
+                          ) {
+                            return;
+                          }
+                          setActionError(null);
+                          void onDeactivate(selected.id).catch(
+                            (error: Error) => {
+                              setActionError({
+                                id: selected.id,
+                                message: error.message,
+                              });
+                            },
+                          );
+                        }}
+                      >
+                        비활성화
+                      </DetailActionButton>
+                    ) : null}
                     <DetailActionButton
+                      icon={Trash2}
                       tone="danger"
                       onClick={async () => {
                         if (
                           !(await confirm({
-                            title: `${selected.name} 품종을 비활성화할까요?`,
-                            confirmLabel: "비활성화",
+                            title: "이 품종을 삭제할까요?",
+                            confirmLabel: "삭제",
                             tone: "destructive",
                           }))
-                        ) {
+                        )
                           return;
-                        }
                         setActionError(null);
-                        void onDeactivate(selected.id).catch((error: Error) => {
+                        void onDelete(selected.id).catch((error: Error) => {
                           setActionError({
                             id: selected.id,
                             message: error.message,
@@ -315,10 +320,10 @@ export function VarietyView({
                         });
                       }}
                     >
-                      비활성화
+                      삭제
                     </DetailActionButton>
-                  ) : null}
-                </>
+                  </>
+                )
               }
               summary={
                 <DetailStats
