@@ -1,0 +1,80 @@
+# Same major version as the production host PostgreSQL, so its dumps restore as they are.
+apiVersion: v1
+kind: Service
+metadata:
+  name: green-house-postgres
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: green-house
+    app.kubernetes.io/component: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: green-house-postgres
+  labels:
+    app.kubernetes.io/name: green-house
+    app.kubernetes.io/component: postgres
+spec:
+  serviceName: green-house-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: green-house
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: green-house
+        app.kubernetes.io/component: postgres
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:14
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: greenhouse
+            - name: POSTGRES_USER
+              value: greenhouse
+            # Read only when the data directory is created. Changing the Secret later also
+            # needs ALTER ROLE in the running database.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: green-house-secret
+                  key: DATABASE_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, greenhouse, -d, greenhouse]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi

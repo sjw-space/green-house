@@ -320,6 +320,27 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
   --from=cronjob/green-house-dev-fax-ocr
 ```
 
+### 스테이징 배포
+
+release PR을 머지하기 전에 `develop`을 운영 클러스터의 `green-house-staging`에서 확인한다. overlay는 운영 base를 재사용하고 다음만 바꾼다.
+
+- DB는 namespace 안의 PostgreSQL 14다. 운영 host PostgreSQL Service는 렌더링하지 않는다.
+- AI runtime과 팩스 원본 마운트는 없다. 전표 사진은 별도 `local-path` PVC에 둔다.
+- 보조 노드에 고정하고 backend는 `Recreate`로 교체한다. 예약 작업이 겹쳐 돌지 않는다.
+- namespace, 자원 상한, 배포 권한은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/staging/`이 소유한다.
+
+접속 주소와 Secret 값은 저장소에 두지 않는다. dev PC에 다음 파일을 권한 `600`으로 만든다.
+
+```bash
+install -d -m 700 ~/.config/green-house
+install -m 600 scripts/staging/staging.env.example ~/.config/green-house/staging.env
+install -m 600 scripts/staging/staging-secret.env.example ~/.config/green-house/staging-secret.env
+# staging.kubeconfig는 home-infra k3s/staging/README.md의 절차로 발급한다.
+./scripts/staging/deploy.sh <이미지 tag>
+```
+
+스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
+
 ### NFS 동적 볼륨
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.

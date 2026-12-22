@@ -96,6 +96,10 @@ kubectl kustomize k8s/overlays/demo
 dev PC의 독립 클러스터에는 `overlays/dev/`를 사용한다. 기존 개발 DB와 Secret이
 있는 `green-house-dev`의 배포 절차는 [dev PC K3s 배포](../docs/07-deployment.md#dev-pc-k3s-배포)를 따른다.
 
+release 전 확인용 스테이징은 `overlays/staging/`과 `scripts/staging/deploy.sh`를 사용한다. overlay의 host와
+이미지 tag는 자리표시자이므로 직접 `kubectl apply -k` 하지 않는다. 절차는
+[스테이징 배포](../docs/07-deployment.md#스테이징-배포)를 따른다.
+
 ## 라우팅
 
 - `/api` -> backend
