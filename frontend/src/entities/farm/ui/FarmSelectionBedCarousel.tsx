@@ -98,15 +98,17 @@ export function FarmSelectionBedCarousel({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-foreground-subtle">전체 배치</p>
-          <p className="text-xs text-[#718077]">
+          <p className="text-sm font-bold whitespace-nowrap text-foreground-subtle">
+            전체 배치
+          </p>
+          <p className="text-xs text-[#718077] max-sm:hidden">
             다이 전체 또는 구역별로 선택하세요.
           </p>
         </div>
         <div className="flex items-center justify-end gap-2">
           <select
             aria-label="동 이동"
-            className="h-8 rounded-md border border-[#d7dfd5] bg-white px-2 text-xs font-semibold text-foreground-subtle"
+            className="h-8 rounded-md border border-[#d7dfd5] bg-white px-2 text-xs font-semibold text-foreground-subtle max-lg:h-10"
             value={bedOrder[activeBedIndex]?.houseId ?? ""}
             onChange={(event) => {
               const nextHouseId = Number(event.target.value);
@@ -125,6 +127,7 @@ export function FarmSelectionBedCarousel({
             aria-label="이전 동"
             variant="outline"
             size="icon-sm"
+            className="max-lg:size-10"
             disabled={activeHouseIndex <= 0}
             type="button"
             onClick={() => scrollToHouse(activeHouseIndex - 1)}
@@ -135,6 +138,7 @@ export function FarmSelectionBedCarousel({
             aria-label="다음 동"
             variant="outline"
             size="icon-sm"
+            className="max-lg:size-10"
             disabled={
               activeHouseIndex < 0 || activeHouseIndex >= houses.length - 1
             }

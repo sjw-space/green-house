@@ -200,6 +200,9 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
   );
 }
 
+// Phones (Tailwind max-lg): 16px text keeps iOS from zooming in on focus.
+const phoneFontSize = { "@media (width < 64rem)": { fontSize: 16 } };
+
 const selectStyles = {
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
@@ -219,16 +222,19 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
     color: "#17251b",
     fontSize: 14,
     fontWeight: 600,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

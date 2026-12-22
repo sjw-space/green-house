@@ -24,6 +24,7 @@ import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
 import { Button } from "@/shared/ui/primitives/button";
+import { cn } from "@/shared/lib/cn";
 
 export function SalesSlipCreateForm({
   embedded = false,
@@ -174,12 +175,12 @@ export function SalesSlipCreateForm({
   const content = (
     <>
       {!embedded ? (
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#dbe8dc] bg-white px-5 py-3">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:items-center max-lg:py-1.5 max-lg:pr-1.5 max-lg:pl-4">
           <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-            <DialogTitle className="text-xl font-semibold text-foreground">
+            <DialogTitle className="text-xl font-semibold text-foreground max-lg:text-lg">
               {mode === "edit" ? "전표 수정" : "전표 작성"}
             </DialogTitle>
-            <p className="text-sm text-[#5c6a60]">
+            <p className="text-sm text-[#5c6a60] max-lg:hidden">
               판매 품목을 입력하거나 완료된 판매·출하를 기록합니다.
             </p>
           </div>
@@ -187,7 +188,7 @@ export function SalesSlipCreateForm({
             type="button"
             disabled={busy}
             aria-label="닫기"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted disabled:opacity-60"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted disabled:opacity-60 max-lg:size-11 max-lg:border-0"
             onClick={onCancel}
           >
             <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -196,9 +197,10 @@ export function SalesSlipCreateForm({
       ) : null}
 
       {/* relative: absolutely positioned descendants (sr-only text) stay inside
-          this scroll area instead of stretching and scrolling the dialog. */}
+          this scroll area instead of stretching and scrolling the dialog.
+          Phones: 16px inputs and selects keep iOS from zooming in on focus. */}
       <form
-        className="relative min-h-0 overflow-y-auto"
+        className="relative min-h-0 overflow-y-auto max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
         aria-busy={busy}
         onSubmit={(event) => {
           if (busy) {
@@ -208,7 +210,7 @@ export function SalesSlipCreateForm({
           onSubmit(event);
         }}
       >
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-5 max-lg:space-y-3 max-lg:p-3">
           {onConfirmReview && reviewCount > 0 ? (
             <p
               role="status"
@@ -227,7 +229,7 @@ export function SalesSlipCreateForm({
               id={`${reviewId}-type-control`}
               tabIndex={-1}
               disabled={inputsDisabled || mode === "edit"}
-              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4"
+              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
             >
               <legend className="sr-only" aria-describedby={`${reviewId}-type`}>
                 판매 유형
@@ -236,7 +238,7 @@ export function SalesSlipCreateForm({
                 판매 유형 선택
                 {reviewFor("SALES_TYPE") ? <ReviewBadge /> : null}
               </h3>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 max-lg:flex-nowrap">
                 <TypeButton
                   active={form.salesType === "DIRECT"}
                   disabled={inputsDisabled || mode === "edit"}
@@ -261,7 +263,7 @@ export function SalesSlipCreateForm({
           {mode === "create" ? (
             <fieldset
               disabled={inputsDisabled}
-              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4"
+              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
             >
               <legend className="sr-only">등록 방식</legend>
               <h3 className="mb-3 text-sm font-bold text-[#26352b]">
@@ -287,7 +289,7 @@ export function SalesSlipCreateForm({
           ) : null}
           <fieldset
             disabled={inputsDisabled}
-            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4"
+            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
           >
             <legend className="sr-only">전표 기본 정보</legend>
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -356,7 +358,7 @@ export function SalesSlipCreateForm({
           </fieldset>
           <fieldset
             disabled={inputsDisabled}
-            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4"
+            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
           >
             <legend className="sr-only">판매 품목 입력</legend>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -422,7 +424,7 @@ export function SalesSlipCreateForm({
                         </div>
                         <button
                           type="button"
-                          className="h-7 shrink-0 rounded-md border border-[#d9dfda] bg-muted px-3 text-xs text-[#435047]"
+                          className="h-7 shrink-0 rounded-md border border-[#d9dfda] bg-muted px-3 text-xs text-[#435047] max-lg:h-9"
                           onClick={() => onRemoveGroup(group.orchidGroupId)}
                         >
                           제거
@@ -452,7 +454,7 @@ export function SalesSlipCreateForm({
                   <section
                     key={key}
                     aria-label={`${group.itemName || "미선택"}${group.genus ? ` / ${group.genus}` : ""} 품목`}
-                    className="rounded-md border border-border bg-white p-4"
+                    className="rounded-md border border-border bg-white p-4 max-lg:p-2.5"
                   >
                     <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                       {form.recordOnly ? (
@@ -513,7 +515,7 @@ export function SalesSlipCreateForm({
                         {!form.recordOnly && onConnectGroups ? (
                           <SalesOrchidGroupSearchSelect
                             label="난 묶음 연결"
-                            buttonClassName="inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#10783a] disabled:opacity-50"
+                            buttonClassName="inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#10783a] disabled:opacity-50 max-lg:h-9"
                             initialKeyword={group.itemName}
                             disabled={inputsDisabled}
                             selectedIds={selectedGroups.map(
@@ -533,7 +535,7 @@ export function SalesSlipCreateForm({
                             disabled={inputsDisabled}
                             variant="outline"
                             size="sm"
-                            className="h-7"
+                            className="h-7 max-lg:h-9"
                             onClick={() => onAddItem(group.rows.at(-1)!.index)}
                           >
                             품목 분리
@@ -572,7 +574,7 @@ export function SalesSlipCreateForm({
                 <button
                   type="button"
                   disabled={inputsDisabled}
-                  className="flex h-8 w-full items-center justify-center rounded-md border border-dashed border-input text-sm font-semibold text-[#29422e] disabled:opacity-50"
+                  className="flex h-8 w-full items-center justify-center rounded-md border border-dashed border-input text-sm font-semibold text-[#29422e] disabled:opacity-50 max-lg:h-11"
                   onClick={() => onAddItem(-1)}
                 >
                   + 품종 추가
@@ -580,24 +582,33 @@ export function SalesSlipCreateForm({
               ) : null}
             </div>
           </fieldset>
-          <footer className="space-y-3 rounded-md border border-[#cfe0d2] bg-white p-4">
+          <footer
+            className={cn(
+              "space-y-3 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:space-y-2 max-lg:p-3",
+              // Phones, in the dialog: a save bar pinned to the bottom of the
+              // scrolling form. Embedded forms grow with the page instead.
+              !embedded &&
+                "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-3 max-lg:-mb-3 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:pt-2.5 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_16px_rgba(31,42,36,0.08)]",
+            )}
+          >
             {allocationIssue || errorMessage ? (
               <div
                 role="alert"
-                className="space-y-1 rounded-md bg-destructive-soft px-3 py-2 text-sm text-[#9b341e]"
+                className="space-y-1 rounded-md bg-destructive-soft px-3 py-2 text-sm text-[#9b341e] max-lg:py-1.5"
               >
                 {allocationIssue ? <p>{allocationIssue}</p> : null}
                 {errorMessage ? <p>{errorMessage}</p> : null}
               </div>
             ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 max-lg:gap-2">
+              {/* Phones: counts and total share one line above the buttons. */}
+              <div className="min-w-0 max-lg:flex max-lg:w-full max-lg:items-baseline max-lg:justify-between max-lg:gap-3">
                 <p className="text-xs text-muted-foreground">
                   판매 품목 {form.items.length}건 · 총 수량{" "}
                   {totalQuantity.toLocaleString()}
                 </p>
                 {form.salesType === "DIRECT" ? (
-                  <p className="mt-1 text-sm text-[#435047]">
+                  <p className="mt-1 text-sm text-[#435047] max-lg:mt-0">
                     합계{" "}
                     <strong className="ml-1 text-lg text-primary-strong">
                       {totalAmount.toLocaleString()}원
@@ -605,10 +616,10 @@ export function SalesSlipCreateForm({
                   </p>
                 ) : null}
               </div>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2 max-lg:w-full">
                 <Button
                   variant="outline"
-                  className="h-10"
+                  className="h-10 max-lg:h-11"
                   disabled={busy}
                   onClick={onCancel}
                   type="button"
@@ -616,7 +627,7 @@ export function SalesSlipCreateForm({
                   취소
                 </Button>
                 <Button
-                  className="h-10 px-5"
+                  className="h-10 px-5 max-lg:h-11 max-lg:flex-1"
                   disabled={
                     busy ||
                     !form.partnerId ||
@@ -653,17 +664,12 @@ export function SalesSlipCreateForm({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
-        style={{
-          top: "1rem",
-          bottom: "1rem",
-          left: "1rem",
-          right: "1rem",
-          margin: "auto",
-          height: "fit-content",
-          transform: "none",
-          translate: "none",
-        }}
+        className={cn(
+          // Wider screens: centred 1rem from the edges, as tall as its content.
+          "inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] max-w-6xl translate-x-0 translate-y-0 flex-col overflow-hidden rounded-md bg-[#f5fbf5]",
+          // Phones: the whole screen.
+          "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none max-lg:rounded-none",
+        )}
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
         }}
@@ -695,7 +701,7 @@ function TypeButton({
   return (
     <button
       aria-pressed={active}
-      className={`rounded-md border px-3 py-2 text-sm font-semibold ${active ? "border-primary bg-primary text-white" : "border-[#d5ddd6] bg-white text-foreground-subtle hover:border-primary"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60`}
+      className={`rounded-md border px-3 py-2 text-sm font-semibold max-lg:h-11 max-lg:flex-1 ${active ? "border-primary bg-primary text-white" : "border-[#d5ddd6] bg-white text-foreground-subtle hover:border-primary"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60`}
       disabled={disabled}
       type="button"
       onClick={onClick}

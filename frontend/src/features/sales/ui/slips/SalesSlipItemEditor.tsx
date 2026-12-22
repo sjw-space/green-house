@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
 import {
   calculateSalesItemAllocated,
   calculateSalesItemAmount,
@@ -61,7 +62,7 @@ export function SalesSlipItemEditor({
   const quantity = Number(item.quantity || 0);
   const allocationMatched = quantity > 0 && quantity === allocatedQuantity;
   const actionClass =
-    "h-7 rounded-md border border-input bg-white px-3 text-xs font-semibold text-[#29422e] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
+    "h-7 rounded-md border border-input bg-white px-3 text-xs font-semibold text-[#29422e] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 max-lg:h-9";
 
   return (
     <div
@@ -196,7 +197,49 @@ export function SalesSlipItemEditor({
                 </p>
               ) : (
                 <div className="grid overflow-hidden rounded-md border border-border bg-white lg:grid-cols-[minmax(0,1fr)_9rem]">
-                  <div className="min-w-0 overflow-x-auto">
+                  {/* Phones: one row per bundle instead of the wide table. */}
+                  <ul
+                    aria-label={`${item.itemName || "판매 품목"} 재고 배분 내역`}
+                    className="divide-y divide-[#e3e9e4] lg:hidden"
+                  >
+                    {item.allocations.map((allocation, allocationIndex) => (
+                      <li
+                        key={allocation.orchidGroupId}
+                        className="flex items-center gap-3 px-3 py-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium break-words text-foreground">
+                            {allocation.varietyName}
+                            {allocation.genus ? ` / ${allocation.genus}` : ""}
+                          </p>
+                          <p className="text-xs break-words text-[#526158]">
+                            {allocation.locationLabel} ·{" "}
+                            <span className="whitespace-nowrap">
+                              가용{" "}
+                              <span className="tabular-nums">
+                                {allocation.availableQuantity.toLocaleString()}
+                              </span>
+                            </span>
+                          </p>
+                        </div>
+                        <AllocationQuantityInput
+                          allocation={allocation}
+                          disabled={disabled}
+                          className="w-24 shrink-0"
+                          inputClassName="h-11 text-right text-base tabular-nums"
+                          onChange={(value) =>
+                            onAllocationChange(
+                              index,
+                              allocationIndex,
+                              "quantity",
+                              value,
+                            )
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="min-w-0 overflow-x-auto max-lg:hidden">
                     <table className="w-full min-w-[580px] text-left text-sm">
                       <caption className="sr-only">
                         {item.itemName || "판매 품목"} 재고 배분 내역
@@ -243,34 +286,27 @@ export function SalesSlipItemEditor({
                               {allocation.availableQuantity.toLocaleString()}
                             </td>
                             <td className="px-3 py-3">
-                              <label className="block min-w-28">
-                                <span className="sr-only">
-                                  {allocation.varietyName}{" "}
-                                  {allocation.locationLabel} 배분 수량
-                                </span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  disabled={disabled}
-                                  value={allocation.quantity}
-                                  className="min-h-10 w-full rounded-md border border-input bg-white px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:bg-muted"
-                                  onChange={(event) =>
-                                    onAllocationChange(
-                                      index,
-                                      allocationIndex,
-                                      "quantity",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                              </label>
+                              <AllocationQuantityInput
+                                allocation={allocation}
+                                disabled={disabled}
+                                className="min-w-28"
+                                inputClassName="min-h-10 text-sm"
+                                onChange={(value) =>
+                                  onAllocationChange(
+                                    index,
+                                    allocationIndex,
+                                    "quantity",
+                                    value,
+                                  )
+                                }
+                              />
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border px-3 py-4 text-center lg:flex-col lg:border-t-0 lg:border-l">
+                  <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border px-3 py-4 text-center max-lg:py-2.5 lg:flex-col lg:border-t-0 lg:border-l">
                     <p className="text-sm text-[#526158]">배분 합계</p>
                     <p
                       className={`text-xl font-bold tabular-nums ${allocationMatched ? "text-[#10783a]" : "text-[#c65a11]"}`}
@@ -298,5 +334,38 @@ export function SalesSlipItemEditor({
         </button>
       ) : null}
     </div>
+  );
+}
+
+function AllocationQuantityInput({
+  allocation,
+  disabled,
+  className,
+  inputClassName,
+  onChange,
+}: {
+  allocation: SalesAllocationForm;
+  disabled: boolean;
+  className: string;
+  inputClassName: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className={cn("block", className)}>
+      <span className="sr-only">
+        {allocation.varietyName} {allocation.locationLabel} 배분 수량
+      </span>
+      <input
+        type="number"
+        min={0}
+        disabled={disabled}
+        value={allocation.quantity}
+        className={cn(
+          "w-full rounded-md border border-input bg-white px-2 focus-visible:outline-2 focus-visible:outline-primary disabled:bg-muted",
+          inputClassName,
+        )}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
   );
 }

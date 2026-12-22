@@ -77,7 +77,7 @@ export function SalesRecordedVarietySelect({
       id={`${id}-review`}
       review={review}
       disabled={disabled}
-      className="w-1/2 min-w-0 shrink-0 space-y-1"
+      className="w-1/2 min-w-0 shrink-0 space-y-1 max-sm:w-full"
     >
       <label
         htmlFor={id}
