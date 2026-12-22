@@ -41,11 +41,13 @@ import {
   toLatLng,
 } from "./leaflet-farm-map/geometry";
 
-type LeafletFarmMapProps = {
+export type LeafletFarmMapProps = {
+  colorMode: FarmStatusColorMode;
   detailPanelOpen: boolean;
   filterMatches: FarmStatusFilterMatches;
   hasActiveSearch: boolean;
   houses: HouseStatusSummary[];
+  layoutMode: FarmStatusLayoutMode;
   selectedBedZoneId: number | null;
   selectedHouseId: number | null;
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
@@ -60,13 +62,17 @@ type LeafletFarmMapProps = {
   onSelectPhysicalBed: (bed: PhysicalBed) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onColorModeChange: (mode: FarmStatusColorMode) => void;
+  onLayoutModeChange: (mode: FarmStatusLayoutMode) => void;
 };
 
 export default function LeafletFarmMap({
+  colorMode,
   detailPanelOpen,
   filterMatches,
   hasActiveSearch,
   houses,
+  layoutMode,
   selectedBedZoneId,
   selectedHouseId,
   selectedOrchidGroup,
@@ -81,12 +87,11 @@ export default function LeafletFarmMap({
   onSelectPhysicalBed,
   onZoomIn,
   onZoomOut,
+  onColorModeChange,
+  onLayoutModeChange,
 }: LeafletFarmMapProps) {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [mapZoom, setMapZoom] = useState(INITIAL_ZOOM);
-  const [layoutMode, setLayoutMode] =
-    useState<FarmStatusLayoutMode>("NORMALIZED");
-  const [colorMode, setColorMode] = useState<FarmStatusColorMode>("STATUS");
   const mapRenderer = useMemo(() => canvas({ padding: 0.5 }), []);
   const currentLevel = getLevelByMapZoom(mapZoom);
 
@@ -230,9 +235,9 @@ export default function LeafletFarmMap({
         map={map}
         mapZoom={mapZoom}
         resetMap={resetMap}
-        onColorModeChange={setColorMode}
+        onColorModeChange={onColorModeChange}
         onLayoutModeChange={(mode) => {
-          setLayoutMode(mode);
+          onLayoutModeChange(mode);
           resetMap();
         }}
       />

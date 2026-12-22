@@ -40,6 +40,8 @@ const EMPTY_FILTER_MATCHES: FarmStatusFilterMatches = {
   physicalBedKeys: new Set<string>(),
 };
 
+export type FarmStatusScreen = ReturnType<typeof useFarmStatusMap>;
+
 export function useFarmStatusMap({
   mapData,
   initialSelection,

@@ -3,8 +3,16 @@
 import { useMemo, useState } from "react";
 import { Pin, PinOff, X } from "lucide-react";
 import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
-import { useFarmStatusMap } from "../model/useFarmStatusMap";
-import type { FarmStatusMapProps } from "../model/types";
+import {
+  useFarmStatusMap,
+  type FarmStatusScreen,
+} from "../model/useFarmStatusMap";
+import type {
+  FarmStatusColorMode,
+  FarmStatusLayoutMode,
+  FarmStatusMapProps,
+  FarmStatusView,
+} from "../model/types";
 import FarmMapCanvas from "./components/FarmMapCanvas";
 import { FarmStatusSearchPanel } from "./components/FarmStatusSearchPanel";
 import { SelectionSummaryPanel } from "./components/StatusPanels";
@@ -16,6 +24,28 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
     ...props,
     mapData: { ...mapData, houses },
   });
+  const [layoutMode, setLayoutMode] =
+    useState<FarmStatusLayoutMode>("NORMALIZED");
+  const [colorMode, setColorMode] = useState<FarmStatusColorMode>("STATUS");
+  const view: FarmStatusView = {
+    colorMode,
+    houses,
+    layoutMode,
+    onColorModeChange: setColorMode,
+    onLayoutModeChange: setLayoutMode,
+  };
+
+  return <DesktopFarmStatus map={map} view={view} />;
+}
+
+function DesktopFarmStatus({
+  map,
+  view,
+}: {
+  map: FarmStatusScreen;
+  view: FarmStatusView;
+}) {
+  const { houses } = view;
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelPinned, setPanelPinned] = useState(false);
 
@@ -27,7 +57,11 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
         </div>
       ) : null}
       <FarmMapCanvas
+        colorMode={view.colorMode}
         detailPanelOpen={panelOpen}
+        layoutMode={view.layoutMode}
+        onColorModeChange={view.onColorModeChange}
+        onLayoutModeChange={view.onLayoutModeChange}
         filterMatches={map.filterMatches}
         houses={houses}
         hasActiveSearch={map.hasActiveSearch}
