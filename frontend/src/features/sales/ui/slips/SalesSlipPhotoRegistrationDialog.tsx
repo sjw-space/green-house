@@ -18,7 +18,12 @@ import {
   PhotoStatusBadge,
   photoDataUrl,
 } from "./PhotoRegistrationParts";
-import { usePhotoRegistrationScreen } from "./usePhotoRegistrationScreen";
+import {
+  usePhotoRegistrationScreen,
+  type PhotoRegistrationScreen,
+} from "./usePhotoRegistrationScreen";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { MobilePhotoRegistration } from "../mobile/MobilePhotoRegistration";
 
 export function SalesSlipPhotoRegistrationDialog({
   onClose,
@@ -27,7 +32,22 @@ export function SalesSlipPhotoRegistrationDialog({
   onClose: () => void;
   onSaved: (slip: SalesSlip) => Promise<void>;
 }) {
+  // The state lives here so photos survive a tablet rotating across the phone breakpoint.
   const screen = usePhotoRegistrationScreen({ onSaved, onClose });
+  const mobile = useMobileLayout();
+  if (mobile === null) return null;
+  return mobile ? (
+    <MobilePhotoRegistration screen={screen} />
+  ) : (
+    <DesktopPhotoRegistration screen={screen} />
+  );
+}
+
+function DesktopPhotoRegistration({
+  screen,
+}: {
+  screen: PhotoRegistrationScreen;
+}) {
   const {
     photos,
     selected,
