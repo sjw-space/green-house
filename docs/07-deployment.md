@@ -224,7 +224,7 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-이미지는 릴리스 tag(`vYYYY.MM.DD`) push에서만 발행하고 tag도 릴리스 tag 하나만 붙인다. 운영과 데모 모두 릴리스 tag 이미지를 배포하며, `main` push나 branch 기준 이미지는 만들지 않는다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+운영과 데모 이미지는 릴리스 tag(`vYYYY.MM.DD`) push에서만 발행하고 tag도 릴리스 tag 하나만 붙인다. `main`·`develop` push로는 이미지를 만들지 않는다. 예외로 스테이징용 이미지는 `Publish GHCR Images`를 브랜치에서 수동 실행해 `develop-<sha>`(그 밖의 브랜치는 `branch-<sha>`)로 발행하며, 운영과 데모에는 배포하지 않는다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
 
 AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
 
@@ -336,7 +336,14 @@ install -d -m 700 ~/.config/green-house
 install -m 600 scripts/staging/staging.env.example ~/.config/green-house/staging.env
 install -m 600 scripts/staging/staging-secret.env.example ~/.config/green-house/staging-secret.env
 # staging.kubeconfig는 home-infra k3s/staging/README.md의 절차로 발급한다.
-./scripts/staging/deploy.sh <이미지 tag>
+```
+
+`develop`을 배포한다. 이미지 발행이 끝난 뒤 배포한다.
+
+```bash
+gh workflow run publish-ghcr.yml --ref develop
+./scripts/staging/deploy.sh                  # origin/develop의 이미지
+./scripts/staging/deploy.sh branch-1a2b3c4d  # 기능 브랜치나 릴리스 tag를 지정할 때
 ```
 
 스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
