@@ -16,6 +16,7 @@ import { createUuid } from "@/shared/lib/id";
 import { createEmptyPage } from "@/shared/api/page";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { openMobileDetailParam } from "@/shared/lib/mobileDetailPanel";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
   changeSalesSlipStatus,
@@ -303,7 +304,11 @@ export function useSalesSlips({
   }
 
   function selectSalesSlip(salesSlipId: number) {
-    writeSelectedSlipId(salesSlipId, "push");
+    writeUrlParams((params) => {
+      params.set("slipId", String(salesSlipId));
+      params.delete("paymentPage");
+      openMobileDetailParam(params);
+    }, "push");
   }
 
   return {

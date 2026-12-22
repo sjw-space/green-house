@@ -17,6 +17,7 @@ import {
   DetailStats,
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { Material, MaterialPayload } from "../../model/types";
 import { DetailRow } from "../common/InventoryPrimitives";
@@ -116,7 +117,12 @@ export function MaterialView({
   );
   return (
     <TabStack>
-      <TabSplit columns="lg:grid-cols-[minmax(0,1fr)_22rem]" gap="gap-3">
+      <TabSplit
+        columns="lg:grid-cols-[minmax(0,1fr)_22rem]"
+        gap="gap-3"
+        mobileDetail
+        selectionInUrl={false}
+      >
         <DataTable
           toolbar={toolbar}
           emptyAction={emptyAction}
@@ -145,7 +151,30 @@ export function MaterialView({
           onRowClick={(row) => {
             setEditing(false);
             onSelect(row.id);
+            pushMobileDetailPanel();
           }}
+          mobileCard={(row) => (
+            <>
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-base font-bold">
+                  {row.name}
+                </span>
+                <StatusBadge tone={row.status === "ACTIVE" ? "green" : "gray"}>
+                  {row.status === "ACTIVE" ? "활성" : "비활성"}
+                </StatusBadge>
+              </span>
+              <span className="mt-1 block truncate text-sm text-muted-foreground">
+                {[
+                  row.code,
+                  row.category,
+                  row.specification,
+                  row.storageLocation,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </>
+          )}
         />
 
         {selected ? (

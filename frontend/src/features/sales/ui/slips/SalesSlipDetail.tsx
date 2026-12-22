@@ -244,7 +244,7 @@ function auctionItemColumns(): ColumnDef<SalesSlipItem, unknown>[] {
           <Link
             className="text-green-800 underline"
             href={
-              `/sales/auction?lotId=${row.original.auctionShipmentLotId}` as Route
+              `/sales/auction?lotId=${row.original.auctionShipmentLotId}&panel=detail` as Route
             }
           >
             상세 보기
@@ -453,6 +453,7 @@ function SalesSlipLoadedDetail({
                 actions={itemView.toggle}
                 title="품목"
                 totalLabel={`총 ${salesSlip.items.length.toLocaleString()}건`}
+                mobileCard="fields"
               />
             </div>
           </div>

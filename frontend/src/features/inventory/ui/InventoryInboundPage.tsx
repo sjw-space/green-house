@@ -5,6 +5,7 @@ import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabSplit, TabStack } from "@/shared/ui/TabLayout";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { readInboundRouteState } from "../lib/inventoryRouteState";
 import { useInboundRecords } from "../model/useInboundRecords";
 import type { InboundRecordUpdatePayload } from "../model/types";
@@ -78,6 +79,8 @@ export function InventoryInboundPage() {
         <TabSplit
           columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,1.5fr)]"
           gap="gap-3"
+          mobileDetail
+          selectionInUrl={false}
         >
           <InboundList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}
@@ -92,6 +95,7 @@ export function InventoryInboundPage() {
             onSelect={(id) => {
               setEditing(false);
               inbound.select(id);
+              pushMobileDetailPanel();
             }}
           />
 

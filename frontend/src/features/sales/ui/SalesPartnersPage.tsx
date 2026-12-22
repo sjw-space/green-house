@@ -5,6 +5,7 @@ import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { readBusinessPartnerRouteState } from "../lib/salesRouteParams";
 import { useBusinessPartners } from "../model/useBusinessPartners";
 import { BusinessPartnerCreateForm } from "./partners/BusinessPartnerCreateForm";
@@ -47,7 +48,11 @@ export function SalesPartnersPage() {
     <main className="h-full min-h-0">
       <TabLayout>
         <TabError message={partners.errorMessage} />
-        <TabSplit columns="lg:grid-cols-[520px_minmax(0,1fr)]">
+        <TabSplit
+          mobileDetail
+          selectionInUrl={false}
+          columns="lg:grid-cols-[520px_minmax(0,1fr)]"
+        >
           <BusinessPartnerList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}
             toolbar={toolbar}
@@ -71,6 +76,7 @@ export function SalesPartnersPage() {
               setShowCreatePartner(false);
               setPartnerDetailMode("read");
               partners.selectPartner(partnerId);
+              pushMobileDetailPanel();
             }}
             onCreateBusinessPartner={() => setShowCreatePartner(true)}
             onPageChange={partners.setPage}

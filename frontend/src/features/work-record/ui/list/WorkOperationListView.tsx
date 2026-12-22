@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useQuery } from "@tanstack/react-query";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { FilterResetButton } from "@/shared/ui/FilterControls";
 import type { WorkRecordUrlState } from "../../lib/workRecordUrlState";
@@ -88,7 +89,11 @@ export function WorkOperationListView({
       <TabLayout>
         <TabError message={error} />
 
-        <TabSplit columns="grid-rows-[minmax(24rem,1fr)_minmax(20rem,auto)] lg:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <TabSplit
+          mobileDetail
+          selectionInUrl={false}
+          columns="lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+        >
           <div className="flex min-h-0 flex-col gap-3">
             <div className="min-h-0 flex-1">
               <WorkListTable
@@ -131,6 +136,7 @@ export function WorkOperationListView({
                 }}
                 onSelect={(operationId) => {
                   actions.select(operationId);
+                  pushMobileDetailPanel();
                   if (
                     relationSelection &&
                     !relatedOperationIds.has(operationId)

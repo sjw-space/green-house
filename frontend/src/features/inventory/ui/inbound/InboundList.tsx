@@ -147,6 +147,25 @@ export function InboundList({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.varietyName}
+            </span>
+            <StatusBadge tone={inboundStatusTone(row.status)}>
+              {INBOUND_STATUS_LABELS[row.status]}
+            </StatusBadge>
+          </span>
+          <span className="mt-1 block truncate text-sm text-muted-foreground">
+            {formatShortDate(row.inboundDate)} ·{" "}
+            {INBOUND_TYPE_LABELS[row.inboundType]}
+            {row.estimatedQuantity != null
+              ? ` · 예상 ${row.estimatedQuantity}`
+              : ""}
+          </span>
+        </>
+      )}
     />
   );
 }

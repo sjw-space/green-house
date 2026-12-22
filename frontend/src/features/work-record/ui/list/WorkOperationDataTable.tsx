@@ -144,6 +144,27 @@ export function WorkOperationDataTable({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.title}
+            </span>
+            <span className="shrink-0 rounded bg-border-subtle px-2 py-1 text-[11px] font-bold text-[#435047]">
+              {operationStatusLabel(row.status)}
+            </span>
+          </span>
+          <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate text-muted-foreground">
+              {formatDateRange(row)} · {row.workType} ·{" "}
+              {workOperationScopeLabel(row)}
+            </span>
+            <span className="shrink-0 font-semibold">
+              {row.progress.progressPercent}%
+            </span>
+          </span>
+        </>
+      )}
     />
   );
 }

@@ -38,6 +38,7 @@ export function SalesAuctionPage({ actions }: { actions?: ReactNode }) {
           <TabSplit
             columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(420px,0.85fr)]"
             gap="gap-3"
+            mobileDetail
           >
             <AuctionLotList
               hasAppliedFilters={hasFilterConditions(routeState.filters)}
@@ -59,7 +60,7 @@ export function SalesAuctionPage({ actions }: { actions?: ReactNode }) {
               totalElements={tracking.totalElements}
               totalPages={tracking.totalPages}
               selectedId={tracking.selectedLot?.id ?? null}
-              onSelect={tracking.setSelectedId}
+              onSelect={tracking.selectFromList}
               onPageChange={tracking.setPage}
               onPageSizeChange={tracking.setPageSize}
             />

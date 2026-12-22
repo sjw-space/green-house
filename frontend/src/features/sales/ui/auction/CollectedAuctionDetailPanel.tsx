@@ -282,6 +282,32 @@ export function CollectedAuctionDetailPanel({
                     onRowClick={onSelect}
                     selectedRowId={selectedRowId}
                     settingsKey="sales.faxAuctionResultRows"
+                    mobileCard={(row) => (
+                      <>
+                        <span className="flex items-center gap-2">
+                          <span className="min-w-0 flex-1 truncate text-base font-bold">
+                            {label(row.auctionNumber)} · {label(row.itemName)}
+                          </span>
+                          {row.status ? (
+                            <span
+                              className={`shrink-0 text-xs font-semibold ${statusStyles[row.status]}`}
+                            >
+                              {statusLabels[row.status]}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+                          <span className="min-w-0 truncate text-muted-foreground">
+                            {gradeLabel(row)} ·{" "}
+                            {numberLabel(row.quantity, "분")} ×{" "}
+                            {numberLabel(row.unitPrice)}
+                          </span>
+                          <span className="shrink-0 font-bold tabular-nums">
+                            {numberLabel(row.saleAmount)}
+                          </span>
+                        </span>
+                      </>
+                    )}
                     actions={
                       <>
                         {viewToggle}

@@ -7,6 +7,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { salesHref } from "@/shared/config/routes";
+import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { Button } from "@/shared/ui/primitives/button";
 import {
   label,
@@ -453,7 +454,43 @@ function ReviewForm({
               </span>
             </div>
             {lotTable && (
-              <table className="w-full table-fixed border-collapse text-xs">
+              // Phones: one line per lot; the seven columns would not fit.
+              <ul className="divide-y divide-border-subtle text-sm lg:hidden">
+                {lotTable.rows.map(({ lotId, quantity }) => {
+                  const lot = candidates.get(lotId);
+                  return (
+                    <li key={lotId} className="py-2">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 truncate">
+                          <LotLink id={lotId} />{" "}
+                          <span className="text-foreground-subtle">
+                            {lot?.varietyName ?? "–"} · {lot?.grade ?? "–"}
+                            {lot?.gradeMatches ? " ✓" : ""}
+                          </span>
+                        </span>
+                        {lotTable.quantityLabel && quantity != null ? (
+                          <span className="shrink-0 font-bold tabular-nums">
+                            {numberLabel(quantity, "분")}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {lot?.shipmentDate ?? "–"}
+                        {lot?.auctionRound == null
+                          ? ""
+                          : ` · ${lot.auctionRound}회`}{" "}
+                        · 연결 가능{" "}
+                        {lot?.availableQuantity == null
+                          ? "–"
+                          : numberLabel(lot.availableQuantity, "분")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {lotTable && (
+              <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
                 <thead>
                   <tr className="bg-muted text-left text-muted-foreground">
                     <th
@@ -598,7 +635,10 @@ function CorrectionField({
 
 function LotLink({ id }: { id: number }) {
   return (
-    <Link className={link} href={salesHref("auction", { lotId: id }) as Route}>
+    <Link
+      className={link}
+      href={salesHref("auction", { lotId: id, ...MOBILE_DETAIL_LINK }) as Route}
+    >
       출하 품목 #{id}
     </Link>
   );

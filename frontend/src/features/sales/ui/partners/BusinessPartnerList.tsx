@@ -102,6 +102,23 @@ export function BusinessPartnerList({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelectBusinessPartner(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.name}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {row.active ? "사용중" : "사용중지"}
+            </span>
+          </span>
+          <span className="mt-1 block truncate text-sm text-muted-foreground">
+            {[partnerTypeLabel(row.partnerType), row.ownerName, row.phone]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </>
+      )}
     />
   );
 }

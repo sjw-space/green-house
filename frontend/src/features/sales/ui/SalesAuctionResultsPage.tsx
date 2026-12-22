@@ -8,6 +8,7 @@ import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { openMobileDetailParam } from "@/shared/lib/mobileDetailPanel";
 import { DataTable } from "@/shared/ui/DataTable";
 import { FilterCheck, FilterDateRange } from "@/shared/ui/FilterControls";
 import { ListFilterToolbar } from "@/shared/ui/ListFilterToolbar";
@@ -285,6 +286,7 @@ export function SalesAuctionResultsPage() {
     write((next) => {
       next.set("group", groupKey(group));
       for (const name of ["row", "rowPage", "status"]) next.delete(name);
+      openMobileDetailParam(next);
     }, "push");
   }
 
@@ -301,7 +303,10 @@ export function SalesAuctionResultsPage() {
   return (
     <main className="h-full min-h-0">
       <TabLayout>
-        <TabSplit columns="lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]">
+        <TabSplit
+          mobileDetail
+          columns="lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]"
+        >
           <section
             className="flex min-h-0 min-w-0 flex-col"
             aria-label="경매 결과 목록"
@@ -349,6 +354,45 @@ export function SalesAuctionResultsPage() {
               }
               selectedRowId={selectedGroupKey}
               onRowClick={selectGroup}
+              mobileCard={(group) => (
+                <>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-base font-bold">
+                      {group.auctionHouseName ?? "경매장 미확인"}
+                    </span>
+                    <span className="shrink-0 text-sm text-muted-foreground">
+                      {formatShortDate(group.auctionDate ?? "날짜 미확인")}
+                    </span>
+                  </span>
+                  <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="text-foreground-subtle">
+                      결과 {group.resultCount} ·{" "}
+                      <span
+                        className={
+                          (group.pendingCount ?? 0) > 0
+                            ? "font-semibold text-warning"
+                            : ""
+                        }
+                      >
+                        대기 {group.pendingCount}
+                      </span>{" "}
+                      ·{" "}
+                      <span
+                        className={
+                          (group.reviewCount ?? 0) > 0
+                            ? "font-semibold text-destructive"
+                            : ""
+                        }
+                      >
+                        검토 {group.reviewCount}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums">
+                      {numberLabel(group.totalSaleAmount)}
+                    </span>
+                  </span>
+                </>
+              )}
               toolbar={(columnSettings) => (
                 <ListFilterToolbar
                   activeCount={

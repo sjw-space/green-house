@@ -106,7 +106,7 @@ export function SalesSlipsPage({
 
         <TabError message={sales.errorMessage} />
 
-        <TabSplit>
+        <TabSplit mobileDetail>
           <SalesSlipList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}
             toolbar={toolbar}

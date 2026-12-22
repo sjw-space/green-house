@@ -144,6 +144,47 @@ export function AuctionLotList({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.varietyName}
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                {row.itemName}
+              </span>
+            </span>
+            {row.openReviews.length > 0 ? (
+              <AuctionLotReviewBadge count={row.openReviews.length} />
+            ) : null}
+            <AuctionLotStageBadge stage={row.stage} />
+          </span>
+          <span className="mt-1 block truncate text-sm text-muted-foreground">
+            {formatShortDate(row.shipmentDate)} · {row.auctionMarket}
+            {row.shipmentGrade ? ` · ${row.shipmentGrade}` : ""}
+          </span>
+          <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+            <span className="text-foreground-subtle">
+              출하 {row.shippedQuantity.toLocaleString()} · 판매{" "}
+              {row.soldQuantity.toLocaleString()} ·{" "}
+              <span
+                className={
+                  row.waitingQuantity > 0 ? "font-semibold text-[#d67a00]" : ""
+                }
+              >
+                대기 {row.waitingQuantity.toLocaleString()}
+              </span>{" "}
+              · 반환 {row.returnedQuantity.toLocaleString()}
+            </span>
+            <span className="shrink-0 font-bold">
+              {row.totalAmount.toLocaleString()}
+              <span className="text-xs font-medium text-muted-foreground">
+                {" "}
+                원
+              </span>
+            </span>
+          </span>
+        </>
+      )}
     />
   );
 }
