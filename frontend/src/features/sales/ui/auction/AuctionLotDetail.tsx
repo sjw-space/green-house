@@ -36,6 +36,8 @@ import { AuctionQuantityAdjustDialog } from "./AuctionQuantityAdjustDialog";
 import { AuctionFollowUpPanel } from "./AuctionFollowUpPanel";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
 import { Button } from "@/shared/ui/primitives/button";
+import { SheetContent } from "@/shared/ui/primitives/sheet";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 
 type InferredFailure = {
   lotId: number;
@@ -72,6 +74,19 @@ function findInferredFailure(
   return null;
 }
 
+/** The first result line the server lets the person confirm or cancel as a failure. */
+function firstDecidableFailure(lot: AuctionLot) {
+  for (const attempt of lot.attempts)
+    for (const line of attempt.resultLines)
+      if (line.failureConfirmationAllowed || line.failureDismissalAllowed)
+        return {
+          lineId: line.id,
+          auctionDate: attempt.auctionDate,
+          quantity: line.quantity,
+        };
+  return null;
+}
+
 type FailureDecision = {
   failure: InferredFailure;
   action: "confirm" | "cancel";
@@ -101,6 +116,12 @@ export function AuctionLotDetail({
   );
   const failureTrigger = useRef<HTMLButtonElement>(null);
   const timelineHeading = useRef<HTMLHeadingElement>(null);
+  const mobileLayout = useMobileLayout();
+  function restoreFailureFocus(event: Event) {
+    event.preventDefault();
+    const trigger = failureTrigger.current;
+    (trigger?.isConnected ? trigger : timelineHeading.current)?.focus();
+  }
   const client = useQueryClient();
   const confirmation = useMutation({
     mutationFn: ({
@@ -134,6 +155,7 @@ export function AuctionLotDetail({
 
   const currentLot = lot;
   const failure = findInferredFailure(currentLot, failureTarget);
+  const pendingFailure = firstDecidableFailure(currentLot);
   const canAdjustQuantity =
     currentLot.availableActions.includes("ADJUST_QUANTITY");
   const soldResultLines = currentLot.attempts
@@ -212,6 +234,35 @@ export function AuctionLotDetail({
         />
 
         <AuctionLotReviewPanel lot={currentLot} />
+
+        {pendingFailure ? (
+          // Phones open this lot from a notification; the line to confirm sits far down the
+          // timeline, so the choice is offered first.
+          <div className="mx-3 mt-3 flex items-center gap-3 rounded-md border-2 border-warning bg-warning-soft px-3 py-2.5 lg:hidden">
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-semibold">
+                {formatShortDate(pendingFailure.auctionDate)} 경매
+              </span>
+              의 유찰 추정 {pendingFailure.quantity.toLocaleString()}분을 확인해
+              주세요.
+            </p>
+            <Button
+              type="button"
+              size="lg"
+              className="shrink-0 px-4"
+              onClick={(event) => {
+                failureTrigger.current = event.currentTarget;
+                confirmation.reset();
+                setFailureTarget({
+                  lotId: currentLot.id,
+                  lineId: pendingFailure.lineId,
+                });
+              }}
+            >
+              유찰 확인
+            </Button>
+          </div>
+        ) : null}
 
         <AuctionFollowUpPanel lot={currentLot} arrivalPage={arrivalPage}>
           {({ openDecision, openReturn, decisionBlocked, selectedMethod }) => (
@@ -359,18 +410,78 @@ export function AuctionLotDetail({
           if (!open && !confirmation.isPending) setFailureTarget(null);
         }}
       >
-        {failure && (
+        {failure && mobileLayout ? (
+          // Phones: the two choices as large buttons, each saying what it does.
+          <SheetContent onCloseAutoFocus={restoreFailureFocus}>
+            <div>
+              <DialogTitle className="text-lg font-bold">유찰 확인</DialogTitle>
+              <DialogDescription className="mt-1 text-sm text-foreground-subtle">
+                {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
+                {failure.quantity.toLocaleString()}분을 확인해 주세요.
+              </DialogDescription>
+            </div>
+            {failure.confirmAllowed && (
+              <button
+                type="button"
+                disabled={confirmation.isPending}
+                className="rounded-md bg-primary px-4 py-3.5 text-left text-white disabled:opacity-50"
+                onClick={() =>
+                  confirmation.mutate({ failure, action: "confirm" })
+                }
+              >
+                <span className="block text-base font-bold">
+                  {confirmation.isPending &&
+                  confirmation.variables?.action === "confirm"
+                    ? "확인 중…"
+                    : "실제 유찰로 확인"}
+                </span>
+                <span className="mt-0.5 block text-sm text-success-soft">
+                  이 수량이 실제로 유찰된 것으로 고정합니다.
+                </span>
+              </button>
+            )}
+            {failure.cancelAllowed && (
+              <button
+                type="button"
+                disabled={confirmation.isPending}
+                className="rounded-md border border-destructive-border bg-white px-4 py-3.5 text-left disabled:opacity-50"
+                onClick={() =>
+                  confirmation.mutate({ failure, action: "cancel" })
+                }
+              >
+                <span className="block text-base font-bold text-destructive">
+                  {confirmation.isPending &&
+                  confirmation.variables?.action === "cancel"
+                    ? "취소 중…"
+                    : "유찰 취소"}
+                </span>
+                <span className="mt-0.5 block text-sm text-foreground-subtle">
+                  이 경매에 내지 않았거나 유찰이 아니었다면 추정을 지웁니다.
+                  회차는 경매 이력에서 빠지고 이후 회차 번호가 당겨집니다.
+                </span>
+              </button>
+            )}
+            {confirmation.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {confirmation.error.message}
+              </p>
+            )}
+            <DialogClose asChild>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                disabled={confirmation.isPending}
+              >
+                닫기
+              </Button>
+            </DialogClose>
+          </SheetContent>
+        ) : failure ? (
           <DialogContent
             className="max-w-sm space-y-4 rounded-lg p-5"
             showCloseButton={false}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              const trigger = failureTrigger.current;
-              (trigger?.isConnected
-                ? trigger
-                : timelineHeading.current
-              )?.focus();
-            }}
+            onCloseAutoFocus={restoreFailureFocus}
           >
             <DialogTitle className="text-lg font-bold">유찰 확인</DialogTitle>
             <DialogDescription className="text-sm text-[#435047]">
@@ -439,7 +550,7 @@ export function AuctionLotDetail({
               )}
             </div>
           </DialogContent>
-        )}
+        ) : null}
       </Dialog>
 
       {showMatching && (
