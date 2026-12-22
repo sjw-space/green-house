@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { DataTable } from "@/shared/ui/DataTable";
 import {
   DetailCard,
@@ -26,8 +26,13 @@ import {
   statusStyles,
   type Group,
   type Result,
-  type ResultFilter,
 } from "./collectedAuctionDisplay";
+import {
+  resultDocuments,
+  resultStatusFilters,
+  type CollectedAuctionDetailView,
+  type ResultView,
+} from "./collectedAuctionDetailView";
 
 function resultColumns(
   selectedRowId: string | undefined,
@@ -130,8 +135,6 @@ function resultColumns(
   ];
 }
 
-type ResultView = "rows" | "source";
-
 function groupStats(group: Group): DetailStatItem[] {
   const total = group.resultCount ?? 0;
   const confirmed = group.confirmedCount ?? 0;
@@ -167,32 +170,24 @@ function groupStats(group: Group): DetailStatItem[] {
   ];
 }
 
-export function CollectedAuctionDetailPanel({
-  group,
-  rows,
-  selected,
-  loading,
-  error,
-  status,
-  page,
-  hasNext,
-  onSelect,
-  onStatusChange,
-  onPageChange,
-}: {
-  group?: Group;
-  rows: Result[];
-  selected?: Result;
-  loading: boolean;
-  error?: string;
-  status: ResultFilter;
-  page: number;
-  hasNext?: boolean;
-  onSelect: (row: Result) => void;
-  onStatusChange: (value: ResultFilter) => void;
-  onPageChange: (value: number) => void;
-}) {
-  const resultsViewport = useRef<HTMLDivElement>(null);
+type DetailPanelProps = Pick<
+  CollectedAuctionDetailView,
+  | "group"
+  | "rows"
+  | "selected"
+  | "loading"
+  | "error"
+  | "status"
+  | "page"
+  | "hasNext"
+  | "onSelect"
+  | "onStatusChange"
+  | "onPageChange"
+>;
+
+/** 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 화면 표시와 따로 여기 둔다. */
+export function CollectedAuctionDetailPanel(props: DetailPanelProps) {
+  const focusFallback = useRef<HTMLDivElement>(null);
   const matchingTrigger = useRef<HTMLButtonElement>(null);
   const [matching, setMatching] = useState<{
     resultId: number;
@@ -202,35 +197,79 @@ export function CollectedAuctionDetailPanel({
   // 직접 입력은 이번 버전에서 의도적으로 막아 두었다(AuctionMatchingDialog manualAction TODO).
   // 진입 버튼을 복구할 때 그대로 쓰도록 제출 경로는 유지한다.
   const resultEntry = useAuctionResultEntry();
+  const detail: CollectedAuctionDetailView = {
+    ...props,
+    view,
+    documents: resultDocuments(props.rows),
+    filters: resultStatusFilters(props.group),
+    onViewChange: setView,
+    onOpenMatching: (trigger, row, preferredLotId) => {
+      if (row.resultId == null) return;
+      matchingTrigger.current = trigger;
+      setMatching({ resultId: row.resultId, preferredLotId });
+    },
+  };
+
+  return (
+    <>
+      <DesktopCollectedAuctionDetail detail={detail} rowsRef={focusFallback} />
+      {matching !== null && (
+        <AuctionMatchingDialog
+          entry={{ type: "result", id: matching.resultId }}
+          preferredLotId={matching.preferredLotId}
+          onClose={() => setMatching(null)}
+          onRestoreFocus={() => {
+            if (matchingTrigger.current?.isConnected)
+              matchingTrigger.current.focus();
+            else focusFallback.current?.focus();
+          }}
+          onManualResult={resultEntry.submit}
+          loading={resultEntry.pending}
+        />
+      )}
+    </>
+  );
+}
+
+function DesktopCollectedAuctionDetail({
+  detail,
+  rowsRef,
+}: {
+  detail: CollectedAuctionDetailView;
+  /** 결과 행 영역. 매칭 창을 연 단추가 사라지면 초점을 여기로 돌린다. */
+  rowsRef: RefObject<HTMLDivElement | null>;
+}) {
+  const {
+    group,
+    rows,
+    selected,
+    loading,
+    error,
+    status,
+    page,
+    hasNext,
+    view,
+    documents,
+    filters,
+    onSelect,
+    onStatusChange,
+    onPageChange,
+    onViewChange,
+    onOpenMatching,
+  } = detail;
   const selectedRowId = selected && rowKey(selected);
   const showVariety = rows.some((row) => row.variety);
   const columns = useMemo(
     () => resultColumns(selectedRowId, showVariety),
     [selectedRowId, showVariety],
   );
-  const filters: { value: ResultFilter; count?: number }[] = group
-    ? [
-        { value: "", count: group.resultCount },
-        { value: "MATCH_PENDING", count: group.pendingCount },
-        { value: "REVIEW_REQUIRED", count: group.reviewCount },
-        { value: "CONFIRMED", count: group.confirmedCount },
-      ]
-    : [];
   const filteredCount =
     filters.find(({ value }) => value === status)?.count ?? 0;
-  const documents = new Map<string, Result[]>();
-  for (const row of rows) {
-    const key = row.documentId ?? row.originalPath;
-    if (!key) continue;
-    const document = documents.get(key);
-    if (document) document.push(row);
-    else documents.set(key, [row]);
-  }
   const viewToggle = (
     <SegmentedControl
       label="결과 행 보기"
       value={view}
-      onChange={setView}
+      onChange={onViewChange}
       options={[
         { value: "rows", label: "결과" },
         { value: "source", label: "원본", disabled: documents.size === 0 },
@@ -263,7 +302,7 @@ export function CollectedAuctionDetailPanel({
               />
             ) : (
               <div
-                ref={resultsViewport}
+                ref={rowsRef}
                 className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-ring"
                 role="region"
                 aria-label="수집된 결과 행"
@@ -359,11 +398,9 @@ export function CollectedAuctionDetailPanel({
             <CollectedAuctionReview
               key={rowKey(selected)}
               row={selected}
-              onOpenMatching={(trigger, preferredLotId) => {
-                if (selected.resultId == null) return;
-                matchingTrigger.current = trigger;
-                setMatching({ resultId: selected.resultId, preferredLotId });
-              }}
+              onOpenMatching={(trigger, preferredLotId) =>
+                onOpenMatching(trigger, selected, preferredLotId)
+              }
             />
           )}
         </>
@@ -371,20 +408,6 @@ export function CollectedAuctionDetailPanel({
         <p className="p-3 text-sm text-muted-foreground" role="status">
           경매일과 경매장을 선택하면 세부 결과를 볼 수 있습니다.
         </p>
-      )}
-      {matching !== null && (
-        <AuctionMatchingDialog
-          entry={{ type: "result", id: matching.resultId }}
-          preferredLotId={matching.preferredLotId}
-          onClose={() => setMatching(null)}
-          onRestoreFocus={() => {
-            if (matchingTrigger.current?.isConnected)
-              matchingTrigger.current.focus();
-            else resultsViewport.current?.focus();
-          }}
-          onManualResult={resultEntry.submit}
-          loading={resultEntry.pending}
-        />
       )}
     </DetailCard>
   );
