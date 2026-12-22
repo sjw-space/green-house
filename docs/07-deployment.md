@@ -341,6 +341,16 @@ install -m 600 scripts/staging/staging-secret.env.example ~/.config/green-house/
 
 스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
 
+#### 스테이징 DB 갱신
+
+`./scripts/staging/refresh-db.sh`는 최신 운영 백업으로 스테이징 DB를 바꾼다. 백업 위치는 `staging.env`의 `STAGING_BACKUP_DIR`·`STAGING_BACKUP_SSH`로 정한다. dump는 중간 디스크에 남기지 않고 바로 복원하며 운영은 읽기만 한다.
+
+- 새 DB에 복원한 뒤 교체한다. 복원에 실패하면 쓰던 DB가 그대로 남는다.
+- 운영에서 복사된 푸시 구독과 대기 중인 발송은 backend를 올리기 전에 지운다. 스테이징에서 등록한 시험 기기 구독은 유지한다.
+- backend가 시작하면서 운영에 없는 migration을 적용한다. 실패하면 backend가 내려간 채로 끝나고 이전 DB는 `greenhouse_prev`로 남는다. 고친 이미지를 배포하고 다시 실행한다.
+- 스테이징에서 입력한 업무 데이터는 사라진다. 전표 사진 파일은 백업 dump에 없어 표시되지 않는다.
+- 미확정 migration이 있는 기능 브랜치를 올렸다면 `develop`으로 되돌린 뒤 갱신한다.
+
 ### NFS 동적 볼륨
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
