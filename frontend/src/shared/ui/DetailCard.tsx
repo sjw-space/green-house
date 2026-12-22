@@ -123,28 +123,37 @@ export type DetailStatItem = {
   ratio?: { value: number; total: number };
 };
 
-/** 헤더 아래 핵심 수치 띠. 수치만 넣고 속성 정보는 DetailHeader meta에 둔다. */
+/**
+ * 헤더 아래 핵심 수치 띠. 수치만 넣고 속성 정보는 DetailHeader meta에 둔다.
+ * 휴대폰 상세에서는 이름과 값을 한 줄에 붙여 낮게 표시하고 비율 막대는 숨긴다.
+ */
 export function DetailStats({ items }: { items: DetailStatItem[] }) {
+  const halfRowCount = items.filter((item) => !item.sub).length;
+  // 휴대폰 2열에서 한 줄을 다 쓰는 항목: 보조 설명이 붙은 값, 짝 없이 남는 마지막 값
+  const fillsRow = (item: DetailStatItem, index: number) =>
+    Boolean(item.sub) || (index === items.length - 1 && halfRowCount % 2 === 1);
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0 mobile-detail:gap-y-1.5 mobile-detail:bg-white mobile-detail:py-2.5">
       {items.map((item, index) => (
         <div
           key={item.label}
-          className={`flex min-w-0 flex-col gap-0.5 ${
+          className={`flex min-w-0 flex-col gap-0.5 mobile-detail:flex-row mobile-detail:items-baseline mobile-detail:gap-1.5 ${
+            fillsRow(item, index) ? "mobile-detail:@max-md:col-span-2" : ""
+          } ${
             index > 0 ? "@md:border-l @md:border-[#e3e8e1] @md:pl-3" : ""
           } ${index < items.length - 1 ? "@md:pr-3" : ""}`}
         >
-          <span className="text-[11px] font-semibold text-muted-foreground">
+          <span className="text-[11px] font-semibold text-muted-foreground mobile-detail:shrink-0 mobile-detail:text-xs">
             {item.label}
           </span>
           <span
-            className={`leading-7 font-bold tabular-nums ${statEmphasisClass(
+            className={`leading-7 font-bold tabular-nums mobile-detail:min-w-0 mobile-detail:text-base mobile-detail:leading-6 ${statEmphasisClass(
               item.emphasis,
             )}`}
           >
             {item.value}
             {item.unit ? (
-              <span className="ml-0.5 text-xs font-medium text-foreground">
+              <span className="ml-0.5 text-xs font-medium text-foreground mobile-detail:ml-0 mobile-detail:text-base mobile-detail:leading-6 mobile-detail:font-bold mobile-detail:text-inherit">
                 {item.unit}
               </span>
             ) : null}
@@ -167,7 +176,7 @@ function StatRatioBar({ value, total }: { value: number; total: number }) {
   return (
     <span
       aria-hidden="true"
-      className="block h-1 overflow-hidden rounded-full bg-[#e3e8e1]"
+      className="block h-1 overflow-hidden rounded-full bg-[#e3e8e1] mobile-detail:hidden"
     >
       <span
         className="block h-1 rounded-full bg-primary"
