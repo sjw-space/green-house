@@ -1,20 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import {
-  useWorkRecordInvalidation,
-  WorkOperationRegistrationDialog,
-} from "@/features/work-record";
-import { normalizeCellRange } from "../lib/orchidManagementUtils";
-import { useBedViewport } from "../model/useBedViewport";
-import { useOrchidManagementMap } from "../model/useOrchidManagementMap";
-import { useOrchidMultiSelection } from "../model/useOrchidMultiSelection";
-import type {
-  MapCellRangePick,
-  OrchidManagementMapProps,
-} from "../model/types";
+import { WorkOperationRegistrationDialog } from "@/features/work-record";
+import type { OrchidManagementMapProps } from "../model/types";
 import BedNavigationToolbar from "./components/BedNavigationToolbar";
 import BulkOrchidGroupCorrectionPanel from "./components/BulkOrchidGroupCorrectionPanel";
 import ContinuousBedMap from "./components/ContinuousBedMap";
@@ -23,270 +10,71 @@ import OrchidSelectionPanel from "./components/OrchidSelectionPanel";
 import OrchidGroupStockCountDialog from "./components/OrchidGroupStockCountDialog";
 import SelectedOrchidGroupsInfo from "./components/SelectedOrchidGroupsInfo";
 import SelectedZoneInfo from "./components/SelectedZoneInfo";
+import {
+  useOrchidManagementScreen,
+  type OrchidManagementScreen,
+} from "./useOrchidManagementScreen";
 
-import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
-const VARIETY_COLOR_STORAGE_KEY =
-  "orchid-management:distinguish-variety-colors";
-const VARIETY_COLOR_CHANGE_EVENT =
-  "orchid-management:distinguish-variety-colors-change";
+export function OrchidManagementMap(props: OrchidManagementMapProps) {
+  const screen = useOrchidManagementScreen(props);
+  return (
+    <>
+      {screen.workRegistrationPreset ? (
+        <WorkOperationRegistrationDialog
+          presetOrchidGroupIds={screen.workRegistrationPreset.orchidGroupIds}
+          presetWorkTypeCode={screen.workRegistrationPreset.workTypeCode}
+          onClose={() => screen.setWorkRegistrationPreset(null)}
+          onSaved={screen.refreshAfterWork}
+        />
+      ) : null}
+      {screen.reconciliationGroup ? (
+        <OrchidGroupStockCountDialog
+          orchidGroup={screen.reconciliationGroup}
+          onClose={() => screen.setReconciliationGroup(null)}
+          onSaved={screen.refreshAfterWork}
+        />
+      ) : null}
+      <DesktopOrchidManagement screen={screen} />
+    </>
+  );
+}
 
-export function OrchidManagementMap({
-  initialSelectedOrchidGroupId,
-  initialSelectedPhysicalBedId,
-  initialSelectedBedZoneId,
-  initialSearchFilters,
-  initialViewport,
-  initialBedOrder,
-}: OrchidManagementMapProps) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const bedViewport = useBedViewport(initialViewport, initialBedOrder);
-  const currentBedOrder = bedViewport.bedOrder[bedViewport.startBedIndex];
-  const navigationHouse = useMemo(
-    () => ({
-      id: currentBedOrder?.houseId ?? 0,
-      number: currentBedOrder?.houseNumber ?? 0,
-      name: "전체 농장",
-      memo: null,
-      physicalBeds: bedViewport.loadedBeds,
-    }),
-    [bedViewport.loadedBeds, currentBedOrder],
-  );
-  const scopedHouse = useMemo(
-    () => ({ ...navigationHouse, physicalBeds: bedViewport.visibleBeds }),
-    [bedViewport.visibleBeds, navigationHouse],
-  );
-  const orchidManagement = useOrchidManagementMap(
+function DesktopOrchidManagement({
+  screen,
+}: {
+  screen: OrchidManagementScreen;
+}) {
+  const {
+    bedViewport,
+    currentBedOrder,
     scopedHouse,
-    navigationHouse,
-    initialSelectedOrchidGroupId,
-    initialSelectedPhysicalBedId ?? null,
-    initialSelectedBedZoneId ?? null,
-    initialSearchFilters,
-  );
-  const { invalidateWorkData } = useWorkRecordInvalidation();
-  const multiSelection = useOrchidMultiSelection(navigationHouse);
-  const selectedHistoryHouse = useMemo(() => {
-    if (orchidManagement.selection?.type !== "HOUSE") return null;
-    const selectedHouseId = orchidManagement.selection.houseId;
-    const physicalBeds = bedViewport.loadedBeds.filter(
-      (bed) => bed.houseId === selectedHouseId,
-    );
-    return {
-      ...navigationHouse,
-      id: selectedHouseId,
-      number: physicalBeds[0]?.houseNumber ?? 0,
-      name: `${physicalBeds[0]?.houseNumber ?? ""}동`,
-      physicalBeds,
-    };
-  }, [bedViewport.loadedBeds, navigationHouse, orchidManagement.selection]);
-  const historyHouse = selectedHistoryHouse ?? scopedHouse;
-  const [showScale, setShowScale] = useState(true);
-  const [actualPlacement, setActualPlacement] = useState(false);
-  const [correctionOperationId, setCorrectionOperationId] = useState<
-    number | null
-  >(null);
-  const [showBulkCorrection, setShowBulkCorrection] = useState(false);
-  const [reconciliationGroup, setReconciliationGroup] = useState<
-    import("@/entities/farm/types").OrchidGroup | null
-  >(null);
-  const [workRegistrationPreset, setWorkRegistrationPreset] = useState<{
-    orchidGroupIds: number[];
-    workTypeCode?: string;
-  } | null>(null);
-  const [searchGroupOrchidGroupIds, setSearchGroupOrchidGroupIds] =
-    useState<Set<number> | null>(null);
-  const distinguishVarietyColors = useSyncExternalStore(
-    subscribeVarietyColorPreference,
-    getVarietyColorPreference,
-    getServerVarietyColorPreference,
-  );
-  const [mapCellRangePick, setMapCellRangePick] = useState<MapCellRangePick>({
-    active: false,
-    completed: false,
-    excludeOrchidGroupId: null,
-    targetBedZoneId: null,
-    startCell: null,
-    endCell: null,
-    version: 0,
-  });
-  function toggleVarietyColors() {
-    const next = !distinguishVarietyColors;
-    window.localStorage.setItem(VARIETY_COLOR_STORAGE_KEY, String(next));
-    window.dispatchEvent(new Event(VARIETY_COLOR_CHANGE_EVENT));
-  }
-
-  function openWorkRegistration(
-    orchidGroupIds: number[],
-    workTypeCode?: string,
-  ) {
-    if (orchidGroupIds.length === 0) return;
-    clearMapCellRangePick();
-    setShowBulkCorrection(false);
-    orchidManagement.actions.cancelMutation();
-    setWorkRegistrationPreset({ orchidGroupIds, workTypeCode });
-  }
-
-  function startMapCellRangePick({
-    targetBedZoneId,
-    excludeOrchidGroupId,
-  }: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number | null;
-  }) {
-    const nextExcludeOrchidGroupId = excludeOrchidGroupId ?? null;
-    setMapCellRangePick((current) => {
-      const sameTarget =
-        (targetBedZoneId == null ||
-          current.targetBedZoneId === targetBedZoneId) &&
-        current.excludeOrchidGroupId === nextExcludeOrchidGroupId;
-
-      if (current.active && sameTarget) {
-        return {
-          active: false,
-          completed: false,
-          excludeOrchidGroupId: null,
-          targetBedZoneId: null,
-          startCell: null,
-          endCell: null,
-          version: current.version + 1,
-        };
-      }
-
-      return {
-        active: true,
-        completed: false,
-        excludeOrchidGroupId: nextExcludeOrchidGroupId,
-        targetBedZoneId,
-        startCell: null,
-        endCell: null,
-        version: current.version + 1,
-      };
-    });
-  }
-
-  function syncMapCellRangePick({
-    endCell,
-    excludeOrchidGroupId,
-    maxCell,
-    startCell,
-    targetBedZoneId,
-  }: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number;
-  }) {
-    const range = normalizeCellRange(startCell, endCell, maxCell);
-    setMapCellRangePick((current) => ({
-      active: true,
-      completed: true,
-      excludeOrchidGroupId: excludeOrchidGroupId ?? null,
-      targetBedZoneId,
-      startCell: range.startCell,
-      endCell: range.endCell,
-      version: current.version + 1,
-    }));
-  }
-
-  const clearMapCellRangePick = useCallback(() => {
-    setMapCellRangePick((current) => ({
-      active: false,
-      completed: false,
-      excludeOrchidGroupId: null,
-      targetBedZoneId: null,
-      startCell: null,
-      endCell: null,
-      version: current.version + 1,
-    }));
-  }, []);
-
-  const selectOrchidGroupOnMap =
-    orchidManagement.actions.selectOrchidGroupOnMap;
-  const handleSelectOrchidGroup = useCallback(
-    (orchidGroupId: number) => {
-      clearMapCellRangePick();
-      if (multiSelection.enabled) {
-        multiSelection.toggleOrchidGroup(orchidGroupId);
-        return;
-      }
-      selectOrchidGroupOnMap(orchidGroupId);
-    },
-    [clearMapCellRangePick, multiSelection, selectOrchidGroupOnMap],
-  );
-
-  function pickMapCellRange(bedZoneId: number, cell: number) {
-    setMapCellRangePick((current) => {
-      if (!current.active) {
-        return current;
-      }
-      const targetBedZoneId = current.targetBedZoneId ?? bedZoneId;
-      if (targetBedZoneId !== bedZoneId && !current.completed) {
-        return current;
-      }
-
-      if (
-        current.startCell == null ||
-        current.completed ||
-        (current.endCell != null && current.startCell !== current.endCell)
-      ) {
-        return {
-          ...current,
-          completed: false,
-          targetBedZoneId: bedZoneId,
-          startCell: cell,
-          endCell: cell,
-          version: current.version + 1,
-        };
-      }
-
-      return {
-        active: true,
-        completed: true,
-        excludeOrchidGroupId: current.excludeOrchidGroupId,
-        targetBedZoneId,
-        startCell: Math.min(current.startCell, cell),
-        endCell: Math.max(current.startCell, cell),
-        version: current.version + 1,
-      };
-    });
-  }
+    orchidManagement,
+    multiSelection,
+    historyHouse,
+    showScale,
+    setShowScale,
+    actualPlacement,
+    setActualPlacement,
+    correctionOperationId,
+    setCorrectionOperationId,
+    showBulkCorrection,
+    setShowBulkCorrection,
+    setReconciliationGroup,
+    searchGroupOrchidGroupIds,
+    setSearchGroupOrchidGroupIds,
+    distinguishVarietyColors,
+    mapCellRangePick,
+    toggleVarietyColors,
+    openWorkRegistration,
+    startMapCellRangePick,
+    syncMapCellRangePick,
+    clearMapCellRangePick,
+    handleSelectOrchidGroup,
+    pickMapCellRange,
+  } = screen;
 
   return (
     <div className="grid h-full min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(280px,28%,440px)]">
-      {workRegistrationPreset ? (
-        <WorkOperationRegistrationDialog
-          presetOrchidGroupIds={workRegistrationPreset.orchidGroupIds}
-          presetWorkTypeCode={workRegistrationPreset.workTypeCode}
-          onClose={() => setWorkRegistrationPreset(null)}
-          onSaved={() => {
-            orchidManagement.actions.invalidateHistory();
-            void invalidateWorkData();
-            void queryClient.invalidateQueries({
-              queryKey: farmQueryKeys.status.viewports,
-            });
-            router.refresh();
-          }}
-        />
-      ) : null}
-      {reconciliationGroup ? (
-        <OrchidGroupStockCountDialog
-          orchidGroup={reconciliationGroup}
-          onClose={() => setReconciliationGroup(null)}
-          onSaved={() => {
-            orchidManagement.actions.invalidateHistory();
-            void invalidateWorkData();
-            void queryClient.invalidateQueries({
-              queryKey: farmQueryKeys.status.viewports,
-            });
-            router.refresh();
-          }}
-        />
-      ) : null}
       <section className="flex h-full min-h-0 flex-col gap-3">
         <BedNavigationToolbar
           createActive={
@@ -312,10 +100,7 @@ export function OrchidManagementMap({
           }}
           onPrevious={bedViewport.actions.previousHouse}
           onNext={bedViewport.actions.nextHouse}
-          onGoToHouse={(houseId) => {
-            bedViewport.actions.goToHouse(houseId);
-            orchidManagement.actions.selectHouse(houseId);
-          }}
+          onGoToHouse={screen.goToHouse}
           onVisibleBedCountChange={bedViewport.actions.setVisibleBedCount}
         />
         <div className="min-h-0 flex-1">
@@ -496,21 +281,7 @@ export function OrchidManagementMap({
               }
               orchidManagement.actions.selectOrchidGroup(orchidGroupId);
             }}
-            onSelectSearchResult={(orchidGroup) => {
-              clearMapCellRangePick();
-              const targetBed = bedViewport.bedOrder.find(
-                (bed) =>
-                  bed.houseId === orchidGroup.houseId &&
-                  bed.number === orchidGroup.physicalBedNumber,
-              );
-              if (
-                targetBed &&
-                !bedViewport.visibleBedIds.includes(targetBed.id)
-              ) {
-                bedViewport.actions.goToBed(targetBed.id);
-              }
-              orchidManagement.actions.moveToOrchidGroup(orchidGroup);
-            }}
+            onSelectSearchResult={screen.selectSearchResult}
             onSearchGroupSelectionChange={(orchidGroupIds) =>
               setSearchGroupOrchidGroupIds(
                 orchidGroupIds ? new Set(orchidGroupIds) : null,
@@ -530,22 +301,4 @@ export function OrchidManagementMap({
       </div>
     </div>
   );
-}
-
-function subscribeVarietyColorPreference(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  window.addEventListener(VARIETY_COLOR_CHANGE_EVENT, onStoreChange);
-
-  return () => {
-    window.removeEventListener("storage", onStoreChange);
-    window.removeEventListener(VARIETY_COLOR_CHANGE_EVENT, onStoreChange);
-  };
-}
-
-function getServerVarietyColorPreference() {
-  return false;
-}
-
-function getVarietyColorPreference() {
-  return window.localStorage.getItem(VARIETY_COLOR_STORAGE_KEY) === "true";
 }
