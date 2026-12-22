@@ -18,7 +18,7 @@ export function NotificationBellLink() {
   return (
     <Link
       href={COMMON_ROUTES.notifications}
-      className="relative flex h-11 w-11 items-center justify-center rounded-md text-foreground hover:bg-muted"
+      className="relative flex size-10 items-center justify-center rounded-md text-foreground hover:bg-muted"
       aria-label={unread > 0 ? `알림, 읽지 않은 알림 ${unread}건` : "알림"}
     >
       <Bell
@@ -29,7 +29,7 @@ export function NotificationBellLink() {
       {badge ? (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 right-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[11px] leading-[18px] font-bold text-white"
+          className="absolute top-1 right-0.5 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[11px] leading-[18px] font-bold text-white"
         >
           {badge}
         </span>

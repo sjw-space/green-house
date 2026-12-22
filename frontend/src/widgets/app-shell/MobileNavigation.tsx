@@ -45,11 +45,11 @@ export function MobileNavigation({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-[#d7ddd4] bg-white px-1.5 lg:hidden">
+      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-[#d7ddd4] bg-white px-1.5 lg:hidden">
         {onBack ? (
           <button
             type="button"
-            className="flex h-11 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1 text-sm text-foreground hover:bg-muted"
+            className="flex h-10 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1 text-sm text-foreground hover:bg-muted"
             onClick={onBack}
           >
             <ChevronLeft
@@ -61,7 +61,7 @@ export function MobileNavigation({
           </button>
         ) : (
           <DialogTrigger
-            className="flex h-11 w-11 items-center justify-center rounded-md text-foreground hover:bg-muted"
+            className="flex size-10 items-center justify-center rounded-md text-foreground hover:bg-muted"
             aria-label="메뉴 열기"
           >
             <Menu
