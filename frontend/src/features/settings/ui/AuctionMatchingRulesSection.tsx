@@ -42,7 +42,8 @@ const RULES_CHANGED = "AUCTION_MATCHING_RULES_CHANGED";
 export function AuctionMatchingRulesSection() {
   const { rules, save } = useAuctionMatchingRules();
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#d7ddd4] bg-white shadow-sm">
+    // Phones: 16px inputs and selects keep iOS from zooming in on focus.
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-[#d7ddd4] bg-white shadow-sm max-lg:[&_input]:text-base max-lg:[&_select]:text-base">
       {rules.isPending ? (
         <p role="status" className="p-5 text-sm text-muted-foreground">
           규칙을 불러오고 있습니다.
@@ -179,12 +180,13 @@ function RulesEditor({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 max-lg:flex-col">
+        {/* Phones: one row of scope chips above the rules instead of a side column. */}
         <nav
           aria-label="적용 범위"
-          className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border-subtle p-2"
+          className="scrollbar-hidden flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border-subtle p-2 max-lg:w-auto max-lg:flex-row max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:overflow-y-visible max-lg:border-r-0 max-lg:border-b"
         >
-          <h2 className="px-2 pb-1 text-sm font-semibold text-muted-foreground">
+          <h2 className="px-2 pb-1 text-sm font-semibold text-muted-foreground max-lg:hidden">
             적용 범위
           </h2>
           <ScopeButton
@@ -193,7 +195,7 @@ function RulesEditor({
             selected={scope.kind === "common"}
             onClick={() => selectScope(COMMON_SCOPE)}
           />
-          <p className="px-2 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground">
+          <p className="px-2 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground max-lg:hidden">
             경매장
           </p>
           {houses.map((candidate) => (
@@ -211,7 +213,7 @@ function RulesEditor({
               등록된 경매장이 없습니다.
             </p>
           ) : null}
-          <p className="mt-auto px-2 pt-3 text-xs text-muted-foreground">
+          <p className="mt-auto px-2 pt-3 text-xs text-muted-foreground max-lg:hidden">
             경매장은 거래처 관리에서 &apos;경매장&apos; 유형으로 등록한
             거래처입니다.
           </p>
@@ -271,8 +273,9 @@ function RulesEditor({
         </div>
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2">
-        <div className="min-w-0 text-sm text-[#5c6a60]">
+      {/* Phones: the save bar stays at the bottom while the page scrolls. */}
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:gap-2 max-lg:rounded-b-md max-lg:bg-white max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="min-w-0 text-sm text-[#5c6a60] max-lg:text-xs">
           {errorMessage ? (
             <p role="alert" className="font-semibold text-[#9b341e]">
               {errorMessage}
@@ -286,7 +289,7 @@ function RulesEditor({
             팩스 발신 번호는 다음 수집부터 적용됩니다.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-lg:w-full max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1">
           {conflict ? (
             <Button
               type="button"
@@ -344,7 +347,7 @@ function ScopeButton({
       type="button"
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex min-h-9 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left",
+        "flex min-h-9 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left max-lg:min-h-10 max-lg:shrink-0 max-lg:border max-lg:border-border-subtle",
         selected ? "bg-secondary text-[#246b38]" : "hover:bg-neutral-soft",
       )}
       onClick={onClick}

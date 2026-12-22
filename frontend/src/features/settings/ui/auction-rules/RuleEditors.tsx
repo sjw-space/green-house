@@ -23,8 +23,11 @@ export function AliasRowsEditor({
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
   const columns = withGenus
-    ? "grid-cols-[8rem_minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]"
+    ? "grid-cols-[8rem_minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem] max-sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]"
     : "grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]";
+  // Phones: the genus takes its own line above the two names, the delete button beside it.
+  const genusCell = "max-sm:col-span-3";
+  const deleteCell = withGenus ? "max-sm:col-start-4 max-sm:row-start-1" : "";
   return (
     <div>
       <div
@@ -34,18 +37,18 @@ export function AliasRowsEditor({
           columns,
         )}
       >
-        {withGenus ? <span>속 (선택)</span> : null}
+        {withGenus ? <span className={genusCell}>속 (선택)</span> : null}
         <span>결과지 표기</span>
         <span />
         <span>바꿀 이름</span>
-        <span />
+        <span className={deleteCell} />
       </div>
-      <ul className="space-y-1">
+      <ul className={cn("space-y-1", withGenus && "max-sm:space-y-2.5")}>
         {rows.map((row, index) => (
           <li key={index} className={cn("grid items-center gap-1.5", columns)}>
             {withGenus ? (
               <Input
-                className="h-9"
+                className={cn("h-9", genusCell)}
                 aria-label={`${label} ${index + 1}행 속`}
                 placeholder="전체"
                 value={row.genus ?? ""}
@@ -77,6 +80,7 @@ export function AliasRowsEditor({
               }
             />
             <DeleteRowButton
+              className={deleteCell}
               label={`${label} ${index + 1}행 삭제`}
               onClick={() => onChange(rows.filter((_, i) => i !== index))}
             />
@@ -117,16 +121,18 @@ export function AddRowButton({ onClick }: { onClick: () => void }) {
 
 export function DeleteRowButton({
   label,
+  className,
   onClick,
 }: {
   label: string;
+  className?: string;
   onClick: () => void;
 }) {
   return (
     <Button
       type="button"
       variant="outline"
-      className="h-9 w-9 px-0"
+      className={cn("h-9 w-9 px-0", className)}
       aria-label={label}
       title="삭제"
       onClick={onClick}

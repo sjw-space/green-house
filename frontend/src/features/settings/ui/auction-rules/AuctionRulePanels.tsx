@@ -749,7 +749,10 @@ function MemoAliasesEditor({
   onChange: (house: HouseDraft) => void;
 }) {
   const columns =
-    "grid grid-cols-[8rem_minmax(0,1fr)_minmax(0,1.6fr)_2.25rem] gap-1.5";
+    "grid grid-cols-[8rem_minmax(0,1fr)_minmax(0,1.6fr)_2.25rem] gap-1.5 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_2.25rem]";
+  // Phones: the genus takes its own line above the memo and varieties, the delete button beside it.
+  const genusCell = "max-sm:col-span-2";
+  const deleteCell = "max-sm:col-start-3 max-sm:row-start-1";
   function update(index: number, patch: Partial<MemoRow>) {
     onChange({
       ...house,
@@ -764,16 +767,16 @@ function MemoAliasesEditor({
         aria-hidden="true"
         className={`${columns} px-1 pb-0.5 text-xs font-semibold text-muted-foreground`}
       >
-        <span>속 (선택)</span>
+        <span className={genusCell}>속 (선택)</span>
         <span>메모에 적힌 말</span>
         <span>읽을 품종 (쉼표로 여러 개)</span>
-        <span />
+        <span className={deleteCell} />
       </div>
-      <ul className="space-y-1">
+      <ul className="space-y-1 max-sm:space-y-2.5">
         {house.memoAliases.map((row, index) => (
           <li key={index} className={`${columns} items-center`}>
             <Input
-              className="h-9"
+              className={`h-9 ${genusCell}`}
               aria-label={`메모 줄임말 ${index + 1}행 속`}
               placeholder="전체"
               value={row.genus}
@@ -797,6 +800,7 @@ function MemoAliasesEditor({
               }
             />
             <DeleteRowButton
+              className={deleteCell}
               label={`메모 줄임말 ${index + 1}행 삭제`}
               onClick={() =>
                 onChange({

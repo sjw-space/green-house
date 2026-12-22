@@ -25,7 +25,8 @@ export function SettingsRoutePage({
       );
     case "auction-matching":
       return (
-        <div className="flex min-h-[32rem] flex-1 fit-screen:min-h-0">
+        // Phones: the page scrolls as a whole instead of the rules pane.
+        <div className="flex min-h-[32rem] flex-1 max-lg:flex-none fit-screen:min-h-0">
           <AuctionMatchingRulesSection />
         </div>
       );
