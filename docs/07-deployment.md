@@ -325,7 +325,8 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 release PR을 머지하기 전에 `develop`을 운영 클러스터의 `green-house-staging`에서 확인한다. overlay는 운영 base를 재사용하고 다음만 바꾼다.
 
 - DB는 namespace 안의 PostgreSQL 14다. 운영 host PostgreSQL Service는 렌더링하지 않는다.
-- AI runtime과 팩스 원본 마운트는 없다. 전표 사진은 별도 `local-path` PVC에 둔다.
+- 팩스 원본은 운영과 같은 파일을 스테이징 전용 볼륨으로 읽기만 한다. 전표 사진은 별도 `local-path` PVC에 두고 DB 갱신 때 운영 사진을 복사한다.
+- AI runtime은 스테이징 전용 Pod와 Codex 로그인을 쓴다. 운영 로그인은 공유하지 않지만 같은 계정으로 로그인하면 사용 한도는 함께 줄어든다.
 - 보조 노드에 고정하고 backend는 `Recreate`로 교체한다. 예약 작업이 겹쳐 돌지 않는다.
 - namespace, 자원 상한, 배포 권한은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/staging/`이 소유한다.
 
@@ -348,6 +349,13 @@ gh workflow run publish-ghcr.yml --ref develop
 
 스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
 
+배포 스크립트가 backend와 AI runtime의 공유 인증키(`green-house-ai-secret`)를 처음 한 번 만든다. AI 전표 인식은 최초 배포 뒤 로그인해야 동작하고, 로그인은 PVC에 남아 재배포와 DB 갱신 뒤에도 유지된다. 로그인이 없으면 배포 스크립트가 경고한다.
+
+```bash
+kubectl --kubeconfig ~/.config/green-house/staging.kubeconfig exec -it deployment/green-house-ai-runtime -- \
+  ./node_modules/.bin/codex -c 'cli_auth_credentials_store="file"' login --device-auth
+```
+
 새 팩스 결과로 자동 매칭과 도착 알림을 확인하려면 `SALES_AUCTION_FAX_*`에 운영 `fax_ingest`를 읽는 스테이징 전용 로그인을 넣는다. 이 로그인에는 `fax_ingest_reader` 역할만 준다. 운영과 스테이징이 각자 같은 결과를 가져와 각자의 DB에 저장하고 매칭하므로, 스테이징에서 매칭을 바꿔도 운영에는 반영되지 않는다. aT 실적 수집과 유찰 추정도 운영과 같은 시각에 스테이징 DB를 대상으로 실행한다.
 
 #### 스테이징 DB 갱신
@@ -357,14 +365,15 @@ gh workflow run publish-ghcr.yml --ref develop
 - 새 DB에 복원한 뒤 교체한다. 복원에 실패하면 쓰던 DB가 그대로 남는다.
 - 운영에서 복사된 푸시 구독과 대기 중인 발송은 backend를 올리기 전에 지운다. 스테이징에서 등록한 시험 기기 구독은 유지한다.
 - backend가 시작하면서 운영에 없는 migration을 적용한다. 실패하면 backend가 내려간 채로 끝나고 이전 DB는 `greenhouse_prev`로 남는다. 고친 이미지를 배포하고 다시 실행한다.
-- 스테이징에서 입력한 업무 데이터는 사라진다. 전표 사진 파일은 백업 dump에 없어 표시되지 않는다.
+- 스테이징에서 입력한 업무 데이터는 사라진다.
+- 마지막에 운영 전표 사진을 스테이징 PVC로 복사하고 DB가 참조하는 사진이 모두 있는지 센다. 사진 위치는 `STAGING_PHOTOS_DIR`이며 비워 두면 복사하지 않는다.
 - 미확정 migration이 있는 기능 브랜치를 올렸다면 `develop`으로 되돌린 뒤 갱신한다.
 
 #### 스테이징 DB 자동 갱신
 
-운영 호스트의 `green-house-staging-refresh.timer`가 매일 04:00(Asia/Seoul)에 같은 스크립트를 실행한다. 운영 백업이 아직 돌고 있으면 끝난 뒤 시작한다. 운영에 없는 migration을 매일 운영 데이터에 적용해 보는 셈이므로, 실패하면 release PR을 머지하기 전에 원인을 고친다. 실패는 다음 성공까지 호스트 작업 알림으로 남는다. 호스트가 꺼져 있어 놓친 실행은 다음 날까지 건너뛴다.
+운영 호스트의 `green-house-staging-refresh.timer`가 매주 월요일 04:00(Asia/Seoul)에 같은 스크립트를 실행한다. 그 사이에는 스테이징 데이터가 유지되므로 최신 운영 데이터가 필요하면 수동으로 실행한다. 운영 백업이 아직 돌고 있으면 끝난 뒤 시작한다. 운영에 없는 migration을 운영 데이터에 적용해 보는 셈이므로, 실패하면 release PR을 머지하기 전에 원인을 고친다. 실패는 다음 성공까지 호스트 작업 알림으로 남으므로, 고친 뒤 호스트에서 service를 다시 실행한다. 호스트가 꺼져 있어 놓친 실행은 다음 주까지 건너뛴다.
 
-`develop`의 스크립트를 쓰므로 운영 릴리스인 `/opt/green-house/current`와 별도로 `/opt/green-house/staging`에 설치한다. `scripts/staging/`이 바뀌면 첫 명령 묶음만 다시 실행한다. 운영 호스트의 저장소에서 실행하며 checkout은 바꾸지 않는다.
+`develop`의 스크립트를 쓰므로 운영 릴리스인 `/opt/green-house/current`와 별도로 `/opt/green-house/staging`에 설치한다. `scripts/staging/`이 바뀌면 첫 명령 묶음만, `deploy/systemd/`의 스테이징 파일이 바뀌면 둘 다 다시 실행한다. 운영 호스트의 저장소에서 실행하며 checkout은 바꾸지 않는다.
 
 ```bash
 git fetch origin develop
@@ -385,7 +394,7 @@ sudo systemctl start green-house-staging-refresh.service   # 바로 한 번 실�
 journalctl -u green-house-staging-refresh.service -n 50 --no-pager
 ```
 
-갱신 중복 방지 lock은 호스트마다 따로다. 04:00 전후에는 dev PC에서 갱신하거나 배포하지 않는다.
+갱신 중복 방지 lock은 호스트마다 따로다. 월요일 04:00 전후에는 dev PC에서 갱신하거나 배포하지 않는다.
 
 ### NFS 동적 볼륨
 
