@@ -195,8 +195,10 @@ export function SalesSlipCreateForm({
         </header>
       ) : null}
 
+      {/* relative: absolutely positioned descendants (sr-only text) stay inside
+          this scroll area instead of stretching and scrolling the dialog. */}
       <form
-        className="min-h-0 overflow-y-auto"
+        className="relative min-h-0 overflow-y-auto"
         aria-busy={busy}
         onSubmit={(event) => {
           if (busy) {
