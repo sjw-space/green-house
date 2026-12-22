@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { COMMON_ROUTES } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
@@ -31,6 +31,13 @@ const STATE_BADGE: Partial<
   OPEN: { label: "남음", tone: "orange" },
   CLOSED: { label: "처리됨", tone: "green" },
   GONE: { label: "없어짐", tone: "gray" },
+};
+
+const STATE_ORDER: Record<NotificationTargetState, number> = {
+  OPEN: 0,
+  NONE: 1,
+  CLOSED: 2,
+  GONE: 3,
 };
 
 /**
@@ -66,13 +73,23 @@ export function NotificationDetailPage({ id }: { id: number }) {
   const item = notification.data;
   const view = describeNotification(item, renderers);
   const listHref = notificationListHref(item, renderers);
+  // What is left to handle comes first; the server keeps the recorded order within each state.
   const rows = targets.data
-    ? describeTargets(item.type, targets.data, renderers)
+    ? describeTargets(item.type, targets.data, renderers).sort(
+        (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state],
+      )
     : [];
   const counts = countTargetStates(rows);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-1 md:p-6">
+      <Link
+        href={COMMON_ROUTES.notifications}
+        className="-mb-2 flex h-11 w-fit items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground-subtle hover:bg-muted lg:hidden"
+      >
+        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        알림
+      </Link>
       <header className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">
           알림 · {formatOccurredAt(item.lastOccurredAt, timeZone)}

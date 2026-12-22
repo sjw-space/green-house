@@ -17,6 +17,9 @@ const SUMMARY_REFRESH_MS = 60_000;
 
 export const NOTIFICATION_LIST_SIZE = 10;
 
+/** The notification page shows more than the bell: a phone has no popover to peek with. */
+export const NOTIFICATION_PAGE_SIZE = 30;
+
 export function useNotificationSummary(enabled: boolean) {
   return useQuery({
     queryKey: notificationQueryKeys.summary(),
@@ -28,10 +31,13 @@ export function useNotificationSummary(enabled: boolean) {
   });
 }
 
-export function useNotificationList(open: boolean) {
+export function useNotificationList(
+  open: boolean,
+  size: number = NOTIFICATION_LIST_SIZE,
+) {
   return useQuery({
-    queryKey: notificationQueryKeys.list(NOTIFICATION_LIST_SIZE),
-    queryFn: ({ signal }) => getNotifications(NOTIFICATION_LIST_SIZE, signal),
+    queryKey: notificationQueryKeys.list(size),
+    queryFn: ({ signal }) => getNotifications(size, signal),
     enabled: open,
     staleTime: 0,
   });

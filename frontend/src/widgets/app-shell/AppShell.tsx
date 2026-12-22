@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEventHandler } from "react";
 import { SessionUserPanel } from "@/features/auth";
 import {
   forgetPushDevice,
   NotificationBell,
+  NotificationBellLink,
   NotificationRenderersProvider,
   PushDeviceSync,
 } from "@/features/notifications";
@@ -20,8 +21,13 @@ import {
   type NavigationItem,
 } from "@/shared/config/navigation";
 import { getVisibleNavigation } from "@/shared/config/visibleNavigation";
+import {
+  closeMobileDetail,
+  isMobileDetailOpen,
+} from "@/shared/lib/mobileDetailPanel";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
 import { PageHeader } from "@/widgets/page-header";
+import { MobileNavigation } from "./MobileNavigation";
 import { notificationRenderers } from "./notificationRenderers";
 import { PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 
@@ -183,6 +189,7 @@ export function AppShell({
   const appEnvironment = useAppEnvironment();
   const pathname = usePathname();
   const router = useRouter();
+  const mobileDetailOpen = isMobileDetailOpen(useSearchParams());
   const bareScreen = pathname === "/login" || pathname === "/profiles";
   const waitingForProfile = profileRequired && !bareScreen;
   useEffect(() => {
@@ -467,49 +474,16 @@ export function AppShell({
         </aside>
 
         <div className="app-shell-main min-w-0 flex-1 lg:max-2xl:ml-12">
-          <header className="border-b border-[#d7ddd4] bg-white px-4 py-4 lg:hidden">
-            <p className="text-xl font-semibold">농장 관리</p>
-
-            <nav className="mt-3 flex gap-2 overflow-x-auto">
-              {navigationItems.map((item) => {
-                const Icon = item.icon;
-                const active = isNavigationActive(pathname, item);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href as Route}
-                    className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-base font-medium ${
-                      active
-                        ? "bg-accent text-accent-foreground"
-                        : "bg-neutral-soft text-[#435047]"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {activeSubNavigation ? (
-              <div className="mt-3 flex gap-2 overflow-x-auto">
-                {activeSubNavigation.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href as Route}
-                    className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${
-                      activeTabPath === item.tab
-                        ? "bg-[#dcefe1] text-[#1c5f33]"
-                        : "bg-neutral-soft text-[#435047]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </header>
+          <MobileNavigation
+            title={breadcrumbs[breadcrumbs.length - 1]}
+            items={navigationItems}
+            activeItemHref={activeNavigationItem?.href}
+            activeTabPath={activeTabPath}
+            demoMode={demoMode}
+            notificationLink={demoMode ? null : <NotificationBellLink />}
+            onBeforeLogout={demoMode ? undefined : forgetPushDevice}
+            onBack={mobileDetailOpen ? closeMobileDetail : undefined}
+          />
 
           <main
             className={
@@ -523,9 +497,9 @@ export function AppShell({
               description={currentPage.description}
               breadcrumbs={breadcrumbs}
               compactSubNavigation={compactHeaderSubNavigation}
-              className={
+              className={`max-lg:hidden ${
                 sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
-              }
+              }`}
               collapsed={thinDesktopHeader || sidebarCollapsed}
               actions={notificationBell}
             />

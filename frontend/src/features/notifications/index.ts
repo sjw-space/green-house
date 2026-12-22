@@ -1,4 +1,6 @@
 export { NotificationBell } from "./ui/NotificationBell";
+export { NotificationBellLink } from "./ui/NotificationBellLink";
+export { NotificationListPage } from "./ui/NotificationListPage";
 export { NotificationDetailPage } from "./ui/NotificationDetailPage";
 export { NotificationOpenPage } from "./ui/NotificationOpenPage";
 export { forgetPushDevice } from "./model/pushDevice";
