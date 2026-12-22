@@ -32,8 +32,6 @@ const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "LAST_12_MONTHS", label: "최근 12개월" },
 ];
 
-const FILTER_KEYS = ["salesType", "partnerId", "varietyId", "genus"] as const;
-
 /** 조건 막대. 입력 중인 기간·필터는 지역 상태이고 적용하면 URL로 넘긴다. URL이 바뀌면 key로 다시 만든다. */
 export function SalesPerformanceConditions({
   state,
@@ -259,7 +257,7 @@ export function SalesPerformanceConditions({
   );
 }
 
-function CommissionSwitch({
+export function CommissionSwitch({
   checked,
   disabled,
   label,
@@ -309,43 +307,53 @@ function pickFilters(
   };
 }
 
-function filterBadges(
+type FilterKey = keyof SalesPerformanceFilters;
+
+/** 적용된 필터의 이름과 표시 값. 조건 막대 배지와 휴대폰 조건 요약이 쓴다. */
+export function appliedFilters(
   state: SalesPerformanceRouteState,
   options: SalesPerformanceFilterOptions | undefined,
-  onRemove: (keys: readonly (typeof FILTER_KEYS)[number][]) => void,
-): AppliedFilterBadge[] {
-  const badges: AppliedFilterBadge[] = [];
+): { key: FilterKey; name: string; value: string }[] {
+  const applied: { key: FilterKey; name: string; value: string }[] = [];
   if (state.salesType)
-    badges.push({
+    applied.push({
       key: "salesType",
-      label: `판매 유형: ${SALES_TYPE_LABELS[state.salesType]}`,
-      onRemove: () => onRemove(["salesType"]),
+      name: "판매 유형",
+      value: SALES_TYPE_LABELS[state.salesType],
     });
   if (state.partnerId) {
     const name = options?.partners.find(
       (partner) => String(partner.id) === state.partnerId,
     )?.name;
-    badges.push({
+    applied.push({
       key: "partnerId",
-      label: `거래처: ${name ?? `#${state.partnerId}`}`,
-      onRemove: () => onRemove(["partnerId"]),
+      name: "거래처",
+      value: name ?? `#${state.partnerId}`,
     });
   }
   if (state.genus)
-    badges.push({
-      key: "genus",
-      label: `속: ${genusLabel(state.genus)}`,
-      onRemove: () => onRemove(["genus"]),
-    });
+    applied.push({ key: "genus", name: "속", value: genusLabel(state.genus) });
   if (state.varietyId) {
     const name = options?.varieties.find(
       (variety) => String(variety.id) === state.varietyId,
     )?.name;
-    badges.push({
+    applied.push({
       key: "varietyId",
-      label: `품종: ${name ?? `#${state.varietyId}`}`,
-      onRemove: () => onRemove(["varietyId"]),
+      name: "품종",
+      value: name ?? `#${state.varietyId}`,
     });
   }
-  return badges;
+  return applied;
+}
+
+function filterBadges(
+  state: SalesPerformanceRouteState,
+  options: SalesPerformanceFilterOptions | undefined,
+  onRemove: (keys: readonly FilterKey[]) => void,
+): AppliedFilterBadge[] {
+  return appliedFilters(state, options).map((filter) => ({
+    key: filter.key,
+    label: `${filter.name}: ${filter.value}`,
+    onRemove: () => onRemove([filter.key]),
+  }));
 }

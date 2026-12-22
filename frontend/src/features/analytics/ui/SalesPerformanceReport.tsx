@@ -9,21 +9,12 @@ import {
 import {
   CHART_METRIC_LABELS,
   GROUP_BY_LABELS,
+  reportNote,
   type ChartMetric,
 } from "../lib/salesPerformanceView";
 import type { SalesPerformance } from "../model/types";
 import { SalesPerformanceChart } from "./SalesPerformanceChart";
 import { SalesPerformanceTable } from "./SalesPerformanceTable";
-
-const GROUP_NOTES: Record<SalesPerformanceGroupBy, string> = {
-  MONTH: "",
-  VARIETY: "품종 이름은 현재 품종 관리 이름입니다.",
-  GENUS: "",
-  GENUS_SPEC:
-    "속은 매출 순, 규격은 숫자 → 대·상·중·하 → 보·소 순 · 단위 없는 숫자는 카틀레야=송이, 그 외=대",
-  PARTNER: "",
-  SALES_TYPE: "",
-};
 
 export function SalesPerformanceReport({
   data,
@@ -40,11 +31,7 @@ export function SalesPerformanceReport({
   onChartMetricChange: (metric: ChartMetric) => void;
   onGroupByChange: (groupBy: SalesPerformanceGroupBy) => void;
 }) {
-  const dateNote =
-    data.auctionDateBasis === "AUCTION"
-      ? "날짜: 일반=판매일, 경매=낙찰일"
-      : "날짜: 일반=판매일, 경매=출하일";
-  const note = [GROUP_NOTES[groupBy], dateNote].filter(Boolean).join(" · ");
+  const note = reportNote(groupBy, data.auctionDateBasis);
   // 응답이 바뀐 groupBy를 따라오기 전에는 이전 응답을 이전 기준으로 그린다.
   const shownGroupBy = data.groupBy ?? groupBy;
 
