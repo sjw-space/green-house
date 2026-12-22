@@ -15,6 +15,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import { EmptyListState } from "./EmptyListState";
 import {
@@ -72,6 +73,11 @@ type DataTableProps<TData> = DataTableHeaderProps & {
    * visible columns as label and value, for tables without a detail of their own.
    */
   mobileCard?: ((row: TData) => ReactNode) | "fields";
+  /**
+   * The screen's own list, not a table inside a detail or dialog. Below 1024px it drops its frame
+   * (border, background, inner side padding) so the cards sit on the page.
+   */
+  pageList?: boolean;
 };
 
 const ROW_NUMBER_COLUMN_SIZE = 40;
@@ -104,6 +110,7 @@ export function DataTable<TData>({
   onPageChange,
   onPageSizeChange,
   mobileCard,
+  pageList = false,
 }: DataTableProps<TData>) {
   const tableBodyRef = useRef<HTMLDivElement | null>(null);
   const resizeTouchRef = useRef<{ columnId: string; time: number } | null>(
@@ -292,8 +299,19 @@ export function DataTable<TData>({
   );
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm">
-      <div className={`shrink-0 border-b border-border-subtle px-3 py-2`}>
+    <section
+      className={cn(
+        "flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm",
+        pageList &&
+          "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none",
+      )}
+    >
+      <div
+        className={cn(
+          "shrink-0 border-b border-border-subtle px-3 py-2",
+          pageList && "max-lg:border-0 max-lg:px-0 max-lg:pt-0",
+        )}
+      >
         {headerToolbar ? (
           headerToolbar(columnSettings, heading)
         ) : (
@@ -319,9 +337,19 @@ export function DataTable<TData>({
       </div>
 
       {mobileCard ? (
-        <div className="min-h-0 flex-1 overflow-auto bg-muted lg:hidden">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-auto lg:hidden",
+            pageList ? "" : "bg-muted",
+          )}
+        >
           {isLoading || errorMessage || data.length === 0 ? (
-            <div className="bg-white px-3 py-14 text-center text-sm text-muted-foreground">
+            <div
+              className={cn(
+                "bg-white px-3 py-14 text-center text-sm text-muted-foreground",
+                pageList && "rounded-md border border-border",
+              )}
+            >
               {isLoading ? (
                 "불러오는 중입니다."
               ) : errorMessage ? (
@@ -336,7 +364,9 @@ export function DataTable<TData>({
               )}
             </div>
           ) : (
-            <ul className="flex flex-col gap-2 p-2">
+            <ul
+              className={cn("flex flex-col gap-2", pageList ? "pb-2" : "p-2")}
+            >
               {table.getRowModel().rows.map((row) => (
                 <li key={row.id}>
                   {onRowClick ? (
@@ -497,7 +527,12 @@ export function DataTable<TData>({
       </div>
 
       {hasPagination ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5">
+        <div
+          className={cn(
+            "flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5",
+            pageList && "max-lg:border-0 max-lg:px-0 max-lg:pb-0",
+          )}
+        >
           <PaginationControls
             nextLabel="다음"
             pageCount={totalPages}

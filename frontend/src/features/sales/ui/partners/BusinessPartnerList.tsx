@@ -96,6 +96,7 @@ export function BusinessPartnerList({
           : String(selectedBusinessPartnerId)
       }
       settingsKey="sales.partners"
+      pageList
       title="거래처 목록"
       totalLabel={`총 ${totalPartners.toLocaleString()}건`}
       totalPages={totalPages}

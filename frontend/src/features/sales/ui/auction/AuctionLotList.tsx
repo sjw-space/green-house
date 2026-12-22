@@ -138,6 +138,7 @@ export function AuctionLotList({
       pageSizeOptions={[20, 50, 100]}
       selectedRowId={selectedId == null ? null : String(selectedId)}
       settingsKey="sales.auctionLots"
+      pageList
       title="출하 품목 목록"
       totalLabel={`총 ${totalElements.toLocaleString()}건`}
       totalPages={totalPages}

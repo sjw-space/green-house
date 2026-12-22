@@ -123,6 +123,7 @@ export function WorkOperationDataTable({
 
   return (
     <DataTable
+      pageList
       actions={actions}
       columns={columns}
       data={operations}

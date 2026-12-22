@@ -192,6 +192,7 @@ export function VarietyView({
           pageSizeOptions={[10, 20, 50]}
           selectedRowId={selected == null ? null : String(selected.id)}
           settingsKey="inventory.varieties"
+          pageList
           title="품종 목록"
           totalLabel={`총 ${pageData.totalElements.toLocaleString()}개`}
           totalPages={pageData.totalPages}

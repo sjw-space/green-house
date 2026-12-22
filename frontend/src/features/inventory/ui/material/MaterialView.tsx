@@ -143,6 +143,7 @@ export function MaterialView({
           pageSizeOptions={[10, 20, 50]}
           selectedRowId={selected == null ? null : String(selected.id)}
           settingsKey="inventory.materials"
+          pageList
           title="자재 목록"
           totalLabel={`총 ${pageData.totalElements.toLocaleString()}개`}
           totalPages={pageData.totalPages}

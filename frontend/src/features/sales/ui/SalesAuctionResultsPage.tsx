@@ -312,6 +312,7 @@ export function SalesAuctionResultsPage() {
             aria-label="경매 결과 목록"
           >
             <DataTable
+              pageList
               title="경매 결과 목록"
               actions={
                 <CollectedAuctionAutoMatch

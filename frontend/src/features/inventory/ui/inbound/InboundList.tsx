@@ -141,6 +141,7 @@ export function InboundList({
       pageSizeOptions={[10, 20, 50]}
       selectedRowId={selectedId == null ? null : String(selectedId)}
       settingsKey="inventory.inboundRecords"
+      pageList
       title="입고 목록"
       totalLabel={`총 ${pageData.totalElements.toLocaleString()}건`}
       totalPages={pageData.totalPages}

@@ -110,6 +110,7 @@ export function SalesSlipList({
         selectedSalesSlipId == null ? null : String(selectedSalesSlipId)
       }
       settingsKey={"sales.slips"}
+      pageList
       title="전표 목록"
       totalLabel={`총 ${totalSalesSlips.toLocaleString()}건`}
       totalPages={totalPages}
