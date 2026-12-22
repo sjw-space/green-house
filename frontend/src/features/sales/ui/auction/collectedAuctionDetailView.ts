@@ -10,6 +10,10 @@ export type CollectedAuctionDetailView = {
   rows: Result[];
   /** 고른 결과 행. 고르지 않았으면 첫 행이다. */
   selected?: Result;
+  /** URL이 가리키는 결과 행이 지금 목록에 있을 때의 그 행. 첫 행 자동 선택과 구분한다. */
+  requested?: Result;
+  /** URL이 결과 행을 가리키는지. 가리키는 행이 목록에서 빠졌어도 true다. */
+  rowRequested: boolean;
   loading: boolean;
   error?: string;
   status: ResultFilter;
@@ -20,6 +24,8 @@ export type CollectedAuctionDetailView = {
   documents: ReadonlyMap<string, Result[]>;
   filters: ResultStatusFilter[];
   onSelect: (row: Result) => void;
+  /** URL에서 결과 행 선택을 지운다(기록을 남기지 않음). */
+  onClearRow: () => void;
   onStatusChange: (value: ResultFilter) => void;
   onPageChange: (value: number) => void;
   onViewChange: (value: ResultView) => void;

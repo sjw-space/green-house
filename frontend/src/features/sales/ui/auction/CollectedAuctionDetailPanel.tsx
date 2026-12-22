@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useRef, useState, type RefObject } from "react";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { DataTable } from "@/shared/ui/DataTable";
 import {
   DetailCard,
@@ -13,6 +14,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useAuctionResultEntry } from "../../model/useAuctionResultEntry";
+import { MobileCollectedAuctionDetail } from "../mobile/MobileCollectedAuctionDetail";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
 import { CollectedAuctionReview } from "./CollectedAuctionReview";
 import { CollectedAuctionSourcePanel } from "./CollectedAuctionSourcePanel";
@@ -175,18 +177,25 @@ type DetailPanelProps = Pick<
   | "group"
   | "rows"
   | "selected"
+  | "requested"
+  | "rowRequested"
   | "loading"
   | "error"
   | "status"
   | "page"
   | "hasNext"
   | "onSelect"
+  | "onClearRow"
   | "onStatusChange"
   | "onPageChange"
 >;
 
-/** 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 화면 표시와 따로 여기 둔다. */
+/**
+ * 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
+ * 휴대폰 화면이 바뀌어도 이어진다.
+ */
 export function CollectedAuctionDetailPanel(props: DetailPanelProps) {
+  const mobile = useMobileLayout();
   const focusFallback = useRef<HTMLDivElement>(null);
   const matchingTrigger = useRef<HTMLButtonElement>(null);
   const [matching, setMatching] = useState<{
@@ -212,7 +221,14 @@ export function CollectedAuctionDetailPanel(props: DetailPanelProps) {
 
   return (
     <>
-      <DesktopCollectedAuctionDetail detail={detail} rowsRef={focusFallback} />
+      {mobile === null ? null : mobile ? (
+        <MobileCollectedAuctionDetail detail={detail} rowsRef={focusFallback} />
+      ) : (
+        <DesktopCollectedAuctionDetail
+          detail={detail}
+          rowsRef={focusFallback}
+        />
+      )}
       {matching !== null && (
         <AuctionMatchingDialog
           entry={{ type: "result", id: matching.resultId }}

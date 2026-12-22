@@ -46,8 +46,10 @@ const matchingReasonLabels: Record<
   REVIEW_REQUIRED: "원문이나 정정값을 확인해주세요.",
 };
 
+// Phones show this inside a bottom sheet: 16px inputs keep iOS from zooming in on focus.
 const field =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm";
+  "h-8 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm max-lg:h-11 max-lg:text-base";
+const phoneButton = "max-lg:h-11 max-lg:flex-1 max-lg:text-sm";
 const card = "min-w-0 rounded-md border border-border bg-white px-2.5 py-2";
 const cardTitle = "text-xs font-bold text-[#344138]";
 const MAX_CANDIDATE_ROWS = 3;
@@ -269,16 +271,23 @@ function ReviewForm({
   const source = review.source;
   return (
     <section
-      className="shrink-0 border-t border-border bg-[#fbfcfa] px-3 pt-2 pb-3"
+      className="shrink-0 border-t border-border bg-[#fbfcfa] px-3 pt-2 pb-3 max-lg:border-0 max-lg:bg-transparent max-lg:p-0"
       aria-label="선택한 결과 행"
     >
       <header className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-xs font-semibold text-muted-foreground">
+        {/* On phones the sheet title already names the row and its status. */}
+        <span
+          className={`text-xs font-semibold text-muted-foreground ${correcting ? "" : "max-lg:hidden"}`}
+        >
           {correcting ? "판독값 정정" : "선택한 행"}
         </span>
-        <h3 className="text-base font-bold">{label(row.auctionNumber)}</h3>
+        <h3 className="text-base font-bold max-lg:hidden">
+          {label(row.auctionNumber)}
+        </h3>
         {status && (
-          <span className={`text-xs font-semibold ${statusStyles[status]}`}>
+          <span
+            className={`text-xs font-semibold max-lg:hidden ${statusStyles[status]}`}
+          >
             {statusLabels[status]}
           </span>
         )}
@@ -287,19 +296,26 @@ function ReviewForm({
             ? `원래 판독: ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
             : `원본 ${row.pageNumber}쪽`}
         </span>
-        <div className="ml-auto flex gap-1.5">
+        <div className="ml-auto flex gap-1.5 max-lg:w-full max-lg:gap-2">
           {correcting ? (
             <>
               <Button
                 type="button"
                 size="sm"
+                className={phoneButton}
                 variant="outline"
                 disabled={pending}
                 onClick={() => setCorrecting(false)}
               >
                 취소
               </Button>
-              <Button type="submit" size="sm" form={formId} disabled={pending}>
+              <Button
+                type="submit"
+                size="sm"
+                className={phoneButton}
+                form={formId}
+                disabled={pending}
+              >
                 정정 저장
               </Button>
             </>
@@ -309,6 +325,7 @@ function ReviewForm({
                 <Button
                   type="button"
                   size="sm"
+                  className={phoneButton}
                   variant="outline"
                   disabled={pending}
                   onClick={() => setCorrecting(true)}
@@ -320,6 +337,7 @@ function ReviewForm({
                 <Button
                   type="button"
                   size="sm"
+                  className={phoneButton}
                   disabled={pending || loading}
                   onClick={(event) =>
                     onOpenMatching(event.currentTarget, primaryLotId)

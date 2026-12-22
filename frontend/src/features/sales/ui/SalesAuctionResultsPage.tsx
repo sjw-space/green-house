@@ -275,12 +275,12 @@ export function SalesAuctionResultsPage() {
 
   const rowSelection = params.get("row");
   const resultRows = rows.data?.items ?? [];
-  const selectedRow =
-    resultRows.find(
-      (item) =>
-        rowKey(item) === rowSelection ||
-        (item.resultId != null && String(item.resultId) === rowSelection),
-    ) ?? resultRows[0];
+  const requestedRow = resultRows.find(
+    (item) =>
+      rowKey(item) === rowSelection ||
+      (item.resultId != null && String(item.resultId) === rowSelection),
+  );
+  const selectedRow = requestedRow ?? resultRows[0];
 
   function selectGroup(group: Group) {
     write((next) => {
@@ -459,6 +459,8 @@ export function SalesAuctionResultsPage() {
             group={selected}
             rows={resultRows}
             selected={selectedRow}
+            requested={requestedRow}
+            rowRequested={rowSelection !== null}
             loading={rows.isPending}
             error={rows.error?.message}
             status={status}
@@ -475,6 +477,7 @@ export function SalesAuctionResultsPage() {
                 "push",
               )
             }
+            onClearRow={() => write((url) => url.delete("row"))}
             onPageChange={(value) =>
               write((url) => {
                 url.set("rowPage", String(value));
