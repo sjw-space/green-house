@@ -348,6 +348,8 @@ gh workflow run publish-ghcr.yml --ref develop
 
 스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
 
+새 팩스 결과로 자동 매칭과 도착 알림을 확인하려면 `SALES_AUCTION_FAX_*`에 운영 `fax_ingest`를 읽는 스테이징 전용 로그인을 넣는다. 이 로그인에는 `fax_ingest_reader` 역할만 준다. 운영과 스테이징이 각자 같은 결과를 가져와 각자의 DB에 저장하고 매칭하므로, 스테이징에서 매칭을 바꿔도 운영에는 반영되지 않는다. aT 실적 수집과 유찰 추정도 운영과 같은 시각에 스테이징 DB를 대상으로 실행한다.
+
 #### 스테이징 DB 갱신
 
 `./scripts/staging/refresh-db.sh`는 최신 운영 백업으로 스테이징 DB를 바꾼다. 백업 위치는 `staging.env`의 `STAGING_BACKUP_DIR`·`STAGING_BACKUP_SSH`로 정한다. dump는 중간 디스크에 남기지 않고 바로 복원하며 운영은 읽기만 한다.
