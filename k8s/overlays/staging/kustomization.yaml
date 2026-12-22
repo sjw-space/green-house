@@ -43,34 +43,25 @@ patches:
       metadata:
         name: green-house-fax-originals
       $patch: delete
-  - patch: |-
-      apiVersion: v1
+  # Same originals through a read-only volume of its own (home-infra k3s/staging).
+  - target:
       kind: PersistentVolumeClaim
-      metadata:
-        name: green-house-fax-originals
-        namespace: green-house
-      $patch: delete
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: green-house-ai-runtime
-        namespace: green-house
-      $patch: delete
-  - patch: |-
-      apiVersion: v1
-      kind: Service
-      metadata:
-        name: green-house-ai-runtime
-        namespace: green-house
-      $patch: delete
-  - patch: |-
-      apiVersion: v1
+      name: green-house-fax-originals
+    patch: |-
+      - op: replace
+        path: /spec/volumeName
+        value: green-house-staging-fax-originals
+  # A Codex login of its own, never the production one.
+  - target:
       kind: PersistentVolumeClaim
-      metadata:
-        name: green-house-ai-codex-nfs
-        namespace: green-house
-      $patch: delete
+      name: green-house-ai-codex-nfs
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: green-house-ai-codex
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path
   - target:
       kind: PersistentVolumeClaim
       name: green-house-sales-photos-nfs
@@ -86,25 +77,8 @@ patches:
       name: green-house
     patch: |-
       - op: replace
-        path: /spec/rules
-        value:
-          - host: staging-host.invalid
-            http:
-              paths:
-                - path: /api
-                  pathType: Prefix
-                  backend:
-                    service:
-                      name: green-house-backend
-                      port:
-                        number: 8080
-                - path: /
-                  pathType: Prefix
-                  backend:
-                    service:
-                      name: green-house-frontend
-                      port:
-                        number: 3000
+        path: /spec/rules/0/host
+        value: staging-host.invalid
   # Stay on the secondary node; never fall back to the production node.
   - target:
       kind: Deployment|StatefulSet

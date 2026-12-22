@@ -26,8 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 스테이징은 AI runtime을 배포하지 않는다.
-        component: ${{ fromJSON(github.ref_type == 'tag' && '["backend","frontend","ai-runtime"]' || '["backend","frontend"]') }}
+        component: [backend, frontend, ai-runtime]
 
     steps:
       - name: Checkout

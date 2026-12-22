@@ -11,8 +11,8 @@ set -euo pipefail
 #
 # Reads ~/.config/green-house/staging.env (see staging.env.example); STAGING_ENV_FILE overrides it.
 # Applies green-house-secret and k8s/overlays/staging, then waits for the rollout. Every run
-# restarts the backend and frontend so ConfigMap and Secret changes take effect. A failed rollout
-# is not rolled back: the database may already be migrated.
+# restarts the workloads so ConfigMap and Secret changes take effect. A failed rollout is not
+# rolled back: the database may already be migrated.
 #
 # Options (env):
 #   SKIP_CONFIRM=true  apply without the confirmation prompt
@@ -31,7 +31,7 @@ else
 fi
 [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || fail "Invalid image tag: ${TAG}"
 
-load_config curl gh
+load_config curl gh openssl
 [[ "${STAGING_HOST:-}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fail "STAGING_HOST is missing or invalid"
 [[ -f "${STAGING_SECRET_FILE:-}" ]] || fail "STAGING_SECRET_FILE not found: ${STAGING_SECRET_FILE:-}"
 
@@ -58,7 +58,7 @@ k get secret ghcr-secret -o name >/dev/null \
   || fail "ghcr-secret not found in ${NAMESPACE} (private GHCR images)"
 
 # The backend is stopped before its replacement starts, so a missing image would leave staging down.
-for component in backend frontend; do
+for component in backend frontend ai-runtime; do
   tags="$(gh api "orgs/sjw-space/packages/container/green-house-${component}/versions?per_page=100" \
     --jq '.[].metadata.container.tags[]')" || fail "Cannot list ${component} images (gh needs the read:packages scope)"
   grep -qxF "$TAG" <<<"$tags" \
@@ -93,12 +93,18 @@ log "Applying"
 # Server-side apply keeps the values out of the last-applied annotation.
 k create secret generic green-house-secret --from-env-file="$STAGING_SECRET_FILE" \
   --dry-run=client -o yaml | k apply --server-side --force-conflicts -f -
+# Shared key between the backend and the AI runtime. Nobody types it, so it only lives here.
+if ! k get secret green-house-ai-secret -o name >/dev/null 2>&1; then
+  k create secret generic green-house-ai-secret \
+    --from-file=AI_RUNTIME_SECRET=<(printf '%s' "$(openssl rand -hex 32)")
+fi
 k apply -f "$MANIFEST"
 
 log "Waiting for rollout"
 k rollout status statefulset/green-house-postgres --timeout="$ROLLOUT_TIMEOUT"
 wait_deployment green-house-backend
 wait_deployment green-house-frontend
+wait_deployment green-house-ai-runtime
 k get pods -o wide
 
 # Right after a rollout Traefik may still send a request to the pod that just stopped, which hangs.
@@ -112,4 +118,6 @@ page="$(http_status -L "https://${STAGING_HOST}/")" \
 [[ "$page" == 200 ]] || fail "Page returned ${page}"
 api="$(http_status "https://${STAGING_HOST}/api/orchid-groups")" || fail "The API did not respond"
 [[ "$api" == 401 ]] || fail "The API must reject requests without a sign-in (expected 401, got ${api})"
+k exec deployment/green-house-ai-runtime -- ./node_modules/.bin/codex login status >/dev/null 2>&1 \
+  || echo "[WARN] The AI runtime has no Codex login: photo reading does not work. See docs/07-deployment.md"
 log "Deployed ${TAG}"

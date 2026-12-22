@@ -6,14 +6,6 @@ metadata:
 data:
   DATABASE_URL: jdbc:postgresql://green-house-postgres:5432/greenhouse
   FRONTEND_ORIGIN_PATTERNS: https://staging-host.invalid
-  # Staging never connects to the production AI runtime.
-  AI_PROVIDER: null
-  AI_RUNTIME_URL: null
-  AI_TIMEOUT_SECONDS: null
-  AI_MAX_TOOL_CALLS: null
-  AI_DEFAULT_AUCTION_PARTNER_ID: null
-  # Fax originals are not mounted.
-  SALES_AUCTION_FAX_ORIGINALS_ROOT: null
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,19 +23,25 @@ spec:
         green-house/deployed-at: set-by-deploy-time
     spec:
       volumes:
-        - name: fax-originals
-          $patch: delete
         - name: sales-photos
           persistentVolumeClaim:
             claimName: green-house-sales-photos
-      containers:
-        - name: backend
-          env:
-            - name: AI_RUNTIME_SECRET
-              $patch: delete
-          volumeMounts:
-            - mountPath: /mnt/fax-originals
-              $patch: delete
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-house-ai-runtime
+  namespace: green-house
+spec:
+  template:
+    metadata:
+      annotations:
+        green-house/deployed-at: set-by-deploy-time
+    spec:
+      volumes:
+        - name: codex-home
+          persistentVolumeClaim:
+            claimName: green-house-ai-codex
 ---
 apiVersion: apps/v1
 kind: Deployment
