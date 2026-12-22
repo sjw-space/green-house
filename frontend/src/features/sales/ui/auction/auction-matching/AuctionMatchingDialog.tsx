@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import {
 } from "./auctionMatchingQueries";
 import { lotCandidateColors, toolButton } from "./matchingPaneStyles";
 import { MatchingWorkspace } from "./MatchingWorkspace";
+import { MobileMatchingWorkspace } from "../../mobile/MobileMatchingWorkspace";
 
 export function AuctionMatchingDialog({
   entry,
@@ -50,6 +52,79 @@ export function AuctionMatchingDialog({
       ? { id: preferredLotId, key: shipmentKey(lot.date, lot.groupKey) }
       : undefined;
   const [saving, setSaving] = useState(false);
+  const mobile = useMobileLayout();
+  const ready =
+    context?.date != null &&
+    context.marketId != null &&
+    !waitingForLot &&
+    mobile != null;
+  const status = (
+    <div
+      className={
+        mobile ? "p-4 text-sm" : "rounded-md border border-border p-4 text-sm"
+      }
+    >
+      {error ? (
+        <p role="alert">{error.message}</p>
+      ) : (
+        <p role="status">대사 자료를 불러오는 중입니다.</p>
+      )}
+    </div>
+  );
+
+  if (mobile)
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open && !saving) onClose();
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          overlayClassName="bg-transparent"
+          className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col bg-background text-foreground shadow-none"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onRestoreFocus();
+          }}
+        >
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-white pr-2 pl-4">
+            <DialogTitle className="min-w-0 flex-1 truncate text-base font-bold">
+              경매 결과 대사{" "}
+              <span className="text-sm font-medium text-muted-foreground">
+                {context?.market}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              출하 품목을 고른 뒤 경매 결과를 골라 연결합니다.
+            </DialogDescription>
+            <button
+              type="button"
+              className="h-11 rounded-md border border-input bg-white px-3.5 text-sm disabled:opacity-50"
+              disabled={saving}
+              onClick={onClose}
+            >
+              닫기
+            </button>
+          </header>
+          {ready && context.date && context.marketId != null ? (
+            <MobileMatchingWorkspace
+              marketId={context.marketId}
+              market={context.market ?? ""}
+              initialDate={context.date}
+              initialGroup={context.groupKey ?? ""}
+              initialFocus={entry}
+              preferredShipment={preferredShipment}
+              maxSelections={context.maxSelections ?? 50}
+              onSavingChange={setSaving}
+            />
+          ) : (
+            status
+          )}
+        </DialogContent>
+      </Dialog>
+    );
 
   return (
     <Dialog
@@ -118,7 +193,7 @@ export function AuctionMatchingDialog({
             닫기
           </button>
         </header>
-        {context?.date && context.marketId != null && !waitingForLot ? (
+        {ready && context.date && context.marketId != null ? (
           <MatchingWorkspace
             marketId={context.marketId}
             market={context.market ?? ""}
@@ -132,13 +207,7 @@ export function AuctionMatchingDialog({
             onSavingChange={setSaving}
           />
         ) : (
-          <div className="rounded-md border border-border p-4 text-sm">
-            {error ? (
-              <p role="alert">{error.message}</p>
-            ) : (
-              <p role="status">대사 자료를 불러오는 중입니다.</p>
-            )}
-          </div>
+          status
         )}
       </DialogContent>
     </Dialog>

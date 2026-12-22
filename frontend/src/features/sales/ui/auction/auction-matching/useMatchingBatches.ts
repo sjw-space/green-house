@@ -168,7 +168,7 @@ export function useMatchingBatches<Side extends MatchingSide>(
               dataset.matchGroupKey &&
               dataset.matchGroupKey >= target.groupAnchor,
           ) ?? groups[groups.length - 1];
-        row = group?.querySelector("tr");
+        row = group?.querySelector<HTMLElement>("[data-match-anchor]");
       }
       if (row) {
         const box = pane.getBoundingClientRect();
