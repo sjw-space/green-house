@@ -263,8 +263,22 @@ export function DataTable<TData>({
 
   const hasPagination =
     pageIndex != null && pageSize != null && totalPages != null && onPageChange;
+  const pageSizeSetting =
+    hasPagination && pageSize != null && onPageSizeChange
+      ? {
+          value: pageSize,
+          options: pageSizeOptions,
+          onChange: onPageSizeChange,
+        }
+      : undefined;
   const columnSettings = (
-    <DataTableColumnMenu iconOnly label="목록 설정" table={table} />
+    <DataTableColumnMenu
+      iconOnly
+      label="목록 설정"
+      table={table}
+      pageSize={pageSizeSetting}
+      columnsOnMobile={!mobileCard}
+    />
   );
   const heading = (
     <div className="flex h-8 min-w-0 items-center gap-2">
@@ -288,7 +302,11 @@ export function DataTable<TData>({
             <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3">
               {actions}
               {typeof toolbar !== "function" ? (
-                <DataTableColumnMenu table={table} />
+                <DataTableColumnMenu
+                  table={table}
+                  pageSize={pageSizeSetting}
+                  columnsOnMobile={!mobileCard}
+                />
               ) : null}
             </div>
           </div>
@@ -484,11 +502,8 @@ export function DataTable<TData>({
             nextLabel="다음"
             pageCount={totalPages}
             pageIndex={pageIndex}
-            pageSize={pageSize}
-            pageSizeOptions={pageSizeOptions}
             previousLabel="이전"
             onPageChange={onPageChange}
-            onPageSizeChange={onPageSizeChange}
           />
         </div>
       ) : null}

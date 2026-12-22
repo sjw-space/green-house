@@ -17,14 +17,27 @@ type PersistedColumnSettings = {
 };
 
 export const ROW_NUMBER_COLUMN_ID = "__rowNumber";
+
+/** Rows per page of the list. The value stays in the list's own URL state. */
+export type DataTablePageSizeSetting = {
+  value: number;
+  options: number[];
+  onChange: (pageSize: number) => void;
+};
+
 export function DataTableColumnMenu<TData>({
   iconOnly = false,
   label,
   table,
+  pageSize,
+  columnsOnMobile = true,
 }: {
   iconOnly?: boolean;
   label?: string;
   table: Table<TData>;
+  pageSize?: DataTablePageSizeSetting;
+  /** False when the phone shows cards, so the column settings do not apply there. */
+  columnsOnMobile?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
@@ -90,7 +103,7 @@ export function DataTableColumnMenu<TData>({
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className={`relative ${!pageSize && !columnsOnMobile ? "max-lg:hidden" : ""}`}
       onBlur={(event) => {
         if (draggingColumnId) {
           return;
@@ -121,108 +134,142 @@ export function DataTableColumnMenu<TData>({
         <Settings2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="absolute top-10 right-0 z-30 w-72 rounded-md border border-border bg-white p-3 shadow-xl">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-bold text-foreground">컬럼 설정</p>
-            <div className="flex gap-1">
-              <button
-                className="inline-flex h-7 items-center rounded border border-border px-2 text-xs font-semibold"
-                type="button"
-                onClick={() => table.resetColumnSizing()}
+        <div className="absolute top-10 right-0 z-30 w-72 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-white p-3 shadow-xl">
+          {pageSize ? (
+            <div
+              className={`pb-3 ${columnsOnMobile ? "mb-3 border-b border-border-subtle" : "lg:mb-3 lg:border-b lg:border-border-subtle"}`}
+            >
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <p className="text-sm font-bold text-foreground">
+                  페이지당 표시
+                </p>
+                <span className="text-xs text-muted-foreground">
+                  이 목록에만 적용
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label="페이지당 표시"
+                className="grid auto-cols-fr grid-flow-col gap-1 rounded-md border border-input bg-muted p-0.5"
               >
-                너비 초기화
-              </button>
-              <button
-                className="inline-flex h-7 items-center gap-1 rounded border border-border px-2 text-xs font-semibold"
-                type="button"
-                onClick={() => {
-                  table.resetColumnVisibility();
-                  table.resetColumnOrder();
-                  table.resetColumnSizing();
-                }}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                전체
-              </button>
+                {pageSize.options.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={pageSize.value === option}
+                    onClick={() => pageSize.onChange(option)}
+                    className={`h-9 rounded text-sm lg:h-8 ${pageSize.value === option ? "bg-white font-bold text-foreground shadow-xs" : "text-foreground-subtle"}`}
+                  >
+                    {option}개
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="max-h-80 space-y-1 overflow-y-auto">
-            {configurableColumns.map((column) => {
-              const isDragging = draggingColumnId === column.id;
-              const reorderable = column.columnDef.meta?.reorderable !== false;
-              const showDropPreview =
-                draggingColumnId != null &&
-                dragOverColumnId === column.id &&
-                draggingColumnId !== column.id;
-
-              return (
-                <div
-                  key={column.id}
-                  className={`relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded border border-border-subtle px-2 py-1.5 transition ${
-                    isDragging ? "bg-secondary opacity-70" : ""
-                  } ${showDropPreview ? "border-primary bg-[#f4fbf3]" : ""}`}
-                  draggable={reorderable}
-                  onDragStart={() => setDraggingColumnId(column.id)}
-                  onDragEnd={() => {
-                    setDraggingColumnId(null);
-                    setDragOverColumnId(null);
-                  }}
-                  onDragEnter={() => setDragOverColumnId(column.id)}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragOverColumnId(column.id);
-                  }}
-                  onDrop={() => {
-                    if (draggingColumnId) {
-                      reorderColumn(draggingColumnId, column.id);
-                    }
-                    setDraggingColumnId(null);
-                    setDragOverColumnId(null);
+          ) : null}
+          <div className={columnsOnMobile ? undefined : "max-lg:hidden"}>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-bold text-foreground">컬럼 설정</p>
+              <div className="flex gap-1">
+                <button
+                  className="inline-flex h-7 items-center rounded border border-border px-2 text-xs font-semibold"
+                  type="button"
+                  onClick={() => table.resetColumnSizing()}
+                >
+                  너비 초기화
+                </button>
+                <button
+                  className="inline-flex h-7 items-center gap-1 rounded border border-border px-2 text-xs font-semibold"
+                  type="button"
+                  onClick={() => {
+                    table.resetColumnVisibility();
+                    table.resetColumnOrder();
+                    table.resetColumnSizing();
                   }}
                 >
-                  {showDropPreview ? (
-                    <span className="absolute -top-1.5 right-2 left-2 h-1 rounded-full bg-primary" />
-                  ) : null}
-                  {reorderable ? (
-                    <GripVertical className="h-4 w-4 text-[#8a968d]" />
-                  ) : (
-                    <span className="h-4 w-4" />
-                  )}
-                  <label className="flex min-w-0 items-center gap-2 text-sm">
-                    <input
-                      className="h-4 w-4 accent-primary"
-                      type="checkbox"
-                      checked={column.getIsVisible()}
-                      disabled={!column.getCanHide()}
-                      onChange={column.getToggleVisibilityHandler()}
-                    />
-                    <span className="truncate">{columnLabel(column)}</span>
-                  </label>
-                  {reorderable ? (
-                    <div className="flex gap-1">
-                      <button
-                        className="h-6 w-6 rounded border border-border text-xs"
-                        type="button"
-                        aria-label="위로 이동"
-                        onClick={() => moveColumn(column.id, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        className="h-6 w-6 rounded border border-border text-xs"
-                        type="button"
-                        aria-label="아래로 이동"
-                        onClick={() => moveColumn(column.id, 1)}
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="h-6 w-14" />
-                  )}
-                </div>
-              );
-            })}
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  전체
+                </button>
+              </div>
+            </div>
+            <div className="max-h-80 space-y-1 overflow-y-auto">
+              {configurableColumns.map((column) => {
+                const isDragging = draggingColumnId === column.id;
+                const reorderable =
+                  column.columnDef.meta?.reorderable !== false;
+                const showDropPreview =
+                  draggingColumnId != null &&
+                  dragOverColumnId === column.id &&
+                  draggingColumnId !== column.id;
+
+                return (
+                  <div
+                    key={column.id}
+                    className={`relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded border border-border-subtle px-2 py-1.5 transition ${
+                      isDragging ? "bg-secondary opacity-70" : ""
+                    } ${showDropPreview ? "border-primary bg-[#f4fbf3]" : ""}`}
+                    draggable={reorderable}
+                    onDragStart={() => setDraggingColumnId(column.id)}
+                    onDragEnd={() => {
+                      setDraggingColumnId(null);
+                      setDragOverColumnId(null);
+                    }}
+                    onDragEnter={() => setDragOverColumnId(column.id)}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDragOverColumnId(column.id);
+                    }}
+                    onDrop={() => {
+                      if (draggingColumnId) {
+                        reorderColumn(draggingColumnId, column.id);
+                      }
+                      setDraggingColumnId(null);
+                      setDragOverColumnId(null);
+                    }}
+                  >
+                    {showDropPreview ? (
+                      <span className="absolute -top-1.5 right-2 left-2 h-1 rounded-full bg-primary" />
+                    ) : null}
+                    {reorderable ? (
+                      <GripVertical className="h-4 w-4 text-[#8a968d]" />
+                    ) : (
+                      <span className="h-4 w-4" />
+                    )}
+                    <label className="flex min-w-0 items-center gap-2 text-sm">
+                      <input
+                        className="h-4 w-4 accent-primary"
+                        type="checkbox"
+                        checked={column.getIsVisible()}
+                        disabled={!column.getCanHide()}
+                        onChange={column.getToggleVisibilityHandler()}
+                      />
+                      <span className="truncate">{columnLabel(column)}</span>
+                    </label>
+                    {reorderable ? (
+                      <div className="flex gap-1">
+                        <button
+                          className="h-6 w-6 rounded border border-border text-xs"
+                          type="button"
+                          aria-label="위로 이동"
+                          onClick={() => moveColumn(column.id, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          className="h-6 w-6 rounded border border-border text-xs"
+                          type="button"
+                          aria-label="아래로 이동"
+                          onClick={() => moveColumn(column.id, 1)}
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="h-6 w-14" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : null}
