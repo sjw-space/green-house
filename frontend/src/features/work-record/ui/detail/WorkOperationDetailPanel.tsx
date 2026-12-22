@@ -38,7 +38,7 @@ export function WorkOperationDetailPanel({
         />
         {actions.selected ? (
           <OperationResult
-            className="h-full"
+            className="min-h-full"
             detailInitialTab={actions.detailInitialTab}
             detailSelectionKey={actions.detailSelectionKey}
             operation={actions.selected}
