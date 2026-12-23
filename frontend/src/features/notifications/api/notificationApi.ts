@@ -15,6 +15,8 @@ export const notificationQueryKeys = {
   all: ["notifications"] as const,
   summary: () => [...notificationQueryKeys.all, "summary"] as const,
   list: (size: number) => [...notificationQueryKeys.all, "list", size] as const,
+  pages: (size: number) =>
+    [...notificationQueryKeys.all, "pages", size] as const,
   detail: (id: number) => [...notificationQueryKeys.all, "detail", id] as const,
   targets: (id: number) =>
     [...notificationQueryKeys.all, "targets", id] as const,
@@ -29,10 +31,15 @@ export function getNotificationSummary(signal?: AbortSignal) {
   return fetchApi<NotificationSummary>("/notifications/summary", { signal });
 }
 
-export function getNotifications(size: number, signal?: AbortSignal) {
-  return fetchApi<NotificationPage>(`/notifications?page=0&size=${size}`, {
-    signal,
-  });
+export function getNotifications(
+  page: number,
+  size: number,
+  signal?: AbortSignal,
+) {
+  return fetchApi<NotificationPage>(
+    `/notifications?page=${page}&size=${size}`,
+    { signal },
+  );
 }
 
 export function getNotification(id: number, signal?: AbortSignal) {

@@ -54,6 +54,7 @@ export function FarmStatusPanel({
           value={formatCount(farm.orchidGroupCount)}
         />
         <DashboardMetric
+          className="max-sm:col-span-2"
           label="총 수량 (분)"
           value={formatCount(farm.totalQuantity)}
         />
@@ -100,7 +101,7 @@ export function FarmStatusPanel({
         {houses.map((house) => (
           <li key={house.houseId} className="min-h-14">
             <Link
-              className="flex h-full flex-col justify-center gap-1 rounded-lg border border-border bg-white px-2 py-1.5 hover:bg-secondary 2xl:px-3.5"
+              className="flex h-full flex-col justify-center gap-1 rounded-lg border border-border bg-white px-2 py-1.5 hover:bg-secondary max-sm:px-1.5 2xl:px-3.5"
               href={houseHref(house.firstPhysicalBedId)}
             >
               <span className="flex items-baseline justify-between gap-1">
@@ -112,7 +113,7 @@ export function FarmStatusPanel({
                   <span className="hidden 2xl:inline">묶음</span>
                 </span>
               </span>
-              <span className="flex gap-1.5 text-[13px] 2xl:gap-2.5 2xl:text-sm">
+              <span className="flex gap-1.5 text-[13px] max-sm:flex-wrap max-sm:gap-y-0 2xl:gap-2.5 2xl:text-sm">
                 <HouseCount
                   className="text-[#8a4b00]"
                   count={house.warningGroupCount}
@@ -142,7 +143,9 @@ function HouseCount({
   label: string;
 }) {
   return (
-    <span className={count > 0 ? `font-bold ${className}` : "text-[#6b776f]"}>
+    <span
+      className={`whitespace-nowrap ${count > 0 ? `font-bold ${className}` : "text-[#6b776f]"}`}
+    >
       {label} {formatCount(count)}
     </span>
   );

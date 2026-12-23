@@ -4,20 +4,19 @@ import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
 import {
-  NOTIFICATION_PAGE_SIZE,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
-  useNotificationList,
+  useNotificationPages,
   useNotificationSummary,
 } from "../model/useNotifications";
 import { NotificationRow } from "./NotificationRow";
 
 const DEFAULT_TIME_ZONE = "Asia/Seoul";
 
-/** Latest notifications on a page of their own; the phone header bell opens it. */
+/** Notifications on a page of their own; the phone header bell opens it. */
 export function NotificationListPage() {
   const summary = useNotificationSummary(true);
-  const list = useNotificationList(true, NOTIFICATION_PAGE_SIZE);
+  const list = useNotificationPages();
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const timeZone = useOptionalRuntimeContext()?.timeZone ?? DEFAULT_TIME_ZONE;
@@ -25,7 +24,7 @@ export function NotificationListPage() {
   const latestId = summary.data?.latestId ?? null;
 
   return (
-    <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-md border border-border bg-white shadow-sm">
+    <section className="mx-auto w-full max-w-2xl shrink-0 overflow-hidden rounded-md border border-border bg-white shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-2">
         <p className="text-sm text-muted-foreground">
           읽지 않은 알림{" "}
@@ -47,15 +46,15 @@ export function NotificationListPage() {
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           불러오는 중…
         </p>
-      ) : list.isError ? (
+      ) : list.isLoadingError ? (
         <InlineError className="m-4">알림을 불러오지 못했습니다.</InlineError>
-      ) : list.data.content.length === 0 ? (
+      ) : list.data?.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           새 알림이 없습니다.
         </p>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {list.data.content.map((item) => (
+          {list.data?.map((item) => (
             <NotificationRow
               key={item.id}
               item={item}
@@ -68,6 +67,24 @@ export function NotificationListPage() {
           ))}
         </ul>
       )}
+      {list.isFetchNextPageError ? (
+        <InlineError className="m-4">
+          이전 알림을 불러오지 못했습니다. 다시 눌러 주세요.
+        </InlineError>
+      ) : null}
+      {list.hasNextPage ? (
+        <div className="border-t border-border-subtle p-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            {list.isFetchingNextPage ? "불러오는 중…" : "이전 알림 더 보기"}
+          </Button>
+        </div>
+      ) : null}
       {markAllRead.isError || markRead.isError ? (
         <InlineError className="m-4">
           읽음 표시를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.

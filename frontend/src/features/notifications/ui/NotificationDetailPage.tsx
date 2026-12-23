@@ -173,18 +173,18 @@ function TargetRow({ row }: { row: NotificationTargetRow }) {
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "block truncate text-base",
+            "line-clamp-2 text-base",
             done ? "font-medium text-muted-foreground" : "font-semibold",
           )}
         >
           {row.label}
         </span>
         {row.details.length > 0 ? (
-          // Each detail stays on one line; lines break between them.
+          // Lines break between the details; one longer than the row breaks inside.
           <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-[#4f5d55]">
             {row.details.map((part, index) => (
-              <span key={index} className="whitespace-nowrap">
-                {part}
+              <span key={index} className="flex min-w-0">
+                <span className="min-w-0">{part}</span>
                 {index < row.details.length - 1 ? (
                   <span aria-hidden="true" className="ml-1.5">
                     ·

@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
   getNotification,
@@ -31,14 +36,31 @@ export function useNotificationSummary(enabled: boolean) {
   });
 }
 
-export function useNotificationList(
-  open: boolean,
-  size: number = NOTIFICATION_LIST_SIZE,
-) {
+export function useNotificationList(open: boolean) {
   return useQuery({
-    queryKey: notificationQueryKeys.list(size),
-    queryFn: ({ signal }) => getNotifications(size, signal),
+    queryKey: notificationQueryKeys.list(NOTIFICATION_LIST_SIZE),
+    queryFn: ({ signal }) =>
+      getNotifications(0, NOTIFICATION_LIST_SIZE, signal),
     enabled: open,
+    staleTime: 0,
+  });
+}
+
+/** The notification page: older notifications are added page by page. */
+export function useNotificationPages() {
+  return useInfiniteQuery({
+    queryKey: notificationQueryKeys.pages(NOTIFICATION_PAGE_SIZE),
+    queryFn: ({ pageParam, signal }) =>
+      getNotifications(pageParam, NOTIFICATION_PAGE_SIZE, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last) =>
+      last.page + 1 < last.totalPages ? last.page + 1 : undefined,
+    // A notification that arrives between two pages moves the last one onto the next page too.
+    select: ({ pages }) => [
+      ...new Map(
+        pages.flatMap((page) => page.content).map((item) => [item.id, item]),
+      ).values(),
+    ],
     staleTime: 0,
   });
 }

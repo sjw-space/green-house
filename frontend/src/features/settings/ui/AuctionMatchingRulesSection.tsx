@@ -274,7 +274,7 @@ function RulesEditor({
       </div>
 
       {/* Phones: the save bar stays at the bottom while the page scrolls. */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:gap-2 max-lg:rounded-b-md max-lg:bg-white max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2 max-lg:sticky max-lg:-bottom-3 max-lg:z-10 max-lg:gap-2 max-lg:rounded-b-md max-lg:bg-white max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="min-w-0 text-sm text-[#5c6a60] max-lg:text-xs">
           {errorMessage ? (
             <p role="alert" className="font-semibold text-[#9b341e]">
