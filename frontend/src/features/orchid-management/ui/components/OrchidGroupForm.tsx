@@ -288,7 +288,7 @@ export default function OrchidGroupForm({
           </h3>
           {activeZone ? (
             <p className="mt-1 text-xs font-semibold text-[#5c6a60]">
-              {activeZone.houseNumber}동 {activeZone.physicalBedNumber}배드
+              {activeZone.houseNumber}동 {activeZone.physicalBedNumber}다이
             </p>
           ) : mode === "CREATE" ? (
             <p className="mt-1 text-xs font-semibold text-[#5c6a60]">

@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, Search, X } from "lucide-react";
+import Link from "next/link";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 import { cn } from "@/shared/lib/cn";
@@ -34,7 +35,8 @@ const pagerButton =
 /**
  * Phone version of 난 묶음 관리: one bed at a time or a house-wide list, a detail sheet,
  * and, on tablets held upright (`md` and up), work records for one or several orchid groups.
- * Placement edits stay on PC·tablet, and so does work registration until it has a phone version.
+ * Placement edits need the PC screen (1024px, a tablet on its side); work registration also works
+ * on an upright tablet.
  */
 export function MobileOrchidManagement({
   screen,
@@ -183,6 +185,7 @@ function BedMap({
   onOpen: (orchidGroupId: number) => void;
 }) {
   const { bedViewport, orchidManagement, multiSelection } = screen;
+  const [viewOpen, setViewOpen] = useState(false);
   const index = bedViewport.startBedIndex;
   const bed = bedViewport.bedOrder[index];
   const houseBeds = bedViewport.bedOrder.filter(
@@ -195,7 +198,7 @@ function BedMap({
       aria-label="배치도"
       className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-white px-1.5 pt-1 pb-1.5"
     >
-      <div className="flex h-11 shrink-0 items-center justify-between">
+      <div className="flex h-11 shrink-0 items-center">
         <button
           type="button"
           aria-label="이전 다이"
@@ -205,12 +208,20 @@ function BedMap({
         >
           <ChevronLeft size={22} aria-hidden="true" />
         </button>
-        <h2 className="text-base font-bold">
+        <h2 className="min-w-0 flex-1 text-center text-base font-bold whitespace-nowrap">
           {bed ? `${bed.houseNumber}동 ${bed.number}다이` : ""}{" "}
           <span className="text-xs font-medium text-muted-foreground">
             {position + 1} / {houseBeds.length}
           </span>
         </h2>
+        <button
+          type="button"
+          aria-label="배치도 보기 설정"
+          className="flex size-11 items-center justify-center text-foreground-subtle"
+          onClick={() => setViewOpen(true)}
+        >
+          <Layers size={20} aria-hidden="true" />
+        </button>
         <button
           type="button"
           aria-label="다음 다이"
@@ -252,7 +263,64 @@ function BedMap({
           onSelectOrchidGroup={onOpen}
         />
       </div>
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <SheetContent>
+          <div className="flex items-center">
+            <DialogTitle className="text-lg font-bold">배치도 보기</DialogTitle>
+            <DialogClose
+              aria-label="닫기"
+              className="ml-auto flex size-11 items-center justify-center text-foreground-subtle"
+            >
+              <X size={20} aria-hidden="true" />
+            </DialogClose>
+          </div>
+          <DialogDescription className="sr-only">
+            배치도의 색상과 눈금을 고릅니다.
+          </DialogDescription>
+          <ViewOption
+            label="색상 구별"
+            description="품종마다 다른 색으로 표시"
+            checked={screen.distinguishVarietyColors}
+            onChange={screen.toggleVarietyColors}
+          />
+          <ViewOption
+            label="눈금"
+            description="왼쪽에 칸 번호 표시"
+            checked={screen.showScale}
+            onChange={() => screen.setShowScale(!screen.showScale)}
+          />
+        </SheetContent>
+      </Dialog>
     </section>
+  );
+}
+
+function ViewOption({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className="flex min-h-12 items-center justify-between gap-3">
+      <span>
+        <span className="block text-base font-semibold">{label}</span>
+        <span className="block text-sm text-muted-foreground">
+          {description}
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        className="size-6 shrink-0 accent-primary"
+        checked={checked}
+        onChange={onChange}
+      />
+    </label>
   );
 }
 
@@ -344,6 +412,18 @@ function HouseGroupList({
         ) : shown.length === 0 ? (
           <li className="py-6 text-center text-sm text-muted-foreground">
             표시할 난 묶음이 없습니다.
+            {query ? (
+              <span className="mt-1 block">
+                이 동에서만 찾습니다. 농장 전체는{" "}
+                <Link
+                  href="/farm-status"
+                  className="font-semibold text-primary-strong underline"
+                >
+                  농장 현황
+                </Link>
+                에서 검색할 수 있습니다.
+              </span>
+            ) : null}
           </li>
         ) : (
           shown.map((group) => {
@@ -423,7 +503,8 @@ function HouseSummary({
             : `${groups.length}개 · ${quantity.toLocaleString("ko-KR")}분`}
         </p>
         <p className="text-xs text-muted-foreground">
-          난 묶음 추가·수정·이동 배치는 PC·태블릿에서 할 수 있습니다.
+          난 묶음 추가·이동 배치·일괄 보정·삭제는 PC나 가로로 눕힌 태블릿에서 할
+          수 있습니다.
         </p>
       </div>
     </footer>
@@ -496,7 +577,7 @@ function OrchidGroupSheet({
       {orchidGroup ? (
         <SheetContent>
           <div className="flex items-center gap-2">
-            <DialogTitle className="min-w-0 truncate text-lg font-bold">
+            <DialogTitle className="line-clamp-2 min-w-0 text-lg font-bold">
               {orchidGroup.varietyName}
             </DialogTitle>
             <OrchidStatusBadge
@@ -515,7 +596,7 @@ function OrchidGroupSheet({
             {placeLabel(orchidGroup)}
             {orchidGroup.genus ? ` · ${orchidGroup.genus}` : ""}
           </DialogDescription>
-          <dl className="grid grid-cols-3 gap-2">
+          <dl className="grid grid-cols-[1.35fr_1fr_1fr] gap-2">
             {[
               {
                 label: "수량",
@@ -547,7 +628,7 @@ function OrchidGroupSheet({
                 </dt>
                 <dd
                   className={cn(
-                    "text-lg font-bold tabular-nums",
+                    "text-lg font-bold whitespace-nowrap tabular-nums",
                     metric.strong && "text-primary-strong",
                   )}
                 >
@@ -611,8 +692,11 @@ function OrchidGroupSheet({
             </Button>
           </div>
           <p className="text-center text-xs text-muted-foreground">
-            <span className="md:hidden">작업 기록·자리 이동·</span>
-            수정·복사·삭제는 PC·태블릿에서 할 수 있습니다.
+            <span className="md:hidden">
+              작업 기록·자리 이동은 PC·태블릿에서 할 수 있습니다.{" "}
+            </span>
+            수정·복사·삭제·실사 수량 조정과 전체 작업 이력은 PC나 가로로 눕힌
+            태블릿에서 할 수 있습니다.
           </p>
         </SheetContent>
       ) : null}

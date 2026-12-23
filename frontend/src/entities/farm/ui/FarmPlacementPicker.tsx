@@ -14,6 +14,7 @@ import {
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
 import { MapPin, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/primitives/input";
 import {
@@ -65,7 +66,7 @@ export function FarmPlacementField({
 
   return (
     <>
-      <label className="space-y-1 text-xs font-semibold text-[#425047]">
+      <label className="block space-y-1 text-xs font-semibold text-[#425047]">
         <span>{fieldLabel}</span>
         <button
           className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-[#d7ddd8] bg-white px-3 text-left text-sm font-semibold text-foreground transition outline-none hover:border-primary focus:border-primary focus:ring-1 focus:ring-primary"
@@ -130,9 +131,24 @@ export function FarmPlacementPickerDialog({
 }) {
   const zones = useMemo(() => flattenResolvedZones(houses), [houses]);
   const fallbackZoneId = zones[0]?.zone.id ?? 0;
-  const [bedZoneId, setBedZoneId] = useState(
-    initialValue?.bedZoneId ?? fallbackZoneId,
+  const mobile = useMobileLayout() === true;
+  // Phones show one bed: start at the bed of the orchid group being placed.
+  const sourceZoneId = mobile
+    ? findSourceZoneId(
+        zones,
+        excludeOrchidGroupId == null
+          ? excludeOrchidGroupIds
+          : [excludeOrchidGroupId, ...excludeOrchidGroupIds],
+        referencePlacements,
+      )
+    : null;
+  const [initialBedZoneId] = useState(
+    initialValue?.bedZoneId ?? sourceZoneId ?? fallbackZoneId,
   );
+  const [bedZoneId, setBedZoneId] = useState(initialBedZoneId);
+  // Phones pick nothing in advance, so no overlap warning shows before the first tap.
+  const [picked, setPicked] = useState(initialValue != null);
+  const chosen = picked || !mobile;
   const selected = zones.find((item) => item.zone.id === bedZoneId) ?? zones[0];
   const maxCell = Math.max(
     1,
@@ -144,7 +160,9 @@ export function FarmPlacementPickerDialog({
   const normalizedStart = clampCell(Math.min(startCell, endCell), maxCell);
   const normalizedEnd = clampCell(Math.max(startCell, endCell), maxCell);
   const range = { startCell: normalizedStart, endCell: normalizedEnd };
-  const selectedCells = buildCellSet(normalizedStart, normalizedEnd);
+  const selectedCells = chosen
+    ? buildCellSet(normalizedStart, normalizedEnd)
+    : new Set<number>();
   const referenceOrchidGroupIds = useMemo(
     () =>
       new Set([
@@ -168,25 +186,29 @@ export function FarmPlacementPickerDialog({
     [occupancyExcludedOrchidGroupIds, referencePlacements, selected],
   );
   const hasOverlap = [...selectedCells].some((cell) => occupiedCells.has(cell));
-  const selectedLabel = selected
-    ? formatSelectionLabel(selected, normalizedStart, normalizedEnd)
-    : "";
+  const selectedLabel =
+    selected && chosen
+      ? formatSelectionLabel(selected, normalizedStart, normalizedEnd)
+      : "";
   const { bedOrder, bedsById, loadAround } = useFarmBedViewportCache(
     selected?.bed.id ?? houses[0]?.physicalBeds[0]?.id ?? null,
   );
 
   function updateRange(next: CellRange) {
+    setPicked(true);
     setStartCell(next.startCell);
     setEndCell(next.endCell);
   }
 
   function updateSpan(nextSpan: number) {
     const span = clampCell(nextSpan, maxCell);
+    setPicked(true);
     setEndCell(clampCell(normalizedStart + span - 1, maxCell));
   }
 
   function selectCell(zoneId: number, cell: number) {
-    if (zoneId !== bedZoneId) {
+    setPicked(true);
+    if (zoneId !== bedZoneId || !chosen) {
       setBedZoneId(zoneId);
       setStartCell(cell);
       setEndCell(cell);
@@ -213,7 +235,7 @@ export function FarmPlacementPickerDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="z-[1301] flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-md bg-white shadow-xl"
+        className="z-[1301] flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-md bg-white shadow-xl max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:rounded-none"
         overlayClassName="z-[1300] bg-black/35"
         showCloseButton={false}
       >
@@ -237,14 +259,14 @@ export function FarmPlacementPickerDialog({
           </Button>
         </header>
 
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside className="space-y-4 border-b border-border bg-muted p-4 lg:border-r lg:border-b-0">
+        <div className="grid min-h-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
+          <aside className="space-y-4 border-b border-border bg-muted p-4 max-lg:space-y-2 max-lg:p-3 lg:border-r lg:border-b-0">
             <div className="grid grid-cols-3 gap-2">
               <NumberField
                 label="시작 칸"
                 max={maxCell}
                 min={1}
-                value={normalizedStart}
+                value={chosen ? normalizedStart : null}
                 onChange={(cell) =>
                   updateRange(withStartCell(range, cell, maxCell))
                 }
@@ -253,7 +275,7 @@ export function FarmPlacementPickerDialog({
                 label="끝 칸"
                 max={maxCell}
                 min={1}
-                value={normalizedEnd}
+                value={chosen ? normalizedEnd : null}
                 onChange={(cell) =>
                   updateRange(withEndCell(range, cell, maxCell))
                 }
@@ -262,28 +284,31 @@ export function FarmPlacementPickerDialog({
                 label="칸수"
                 max={maxCell}
                 min={1}
-                value={normalizedEnd - normalizedStart + 1}
+                value={chosen ? normalizedEnd - normalizedStart + 1 : null}
                 onChange={updateSpan}
               />
             </div>
 
-            <div className="rounded-md border border-border bg-white p-3 text-xs text-[#425047]">
+            <div className="rounded-md border border-border bg-white p-3 text-xs text-[#425047] max-lg:px-3 max-lg:py-2 max-lg:text-sm">
               <p className="font-bold">
-                {selectedLabel || "선택 가능한 구역 없음"}
+                {selectedLabel ||
+                  (selected
+                    ? "시작 칸과 끝 칸을 차례로 누르세요."
+                    : "선택 가능한 구역 없음")}
               </p>
-              <p className="mt-1 text-muted-foreground">
+              <p className="mt-1 text-muted-foreground max-lg:hidden">
                 초록색은 선택 범위, 노란색은 원본 난 묶음 위치, 흰색은 빈 칸,
                 회색은 이미 사용 중인 칸입니다.
               </p>
               {hasOverlap ? (
-                <p className="mt-2 font-bold text-[#b42318]">
+                <p className="mt-2 font-bold text-[#b42318] max-lg:mt-1">
                   선택 범위가 기존 난 묶음과 겹칩니다.
                 </p>
               ) : null}
             </div>
           </aside>
 
-          <div className="min-h-0 overflow-y-auto p-4">
+          <div className="min-h-0 overflow-y-auto p-4 max-lg:overscroll-contain max-lg:px-3 max-lg:pt-0 max-lg:pb-3">
             {houses.length > 0 ? (
               <FarmPlacementBedCarousel
                 excludeOrchidGroupId={excludeOrchidGroupId}
@@ -292,7 +317,8 @@ export function FarmPlacementPickerDialog({
                 bedOrder={bedOrder}
                 bedsById={bedsById}
                 referencePlacements={referencePlacements}
-                selectedBedZoneId={selected?.zone.id ?? null}
+                initialBedZoneId={mobile ? initialBedZoneId : null}
+                selectedBedZoneId={chosen ? (selected?.zone.id ?? null) : null}
                 selectedCells={selectedCells}
                 onViewportIndexChange={loadAround}
                 onSelectCell={selectCell}
@@ -305,12 +331,12 @@ export function FarmPlacementPickerDialog({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-border px-4 py-3">
+        <footer className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1">
           <Button variant="outline" type="button" onClick={onClose}>
             취소
           </Button>
           <Button
-            disabled={!selected || hasOverlap || submitDisabled}
+            disabled={!selected || !chosen || hasOverlap || submitDisabled}
             type="button"
             onClick={() => {
               if (!selected || hasOverlap || submitDisabled) return;
@@ -343,7 +369,8 @@ function NumberField({
   label: string;
   max: number;
   min: number;
-  value: number;
+  /** Null: nothing picked yet. */
+  value: number | null;
   onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -354,7 +381,7 @@ function NumberField({
         max={max}
         min={min}
         type="number"
-        value={draft ?? value}
+        value={draft ?? value ?? ""}
         onBlur={() => {
           if (draft?.trim()) onChange(Number(draft));
           setDraft(null);
@@ -370,6 +397,21 @@ function NumberField({
         }}
       />
     </FormField>
+  );
+}
+
+/** The zone of the orchid group being placed, when the caller names it. */
+function findSourceZoneId(
+  zones: ResolvedZone[],
+  orchidGroupIds: number[],
+  references: FarmPlacementReference[],
+) {
+  return (
+    zones.find(({ zone }) =>
+      zone.orchidGroups.some((group) => orchidGroupIds.includes(group.id)),
+    )?.zone.id ??
+    references.find((reference) => reference.kind === "SOURCE")?.bedZoneId ??
+    null
   );
 }
 

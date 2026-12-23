@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
 import type { ReactNode } from "react";
 import {
@@ -103,6 +104,19 @@ export function FarmGroupSelectionDialog({
   );
   const normalizedKeyword = keyword.trim().toLocaleLowerCase("ko");
   const firstSearchHouseId = normalizedKeyword ? visibleTree[0]?.id : null;
+  const mobile = useMobileLayout() === true;
+  // Phones show one bed at a time: while searching, only the beds with results are stops.
+  const searchStops = useMemo(() => {
+    if (!mobile || !normalizedKeyword) return null;
+    const bedIds = new Set(
+      visibleTree.flatMap((house) =>
+        house.beds.filter((bed) => bed.groups.length > 0).map((bed) => bed.id),
+      ),
+    );
+    return bedOrder.flatMap((bed, index) =>
+      bedIds.has(bed.id) ? [index] : [],
+    );
+  }, [bedOrder, mobile, normalizedKeyword, visibleTree]);
   const targetHouseNavigation = useMemo(
     () =>
       houseNavigation ??
@@ -157,7 +171,7 @@ export function FarmGroupSelectionDialog({
               <DialogTitle className="text-lg font-bold text-foreground">
                 {title}
               </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-neutral">
+              <DialogDescription className="mt-1 text-sm text-neutral max-sm:mt-0 max-sm:text-xs">
                 {description}
               </DialogDescription>
             </div>
@@ -199,7 +213,7 @@ export function FarmGroupSelectionDialog({
             })}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 max-lg:overscroll-contain">
             {error ? (
               <p role="alert">
                 {error}{" "}
@@ -267,7 +281,11 @@ export function FarmGroupSelectionDialog({
                                 {searching
                                   ? `검색 ${house.groups.length}개 · `
                                   : ""}
-                                전체 {originalHouse.groups.length}개
+                                전체{" "}
+                                {originalHouse.groups.length.toLocaleString(
+                                  "ko-KR",
+                                )}
+                                개
                               </span>
                             </button>
                           </div>
@@ -287,6 +305,7 @@ export function FarmGroupSelectionDialog({
                       new Map(groups.map((group) => [group.id, group]))
                     }
                     houseNavigation={targetHouseNavigation}
+                    searchStops={searchStops}
                     onViewportIndexChange={loadAround}
                     onToggleGroups={toggleGroups}
                   />
@@ -299,16 +318,17 @@ export function FarmGroupSelectionDialog({
             )}
           </div>
 
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-1.5">
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-1.5 max-lg:px-3 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-lg:[&_button]:h-11">
             <div>
               <p className="text-sm font-bold text-[#26352b]">
-                {selectedGroups.length}묶음 · {selectedQuantity}분
+                {selectedGroups.length.toLocaleString("ko-KR")}묶음 ·{" "}
+                {selectedQuantity.toLocaleString("ko-KR")}분
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {selectedZoneCount}개 구역에서 선택
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               <Button
                 variant="outline"
                 disabled={selectedIds.size === 0}

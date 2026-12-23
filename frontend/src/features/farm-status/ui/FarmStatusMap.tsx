@@ -3,17 +3,20 @@
 import { useMemo, useState } from "react";
 import { Pin, PinOff, X } from "lucide-react";
 import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
+import { useSearchParams } from "next/navigation";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import {
+  readColorMode,
+  readLayoutMode,
+  writeColorMode,
+  writeLayoutMode,
+} from "../lib/farmStatusUrl";
 import {
   useFarmStatusMap,
   type FarmStatusScreen,
 } from "../model/useFarmStatusMap";
-import type {
-  FarmStatusColorMode,
-  FarmStatusLayoutMode,
-  FarmStatusMapProps,
-  FarmStatusView,
-} from "../model/types";
+import type { FarmStatusMapProps, FarmStatusView } from "../model/types";
 import FarmMapCanvas from "./components/FarmMapCanvas";
 import { FarmStatusSearchPanel } from "./components/FarmStatusSearchPanel";
 import { SelectionSummaryPanel } from "./components/StatusPanels";
@@ -27,16 +30,17 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
     ...props,
     mapData: { ...mapData, houses },
   });
-  const [layoutMode, setLayoutMode] =
-    useState<FarmStatusLayoutMode>("NORMALIZED");
-  const [colorMode, setColorMode] = useState<FarmStatusColorMode>("STATUS");
+  const searchParams = useSearchParams();
+  const writeParams = useUrlSearchParamsWriter();
   const mobile = useMobileLayout();
   const view: FarmStatusView = {
-    colorMode,
+    colorMode: readColorMode(searchParams),
     houses,
-    layoutMode,
-    onColorModeChange: setColorMode,
-    onLayoutModeChange: setLayoutMode,
+    layoutMode: readLayoutMode(searchParams),
+    onColorModeChange: (mode) =>
+      writeParams((params) => writeColorMode(params, mode)),
+    onLayoutModeChange: (mode) =>
+      writeParams((params) => writeLayoutMode(params, mode)),
   };
 
   if (mobile === null) return null;

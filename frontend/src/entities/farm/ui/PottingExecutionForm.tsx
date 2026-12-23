@@ -12,6 +12,8 @@ import type {
 import { FarmPlacementField } from "@/entities/farm/ui/FarmPlacementPicker";
 import { createUuid } from "@/shared/lib/id";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
+import { PLACEMENT_TYPE_OPTIONS } from "../placementTypes";
+import { cn } from "@/shared/lib/cn";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
@@ -110,8 +112,9 @@ export function PottingExecutionForm({
       setError("포트 작업 완료일을 입력해주세요.");
       return;
     }
-    if (rows.some((row) => !isValidResultRow(row))) {
-      setError("각 결과 난 묶음의 수량, 년생, 배치 위치를 확인해주세요.");
+    const problem = findResultRowProblem(rows);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (rows.some((row) => row.placementType === "CUSTOM:")) {
@@ -246,12 +249,16 @@ export function PottingExecutionForm({
           </FormField>
         </div>
         {rows.map((row, index) => (
-          <section key={row.key} className="rounded-md border bg-muted p-3">
+          <section
+            key={row.key}
+            className="rounded-md border bg-muted p-3 max-lg:border-border"
+          >
             <div className="mb-3 flex items-center justify-between">
               <p className="text-xs font-bold">결과 {index + 1}</p>
               {rows.length > 1 ? (
                 <button
                   type="button"
+                  className="max-lg:-my-2 max-lg:-mr-2 max-lg:flex max-lg:size-10 max-lg:items-center max-lg:justify-center"
                   aria-label={`결과 ${index + 1} 삭제`}
                   onClick={() =>
                     setRows((current) =>
@@ -332,31 +339,43 @@ export function PottingExecutionForm({
           onChange={(event) => setMemo(event.target.value)}
         />
       </label>
-      {error ? (
-        <p className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e] md:col-span-2">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-2">
-        {!recordItemMode ? (
-          <Button
-            variant="outline"
-            disabled={saving}
-            type="button"
-            onClick={onCancel}
+      {/* Phones: the error and the buttons stay in view while the form scrolls (dialogs use p-5). */}
+      <div
+        className={cn(
+          "space-y-3 md:col-span-2",
+          !recordItemMode &&
+            "max-lg:sticky max-lg:-bottom-5 max-lg:z-10 max-lg:-mx-5 max-lg:-mb-5 max-lg:space-y-2 max-lg:border-t max-lg:border-border max-lg:bg-white max-lg:px-5 max-lg:py-3",
+        )}
+      >
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]"
           >
-            취소
-          </Button>
+            {error}
+          </p>
         ) : null}
-        {!recordItemMode || showRecordSubmitButton ? (
-          <Button disabled={saving} type="submit">
-            {saving
-              ? "처리 중"
-              : recordItemMode
-                ? "현재 품종 입력 완료"
-                : submitLabel}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!recordItemMode ? (
+            <Button
+              variant="outline"
+              disabled={saving}
+              type="button"
+              onClick={onCancel}
+            >
+              취소
+            </Button>
+          ) : null}
+          {!recordItemMode || showRecordSubmitButton ? (
+            <Button disabled={saving} type="submit">
+              {saving
+                ? "처리 중"
+                : recordItemMode
+                  ? "현재 품종 입력 완료"
+                  : submitLabel}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </form>
   );
@@ -390,16 +409,6 @@ export function PotSizeField({
     </FormField>
   );
 }
-
-const PLACEMENT_TYPE_OPTIONS = [
-  { value: "TRAY_12", label: "12구 트레이" },
-  { value: "TRAY_15", label: "15구 트레이" },
-  { value: "TRAY_20", label: "20구 트레이" },
-  { value: "TRAY_24", label: "24구 트레이" },
-  { value: "SINGLE_POT", label: "단독 화분" },
-  { value: "HANGING", label: "행잉" },
-  { value: "CUSTOM", label: "기타" },
-];
 
 export function PlacementTypeField({
   value,
@@ -484,15 +493,21 @@ function updateRow(
   );
 }
 
-function isValidResultRow(row: PottingResultRow) {
-  const quantity = Number(row.actualQuantity);
-  const ageYear = row.ageYear ? Number(row.ageYear) : undefined;
-  return (
-    row.placement != null &&
-    Number.isInteger(quantity) &&
-    quantity >= 1 &&
-    (ageYear == null || (Number.isInteger(ageYear) && ageYear >= 0))
-  );
+/** The first thing missing from the results, naming the result when there are several. */
+function findResultRowProblem(rows: PottingResultRow[]) {
+  for (const [index, row] of rows.entries()) {
+    const name = rows.length > 1 ? `결과 ${index + 1}의 ` : "";
+    const quantity = Number(row.actualQuantity);
+    if (row.placement == null) return `${name}배치 칸을 선택해주세요.`;
+    if (!Number.isInteger(quantity) || quantity < 1)
+      return `${name}실제 생성 수량을 1 이상 입력해주세요.`;
+    if (row.ageYear) {
+      const ageYear = Number(row.ageYear);
+      if (!Number.isInteger(ageYear) || ageYear < 0)
+        return `${name}초기 년생을 0 이상의 정수로 입력해주세요.`;
+    }
+  }
+  return null;
 }
 
 function resultQuantityTotal(rows: PottingResultRow[]) {

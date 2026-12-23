@@ -99,7 +99,7 @@ export default function ContinuousBedMap({
 
   return (
     <section
-      className="h-full min-h-0 overflow-hidden rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm"
+      className="h-full min-h-0 overflow-hidden rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm max-lg:border-0 max-lg:p-0 max-lg:shadow-none"
       data-testid="map-root"
     >
       <div

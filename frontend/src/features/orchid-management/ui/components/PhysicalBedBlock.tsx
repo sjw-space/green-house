@@ -39,7 +39,7 @@ export default function PhysicalBedBlock({
   return (
     <div
       data-testid={`physical-bed-${bed.id}`}
-      className={`flex h-full min-h-0 cursor-pointer flex-col rounded-md border p-2 transition ${
+      className={`flex h-full min-h-0 cursor-pointer flex-col rounded-md border p-2 transition max-lg:p-1.5 ${
         selected
           ? "border-[#246df2] bg-[#f4f8ff] ring-2 ring-[#246df2]/20"
           : "border-[#cfe0cc] bg-muted hover:border-primary"
@@ -57,7 +57,8 @@ export default function PhysicalBedBlock({
         }
       }}
     >
-      <p className="shrink-0 px-2 text-center text-sm font-semibold">
+      {/* Phones name the bed above the map. */}
+      <p className="shrink-0 px-2 text-center text-sm font-semibold max-lg:sr-only">
         {bed.houseNumber}동 {bed.number}다이
       </p>
       <div className="mt-1 grid min-h-0 flex-1 grid-cols-2 gap-2">

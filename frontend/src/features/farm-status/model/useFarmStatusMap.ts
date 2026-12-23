@@ -19,6 +19,7 @@ import {
   getFarmStatusSearchGroups,
   searchFarmStatusOrchidGroups,
 } from "../api/farmStatusApi";
+import type { FarmStatusTarget } from "../lib/farmStatusUrl";
 import { getNextZoomLevel, getPreviousZoomLevel } from "../lib/farmStatusView";
 import {
   createLatestRequestCoordinator,
@@ -325,6 +326,49 @@ export function useFarmStatusMap({
     );
   }
 
+  /**
+   * Phone: loads a place and, inside it, one orchid group. The list stays the one of the place.
+   * Resolves to the house the place is in, or null when it is gone or another request took over.
+   */
+  async function showTarget({ type, id, orchidGroupId }: FarmStatusTarget) {
+    const house = findTargetHouse(mapData.houses, type, id);
+    if (!house) return null;
+    const selectionLoaded =
+      selection?.targetType === type && selection.targetId === id;
+    const zoomLoaded = zoomData?.houseId === house.houseId;
+    let shown = false;
+    await runRequest(async (request) => {
+      const [selectionData, houseZoomData] = await Promise.all([
+        selectionLoaded
+          ? selection
+          : fetchFarmStatusOrchidGroups(type, id, request.signal),
+        zoomLoaded
+          ? zoomData
+          : fetchFarmStatusHouseZoom(house.houseId, request.signal),
+      ]);
+      if (!request.isCurrent()) return;
+      const listed = selectionData.items.find(
+        (item) => item.orchidGroupId === orchidGroupId,
+      );
+
+      setSelectedHouseId(house.houseId);
+      setSelectedTarget({ type, id });
+      setSelection(selectionData);
+      setZoomData(houseZoomData);
+      setSelectedOrchidGroup(
+        listed
+          ? toSelectedFarmStatusOrchidGroup(
+              listed,
+              findOrchidGroupInZoomData(houseZoomData, listed.orchidGroupId),
+            )
+          : null,
+      );
+      setZoomLevel((level) => (level === "FARM" ? "HOUSE" : level));
+      shown = true;
+    });
+    return shown ? house.houseId : null;
+  }
+
   async function handleZoomIn() {
     const nextLevel = getNextZoomLevel(zoomLevel);
     if (nextLevel === zoomLevel) {
@@ -437,7 +481,7 @@ export function useFarmStatusMap({
                 group.physicalBedNumber,
               ) ?? 0,
             physicalBedNumber: group.physicalBedNumber,
-            physicalBedName: `${group.physicalBedNumber}배드`,
+            physicalBedName: `${group.physicalBedNumber}다이`,
             bedZoneId: group.bedZoneId,
             bedZoneName: group.bedZoneName,
           },
@@ -565,8 +609,25 @@ export function useFarmStatusMap({
     handleZoomIn,
     handleZoomOut,
     resetToFarm,
+    showTarget,
     updateSearchFilter,
   };
+}
+
+function findTargetHouse(
+  houses: HouseStatusSummary[],
+  type: FarmStatusTargetType,
+  id: number,
+) {
+  return houses.find((house) =>
+    type === "HOUSE"
+      ? house.houseId === id
+      : house.physicalBeds.some((bed) =>
+          type === "PHYSICAL_BED"
+            ? bed.id === id
+            : bed.bedZones.some((zone) => zone.id === id),
+        ),
+  );
 }
 
 function findPhysicalBedId(

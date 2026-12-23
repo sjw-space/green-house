@@ -5,6 +5,7 @@ import type {
   FarmStatusOrchidGroupList,
   HouseStatusSummary,
 } from "@/entities/farm/types";
+import { formatPlacementType } from "@/entities/farm/placementTypes";
 import { hasHouseWarning } from "../../lib/farmStatusView";
 import type { SelectedFarmStatusOrchidGroup } from "../../model/types";
 import { cn } from "@/shared/lib/cn";
@@ -15,12 +16,15 @@ export function SelectionSummaryPanel({
   selectedOrchidGroup,
   selectedHouse,
   className,
+  readOnly = false,
   onSelectOrchidGroup,
 }: {
   selection: FarmStatusOrchidGroupList | null;
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
   selectedHouse: HouseStatusSummary | null;
   className?: string;
+  /** Phones: the management screen shows the orchid groups but does not edit them. */
+  readOnly?: boolean;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
 }) {
   const items = selection?.items ?? [];
@@ -50,10 +54,10 @@ export function SelectionSummaryPanel({
           </div>
         </div>
         <a
-          className="rounded-md border border-input bg-muted px-3 py-2 text-xs font-semibold text-[#34503b]"
+          className="shrink-0 rounded-md border border-input bg-muted px-3 py-2 text-xs font-semibold text-[#34503b]"
           href={managementHref}
         >
-          관리에서 수정
+          {readOnly ? "관리에서 보기" : "관리에서 수정"}
         </a>
       </div>
 
@@ -114,7 +118,7 @@ function SelectedOrchidDetail({
         />
         <DetailMetric
           label="배치 규격"
-          value={selectedOrchidGroup.placementType ?? "-"}
+          value={formatPlacementType(selectedOrchidGroup.placementType) ?? "-"}
         />
         <DetailMetric
           label="시작 칸"

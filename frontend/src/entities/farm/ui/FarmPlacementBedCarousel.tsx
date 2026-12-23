@@ -5,7 +5,9 @@ import type { FarmPlacementReference } from "@/entities/farm/model/placement";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { Button } from "@/shared/ui/primitives/button";
+import { PhoneBedPager } from "./PhoneBedPager";
 
 export function FarmPlacementBedCarousel({
   bedOrder,
@@ -14,6 +16,7 @@ export function FarmPlacementBedCarousel({
   excludeOrchidGroupIds,
   hiddenOrchidGroupIds,
   referencePlacements,
+  initialBedZoneId = null,
   selectedBedZoneId,
   selectedCells,
   onViewportIndexChange,
@@ -30,6 +33,8 @@ export function FarmPlacementBedCarousel({
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   referencePlacements: FarmPlacementReference[];
+  /** Phones: the bed to show first. */
+  initialBedZoneId?: number | null;
   selectedBedZoneId: number | null;
   selectedCells: Set<number>;
   onViewportIndexChange: (index: number) => void;
@@ -85,10 +90,27 @@ export function FarmPlacementBedCarousel({
     if (selectedBedIndex >= 0) onViewportIndexChange(selectedBedIndex);
   }, [onViewportIndexChange, selectedBedIndex]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shownInitialBed = useRef(false);
+  const initialBedIndex = bedOrder.findIndex(({ id }) =>
+    bedsById.get(id)?.bedZones.some((zone) => zone.id === initialBedZoneId),
+  );
+  useEffect(() => {
+    if (!emblaApi || initialBedIndex < 0 || shownInitialBed.current) return;
+    shownInitialBed.current = true;
+    emblaApi.scrollTo(initialBedIndex, true);
+    // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
+    scrollToMiddle(
+      rootRef.current?.querySelector(
+        `[data-zone-id="${initialBedZoneId}"] [data-initial-cell]`,
+      ),
+    );
+  }, [emblaApi, initialBedIndex, initialBedZoneId]);
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground">
+    <div ref={rootRef} className="space-y-3 max-lg:space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-3 max-lg:flex-col-reverse max-lg:items-stretch max-lg:bg-white max-lg:px-3 max-lg:py-2">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground max-lg:gap-x-3 max-lg:gap-y-1">
           <Legend color="bg-primary" label="선택" />
           {excludeOrchidGroupId != null ||
           excludeOrchidGroupIds.length > 0 ||
@@ -114,7 +136,12 @@ export function FarmPlacementBedCarousel({
           <Legend color="bg-border-subtle" label="사용 중" />
           <Legend color="bg-white" label="빈 칸" />
         </div>
-        <div className="flex items-center gap-2">
+        <PhoneBedPager
+          bedOrder={bedOrder}
+          activeIndex={activeBedIndex}
+          onSelectIndex={(index) => emblaApi?.scrollTo(index)}
+        />
+        <div className="flex items-center gap-2 max-lg:hidden">
           <select
             aria-label="동 이동"
             className="h-8 rounded-md border border-[#d7ddd4] bg-white px-2 text-xs font-semibold text-foreground-subtle"
@@ -170,8 +197,8 @@ export function FarmPlacementBedCarousel({
                 key={bedOrderItem.id}
                 className="min-w-0 shrink-0 basis-full pl-3 md:basis-1/2 xl:basis-1/3"
               >
-                <section className="min-w-0 rounded-md border border-border bg-white p-3">
-                  <div className="mb-3 flex items-center justify-between">
+                <section className="min-w-0 rounded-md border border-border bg-white p-3 max-lg:border-0 max-lg:p-0">
+                  <div className="mb-3 flex items-center justify-between max-lg:hidden">
                     <h4 className="text-xs font-bold text-[#2d4a35]">
                       {house.number}동 {bedOrderItem.number}다이
                     </h4>
@@ -181,7 +208,7 @@ export function FarmPlacementBedCarousel({
                         : "불러오는 중"}
                     </span>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 max-lg:grid-cols-2 max-lg:gap-2 sm:grid-cols-2">
                     {bed?.bedZones.map((zone) => (
                       <ZonePreview
                         key={zone.id}
@@ -264,6 +291,7 @@ function ZonePreview({
 
   return (
     <div
+      data-zone-id={zone.id}
       className={`overflow-hidden rounded-md border bg-white ${
         selected ? "border-primary ring-2 ring-primary/20" : "border-border"
       }`}
@@ -272,11 +300,11 @@ function ZonePreview({
         <p className="truncate text-xs font-bold text-foreground">
           {zone.name}
         </p>
-        <span className="text-[10px] font-semibold text-[#7b867f]">
+        <span className="text-[10px] font-semibold text-[#7b867f] max-lg:text-xs">
           {zone.orchidGroups.length}묶음
         </span>
       </div>
-      <div className="grid grid-cols-[22px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[22px_minmax(0,1fr)] max-lg:grid-cols-[26px_minmax(0,1fr)]">
         {cells.map((cell) => {
           const occupied = occupiedCells.has(cell);
           const reference = referenceCells.get(cell);
@@ -346,14 +374,19 @@ function ZonePreview({
           return (
             <div className="contents" key={cell}>
               <div
-                className={`relative flex items-center justify-end border-r border-border-subtle pr-1 text-[9px] font-bold text-[#2d5a3b] ${
+                className={`relative flex items-center justify-end border-r border-border-subtle pr-1 text-[9px] font-bold text-[#2d5a3b] max-lg:text-[11px] ${
                   lastCell ? "" : "border-b"
                 }`}
               >
                 {cell % 5 === 0 || cell === maxCell ? cell : ""}
               </div>
               <button
-                className={`flex h-5 min-w-0 items-center justify-between px-2 text-left text-[10px] transition ${
+                aria-label={`${zone.name} ${cell}칸${cellLabel ? ` ${cellLabel}` : ""}`}
+                aria-pressed={cellSelected}
+                data-initial-cell={
+                  cellSelected || startsReference ? "" : undefined
+                }
+                className={`flex h-5 min-w-0 items-center justify-between px-2 text-left text-[10px] transition max-lg:h-8 max-lg:px-1.5 max-lg:text-xs ${
                   referenceBorderClass || orchidGroupBorderClass
                 } ${
                   cellSelected

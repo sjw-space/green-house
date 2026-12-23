@@ -25,6 +25,7 @@ import {
   MapZoomBridge,
 } from "./leaflet-farm-map/MapBridges";
 import {
+  BED_VISIBLE_ZOOM,
   FARM_ACTUAL_PAN_BOUNDS,
   FARM_PAN_BOUNDS,
   getLevelByMapZoom,
@@ -87,6 +88,8 @@ export type LeafletFarmMapProps = {
 const PHONE_TOP_INSET = 72;
 const PHONE_FARM_BOTTOM_INSET = 64;
 const PHONE_PANEL_SHARE = 0.5;
+/** Narrowest a focused house may be: its beds are wide enough to tap and their names fit. */
+const PHONE_HOUSE_MIN_WIDTH = 152;
 
 export default function LeafletFarmMap({
   colorMode,
@@ -155,11 +158,33 @@ export default function LeafletFarmMap({
       focusHouse: (houseId) => {
         const geometry = geometryOfHouse(houseId);
         if (!geometry) return;
-        map.flyToBounds(boundsOf(geometry), {
-          duration: 0.45,
-          paddingTopLeft: [16, PHONE_TOP_INSET],
-          paddingBottomRight: [16, panelInset() + 16],
-        });
+        const size = map.getSize();
+        const top = PHONE_TOP_INSET;
+        // Below the house: its name.
+        const bottom = panelInset() + 36;
+        const fitZoom = map.getBoundsZoom(
+          boundsOf(geometry),
+          false,
+          point(32, top + bottom),
+        );
+        const zoom = Math.max(
+          fitZoom,
+          BED_VISIBLE_ZOOM,
+          Math.log2(PHONE_HOUSE_MIN_WIDTH / geometry.width),
+        );
+        // A house taller than the space above the panel shows its end with the bed names.
+        const screenHeight = geometry.height * 2 ** zoom;
+        const free = Math.max(0, size.y - top - bottom - screenHeight);
+        const houseEnd = map.project(
+          toLatLng({ x: geometry.x + geometry.width / 2, y: geometry.y }),
+          zoom,
+        );
+        const endOnScreen = size.y - bottom - free / 2;
+        map.flyTo(
+          map.unproject(houseEnd.subtract([0, endOnScreen - size.y / 2]), zoom),
+          zoom,
+          { duration: 0.45 },
+        );
       },
       focusOrchidGroup: (orchidGroupId) => {
         const center = findOrchidGroupCenter(
@@ -298,7 +323,7 @@ export default function LeafletFarmMap({
               selectedOrchidGroup={selectedOrchidGroup}
               selectedPhysicalBedId={selectedPhysicalBedId}
               selectedTarget={selectedTarget}
-              selectHouseWhenZoomedOut={phone}
+              phone={phone}
               zoomData={zoomData}
               onSelectBedZone={onSelectBedZone}
               onSelectHouse={onSelectHouse}

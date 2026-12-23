@@ -24,6 +24,31 @@ export function createLabelIcon({
   });
 }
 
+/** House label no wider than the house: "3동 28" where it fits, only the number where not. */
+export function createCompactHouseIcon({
+  background,
+  groupCount,
+  houseNumber,
+  width: houseWidth,
+}: {
+  background: string;
+  groupCount: number;
+  houseNumber: number;
+  width: number;
+}) {
+  const full = houseWidth >= 56;
+  const width = Math.max(20, Math.min(72, Math.round(houseWidth)));
+  const html = full
+    ? `${houseNumber}동<span style="margin-left:4px;font-weight:600;opacity:.9;">${groupCount}</span>`
+    : String(houseNumber);
+  return divIcon({
+    className: "",
+    html: `<div style="width:${width}px;border-radius:6px;background:${background};color:white;font-size:12px;font-weight:800;line-height:20px;text-align:center;white-space:nowrap;box-shadow:0 2px 6px rgba(20,50,20,.25);">${html}</div>`,
+    iconAnchor: [width / 2, 10],
+    iconSize: [width, 20],
+  });
+}
+
 export function createSmallLabelIcon({
   background,
   text,

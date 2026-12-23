@@ -4,7 +4,9 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { BedZoneSide, OrchidGroup } from "@/entities/farm/types";
+import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { Button } from "@/shared/ui/primitives/button";
+import { PhoneBedPager } from "./PhoneBedPager";
 import {
   BedNode,
   ZoneNode,
@@ -19,6 +21,7 @@ export function FarmSelectionBedCarousel({
   visibleGroupIds,
   groupsById,
   houseNavigation,
+  searchStops = null,
   onViewportIndexChange,
   onToggleGroups,
 }: {
@@ -33,6 +36,8 @@ export function FarmSelectionBedCarousel({
   visibleGroupIds: Set<number>;
   groupsById: Map<number, OrchidGroup>;
   houseNavigation: { houseId: number } | null;
+  /** Phones while searching: indexes of the beds with results, the only ones to step through. */
+  searchStops?: number[] | null;
   onViewportIndexChange: (index: number) => void;
   onToggleGroups: (groups: OrchidGroup[]) => void;
 }) {
@@ -84,19 +89,49 @@ export function FarmSelectionBedCarousel({
 
   useEffect(() => {
     if (!emblaApi || houseNavigation == null) return;
-    const bedIndex = bedOrder.findIndex(
-      (bed) => bed.houseId === houseNavigation.houseId,
-    );
+    const inHouse = (index: number) =>
+      bedOrder[index]?.houseId === houseNavigation.houseId;
+    const bedIndex =
+      searchStops?.find(inHouse) ??
+      bedOrder.findIndex((_, index) => inHouse(index));
     if (bedIndex >= 0) emblaApi.scrollTo(bedIndex);
-  }, [bedOrder, emblaApi, houseNavigation]);
+  }, [bedOrder, emblaApi, houseNavigation, searchStops]);
+
+  // Phones: a result can sit below the fold of its bed, so bring it into view once per stop.
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const shownResultRef = useRef("");
+  const activeBedId = bedOrder[activeBedIndex]?.id;
+  const activeBedLoaded = activeBedId != null && bedsById.has(activeBedId);
+  useEffect(() => {
+    if (!searchStops?.includes(activeBedIndex)) {
+      shownResultRef.current = "";
+      return;
+    }
+    const key = `${activeBedId}:${searchStops.join()}`;
+    if (!activeBedLoaded || shownResultRef.current === key) return;
+    shownResultRef.current = key;
+    scrollToMiddle(
+      carouselRef.current?.querySelector(
+        `[data-bed-id="${activeBedId}"] [data-group-start]`,
+      ),
+    );
+  }, [activeBedId, activeBedIndex, activeBedLoaded, searchStops]);
 
   useEffect(() => {
     onViewportIndexChange(0);
   }, [onViewportIndexChange]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
+    <div ref={carouselRef} className="space-y-2">
+      <div className="sticky -top-3 z-10 -mx-3 bg-muted px-3 py-2 lg:hidden">
+        <PhoneBedPager
+          bedOrder={bedOrder}
+          activeIndex={activeBedIndex}
+          stops={searchStops}
+          onSelectIndex={(index) => emblaApi?.scrollTo(index)}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-2 max-lg:hidden">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-sm font-bold whitespace-nowrap text-foreground-subtle">
             전체 배치
@@ -192,6 +227,7 @@ export function FarmSelectionBedCarousel({
             return (
               <div
                 className="min-w-0 shrink-0 basis-full pl-3 md:basis-1/2 lg:basis-1/3"
+                data-bed-id={bedOrderItem.id}
                 key={bedOrderItem.id}
               >
                 <FarmSelectionBedCard
@@ -225,7 +261,7 @@ function FarmSelectionBedCard({
 }) {
   return (
     <div className="overflow-hidden rounded-md border border-input bg-white">
-      <div className="flex items-center gap-2 border-b border-border bg-secondary px-3 py-1.5">
+      <div className="flex items-center gap-2 border-b border-border bg-secondary px-3 py-1.5 max-lg:py-2.5">
         <SelectionCheckbox
           label={`${houseNumber}동 ${bedNumber}다이 전체`}
           {...selectionState(bed?.groups ?? [], selectedIds)}
@@ -290,8 +326,8 @@ function BedSideZone({
   onToggle: (groups: OrchidGroup[]) => void;
 }) {
   return (
-    <div className="min-h-44 bg-white p-2">
-      <div className="flex items-center gap-2 px-1 pb-1">
+    <div className="min-h-44 bg-white p-2 max-lg:p-1.5">
+      <div className="flex items-center gap-2 px-1 pb-1 max-lg:py-2">
         <SelectionCheckbox
           label={`${houseNumber}동 ${bedNumber}다이 ${sideLabel(side)} 전체`}
           {...selectionState(zone.groups, selectedIds)}
@@ -302,7 +338,7 @@ function BedSideZone({
         </div>
       </div>
       <div
-        className="mt-1 grid grid-cols-[22px_minmax(0,1fr)] overflow-hidden rounded border border-[#e4e8e4] bg-white"
+        className="mt-1 grid grid-cols-[22px_minmax(0,1fr)] overflow-hidden rounded border border-[#e4e8e4] bg-white max-lg:grid-cols-[24px_minmax(0,1fr)]"
         style={{ gridTemplateRows: `repeat(${maxCell}, minmax(0, 1fr))` }}
       >
         {Array.from({ length: maxCell }, (_, index) => maxCell - index).map(
@@ -311,13 +347,20 @@ function BedSideZone({
               isGroupInCell(candidate, cell),
             );
             const startsGroup = group?.endPosition === cell;
+            // Phones: the quantity goes on the group's second cell, so a long name cannot hide it.
+            const secondCell = group != null && group.endPosition === cell + 1;
+            const singleCell =
+              group != null && !isGroupInCell(group, cell - 1) && startsGroup;
+            const quantity = group
+              ? `${group.quantity.toLocaleString("ko-KR")}분`
+              : "";
             const selected = group != null && selectedIds.has(group.id);
             const lastCell = cell === 1;
 
             return (
               <div className="contents" key={cell}>
                 <div
-                  className={`flex min-h-5 items-center justify-end border-r border-[#e4e8e4] pr-1 text-[9px] font-semibold text-[#829087] ${
+                  className={`flex min-h-5 items-center justify-end border-r border-[#e4e8e4] pr-1 text-[9px] font-semibold text-[#829087] max-lg:min-h-8 max-lg:text-[11px] ${
                     lastCell ? "" : "border-b border-border-subtle"
                   }`}
                 >
@@ -326,9 +369,10 @@ function BedSideZone({
                 {group ? (
                   <button
                     type="button"
+                    data-group-start={startsGroup ? "" : undefined}
                     aria-pressed={selected}
                     aria-label={`${zone.name} ${cell}칸 ${group.varietyName} ${group.quantity}분`}
-                    className={`flex min-h-5 min-w-0 cursor-pointer items-center px-1 text-left text-[10px] font-semibold transition ${startsGroup ? "border-t" : "border-t-0"} ${
+                    className={`flex min-h-5 min-w-0 cursor-pointer items-center px-1 text-left text-[10px] font-semibold transition max-lg:min-h-8 max-lg:text-xs ${startsGroup ? "border-t" : "border-t-0"} ${
                       selected
                         ? "border-[#0c7b38] bg-primary text-white"
                         : "border-input bg-muted text-foreground-subtle hover:bg-secondary"
@@ -336,15 +380,27 @@ function BedSideZone({
                     onClick={() => onToggle([group])}
                   >
                     {startsGroup ? (
-                      <span className="min-w-0 truncate px-1">
-                        {group.varietyName} · {group.quantity}분
-                      </span>
+                      <>
+                        <span className="min-w-0 truncate px-1 max-lg:hidden">
+                          {group.varietyName} · {quantity}
+                        </span>
+                        <span className="min-w-0 truncate px-1 lg:hidden">
+                          {group.varietyName}
+                        </span>
+                        {singleCell ? (
+                          <span className="ml-auto shrink-0 lg:hidden">
+                            {quantity}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : secondCell ? (
+                      <span className="px-1 lg:hidden">{quantity}</span>
                     ) : null}
                   </button>
                 ) : (
                   <div
                     aria-label={`${zone.name} ${cell}칸 빈 칸`}
-                    className={`flex min-h-5 items-center bg-white px-1 ${
+                    className={`flex min-h-5 items-center bg-white px-1 max-lg:min-h-8 ${
                       lastCell ? "" : "border-b border-border-subtle"
                     }`}
                   />
@@ -383,16 +439,19 @@ export function SelectionCheckbox({
   }, [indeterminate]);
 
   return (
-    <input
-      ref={ref}
-      aria-label={label}
-      checked={checked}
-      className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed disabled:opacity-35"
-      disabled={disabled}
-      type="checkbox"
-      onClick={(event) => event.stopPropagation()}
-      onChange={onChange}
-    />
+    // The label only widens the touch area on phones.
+    <label className="contents max-lg:-m-2.5 max-lg:flex max-lg:size-10 max-lg:shrink-0 max-lg:items-center max-lg:justify-center">
+      <input
+        ref={ref}
+        aria-label={label}
+        checked={checked}
+        className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-5"
+        disabled={disabled}
+        type="checkbox"
+        onClick={(event) => event.stopPropagation()}
+        onChange={onChange}
+      />
+    </label>
   );
 }
 

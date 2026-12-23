@@ -1,18 +1,9 @@
 "use client";
 
+import { PLACEMENT_TYPE_OPTIONS } from "@/entities/farm/placementTypes";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { FormField } from "@/shared/ui/FormField";
-
-const PLACEMENT_TYPE_OPTIONS = [
-  { value: "TRAY_12", label: "12구 트레이" },
-  { value: "TRAY_15", label: "15구 트레이" },
-  { value: "TRAY_20", label: "20구 트레이" },
-  { value: "TRAY_24", label: "24구 트레이" },
-  { value: "SINGLE_POT", label: "단독 화분" },
-  { value: "HANGING", label: "행잉" },
-  { value: "CUSTOM", label: "기타" },
-];
 
 export function InboundPlacementTypeField({
   value,

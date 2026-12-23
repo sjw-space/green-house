@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronLeft, Layers, Maximize, Search, X } from "lucide-react";
-import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
+import type { OrchidGroup } from "@/entities/farm/types";
 import { cn } from "@/shared/lib/cn";
 import {
   Dialog,
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
+import type { FarmStatusTarget } from "../../lib/farmStatusUrl";
 import { getColorLegendItems } from "../../lib/farmStatusView";
 import type {
   FarmStatusColorMode,
@@ -18,12 +19,11 @@ import type {
   FarmStatusView,
 } from "../../model/types";
 import type { FarmStatusScreen } from "../../model/useFarmStatusMap";
+import { useFarmStatusTarget } from "../../model/useFarmStatusTarget";
 import FarmMapCanvas, {
   type FarmMapControls,
 } from "../components/FarmMapCanvas";
 import { SelectionSummaryPanel } from "../components/StatusPanels";
-
-type Panel = "selection" | "results" | null;
 
 const LAYOUT_OPTIONS: Array<[FarmStatusLayoutMode, string]> = [
   ["NORMALIZED", "정규화 배치"],
@@ -49,45 +49,46 @@ export function MobileFarmStatus({
   map: FarmStatusScreen;
   view: FarmStatusView;
 }) {
-  const [panel, setPanel] = useState<Panel>(null);
+  const [resultsOpen, setResultsOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controls, setControls] = useState<FarmMapControls | null>(null);
   // The map starts with a default house selected; name one only after the person picked it.
   const [housePicked, setHousePicked] = useState(false);
+  const selection = useFarmStatusTarget({ map, moves: controls });
   const zoomedIn = map.zoomLevel !== "FARM";
   const colorLabel =
     COLOR_OPTIONS.find(([mode]) => mode === view.colorMode)?.[1] ?? "";
 
-  function openSelection() {
-    setPanel("selection");
+  function selectOnMap(target: FarmStatusTarget) {
     setHousePicked(true);
+    selection.open(target, { onMap: true });
   }
 
-  async function selectHouse(house: HouseStatusSummary) {
-    openSelection();
-    // Wait for the house: a level change while it loads would cancel the request.
-    await map.handleSelectHouse(house);
-    controls?.focusHouse(house.houseId);
-  }
-
-  async function selectSearchResult(orchidGroup: OrchidGroup) {
-    openSelection();
-    await map.handleSelectSearchResult(orchidGroup);
-    controls?.focusOrchidGroup(orchidGroup.id);
+  function selectSearchResult(orchidGroup: OrchidGroup) {
+    setHousePicked(true);
+    selection.open({
+      type: "BED_ZONE",
+      id: orchidGroup.bedZoneId,
+      orchidGroupId: orchidGroup.id,
+    });
   }
 
   function showFarm() {
+    setResultsOpen(false);
+    setHousePicked(false);
+    if (selection.target) {
+      selection.close({ showFarm: true });
+      return;
+    }
     controls?.showFarm();
     map.resetToFarm();
-    setPanel(null);
-    setHousePicked(false);
   }
 
   function closeSearch() {
     map.clearSearch();
     setSearching(false);
-    if (panel === "results") setPanel(null);
+    setResultsOpen(false);
   }
 
   return (
@@ -111,19 +112,22 @@ export function MobileFarmStatus({
         onControlsChange={setControls}
         onLayoutModeChange={view.onLayoutModeChange}
         onReset={map.resetToFarm}
-        onSelectBedZone={(zone) => {
-          openSelection();
-          void map.handleSelectBedZone(zone);
-        }}
-        onSelectHouse={(house) => void selectHouse(house)}
-        onSelectOrchidGroup={(group) => {
-          openSelection();
-          void map.handleSelectOrchidGroup(group);
-        }}
-        onSelectPhysicalBed={(bed) => {
-          openSelection();
-          void map.handleSelectPhysicalBed(bed);
-        }}
+        onSelectBedZone={(zone) =>
+          selectOnMap({ type: "BED_ZONE", id: zone.id, orchidGroupId: null })
+        }
+        onSelectHouse={(house) =>
+          selectOnMap({ type: "HOUSE", id: house.houseId, orchidGroupId: null })
+        }
+        onSelectOrchidGroup={(group) =>
+          selectOnMap({
+            type: "BED_ZONE",
+            id: group.bedZoneId,
+            orchidGroupId: group.orchidGroupId,
+          })
+        }
+        onSelectPhysicalBed={(bed) =>
+          selectOnMap({ type: "PHYSICAL_BED", id: bed.id, orchidGroupId: null })
+        }
         onZoomIn={() => void map.handleZoomIn()}
         onZoomOut={() => {
           map.handleZoomOut();
@@ -137,7 +141,8 @@ export function MobileFarmStatus({
           keyword={map.searchFilters.keyword}
           onChange={(keyword) => {
             map.updateSearchFilter("keyword", keyword);
-            setPanel(keyword.trim() ? "results" : null);
+            setResultsOpen(keyword.trim() !== "");
+            selection.close();
           }}
           onClose={closeSearch}
         />
@@ -154,7 +159,7 @@ export function MobileFarmStatus({
                 전체 농장
               </button>
               <div className="flex min-w-0 flex-1 justify-center">
-                {housePicked ? (
+                {housePicked || selection.target ? (
                   <p
                     className={cn(floatingButton, "min-w-0 truncate text-base")}
                   >
@@ -197,7 +202,7 @@ export function MobileFarmStatus({
 
       {!searching && !zoomedIn && view.layoutMode === "NORMALIZED" ? (
         <p className="pointer-events-none absolute top-[4.25rem] left-3 z-[750] rounded-md bg-[#fff6de] px-2.5 py-1 text-xs font-semibold text-[#6e4a00]">
-          정규화 배치 · 실제 크기 아님
+          정규화 배치 · 실제 크기 아님 · 숫자는 난 묶음 수
         </p>
       ) : null}
 
@@ -210,18 +215,21 @@ export function MobileFarmStatus({
         </p>
       ) : null}
 
-      {panel === "selection" ? (
+      {selection.target ? (
         <BottomPanel label="선택 요약">
           <div className="flex shrink-0 items-center gap-1 px-2">
             {searching && map.hasActiveSearch ? (
               <PanelBackButton
                 label="검색 결과"
-                onClick={() => setPanel("results")}
+                onClick={() => {
+                  setResultsOpen(true);
+                  selection.close();
+                }}
               />
-            ) : map.selectedOrchidGroup ? (
+            ) : selection.target.orchidGroupId != null ? (
               <PanelBackButton
                 label="목록"
-                onClick={map.clearSelectedOrchidGroup}
+                onClick={selection.closeOrchidGroup}
               />
             ) : null}
             {map.loading ? (
@@ -229,23 +237,34 @@ export function MobileFarmStatus({
                 불러오는 중
               </span>
             ) : null}
-            <PanelCloseButton onClick={() => setPanel(null)} />
+            <PanelCloseButton
+              onClick={() => {
+                setResultsOpen(false);
+                selection.close();
+              }}
+            />
           </div>
-          <SelectionSummaryPanel
-            className="rounded-none border-0 shadow-none"
-            selection={map.selection}
-            selectedHouse={map.selectedHouse}
-            selectedOrchidGroup={map.selectedOrchidGroup}
-            onSelectOrchidGroup={(group) =>
-              void map.handleSelectOrchidGroup(group)
-            }
-          />
+          {selection.ready ? (
+            <SelectionSummaryPanel
+              className="rounded-none border-0 shadow-none"
+              selection={map.selection}
+              selectedHouse={map.selectedHouse}
+              selectedOrchidGroup={map.selectedOrchidGroup}
+              readOnly
+              onSelectOrchidGroup={(group) =>
+                selection.open({
+                  ...selection.target!,
+                  orchidGroupId: group.orchidGroupId,
+                })
+              }
+            />
+          ) : null}
         </BottomPanel>
-      ) : panel === "results" && searching && map.hasActiveSearch ? (
+      ) : resultsOpen && searching && map.hasActiveSearch ? (
         <SearchResultsPanel
           map={map}
-          onClose={() => setPanel(null)}
-          onSelectResult={(orchidGroup) => void selectSearchResult(orchidGroup)}
+          onClose={() => setResultsOpen(false)}
+          onSelectResult={selectSearchResult}
         />
       ) : (
         <>

@@ -49,7 +49,7 @@ export function openMobileDetailParam(params: URLSearchParams) {
     opening = {
       pathname: window.location.pathname,
       listUrl: `${window.location.pathname}${window.location.search}`,
-      index: navigationHistory()?.currentEntry?.index ?? null,
+      index: currentHistoryIndex(),
     };
   params.set(MOBILE_DETAIL_PARAM, MOBILE_DETAIL_VALUE);
 }
@@ -66,15 +66,29 @@ export function wasMobileDetailOpenedFromList() {
   );
 }
 
+export function currentHistoryIndex() {
+  return navigationHistory()?.currentEntry?.index ?? null;
+}
+
+/** Goes back to the history entry at `index` if it still shows `url`, else shows `url` here. */
+export function returnToEntry(index: number | null, url: string) {
+  goBack({ pathname: window.location.pathname, listUrl: url, index });
+}
+
 export function closeMobileDetail() {
-  const navigation = navigationHistory();
-  const step = listReturn(opening, {
+  const from = opening;
+  opening = null;
+  goBack(from);
+}
+
+function goBack(from: MobileDetailOpening | null) {
+  const step = listReturn(from, {
     pathname: window.location.pathname,
     search: window.location.search,
-    index: navigation?.currentEntry?.index ?? null,
-    urlAt: (index) => pathAndQuery(navigation?.entries()[index]?.url ?? null),
+    index: currentHistoryIndex(),
+    urlAt: (index) =>
+      pathAndQuery(navigationHistory()?.entries()[index]?.url ?? null),
   });
-  opening = null;
   if (step.kind === "go") window.history.go(step.delta);
   else window.history.replaceState(null, "", step.url);
 }
