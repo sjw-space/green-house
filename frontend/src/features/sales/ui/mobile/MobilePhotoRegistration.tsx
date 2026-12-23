@@ -3,6 +3,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  ImageIcon,
   ImagePlus,
   LoaderCircle,
 } from "lucide-react";
@@ -14,6 +15,7 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
+import { PhotoZoomDialog } from "../slips/SalesSlipPhotoViewer";
 import {
   PhotoDocumentForm,
   PhotoEntryNotes,
@@ -44,6 +46,8 @@ export function MobilePhotoRegistration({
   const [view, setView] = useState<"list" | "detail">("list");
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoButtonRef = useRef<HTMLButtonElement>(null);
   const { photos, selected } = screen;
   const detail = view === "detail" && selected ? selected : null;
 
@@ -91,7 +95,7 @@ export function MobilePhotoRegistration({
           <DialogTitle
             className={cn(
               "min-w-0 flex-1 truncate text-base font-bold",
-              detail ? "pr-24 text-center" : "pl-2.5",
+              detail ? "text-center" : "pl-2.5",
             )}
           >
             {detail ? entryTitle(detail) : "사진으로 등록"}
@@ -99,7 +103,18 @@ export function MobilePhotoRegistration({
           <DialogDescription className="sr-only">
             전표 사진을 추가하고 자동 입력한 뒤 확인해 저장합니다.
           </DialogDescription>
-          {detail ? null : (
+          {detail ? (
+            // The photo scrolls away while the fields below it are filled in.
+            <button
+              ref={photoButtonRef}
+              type="button"
+              className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary-strong"
+              onClick={() => setPhotoOpen(true)}
+            >
+              <ImageIcon size={18} aria-hidden="true" />
+              사진 보기
+            </button>
+          ) : (
             <button
               type="button"
               className="h-11 shrink-0 rounded-md border border-input bg-white px-3.5 text-sm disabled:opacity-50"
@@ -254,6 +269,16 @@ export function MobilePhotoRegistration({
           </>
         )}
         <PhotoRegionEditorHost screen={screen} />
+        {detail && photoOpen ? (
+          <PhotoZoomDialog
+            key={detail.id}
+            src={photoDataUrl(detail)}
+            alt="등록할 전표 사진"
+            title={entryTitle(detail)}
+            onClose={() => setPhotoOpen(false)}
+            onReturnFocus={() => photoButtonRef.current?.focus()}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

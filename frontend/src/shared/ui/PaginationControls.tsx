@@ -132,9 +132,17 @@ function useElementWidth(ref: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    setWidth(element.clientWidth);
+    // The buttons grow with the text-size setting, so count the width in default-size pixels.
+    const measure = (pixels: number) =>
+      setWidth(
+        Math.floor(
+          (pixels * 16) /
+            parseFloat(getComputedStyle(document.documentElement).fontSize),
+        ),
+      );
+    measure(element.clientWidth);
     const observer = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry.contentRect.width)),
+      measure(entry.contentRect.width),
     );
     observer.observe(element);
     return () => observer.disconnect();

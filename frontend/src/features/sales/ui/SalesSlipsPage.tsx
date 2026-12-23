@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useSearchParams } from "next/navigation";
+import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { readSalesRouteState } from "../lib/salesRouteParams";
 import { useSalesSlips } from "../model/useSalesSlips";
@@ -17,6 +18,7 @@ export function SalesSlipsPage({
 }: {
   initialShowCreateSlip?: boolean;
 }) {
+  const confirm = useConfirm();
   const routeState = readSalesRouteState(useSearchParams());
   const sales = useSalesSlips({
     routeState,
@@ -91,7 +93,12 @@ export function SalesSlipsPage({
             allocationIssue={sales.allocationIssue}
             onAddItem={sales.addSalesItem}
             onAllocationChange={sales.updateAllocation}
-            onCancel={() => {
+            onCancel={async () => {
+              if (
+                sales.salesFormHasInput &&
+                !(await confirm(DISCARD_DRAFT_CONFIRM))
+              )
+                return;
               sales.cancelSalesSlipEditing();
               if (sales.editingSlipId == null) restoreRegistrationFocus();
             }}

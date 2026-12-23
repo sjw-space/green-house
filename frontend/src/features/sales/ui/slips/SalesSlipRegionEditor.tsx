@@ -12,7 +12,7 @@ import type { PhotoRegionDraft } from "../../lib/photoRegions";
 import { SalesSlipCropper } from "./SalesSlipCropper";
 
 const buttonClass =
-  "inline-flex h-9 items-center justify-center rounded-md border border-input bg-white px-3 text-sm font-semibold text-[#29422e] disabled:opacity-50";
+  "inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-white px-3 text-sm font-semibold whitespace-nowrap text-[#29422e] disabled:opacity-50";
 
 export function SalesSlipRegionEditor({
   photo,

@@ -600,6 +600,15 @@ export function SalesSlipCreateForm({
                 {errorMessage ? <p>{errorMessage}</p> : null}
               </div>
             ) : null}
+            {!form.partnerId && !inputsDisabled ? (
+              <p
+                role="status"
+                className="text-sm font-semibold text-warning lg:hidden"
+              >
+                {form.salesType === "AUCTION" ? "경매장" : "거래처"}를
+                선택하세요.
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3 max-lg:gap-2">
               {/* Phones: counts and total share one line above the buttons. */}
               <div className="min-w-0 max-lg:flex max-lg:w-full max-lg:items-baseline max-lg:justify-between max-lg:gap-3">

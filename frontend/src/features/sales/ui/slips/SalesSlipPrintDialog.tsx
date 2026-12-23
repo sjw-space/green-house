@@ -7,7 +7,7 @@ import type { DirectSaleChangeState } from "../../api/directChangeTypes";
 import { salesDispatchLabel } from "../../lib/salesDisplay";
 import { getPartnerSettlementSettings } from "../../api/salesApi";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Printer, X } from "lucide-react";
 import type {
   PartnerPrintTemplate,
@@ -40,6 +40,7 @@ export function SalesSlipPrintDialog({
     useState<PartnerPrintTemplate>("STANDARD_A5");
   const [shipperCode, setShipperCode] = useState("");
   const [shipperName, setShipperName] = useState("");
+  const [previewZoom, setPreviewElement] = usePhonePreviewZoom();
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(
     salesSlip.salesType === "AUCTION",
@@ -81,15 +82,16 @@ export function SalesSlipPrintDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl"
+        // Dialogs are centred with translate, which the print rules in globals.css do not undo.
+        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:translate-none"
         overlayClassName="z-[1000] bg-black/35"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">판매 전표 인쇄 미리보기</DialogTitle>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d7ddd4] bg-white p-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d7ddd4] bg-white p-4 max-lg:px-3 max-lg:py-2">
           <div>
             <p className="text-sm font-semibold text-[#3d6f91]">A5 출력</p>
-            <h2 className="mt-1 text-xl font-semibold">
+            <h2 className="mt-1 text-xl font-semibold max-lg:mt-0 max-lg:text-base">
               {salesSlip.salesType === "AUCTION"
                 ? "경매 출하 전표 미리보기"
                 : "판매 전표 미리보기"}
@@ -111,7 +113,7 @@ export function SalesSlipPrintDialog({
               {settingsLoading ? "불러오는 중" : "인쇄"}
             </Button>
             <button
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] hover:bg-muted"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:size-11"
               type="button"
               onClick={onClose}
               aria-label="닫기"
@@ -164,7 +166,11 @@ export function SalesSlipPrintDialog({
           </div>
         ) : null}
 
-        <div className="sales-slip-print-preview min-h-0 overflow-auto p-4">
+        <div
+          ref={setPreviewElement}
+          style={{ "--sheet-zoom": previewZoom } as CSSProperties}
+          className="sales-slip-print-preview min-h-0 overflow-auto p-4 max-lg:p-3"
+        >
           {commercialError ? (
             <div role="alert" className="bg-white p-4 text-red-700">
               <p>
@@ -179,7 +185,7 @@ export function SalesSlipPrintDialog({
               현재 거래금액을 불러오는 중입니다.
             </div>
           ) : settingsLoading ? (
-            <div className="mx-auto flex min-h-[210mm] w-[148mm] items-center justify-center bg-white text-sm font-semibold text-muted-foreground shadow-sm">
+            <div className="mx-auto flex min-h-[210mm] w-[148mm] max-w-full items-center justify-center bg-white text-sm font-semibold text-muted-foreground shadow-sm">
               경매장 인쇄 기본값을 불러오는 중입니다.
             </div>
           ) : salesSlip.salesType === "AUCTION" &&
@@ -199,6 +205,23 @@ export function SalesSlipPrintDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Phones: fits the A5 sheet to the screen (globals.css). Printing keeps its real size. */
+function usePhonePreviewZoom() {
+  // State, not a ref object: the dialog mounts its content after this component's effects.
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const sheetWidth = (148 / 25.4) * 96;
+      setZoom(Math.min(1, entry.contentRect.width / sheetWidth));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [zoom, setElement] as const;
 }
 
 function StandardSalesSlipPrintSheet({
@@ -249,34 +272,35 @@ function StandardSalesSlipPrintSheet({
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-y border-[#1f2a24] bg-secondary">
-              <th className="w-[34%] px-2 py-2 text-left font-bold">품목</th>
-              <th className="w-[16%] px-2 py-2 text-left font-bold">속명</th>
+              <th className="w-[28%] px-2 py-2 text-left font-bold">품목</th>
+              <th className="w-[20%] px-2 py-2 text-left font-bold">속명</th>
               <th className="w-[14%] px-2 py-2 text-left font-bold">규격</th>
-              <th className="w-[10%] px-2 py-2 text-right font-bold">수량</th>
+              <th className="w-[12%] px-2 py-2 text-right font-bold">수량</th>
               <th className="w-[13%] px-2 py-2 text-right font-bold">단가</th>
               <th className="w-[13%] px-2 py-2 text-right font-bold">금액</th>
             </tr>
           </thead>
           <tbody>
             {salesSlip.items.map((item) => (
-              <tr key={item.id} className="border-b border-[#d8ded5]">
-                <td className="px-2 py-2 font-semibold">{item.itemName}</td>
-                <td className="px-2 py-2">{item.genus ?? "-"}</td>
+              <tr
+                key={item.id}
+                className="break-inside-avoid border-b border-[#d8ded5]"
+              >
+                <td className="px-2 py-2 font-semibold [overflow-wrap:anywhere]">
+                  {item.itemName}
+                </td>
+                <td className="px-2 py-2 break-keep">{item.genus ?? "-"}</td>
                 <td className="px-2 py-2">{item.spec ?? "-"}</td>
                 <td className="px-2 py-2 text-right">
                   {item.quantity.toLocaleString()}
-                  {item.unit != null || item.boxes != null ? (
-                    <span className="block text-xs text-[#5b675e]">
-                      {[
-                        item.unit != null
-                          ? `단위 ${item.unit.toLocaleString()}`
-                          : null,
-                        item.boxes != null
-                          ? `${item.boxes.toLocaleString()}상자`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                  {item.unit != null ? (
+                    <span className="block text-xs whitespace-nowrap text-[#5b675e]">
+                      단위 {item.unit.toLocaleString()}
+                    </span>
+                  ) : null}
+                  {item.boxes != null ? (
+                    <span className="block text-xs whitespace-nowrap text-[#5b675e]">
+                      {item.boxes.toLocaleString()}상자
                     </span>
                   ) : null}
                 </td>

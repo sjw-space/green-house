@@ -8,6 +8,10 @@ import {
 } from "@tanstack/react-query";
 import type { BusinessPartnerOption } from "@/entities/farm/types";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
+import {
+  menuAboveBars,
+  revealSelectOnPhone,
+} from "@/shared/ui/reactSelectPhoneMenu";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import Select from "react-select";
 import {
@@ -90,6 +94,7 @@ export function BusinessPartnerSelect({
 
   return (
     <div
+      data-select-field=""
       className={
         layout === "row"
           ? "grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border-subtle py-4 sm:grid-cols-[7rem_minmax(0,1fr)]"
@@ -152,6 +157,7 @@ export function BusinessPartnerSelect({
             // Text left without choosing an option is not a selection.
             if (action.action === "input-blur") setKeyword("");
           }}
+          onMenuOpen={() => revealSelectOnPhone(id)}
           onMenuScrollToBottom={() => {
             if (optionsQuery.hasNextPage && !optionsQuery.isFetchingNextPage) {
               void optionsQuery.fetchNextPage();
@@ -204,6 +210,7 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
 }
 
 const selectStyles = {
+  ...menuAboveBars,
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
     minHeight: 40,

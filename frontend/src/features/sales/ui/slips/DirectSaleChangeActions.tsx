@@ -327,16 +327,53 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                   ) : null}
                   {data ? (
                     <>
-                      <p className="text-muted-foreground">
+                      <p className="text-muted-foreground max-lg:hidden">
                         원판매 금액 {data.originalAmount.toLocaleString()}원 ·
                         현재 거래금액 {data.currentAmount.toLocaleString()}원
                       </p>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 lg:hidden">
+                        <dt className="text-muted-foreground">원판매 금액</dt>
+                        <dd className="text-right">
+                          {data.originalAmount.toLocaleString()}원
+                        </dd>
+                        <dt className="text-muted-foreground">현재 거래금액</dt>
+                        <dd className="text-right font-bold">
+                          {data.currentAmount.toLocaleString()}원
+                        </dd>
+                      </dl>
                       <p className="text-xs text-muted-foreground">
                         전표 품목에서도 현재 가격 구성을 확인할 수 있습니다.
                         원판매 기록은 보존됩니다.
                       </p>
+                      {/* Phones: five number columns run together, so one card per line. */}
+                      <ul className="divide-y divide-border-subtle rounded-md border border-border-subtle lg:hidden">
+                        {data.portions.map((portion) => (
+                          <li key={portionKey(portion)} className="px-3 py-2">
+                            <p className="flex justify-between gap-3">
+                              <span className="min-w-0 font-semibold">
+                                {portion.itemName}
+                                {portion.spec ? ` · ${portion.spec}` : ""}
+                              </span>
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {portion.sourceChangeId == null
+                                  ? "원가격"
+                                  : `조정 #${portion.sourceChangeId}`}
+                              </span>
+                            </p>
+                            <p className="mt-0.5 flex flex-wrap justify-end gap-x-1.5 tabular-nums">
+                              <span className="whitespace-nowrap">
+                                {portion.quantity.toLocaleString()} ×{" "}
+                                {portion.unitPrice.toLocaleString()} =
+                              </span>
+                              <strong className="whitespace-nowrap">
+                                {portion.amount.toLocaleString()}원
+                              </strong>
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
                       <div className="overflow-auto">
-                        <table className="w-full text-left">
+                        <table className="w-full text-left max-lg:hidden">
                           <thead>
                             <tr className="border-b border-border-subtle">
                               <th className="py-2">품목</th>

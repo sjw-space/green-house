@@ -29,6 +29,7 @@ import {
   salesAllocationIssue,
   selectedSalesGroups,
   createInitialSalesForm,
+  hasSalesFormInput,
   resetSalesSlipFormAfterSave,
   toCreateSalesSlipPayload,
   toSalesSlipForm,
@@ -72,6 +73,8 @@ export function useSalesSlips({
   const [salesForm, setSalesForm] = useState<SalesSlipForm>(() =>
     createInitialSalesForm(businessDate),
   );
+  // The form as it was opened, to ask before closing throws input away.
+  const [openedSalesForm, setOpenedSalesForm] = useState(salesForm);
   const [showCreateSlip, setShowCreateSlip] = useState(initialShowCreateSlip);
   const [editingSlipId, setEditingSlipId] = useState<number | null>(null);
   const [savingSlip, setSavingSlip] = useState(false);
@@ -206,11 +209,16 @@ export function useSalesSlips({
     }
   }
 
+  function openSalesForm(form: SalesSlipForm) {
+    setSalesForm(form);
+    setOpenedSalesForm(form);
+    setShowCreateSlip(true);
+  }
+
   function startCreateSalesSlip() {
     setEditingSlipId(null);
     setErrorMessage(null);
-    setSalesForm(createInitialSalesForm(businessDate));
-    setShowCreateSlip(true);
+    openSalesForm(createInitialSalesForm(businessDate));
   }
 
   async function startEditSalesSlip(salesSlipId: number) {
@@ -226,8 +234,7 @@ export function useSalesSlips({
         salesQueryKeys.slips.detail(salesSlip.id),
         salesSlip,
       );
-      setSalesForm(toSalesSlipForm(salesSlip));
-      setShowCreateSlip(true);
+      openSalesForm(toSalesSlipForm(salesSlip));
     } catch (error) {
       setErrorMessage(toMessage(error));
     }
@@ -329,6 +336,7 @@ export function useSalesSlips({
         partnerId: "",
       }),
     salesForm,
+    salesFormHasInput: hasSalesFormInput(salesForm, openedSalesForm),
     showCreateSlip,
     editingSlipId,
     savingSlip,

@@ -72,7 +72,8 @@ export function SalesSlipPhotoViewer({
   );
 }
 
-function PhotoZoomDialog({
+/** The zoomable photo on its own, for screens with their own button. */
+export function PhotoZoomDialog({
   src,
   alt,
   title,

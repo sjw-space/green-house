@@ -122,7 +122,7 @@ export function SalesSlipItemEditor({
                 id={`${allocationId}-amount-review`}
                 review={reviewFor("AMOUNT")}
                 disabled={disabled}
-                className={`rounded-md px-3 py-2 ${reviewFor("AMOUNT") ? "border border-amber-500 bg-amber-50" : "bg-secondary"}`}
+                className={`rounded-md px-3 py-2 max-md:col-span-2 ${reviewFor("AMOUNT") ? "border border-amber-500 bg-amber-50" : "bg-secondary"}`}
               >
                 <p className="text-sm font-semibold text-[#29422e]">
                   금액 {reviewFor("AMOUNT") ? <ReviewBadge /> : null}
@@ -131,7 +131,7 @@ export function SalesSlipItemEditor({
                   id={`${allocationId}-amount-value`}
                   tabIndex={!disabled && reviewFor("AMOUNT") ? 0 : -1}
                   aria-describedby={`${allocationId}-amount-review`}
-                  className="mt-1 text-xl font-bold break-words text-[#10783a]"
+                  className="mt-1 text-xl font-bold break-words text-[#10783a] max-lg:whitespace-nowrap"
                 >
                   {amount.toLocaleString()}원
                 </p>

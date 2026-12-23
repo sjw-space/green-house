@@ -244,6 +244,14 @@ export function DataTable<TData>({
         ) : null}
         <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {rest.map((cell) => {
+            const line = cell.column.columnDef.meta?.cardLine?.(row.original);
+            if (line === null) return null;
+            if (line !== undefined)
+              return (
+                <div key={cell.id} className="col-span-2">
+                  {line}
+                </div>
+              );
             const header = table
               .getFlatHeaders()
               .find((item) => item.column.id === cell.column.id);
@@ -609,7 +617,10 @@ function StateRow({
         className="py-14 text-center text-sm text-muted-foreground"
         colSpan={colSpan}
       >
-        {children}
+        {/* Phones scroll the table sideways: keep the message centred in the visible part. */}
+        <div className="max-lg:sticky max-lg:left-0 max-lg:w-[min(100%,calc(100vw-3rem))]">
+          {children}
+        </div>
       </td>
     </tr>
   );

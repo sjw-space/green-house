@@ -208,6 +208,13 @@ button:disabled {
   min-height: 210mm;
 }
 
+/* Preview only: the printed sheet keeps its size. */
+@media screen and (width < 64rem) {
+  .sales-slip-print-preview .a5-sheet {
+    zoom: var(--sheet-zoom, 1);
+  }
+}
+
 @page {
   size: A5 portrait;
   margin: 0;
@@ -224,6 +231,17 @@ button:disabled {
 
   body * {
     visibility: hidden !important;
+  }
+
+  /* The open dialog locks the page's scrolling, which would cut the sheet off at the screen. */
+  html body:has(.sales-slip-print-sheet) {
+    position: static !important;
+    overflow: visible !important;
+  }
+
+  /* The screen behind the dialog would push out blank pages. */
+  body:has(.sales-slip-print-sheet) > *:not(:has(.sales-slip-print-sheet)) {
+    display: none !important;
   }
 
   .sales-slip-print-sheet,

@@ -226,46 +226,55 @@ export function ListFilterToolbar({
         </div>
         {settingsControl}
       </div>
-      {appliedBadges.length > 0 ? (
-        <div
-          aria-label="적용된 필터"
-          role="group"
-          className="flex min-w-0 items-center gap-2"
-        >
-          <ul
-            aria-label="적용된 필터"
-            className="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto"
+      <AppliedFilterBadges badges={appliedBadges} onReset={onReset} />
+    </div>
+  );
+}
+
+/** 적용된 필터 배지와 전체 초기화. 필터 막대와 휴대폰 조건 요약이 함께 쓴다. */
+export function AppliedFilterBadges({
+  badges,
+  onReset,
+}: {
+  badges: readonly AppliedFilterBadge[];
+  onReset: () => void;
+}) {
+  if (badges.length === 0) return null;
+  return (
+    <div
+      aria-label="적용된 필터"
+      role="group"
+      // Phones: every condition shows, wrapped, with the reset after the last one.
+      className="flex min-w-0 items-center gap-2 max-lg:flex-wrap max-lg:gap-1.5"
+    >
+      <ul
+        aria-label="적용된 필터"
+        className="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto max-lg:contents"
+      >
+        {badges.map((badge) => (
+          <li
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-xs font-medium whitespace-nowrap text-primary-strong max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal"
+            key={badge.key}
           >
-            {appliedBadges.map((badge) => (
-              <li
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-xs font-medium whitespace-nowrap text-primary-strong"
-                key={badge.key}
+            {badge.label}
+            {badge.onRemove ? (
+              <button
+                aria-label={`${badge.label} 조건 해제`}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-[#dcebd9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong max-lg:-my-1 max-lg:-mr-2 max-lg:size-8"
+                type="button"
+                onClick={badge.onRemove}
               >
-                {badge.label}
-                {badge.onRemove ? (
-                  <button
-                    aria-label={`${badge.label} 조건 해제`}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-[#dcebd9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong"
-                    type="button"
-                    onClick={badge.onRemove}
-                  >
-                    <X
-                      aria-hidden="true"
-                      className="h-3 w-3"
-                      strokeWidth={1.8}
-                    />
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <FilterResetButton
-            className="shrink-0 lg:mt-0"
-            label="전체 초기화"
-            onClick={onReset}
-          />
-        </div>
-      ) : null}
+                <X aria-hidden="true" className="h-3 w-3" strokeWidth={1.8} />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <FilterResetButton
+        className="shrink-0 lg:mt-0"
+        label="전체 초기화"
+        onClick={onReset}
+      />
     </div>
   );
 }
