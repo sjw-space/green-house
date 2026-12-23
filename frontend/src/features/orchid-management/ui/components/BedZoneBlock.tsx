@@ -1,6 +1,5 @@
 "use client";
 
-import type { PointerEvent } from "react";
 import type { BedZone } from "@/entities/farm/types";
 import type { MapCellRangePick } from "../../model/types";
 import {
@@ -78,13 +77,6 @@ export default function BedZoneBlock({
     resolvedMaxPosition,
   );
 
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse" || cellRangePick.active) {
-      return;
-    }
-    onSelectBedZone(zone.id);
-  }
-
   return (
     <div
       data-testid={`bed-zone-${zone.id}`}
@@ -99,7 +91,6 @@ export default function BedZoneBlock({
           onSelectBedZone(zone.id);
         }
       }}
-      onPointerUp={handlePointerUp}
       role="button"
       tabIndex={0}
     >

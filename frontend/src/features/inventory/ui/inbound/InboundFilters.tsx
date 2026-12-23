@@ -63,7 +63,7 @@ export function InboundFilters({
       appliedKeyword={appliedFilters.keyword}
       keyword={filters.keyword}
       loading={loading}
-      searchPlaceholder="품종명, 위치"
+      searchPlaceholder="품종명"
       settingsControl={columnSettings}
       onKeywordChange={(value) => onChange("keyword", value)}
       onClearKeyword={() => onRemove(["keyword"])}

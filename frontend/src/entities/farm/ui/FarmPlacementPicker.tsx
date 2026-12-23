@@ -5,6 +5,12 @@ import type {
   FarmPlacementReference,
   FarmPlacementSelection,
 } from "@/entities/farm/model/placement";
+import {
+  clampCell,
+  withEndCell,
+  withStartCell,
+  type CellRange,
+} from "@/entities/farm/model/cellRange";
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
 import { MapPin, X } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -135,8 +141,9 @@ export function FarmPlacementPickerDialog({
   const [startCell, setStartCell] = useState(initialValue?.startCell ?? 1);
   const [endCell, setEndCell] = useState(initialValue?.endCell ?? 1);
 
-  const normalizedStart = clamp(Math.min(startCell, endCell), 1, maxCell);
-  const normalizedEnd = clamp(Math.max(startCell, endCell), 1, maxCell);
+  const normalizedStart = clampCell(Math.min(startCell, endCell), maxCell);
+  const normalizedEnd = clampCell(Math.max(startCell, endCell), maxCell);
+  const range = { startCell: normalizedStart, endCell: normalizedEnd };
   const selectedCells = buildCellSet(normalizedStart, normalizedEnd);
   const referenceOrchidGroupIds = useMemo(
     () =>
@@ -168,9 +175,14 @@ export function FarmPlacementPickerDialog({
     selected?.bed.id ?? houses[0]?.physicalBeds[0]?.id ?? null,
   );
 
+  function updateRange(next: CellRange) {
+    setStartCell(next.startCell);
+    setEndCell(next.endCell);
+  }
+
   function updateSpan(nextSpan: number) {
-    const span = clamp(nextSpan, 1, maxCell);
-    setEndCell(clamp(normalizedStart + span - 1, 1, maxCell));
+    const span = clampCell(nextSpan, maxCell);
+    setEndCell(clampCell(normalizedStart + span - 1, maxCell));
   }
 
   function selectCell(zoneId: number, cell: number) {
@@ -232,14 +244,18 @@ export function FarmPlacementPickerDialog({
                 max={maxCell}
                 min={1}
                 value={normalizedStart}
-                onChange={setStartCell}
+                onChange={(cell) =>
+                  updateRange(withStartCell(range, cell, maxCell))
+                }
               />
               <NumberField
                 label="끝 칸"
                 max={maxCell}
                 min={1}
                 value={normalizedEnd}
-                onChange={setEndCell}
+                onChange={(cell) =>
+                  updateRange(withEndCell(range, cell, maxCell))
+                }
               />
               <NumberField
                 label="칸수"
@@ -315,6 +331,7 @@ export function FarmPlacementPickerDialog({
   );
 }
 
+/** Holds the typed text until the field is left, so clearing it to type another number works. */
 function NumberField({
   label,
   max,
@@ -328,14 +345,28 @@ function NumberField({
   value: number;
   onChange: (value: number) => void;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+
   return (
     <FormField label={label}>
       <Input
         max={max}
         min={min}
         type="number"
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        value={draft ?? value}
+        onBlur={() => {
+          if (draft?.trim()) onChange(Number(draft));
+          setDraft(null);
+        }}
+        onChange={(event) => {
+          // Only typing has an inputType; the spin buttons and arrow keys apply at once.
+          if ((event.nativeEvent as InputEvent).inputType) {
+            setDraft(event.target.value);
+          } else {
+            setDraft(null);
+            onChange(Number(event.target.value));
+          }
+        }}
       />
     </FormField>
   );
@@ -359,9 +390,4 @@ function formatSelectionLabel(
   endCell: number,
 ) {
   return `${selected.house.number}동 ${selected.bed.number}다이 ${selected.zone.name} ${startCell}-${endCell}칸`;
-}
-
-function clamp(value: number, min: number, max: number) {
-  if (Number.isNaN(value)) return min;
-  return Math.min(Math.max(value, min), max);
 }

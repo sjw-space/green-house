@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useRef, type MouseEvent, type PointerEvent } from "react";
+import { memo, type MouseEvent } from "react";
 import {
   getOrchidVarietyColor,
   getTextColorForHex,
@@ -26,7 +26,6 @@ function OrchidGroupBlock({
   selected: boolean;
   onSelect: (orchidGroupId: number) => void;
 }) {
-  const suppressClickRef = useRef(false);
   const warning = orchidGroup.statusCategory !== "NORMAL";
   const density = resolveDensity(heightPx);
   const varietyColor =
@@ -48,30 +47,12 @@ function OrchidGroupBlock({
     .filter(Boolean)
     .join(" / ");
 
+  // Click only: a pointerup also fires when a swipe between beds ends on this block.
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     event.stopPropagation();
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
     if (muted) {
       return;
     }
-    onSelect(orchidGroupId);
-  }
-
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse") {
-      return;
-    }
-    event.stopPropagation();
-    if (muted) {
-      return;
-    }
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 500);
     onSelect(orchidGroupId);
   }
 
@@ -90,7 +71,6 @@ function OrchidGroupBlock({
         muted ? "cursor-default" : "cursor-pointer"
       }`}
       onClick={handleClick}
-      onPointerUp={handlePointerUp}
       role="button"
       style={
         varietyColor

@@ -148,6 +148,8 @@ export function BusinessPartnerSelect({
           onChange={handleChange}
           onInputChange={(nextKeyword, action) => {
             if (action.action === "input-change") setKeyword(nextKeyword);
+            // Text left without choosing an option is not a selection.
+            if (action.action === "input-blur") setKeyword("");
           }}
           onMenuScrollToBottom={() => {
             if (optionsQuery.hasNextPage && !optionsQuery.isFetchingNextPage) {

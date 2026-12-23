@@ -127,6 +127,8 @@ export function SalesRecordedVarietySelect({
         }}
         onInputChange={(value, action) => {
           if (action.action === "input-change") setKeyword(value);
+          // Text left without choosing an option is not a selection.
+          if (action.action === "input-blur") setKeyword("");
         }}
         onChange={(option) => {
           if (option) {

@@ -17,6 +17,7 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { fetchHouse } from "../../api/orchidManagementApi";
+import { formatCellRange } from "../../lib/orchidManagementUtils";
 import ContinuousBedMap from "../components/ContinuousBedMap";
 import {
   OrchidStatusBadge,
@@ -255,14 +256,13 @@ function BedMap({
 }
 
 function placeLabel(orchidGroup: OrchidGroup) {
-  const { startPosition: start, endPosition: end } = orchidGroup;
-  const cells =
-    start == null
-      ? ""
-      : end == null || end === start
-        ? ` ${start}칸`
-        : ` ${start}-${end}칸`;
-  return `${orchidGroup.physicalBedNumber}다이${cells}`;
+  return [
+    `${orchidGroup.physicalBedNumber}다이`,
+    orchidGroup.bedZoneName,
+    formatCellRange(orchidGroup),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function HouseGroupList({

@@ -53,19 +53,26 @@ export function MobileFarmStatus({
   const [searching, setSearching] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controls, setControls] = useState<FarmMapControls | null>(null);
+  // The map starts with a default house selected; name one only after the person picked it.
+  const [housePicked, setHousePicked] = useState(false);
   const zoomedIn = map.zoomLevel !== "FARM";
   const colorLabel =
     COLOR_OPTIONS.find(([mode]) => mode === view.colorMode)?.[1] ?? "";
 
-  async function selectHouse(house: HouseStatusSummary) {
+  function openSelection() {
     setPanel("selection");
+    setHousePicked(true);
+  }
+
+  async function selectHouse(house: HouseStatusSummary) {
+    openSelection();
     // Wait for the house: a level change while it loads would cancel the request.
     await map.handleSelectHouse(house);
     controls?.focusHouse(house.houseId);
   }
 
   async function selectSearchResult(orchidGroup: OrchidGroup) {
-    setPanel("selection");
+    openSelection();
     await map.handleSelectSearchResult(orchidGroup);
     controls?.focusOrchidGroup(orchidGroup.id);
   }
@@ -74,6 +81,7 @@ export function MobileFarmStatus({
     controls?.showFarm();
     map.resetToFarm();
     setPanel(null);
+    setHousePicked(false);
   }
 
   function closeSearch() {
@@ -104,20 +112,24 @@ export function MobileFarmStatus({
         onLayoutModeChange={view.onLayoutModeChange}
         onReset={map.resetToFarm}
         onSelectBedZone={(zone) => {
-          setPanel("selection");
+          openSelection();
           void map.handleSelectBedZone(zone);
         }}
         onSelectHouse={(house) => void selectHouse(house)}
         onSelectOrchidGroup={(group) => {
-          setPanel("selection");
+          openSelection();
           void map.handleSelectOrchidGroup(group);
         }}
         onSelectPhysicalBed={(bed) => {
-          setPanel("selection");
+          openSelection();
           void map.handleSelectPhysicalBed(bed);
         }}
         onZoomIn={() => void map.handleZoomIn()}
-        onZoomOut={map.handleZoomOut}
+        onZoomOut={() => {
+          map.handleZoomOut();
+          // Back to the whole farm: the next pinch may land on another house.
+          if (map.zoomLevel === "HOUSE") setHousePicked(false);
+        }}
       />
 
       {searching ? (
@@ -142,9 +154,13 @@ export function MobileFarmStatus({
                 전체 농장
               </button>
               <div className="flex min-w-0 flex-1 justify-center">
-                <p className={cn(floatingButton, "min-w-0 truncate text-base")}>
-                  {map.selectedHouse?.houseName}
-                </p>
+                {housePicked ? (
+                  <p
+                    className={cn(floatingButton, "min-w-0 truncate text-base")}
+                  >
+                    {map.selectedHouse?.houseName}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"

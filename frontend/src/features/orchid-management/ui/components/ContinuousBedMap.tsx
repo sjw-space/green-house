@@ -11,6 +11,10 @@ import type { MapCellRangePick, OrchidSelection } from "../../model/types";
 import { resolveActualPlacementMaxPosition } from "../../lib/bedLayoutUtils";
 import PhysicalBedBlock from "./PhysicalBedBlock";
 
+// A finger moves a little during a tap; for touch use the carousel's own drag threshold.
+const MOUSE_DRAG_PX = 6;
+const TOUCH_DRAG_PX = 10;
+
 export default function ContinuousBedMap({
   bedOrder,
   bedsById,
@@ -115,7 +119,8 @@ export default function ContinuousBedMap({
           const start = pointerStartRef.current;
           if (
             start &&
-            Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6
+            Math.hypot(event.clientX - start.x, event.clientY - start.y) >
+              (event.pointerType === "mouse" ? MOUSE_DRAG_PX : TOUCH_DRAG_PX)
           ) {
             pointerDraggedRef.current = true;
           }
