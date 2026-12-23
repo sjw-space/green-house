@@ -22,6 +22,10 @@ export function SalesPartnersPage() {
   const [showCreatePartner, setShowCreatePartner] = useState(false);
   const [partnerDetailMode, setPartnerDetailMode] =
     useState<BusinessPartnerDetailMode>("read");
+  function changeDetailMode(mode: BusinessPartnerDetailMode) {
+    setPartnerDetailMode(mode);
+    if (mode === "read") partners.resetEditForm();
+  }
   async function handleCreateBusinessPartner(
     event: SubmitEvent<HTMLFormElement>,
   ) {
@@ -74,7 +78,7 @@ export function SalesPartnersPage() {
             totalPartners={partners.totalElements}
             onSelectBusinessPartner={(partnerId) => {
               setShowCreatePartner(false);
-              setPartnerDetailMode("read");
+              changeDetailMode("read");
               partners.selectPartner(partnerId);
               pushMobileDetailPanel();
             }}
@@ -92,7 +96,7 @@ export function SalesPartnersPage() {
               mode={partnerDetailMode}
               errorMessage={partners.errorMessage}
               onChange={partners.updateEditForm}
-              onModeChange={setPartnerDetailMode}
+              onModeChange={changeDetailMode}
               onSubmit={partners.handleUpdate}
             >
               <PartnerPrintSettingsSection
@@ -100,7 +104,7 @@ export function SalesPartnersPage() {
                 partner={partners.selectedPartner}
                 embedded
                 mode={partnerDetailMode === "print" ? "edit" : "read"}
-                onSaved={() => setPartnerDetailMode("read")}
+                onSaved={() => changeDetailMode("read")}
               />
             </BusinessPartnerEditSection>
           </div>

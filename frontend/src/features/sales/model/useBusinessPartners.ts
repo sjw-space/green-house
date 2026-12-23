@@ -109,6 +109,11 @@ export function useBusinessPartners({
     }));
   }
 
+  /** 저장하지 않은 수정 내용을 버린다. 다음 수정은 저장된 값에서 시작한다. */
+  function resetEditForm() {
+    setEditDraft({ partnerId: null, form: createEmptyBusinessPartnerForm() });
+  }
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSavingCreate(true);
@@ -211,6 +216,7 @@ export function useBusinessPartners({
     selectPartner: setSelectedPartnerId,
     updateCreateForm,
     updateEditForm,
+    resetEditForm,
     handleCreate,
     handleUpdate,
   };
