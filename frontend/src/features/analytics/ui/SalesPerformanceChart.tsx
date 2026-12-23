@@ -42,10 +42,13 @@ export function SalesPerformanceChart({
   data,
   groupBy,
   metric,
+  monthNumbersOnly = false,
 }: {
   data: SalesPerformance;
   groupBy: SalesPerformanceGroupBy;
   metric: ChartMetric;
+  /** 폭이 좁은 화면에서 월 이름을 숫자로 줄여 빠짐없이 쓴다. 12개월이 넘으면 일정한 간격으로 쓴다. */
+  monthNumbersOnly?: boolean;
 }) {
   const rows = data.rows ?? [];
   const range = data.range;
@@ -70,9 +73,9 @@ export function SalesPerformanceChart({
 
   return (
     <figure className="flex min-h-64 flex-col gap-1 border-b border-border-subtle px-3 pt-2 pb-2 lg:border-r lg:border-b-0 fit-screen:min-h-0">
-      <figcaption className="flex items-center justify-between">
-        <h2 className="text-sm font-bold">{title}</h2>
-        <span className="flex items-center gap-3 text-xs text-muted-foreground">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-2">
+        <h2 className="text-sm font-bold whitespace-nowrap">{title}</h2>
+        <span className="ml-auto flex items-center gap-3 text-xs whitespace-nowrap text-muted-foreground">
           {monthly && rows.some((row) => row.partialPeriod) ? (
             <span className="flex items-center gap-1">
               <span
@@ -103,7 +106,14 @@ export function SalesPerformanceChart({
                   dataKey="label"
                   tick={{ fontSize: 11 }}
                   tickLine={false}
-                  interval="preserveStartEnd"
+                  interval={
+                    monthNumbersOnly
+                      ? Math.ceil(points.length / 12) - 1
+                      : "preserveStartEnd"
+                  }
+                  tickFormatter={(label: string) =>
+                    monthNumbersOnly ? monthNumber(label) : label
+                  }
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
@@ -212,6 +222,11 @@ function CategoryTick({
       {shown}
     </text>
   );
+}
+
+/** `2026년 3월` → `3` */
+function monthNumber(label: string) {
+  return /(\d+)월$/.exec(label)?.[1] ?? label;
 }
 
 function chartLabel(

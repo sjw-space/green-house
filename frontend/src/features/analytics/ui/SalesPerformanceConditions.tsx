@@ -9,9 +9,7 @@ import {
 } from "@/shared/ui/ListFilterToolbar";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import {
-  activePeriodPreset,
   EMPTY_SALES_PERFORMANCE_FILTERS,
-  periodPresetRange,
   SALES_TYPES,
   type AuctionDateBasis,
   type PeriodPreset,
@@ -35,22 +33,24 @@ const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
 /** 조건 막대. 입력 중인 기간·필터는 지역 상태이고 적용하면 URL로 넘긴다. URL이 바뀌면 key로 다시 만든다. */
 export function SalesPerformanceConditions({
   state,
-  businessDate,
+  preset,
   appliedFrom,
   appliedTo,
   commissionRate,
   filterOptions,
   loading,
   onChange,
+  onPresetChange,
 }: {
   state: SalesPerformanceRouteState;
-  businessDate: string;
+  preset: PeriodPreset | null;
   appliedFrom: string;
   appliedTo: string;
   commissionRate?: number;
   filterOptions?: SalesPerformanceFilterOptions;
   loading: boolean;
   onChange: (state: SalesPerformanceRouteState) => void;
+  onPresetChange: (preset: PeriodPreset) => void;
 }) {
   const [from, setFrom] = useState(appliedFrom);
   const [to, setTo] = useState(appliedTo);
@@ -58,7 +58,6 @@ export function SalesPerformanceConditions({
     pickFilters(state),
   );
   const invalidPeriod = Boolean(from && to && from > to);
-  const preset = activePeriodPreset(appliedFrom, appliedTo, businessDate);
   const auctionDisabled = state.salesType === "DIRECT";
   const rate = formatRate(commissionRate);
 
@@ -132,9 +131,7 @@ export function SalesPerformanceConditions({
         value={preset ?? ("" as PeriodPreset)}
         options={PERIOD_PRESETS}
         disabled={loading}
-        onChange={(value) =>
-          onChange({ ...state, ...periodPresetRange(value, businessDate) })
-        }
+        onChange={onPresetChange}
       />
     </div>
   );
@@ -309,7 +306,7 @@ function pickFilters(
 
 type FilterKey = keyof SalesPerformanceFilters;
 
-/** 적용된 필터의 이름과 표시 값. 조건 막대 배지와 휴대폰 조건 요약이 쓴다. */
+/** 적용된 필터의 이름과 표시 값. 조건 배지가 쓴다. */
 export function appliedFilters(
   state: SalesPerformanceRouteState,
   options: SalesPerformanceFilterOptions | undefined,
@@ -346,7 +343,7 @@ export function appliedFilters(
   return applied;
 }
 
-function filterBadges(
+export function filterBadges(
   state: SalesPerformanceRouteState,
   options: SalesPerformanceFilterOptions | undefined,
   onRemove: (keys: readonly FilterKey[]) => void,

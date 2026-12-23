@@ -7,8 +7,11 @@ import { getApiErrorMessage } from "@/shared/api/client";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
+  activePeriodPreset,
+  periodPresetRange,
   readSalesPerformanceRouteState,
   toSalesPerformanceSearchParams,
+  type PeriodPreset,
   type SalesPerformanceRouteState,
 } from "../lib/salesPerformanceRouteState";
 import type { ChartMetric } from "../lib/salesPerformanceView";
@@ -29,6 +32,8 @@ export function useSalesPerformanceScreen() {
   const report = useQuery(salesPerformanceQueryOptions(state));
   const filterOptions = useQuery(salesPerformanceFilterOptionsQueryOptions());
   const [chartMetric, setChartMetric] = useState<ChartMetric>("AMOUNT");
+  // Only breaks the tie between quick periods that cover the same dates; the period is the URL's.
+  const [chosenPreset, setChosenPreset] = useState<PeriodPreset | null>(null);
 
   function navigate(next: SalesPerformanceRouteState) {
     writeSearchParams((params) => {
@@ -37,6 +42,11 @@ export function useSalesPerformanceScreen() {
         params.set(key, value),
       );
     }, "push");
+  }
+
+  function selectPreset(preset: PeriodPreset) {
+    setChosenPreset(preset);
+    navigate({ ...state, ...periodPresetRange(preset, businessDate) });
   }
 
   const error = report.error
@@ -52,6 +62,13 @@ export function useSalesPerformanceScreen() {
     filterOptions: filterOptions.data,
     chartMetric,
     setChartMetric,
+    activePreset: activePeriodPreset(
+      report.data?.range?.from ?? state.from,
+      report.data?.range?.to ?? state.to,
+      businessDate,
+      chosenPreset,
+    ),
+    selectPreset,
     navigate,
   };
 }

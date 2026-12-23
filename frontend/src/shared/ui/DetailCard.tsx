@@ -132,10 +132,12 @@ export type DetailStatItem = {
  * 휴대폰 상세에서는 이름과 값을 한 줄에 붙여 낮게 표시하고 비율 막대는 숨긴다.
  */
 export function DetailStats({ items }: { items: DetailStatItem[] }) {
-  const halfRowCount = items.filter((item) => !item.sub).length;
-  // 휴대폰 2열에서 한 줄을 다 쓰는 항목: 보조 설명이 붙은 값, 짝 없이 남는 마지막 값
+  // 휴대폰 2열에서 한 줄을 다 쓰는 항목: 보조 설명이 붙은 값, 긴 글자 값, 짝 없이 남는 마지막 값
+  const needsRow = (item: DetailStatItem) =>
+    Boolean(item.sub) || isLongText(item.value);
+  const halfRowCount = items.filter((item) => !needsRow(item)).length;
   const fillsRow = (item: DetailStatItem, index: number) =>
-    Boolean(item.sub) || (index === items.length - 1 && halfRowCount % 2 === 1);
+    needsRow(item) || (index === items.length - 1 && halfRowCount % 2 === 1);
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0 mobile-detail:gap-y-1.5 mobile-detail:bg-white mobile-detail:py-2.5">
       {items.map((item, index) => (
@@ -153,7 +155,7 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
           <span
             className={`leading-7 font-bold tabular-nums mobile-detail:min-w-0 mobile-detail:text-base mobile-detail:leading-6 ${statEmphasisClass(
               item.emphasis,
-            )}`}
+            )} ${needsRow(item) ? "mobile-detail:break-keep" : "mobile-detail:whitespace-nowrap"}`}
           >
             {item.value}
             {item.unit ? (
@@ -162,7 +164,7 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
               </span>
             ) : null}
             {item.sub ? (
-              <span className="ml-1 text-xs font-medium text-muted-foreground">
+              <span className="ml-1 text-xs font-medium text-muted-foreground mobile-detail:inline-block">
                 {item.sub}
               </span>
             ) : null}
@@ -171,6 +173,15 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** 위치처럼 반 칸에 들어가지 않는 글자 값. 수치와 날짜는 해당하지 않는다. */
+function isLongText(value: ReactNode) {
+  return (
+    typeof value === "string" &&
+    value.length > 8 &&
+    /[^\d\s,.:~원-]/.test(value)
   );
 }
 

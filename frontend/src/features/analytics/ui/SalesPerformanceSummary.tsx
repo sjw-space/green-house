@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   formatCompactWon,
   formatNumber,
@@ -13,10 +13,6 @@ export const SALES_TYPE_COLORS = {
   DIRECT: "#16853b",
   AUCTION: "#286aa6",
 } as const;
-
-// Phones put the three small cards in one row, so their values and notes shrink.
-const smallValue =
-  "text-xl leading-tight tabular-nums max-md:truncate max-md:text-base";
 
 export function SalesPerformanceSummary({
   total,
@@ -73,9 +69,7 @@ export function SalesPerformanceSummary({
         </p>
       </Card>
       <Card label="판매 수량" note="경매는 낙찰 수량">
-        <strong className={smallValue}>
-          {formatNumber(total.quantity ?? 0)}
-        </strong>
+        <SmallValue>{formatNumber(total.quantity ?? 0)}</SmallValue>
       </Card>
       <Card
         label="전표"
@@ -86,16 +80,28 @@ export function SalesPerformanceSummary({
           )
           .join(" · ")}
       >
-        <strong className={smallValue}>
-          {formatNumber(total.slipCount ?? 0)}건
-        </strong>
+        <SmallValue>{`${formatNumber(total.slipCount ?? 0)}건`}</SmallValue>
       </Card>
       <Card label="평균 단가" note="매출 ÷ 판매 수량">
-        <strong className={smallValue}>
-          {formatWon(total.averageUnitPrice)}
-        </strong>
+        <SmallValue>{formatWon(total.averageUnitPrice)}</SmallValue>
       </Card>
     </section>
+  );
+}
+
+/** Phones put the three small cards in one row, so a long value shrinks to its card instead of being cut. */
+function SmallValue({ children }: { children: string }) {
+  // A digit is about 0.62em wide; the rest is room for the wider unit.
+  const fit = 100 / (children.length * 0.62 + 0.5);
+  return (
+    <span className="@container block">
+      <strong
+        className="block text-xl leading-tight whitespace-nowrap tabular-nums max-md:text-[length:min(1rem,var(--fit))]"
+        style={{ "--fit": `${fit.toFixed(1)}cqi` } as CSSProperties}
+      >
+        {children}
+      </strong>
+    </span>
   );
 }
 

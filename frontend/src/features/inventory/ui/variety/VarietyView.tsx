@@ -225,12 +225,13 @@ export function VarietyView({
             <DetailHeader
               meta={[selected.code, selected.genus, selected.potSize]}
               title={
-                <span className="inline-flex items-center gap-2">
+                // Phones lay the name out as text, so a long one takes two lines and then `…`.
+                <span className="items-center gap-2 lg:inline-flex">
                   {selected.color ? (
                     <span
                       role="img"
                       aria-label={`품종 색상 ${selected.color}`}
-                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 max-lg:mr-1.5 max-lg:inline-block max-lg:align-[-0.1em]"
                       style={{ backgroundColor: selected.color }}
                     />
                   ) : null}

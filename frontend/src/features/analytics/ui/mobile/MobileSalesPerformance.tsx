@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import {
   Dialog,
@@ -11,9 +11,9 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { FilterSelect } from "@/shared/ui/FilterControls";
+import { AppliedFilterBadges } from "@/shared/ui/ListFilterToolbar";
 import { TabError } from "@/shared/ui/TabLayout";
 import {
-  activePeriodPreset,
   DEFAULT_SALES_PERFORMANCE_STATE,
   EMPTY_SALES_PERFORMANCE_FILTERS,
   periodPresetRange,
@@ -53,10 +53,7 @@ import type {
   SalesPerformanceRow,
 } from "../../model/types";
 import { SalesPerformanceChart } from "../SalesPerformanceChart";
-import {
-  appliedFilters,
-  CommissionSwitch,
-} from "../SalesPerformanceConditions";
+import { CommissionSwitch, filterBadges } from "../SalesPerformanceConditions";
 import { SalesPerformanceSummary } from "../SalesPerformanceSummary";
 import type { SalesPerformanceScreen } from "../useSalesPerformanceScreen";
 
@@ -80,20 +77,18 @@ export function MobileSalesPerformance({
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const appliedFrom = data?.range?.from ?? state.from;
   const appliedTo = data?.range?.to ?? state.to;
-  const preset = activePeriodPreset(
-    appliedFrom,
-    appliedTo,
-    screen.businessDate,
+  const badges = filterBadges(state, screen.filterOptions, (keys) =>
+    navigate({
+      ...state,
+      ...Object.fromEntries(keys.map((key) => [key, ""])),
+    }),
   );
-  const summary = [
-    `${shortDate(appliedFrom)} ~ ${shortDate(appliedTo)}`,
-    ...appliedFilters(state, screen.filterOptions).map(
-      (filter) => filter.value,
-    ),
-    state.auctionAmount === "NET_OF_COMMISSION" ? "수수료 차감" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  if (state.auctionAmount === "NET_OF_COMMISSION")
+    badges.push({
+      key: "auctionAmount",
+      label: "경매 수수료 차감",
+      onRemove: () => navigate({ ...state, auctionAmount: "GROSS" }),
+    });
 
   return (
     <main className="flex flex-col gap-2">
@@ -103,19 +98,14 @@ export function MobileSalesPerformance({
       >
         <PhoneSegmented
           label="빠른 기간"
-          value={preset}
+          value={screen.activePreset}
           options={PERIOD_PRESETS}
           disabled={screen.loading}
-          onChange={(value) =>
-            navigate({
-              ...state,
-              ...periodPresetRange(value, screen.businessDate),
-            })
-          }
+          onChange={screen.selectPreset}
         />
         <button
           type="button"
-          className="flex h-11 items-center gap-2 rounded-md border border-input px-3 text-left text-sm"
+          className="flex h-11 items-center gap-1.5 rounded-md border border-input px-2.5 text-left text-sm"
           onClick={() => setConditionsOpen(true)}
         >
           <SlidersHorizontal
@@ -124,12 +114,24 @@ export function MobileSalesPerformance({
             className="shrink-0 text-foreground-subtle"
           />
           <span className="min-w-0 flex-1 truncate tabular-nums">
-            {appliedFrom ? summary : "조회 조건"}
+            {appliedFrom
+              ? `${shortDate(appliedFrom)} ~ ${shortDate(appliedTo)}`
+              : "조회 조건"}
           </span>
           <span className="shrink-0 font-bold text-primary-strong">
             조건 변경
           </span>
         </button>
+        <AppliedFilterBadges
+          badges={badges}
+          onReset={() =>
+            navigate({
+              ...state,
+              ...EMPTY_SALES_PERFORMANCE_FILTERS,
+              auctionAmount: "GROSS",
+            })
+          }
+        />
       </section>
       <TabError message={screen.error} />
       {data ? (
@@ -452,6 +454,7 @@ function Report({
                   data={data}
                   groupBy={groupBy}
                   metric={chartMetric}
+                  monthNumbersOnly
                 />
               </div>
             ) : null}
@@ -592,15 +595,11 @@ function RowItem({
   muted?: boolean;
 }) {
   const Tag = heading ? "div" : "li";
-  return (
-    <Tag
-      className={cn(
-        "border-t border-border-subtle py-2.5 first:border-t-0",
-        heading && "-mx-3 bg-muted px-3",
-        indent && "pl-4",
-      )}
-    >
-      <div className="flex items-baseline gap-2">
+  // The list rounds sales to 만 원; pressing a row spells the amount out.
+  const [exact, setExact] = useState(false);
+  const content = (
+    <>
+      <span className="flex items-baseline gap-2">
         {rank != null ? (
           <span className="w-5 shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
             {rank}
@@ -618,35 +617,78 @@ function RowItem({
         <span className="shrink-0 text-sm font-bold tabular-nums">
           {row ? formatMetric(row, metric) : "-"}
         </span>
-      </div>
+        {row ? (
+          <ChevronDown
+            size={14}
+            aria-hidden="true"
+            className={cn(
+              "shrink-0 self-center text-muted-foreground",
+              exact && "rotate-180",
+            )}
+          />
+        ) : null}
+      </span>
       {row ? (
-        <div
-          className={cn("mt-1 flex items-center gap-2", rank != null && "ml-7")}
-        >
-          {share != null ? (
-            <>
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-neutral-soft"
-              >
-                <span
-                  className="block h-full"
-                  style={{
-                    width: `${Math.min(Math.max(share, 0), 1) * 100}%`,
-                    background: color,
-                  }}
-                />
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        <span className={cn("mt-1 block", rank != null && "ml-7")}>
+          <span className="flex items-baseline justify-between gap-2 text-xs text-foreground-subtle tabular-nums">
+            <span className="flex min-w-0 flex-wrap gap-x-1">
+              {otherMetrics(row, metric).map((text, index, all) => (
+                <span key={text} className="whitespace-nowrap">
+                  {text}
+                  {index < all.length - 1 ? " ·" : ""}
+                </span>
+              ))}
+            </span>
+            {share != null ? (
+              <span className="shrink-0 text-muted-foreground">
                 {formatPercent(share)}
               </span>
-            </>
-          ) : null}
-          <span className="min-w-0 flex-1 truncate text-right text-xs text-foreground-subtle tabular-nums">
-            {otherMetrics(row, metric)}
+            ) : null}
           </span>
-        </div>
+          {share != null ? (
+            <span
+              aria-hidden="true"
+              className="mt-1.5 block h-1 overflow-hidden rounded-full bg-neutral-soft"
+            >
+              <span
+                className="block h-full"
+                style={{
+                  width: `${Math.min(Math.max(share, 0), 1) * 100}%`,
+                  background: color,
+                }}
+              />
+            </span>
+          ) : null}
+          {exact ? (
+            <span className="mt-1.5 flex justify-between gap-2 rounded bg-muted px-2 py-1.5 text-sm tabular-nums">
+              <span className="text-foreground-subtle">매출</span>
+              <strong>{formatWon(row.amount)}</strong>
+            </span>
+          ) : null}
+        </span>
       ) : null}
+    </>
+  );
+  return (
+    <Tag
+      className={cn(
+        "border-t border-border-subtle first:border-t-0",
+        heading && "-mx-3 bg-muted px-3",
+        indent && "pl-4",
+      )}
+    >
+      {row ? (
+        <button
+          type="button"
+          aria-expanded={exact}
+          className="block w-full py-2.5 text-left"
+          onClick={() => setExact(!exact)}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="py-2.5">{content}</div>
+      )}
     </Tag>
   );
 }
@@ -727,9 +769,7 @@ function otherMetrics(row: SalesPerformanceRow, metric: ChartMetric) {
     metric === "AVERAGE_UNIT_PRICE"
       ? null
       : `평균 ${formatWon(row.averageUnitPrice)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter((text) => text !== null);
 }
 
 function shortDate(value: string) {

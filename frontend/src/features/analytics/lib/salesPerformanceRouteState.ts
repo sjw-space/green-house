@@ -139,12 +139,18 @@ export function periodPresetRange(
   }
 }
 
+/**
+ * 적용된 기간과 같은 빠른 기간. 12월의 `올해`와 `최근 12개월`처럼 기간이 같은 항목이 여럿이면
+ * 사용자가 누른 항목(`chosen`)을 우선한다.
+ */
 export function activePeriodPreset(
   from: string,
   to: string,
   businessDate: string,
+  chosen: PeriodPreset | null = null,
 ): PeriodPreset | null {
-  for (const preset of ["THIS_MONTH", "THIS_YEAR", "LAST_12_MONTHS"] as const) {
+  const presets = ["THIS_MONTH", "THIS_YEAR", "LAST_12_MONTHS"] as const;
+  for (const preset of chosen ? [chosen, ...presets] : presets) {
     const range = periodPresetRange(preset, businessDate);
     if (range.from === from && range.to === to) return preset;
   }

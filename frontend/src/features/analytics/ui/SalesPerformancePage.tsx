@@ -36,13 +36,14 @@ function DesktopSalesPerformance({
       <SalesPerformanceConditions
         key={JSON.stringify(state)}
         state={state}
-        businessDate={screen.businessDate}
+        preset={screen.activePreset}
         appliedFrom={range?.from ?? state.from}
         appliedTo={range?.to ?? state.to}
         commissionRate={data?.auctionCommissionRate}
         filterOptions={screen.filterOptions}
         loading={screen.loading}
         onChange={navigate}
+        onPresetChange={screen.selectPreset}
       />
       <TabError message={screen.error} />
       {data ? (

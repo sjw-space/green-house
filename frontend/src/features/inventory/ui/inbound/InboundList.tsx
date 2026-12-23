@@ -79,16 +79,7 @@ export function InboundList({
       {
         id: "locations",
         header: "배치 위치",
-        cell: ({ row }) => {
-          const locations = [
-            ...new Set(
-              row.original.createdOrchidGroups.map((group) => group.location),
-            ),
-          ];
-          return locations.length
-            ? locations.join(", ")
-            : (row.original.tempLocation ?? "-");
-        },
+        cell: ({ row }) => inboundLocation(row.original) ?? "-",
         size: 150,
       },
       {
@@ -161,14 +152,33 @@ export function InboundList({
           <span className="mt-1 block truncate text-sm text-muted-foreground">
             {formatShortDate(row.inboundDate)} ·{" "}
             {INBOUND_TYPE_LABELS[row.inboundType]}
-            {row.estimatedQuantity != null
-              ? ` · 예상 ${row.estimatedQuantity}`
-              : ""}
+          </span>
+          <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+            <span className="min-w-0 break-keep text-foreground-subtle">
+              {inboundLocation(row) ?? "배치 전"}
+            </span>
+            <span className="ml-auto shrink-0 font-bold tabular-nums">
+              {row.createdOrchidGroups.length > 0
+                ? `배치 ${row.placedQuantity.toLocaleString()}분`
+                : null}
+              {row.estimatedQuantity != null ? (
+                <span className="ml-1 text-xs font-medium text-muted-foreground">
+                  예상 {row.estimatedQuantity.toLocaleString()}분
+                </span>
+              ) : null}
+            </span>
           </span>
         </>
       )}
     />
   );
+}
+
+function inboundLocation(row: InboundRecord) {
+  const locations = [
+    ...new Set(row.createdOrchidGroups.map((group) => group.location)),
+  ];
+  return locations.length ? locations.join(", ") : row.tempLocation;
 }
 
 function inboundStatusTone(status: InboundRecord["status"]) {
