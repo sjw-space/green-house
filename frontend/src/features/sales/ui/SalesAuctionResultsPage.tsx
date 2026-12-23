@@ -273,6 +273,25 @@ export function SalesAuctionResultsPage() {
     refetchInterval: 30_000,
   });
 
+  // The original sheets stay reachable from an empty status tab or a later page.
+  const documentQuery = groupQueryString({
+    auctionDate: selected?.auctionDate ?? "",
+    auctionHouseId: selected?.auctionHouseId ?? "",
+    page: 0,
+  });
+  const documentRows = useQuery({
+    queryKey: salesQueryKeys.collectedResults.rowPage(
+      selectedGroupKey,
+      documentQuery,
+    ),
+    queryFn: ({ signal }) =>
+      requestApi<components["schemas"]["FaxResultPageFaxAuctionResultRow"]>(
+        `/auction-results/rows?${documentQuery}`,
+        { signal },
+      ),
+    enabled: selected !== undefined && detailQuery !== documentQuery,
+  });
+
   const rowSelection = params.get("row");
   const resultRows = rows.data?.items ?? [];
   const requestedRow = resultRows.find(
@@ -459,6 +478,7 @@ export function SalesAuctionResultsPage() {
             key={selectedGroupKey}
             group={selected}
             rows={resultRows}
+            documentRows={documentRows.data?.items ?? []}
             selected={selectedRow}
             requested={requestedRow}
             rowRequested={rowSelection !== null}

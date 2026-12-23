@@ -220,7 +220,7 @@ export function AuctionLotDetail({
                 setShowMatching(true);
               }}
             >
-              경매 결과 입력
+              경매 결과 매칭
             </DetailActionButton>
           }
           actions={
@@ -312,7 +312,7 @@ export function AuctionLotDetail({
                               {selectedMethod === "FARM_RETURN" ? (
                                 <button
                                   type="button"
-                                  className="rounded-md border border-[#b8d8be] bg-secondary px-3 py-1 text-xs font-semibold text-[#246b38]"
+                                  className="rounded-md border border-[#b8d8be] bg-secondary px-3 py-1 text-xs font-semibold text-[#246b38] max-lg:h-10"
                                   onClick={openReturn}
                                 >
                                   농장 반환
@@ -326,7 +326,7 @@ export function AuctionLotDetail({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="h-7"
+                                className="h-7 max-lg:h-10"
                                 disabled={decisionBlocked}
                                 onClick={openDecision}
                               >
@@ -368,7 +368,7 @@ export function AuctionLotDetail({
                                       line.failureDismissalAllowed) && (
                                       <button
                                         type="button"
-                                        className="rounded-md border border-[#b8d8be] bg-white px-2 py-1 text-xs font-semibold text-[#246b38]"
+                                        className="rounded-md border border-[#b8d8be] bg-white px-2 py-1 text-xs font-semibold text-[#246b38] max-lg:h-10 max-lg:px-3"
                                         onClick={(event) => {
                                           failureTrigger.current =
                                             event.currentTarget;

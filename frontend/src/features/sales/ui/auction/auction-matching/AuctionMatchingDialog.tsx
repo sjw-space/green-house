@@ -9,6 +9,10 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import type { AuctionResultFormPayload } from "../../../api/types";
 import {
+  collectedAuctionReviewOptions,
+  primaryReviewLotId,
+} from "../collectedAuctionReviewQueries";
+import {
   matchingEntryOptions,
   shipmentKey,
   type FocusedItem,
@@ -19,7 +23,7 @@ import { MobileMatchingWorkspace } from "../../mobile/MobileMatchingWorkspace";
 
 export function AuctionMatchingDialog({
   entry,
-  preferredLotId,
+  preferredLotId: requestedLotId,
   onClose,
   onRestoreFocus,
   onManualResult,
@@ -36,12 +40,23 @@ export function AuctionMatchingDialog({
   loading: boolean;
 }) {
   const { data: context, error } = useQuery(matchingEntryOptions(entry));
+  // Opened from a result card, the lot is not known yet: read it from the same review
+  // the result detail uses, so both entries start at the recommended lot.
+  const needsReview = entry.type === "result" && requestedLotId == null;
+  const review = useQuery({
+    ...collectedAuctionReviewOptions(needsReview ? entry.id : undefined),
+    enabled: needsReview,
+  });
+  const preferredLotId =
+    requestedLotId ?? (review.data && primaryReviewLotId(review.data));
   const hasPreferredLot = entry.type === "result" && preferredLotId != null;
   const preferredEntry = useQuery({
     ...matchingEntryOptions({ type: "lot", id: preferredLotId ?? 0 }),
     enabled: hasPreferredLot,
   });
-  const waitingForLot = hasPreferredLot && preferredEntry.isPending;
+  const waitingForLot =
+    (needsReview && review.isPending) ||
+    (hasPreferredLot && preferredEntry.isPending);
   const lot = preferredEntry.data;
   const preferredShipment =
     hasPreferredLot &&
@@ -67,7 +82,7 @@ export function AuctionMatchingDialog({
       {error ? (
         <p role="alert">{error.message}</p>
       ) : (
-        <p role="status">대사 자료를 불러오는 중입니다.</p>
+        <p role="status">매칭할 자료를 불러오는 중입니다.</p>
       )}
     </div>
   );
@@ -91,7 +106,7 @@ export function AuctionMatchingDialog({
         >
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-white pr-2 pl-4">
             <DialogTitle className="min-w-0 flex-1 truncate text-base font-bold">
-              경매 결과 대사{" "}
+              경매 결과 매칭{" "}
               <span className="text-sm font-medium text-muted-foreground">
                 {context?.market}
               </span>
@@ -145,7 +160,7 @@ export function AuctionMatchingDialog({
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b border-[#e7ebe5] px-1 pb-2 min-[721px]:grid-cols-[minmax(0,1fr)_auto_auto]">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
             <DialogTitle className="shrink-0 text-lg font-bold">
-              경매 결과 대사
+              경매 결과 매칭
             </DialogTitle>
             <DialogDescription className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-[#5c6960] tabular-nums">
               {context?.market ?? "출하 및 경매 결과를 조회합니다."}

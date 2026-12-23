@@ -73,7 +73,7 @@ export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7"
+                className="h-7 max-lg:h-10"
                 onClick={(event) => {
                   trigger.current = event.currentTarget;
                   dismissal.reset();

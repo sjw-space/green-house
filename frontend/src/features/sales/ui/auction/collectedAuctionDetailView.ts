@@ -20,7 +20,7 @@ export type CollectedAuctionDetailView = {
   page: number;
   hasNext?: boolean;
   view: ResultView;
-  /** 결과지(팩스 문서)별 결과 행. */
+  /** 결과지(팩스 문서)별 결과 행. 상태 탭을 바꿔도 묶음의 결과지가 그대로 남는다. */
   documents: ReadonlyMap<string, Result[]>;
   filters: ResultStatusFilter[];
   onSelect: (row: Result) => void;
@@ -36,6 +36,7 @@ export type CollectedAuctionDetailView = {
   ) => void;
 };
 
+/** 같은 결과지의 행을 모은다. 앞에 온 행의 결과지가 먼저 나온다. */
 export function resultDocuments(rows: Result[]) {
   const documents = new Map<string, Result[]>();
   for (const row of rows) {

@@ -164,17 +164,28 @@ export function AuctionLotList({
             {row.shipmentGrade ? ` · ${row.shipmentGrade}` : ""}
           </span>
           <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
-            <span className="text-foreground-subtle">
-              출하 {row.shippedQuantity.toLocaleString()} · 판매{" "}
-              {row.soldQuantity.toLocaleString()} ·{" "}
-              <span
-                className={
-                  row.waitingQuantity > 0 ? "font-semibold text-[#d67a00]" : ""
-                }
-              >
-                대기 {row.waitingQuantity.toLocaleString()}
+            <span className="min-w-0 text-foreground-subtle">
+              <span className="whitespace-nowrap">
+                출하 {row.shippedQuantity.toLocaleString()} ·
               </span>{" "}
-              · 반환 {row.returnedQuantity.toLocaleString()}
+              <span className="whitespace-nowrap">
+                판매 {row.soldQuantity.toLocaleString()} ·
+              </span>{" "}
+              <span className="whitespace-nowrap">
+                <span
+                  className={
+                    row.waitingQuantity > 0
+                      ? "font-semibold text-[#d67a00]"
+                      : ""
+                  }
+                >
+                  대기 {row.waitingQuantity.toLocaleString()}
+                </span>{" "}
+                ·
+              </span>{" "}
+              <span className="whitespace-nowrap">
+                반환 {row.returnedQuantity.toLocaleString()}
+              </span>
             </span>
             <span className="shrink-0 font-bold">
               {row.totalAmount.toLocaleString()}

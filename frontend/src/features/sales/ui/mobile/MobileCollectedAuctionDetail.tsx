@@ -29,7 +29,7 @@ import {
 } from "../auction/collectedAuctionDisplay";
 
 /**
- * 휴대폰용 경매 결과 상세: 짧은 요약, 한 줄 상태 탭, 처리 단추가 달린 결과 행 카드.
+ * 휴대폰용 경매 결과 상세: 짧은 요약과 원본 단추, 한 줄 상태 탭, 처리 단추가 달린 결과 행 카드.
  * 행을 누르면 PC 화면의 "선택한 행" 내용을 아래 시트로 연다. 시트는 URL의 `row`를 따르므로
  * 뒤로 가기로 닫힌다.
  */
@@ -70,13 +70,21 @@ export function MobileCollectedAuctionDetail({
 
   return (
     <section aria-label="경매 결과 상세" className="flex min-w-0 flex-col pb-3">
-      <GroupSummary group={group} />
+      <GroupSummary
+        group={group}
+        sourceShown={detail.view === "source"}
+        sourceDisabled={detail.documents.size === 0}
+        onToggleSource={() =>
+          detail.onViewChange(detail.view === "source" ? "rows" : "source")
+        }
+      />
       <ViewTabs detail={detail} />
       {detail.view === "source" ? (
         <div className="flex h-[70dvh] min-h-80 flex-col px-3 pt-2">
           <CollectedAuctionSourcePanel
             documents={detail.documents}
             selected={detail.selected}
+            numberedDocuments
             toggle={null}
           />
         </div>
@@ -104,7 +112,17 @@ export function MobileCollectedAuctionDetail({
   );
 }
 
-function GroupSummary({ group }: { group: Group }) {
+function GroupSummary({
+  group,
+  sourceShown,
+  sourceDisabled,
+  onToggleSource,
+}: {
+  group: Group;
+  sourceShown: boolean;
+  sourceDisabled: boolean;
+  onToggleSource: () => void;
+}) {
   const total = group.resultCount ?? 0;
   const review = group.reviewCount ?? 0;
   return (
@@ -120,17 +138,30 @@ function GroupSummary({ group }: { group: Group }) {
           ) : null
         }
       />
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 px-3 pt-2.5">
+        <dl className="min-w-0">
+          <SummaryStat label="판매금액">
+            {group.totalSaleAmount == null
+              ? "–"
+              : `${group.totalSaleAmount.toLocaleString("ko-KR")}원`}
+          </SummaryStat>
+        </dl>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 shrink-0 px-3 text-sm"
+          disabled={sourceDisabled}
+          onClick={onToggleSource}
+        >
+          {sourceShown ? "결과 보기" : "원본 보기"}
+        </Button>
+      </div>
+      <dl className="grid grid-cols-[auto_auto_auto] justify-between gap-x-3 px-3 pt-1.5 pb-2.5">
         <SummaryStat label="연결 완료" valueClassName="text-primary-strong">
           {(group.confirmedCount ?? 0).toLocaleString("ko-KR")}
           <span className="ml-0.5 text-xs font-medium text-muted-foreground">
             / {total.toLocaleString("ko-KR")}건
           </span>
-        </SummaryStat>
-        <SummaryStat label="판매금액">
-          {group.totalSaleAmount == null
-            ? "–"
-            : `${group.totalSaleAmount.toLocaleString("ko-KR")}원`}
         </SummaryStat>
         <SummaryStat label="매칭 대기">
           {(group.pendingCount ?? 0).toLocaleString("ko-KR")}건
@@ -156,13 +187,11 @@ function SummaryStat({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-baseline gap-1.5">
-      <dt className="shrink-0 text-xs font-semibold text-muted-foreground">
-        {label}
-      </dt>
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "min-w-0 truncate text-base font-bold tabular-nums",
+          "text-base font-bold whitespace-nowrap tabular-nums",
           valueClassName,
         )}
       >
@@ -172,9 +201,9 @@ function SummaryStat({
   );
 }
 
-/** 연결 상태 필터와 원본 보기를 한 줄 탭으로. 넘치면 옆으로 민다. */
+/** 연결 상태 필터를 한 줄 탭으로. 넘치면 옆으로 민다. */
 function ViewTabs({ detail }: { detail: CollectedAuctionDetailView }) {
-  const { view, status, filters, loading, documents } = detail;
+  const { view, status, filters, loading } = detail;
   return (
     <div
       role="group"
@@ -197,13 +226,6 @@ function ViewTabs({ detail }: { detail: CollectedAuctionDetailView }) {
           </span>
         </ViewTab>
       ))}
-      <ViewTab
-        pressed={view === "source"}
-        disabled={documents.size === 0}
-        onClick={() => detail.onViewChange("source")}
-      >
-        원본
-      </ViewTab>
     </div>
   );
 }
@@ -373,7 +395,7 @@ function ResultCard({
               className="h-11 w-full text-sm"
               onClick={(event) => onOpenMatching(event.currentTarget)}
             >
-              출하 품목 매칭
+              경매 결과 매칭
             </Button>
           ) : (
             <Button

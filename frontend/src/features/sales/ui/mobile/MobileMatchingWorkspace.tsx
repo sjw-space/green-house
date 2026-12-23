@@ -75,7 +75,7 @@ export function MobileMatchingWorkspace({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <nav
-        aria-label="대사 단계"
+        aria-label="매칭 단계"
         className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-border bg-white px-3 py-2.5"
       >
         <StepButton

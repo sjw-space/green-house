@@ -172,7 +172,10 @@ function groupStats(group: Group): DetailStatItem[] {
   ];
 }
 
-type DetailPanelProps = Pick<
+type DetailPanelProps = {
+  /** 상태 탭과 쪽에 상관없이 묶음의 결과지를 찾을 결과 행. */
+  documentRows: Result[];
+} & Pick<
   CollectedAuctionDetailView,
   | "group"
   | "rows"
@@ -194,7 +197,10 @@ type DetailPanelProps = Pick<
  * 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
  * 휴대폰 화면이 바뀌어도 이어진다.
  */
-export function CollectedAuctionDetailPanel(props: DetailPanelProps) {
+export function CollectedAuctionDetailPanel({
+  documentRows,
+  ...props
+}: DetailPanelProps) {
   const mobile = useMobileLayout();
   const focusFallback = useRef<HTMLDivElement>(null);
   const matchingTrigger = useRef<HTMLButtonElement>(null);
@@ -209,7 +215,7 @@ export function CollectedAuctionDetailPanel(props: DetailPanelProps) {
   const detail: CollectedAuctionDetailView = {
     ...props,
     view,
-    documents: resultDocuments(props.rows),
+    documents: resultDocuments([...documentRows, ...props.rows]),
     filters: resultStatusFilters(props.group),
     onViewChange: setView,
     onOpenMatching: (trigger, row, preferredLotId) => {

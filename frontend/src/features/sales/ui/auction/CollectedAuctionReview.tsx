@@ -20,6 +20,7 @@ import { salesQueryKeys } from "../../model/salesQueryKeys";
 
 import {
   collectedAuctionReviewOptions,
+  primaryReviewLotId,
   type CollectedAuctionReviewDetail as Review,
 } from "./collectedAuctionReviewQueries";
 
@@ -202,11 +203,7 @@ function ReviewForm({
   const existing = review.allocations ?? [];
   const values = review.values;
   const recommended = review.suggested ?? [];
-  const primaryLotId =
-    existing[0]?.lotId ??
-    recommended[0]?.lotId ??
-    lotRows[0]?.lotId ??
-    review.historicalLotId;
+  const primaryLotId = primaryReviewLotId(review);
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
   const notes = readingNotes(row, review);
   const candidates = new Map(lotRows.map((lot) => [lot.lotId, lot]));
@@ -343,7 +340,7 @@ function ReviewForm({
                     onOpenMatching(event.currentTarget, primaryLotId)
                   }
                 >
-                  출하 품목 매칭
+                  경매 결과 매칭
                 </Button>
               )}
             </>
@@ -473,39 +470,62 @@ function ReviewForm({
             </div>
             {lotTable && (
               // Phones: one line per lot; the seven columns would not fit.
-              <ul className="divide-y divide-border-subtle text-sm lg:hidden">
-                {lotTable.rows.map(({ lotId, quantity }) => {
-                  const lot = candidates.get(lotId);
-                  return (
-                    <li key={lotId} className="py-2">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate">
-                          <LotLink id={lotId} />{" "}
-                          <span className="text-foreground-subtle">
-                            {lot?.varietyName ?? "–"} · {lot?.grade ?? "–"}
-                            {lot?.gradeMatches ? " ✓" : ""}
+              <div className="text-sm lg:hidden">
+                <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-xs font-semibold text-muted-foreground">
+                  <span>{lotTable.title}</span>
+                  {lotTable.quantityLabel ? (
+                    <span>{lotTable.quantityLabel}</span>
+                  ) : null}
+                </p>
+                <ul className="divide-y divide-border-subtle">
+                  {lotTable.rows.map(({ lotId, quantity }) => {
+                    const lot = candidates.get(lotId);
+                    // A linked lot is often no longer a candidate, so only its number is known.
+                    const facts = lot
+                      ? [
+                          lot.shipmentDate,
+                          lot.auctionRound == null
+                            ? null
+                            : `${lot.auctionRound}회`,
+                          lot.availableQuantity == null
+                            ? null
+                            : `연결 가능 ${numberLabel(lot.availableQuantity, "분")}`,
+                        ].filter(Boolean)
+                      : [];
+                    return (
+                      <li key={lotId} className="py-2">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0">
+                            <LotLink id={lotId} />
                           </span>
+                          {lotTable.quantityLabel && quantity != null ? (
+                            <span className="shrink-0 font-bold tabular-nums">
+                              {numberLabel(quantity, "분")}
+                            </span>
+                          ) : null}
                         </span>
-                        {lotTable.quantityLabel && quantity != null ? (
-                          <span className="shrink-0 font-bold tabular-nums">
-                            {numberLabel(quantity, "분")}
+                        {lot?.varietyName || lot?.grade ? (
+                          <span className="mt-0.5 block break-keep text-foreground-subtle">
+                            {[lot.varietyName, lot.grade]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {lot.gradeMatches ? (
+                              <span className="ml-1 whitespace-nowrap text-accent-foreground">
+                                ✓ 등급 일치
+                              </span>
+                            ) : null}
                           </span>
                         ) : null}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {lot?.shipmentDate ?? "–"}
-                        {lot?.auctionRound == null
-                          ? ""
-                          : ` · ${lot.auctionRound}회`}{" "}
-                        · 연결 가능{" "}
-                        {lot?.availableQuantity == null
-                          ? "–"
-                          : numberLabel(lot.availableQuantity, "분")}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+                        {facts.length ? (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {facts.join(" · ")}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
             {lotTable && (
               <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">

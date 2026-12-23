@@ -66,7 +66,7 @@ export function AuctionFarmReturnDialog({
             </p>
             <Button
               type="button"
-              className="px-3"
+              className="px-3 max-lg:h-10"
               disabled={blocked || summary.arrivalAllowed !== true}
               onClick={onArrival}
             >
@@ -103,7 +103,7 @@ export function AuctionFarmReturnDialog({
                   {page.content.map((arrival) => (
                     <li
                       key={arrival.id}
-                      className="rounded border bg-white p-3 text-sm"
+                      className="rounded border bg-white p-3 text-sm max-lg:border-border"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span>
@@ -118,7 +118,7 @@ export function AuctionFarmReturnDialog({
                           }
                           variant="outline"
                           size="sm"
-                          className="h-7 px-2"
+                          className="h-7 px-2 max-lg:h-10 max-lg:px-3"
                           onClick={(event) => onCancelArrival(arrival, event)}
                         >
                           도착 취소 정정
@@ -145,6 +145,7 @@ export function AuctionFarmReturnDialog({
               >
                 <button
                   type="button"
+                  className="max-lg:h-10 max-lg:px-2"
                   disabled={pageIndex <= 0 || arrivals.isFetching}
                   onClick={() => onPageChange(pageIndex - 1)}
                 >
@@ -155,6 +156,7 @@ export function AuctionFarmReturnDialog({
                 </span>
                 <button
                   type="button"
+                  className="max-lg:h-10 max-lg:px-2"
                   disabled={
                     pageIndex + 1 >= page.totalPages || arrivals.isFetching
                   }

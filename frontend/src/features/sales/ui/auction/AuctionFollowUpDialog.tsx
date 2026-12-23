@@ -163,7 +163,7 @@ export function AuctionFollowUpDialog({
                 <>
                   <p className="text-sm">
                     도착 기록 #{cancellation.id} ·{" "}
-                    {cancellation.quantity.toLocaleString()}분을 취소합니다.
+                    {cancellation.quantity.toLocaleString()}분을 취소합니다.{" "}
                     {cancellation.recordOnly
                       ? "도착 기록만 취소하며 농장 재고는 변경하지 않습니다."
                       : `생성 난 묶음 #${cancellation.orchidGroupId}의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다.`}
