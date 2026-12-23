@@ -649,7 +649,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - 동일한 변경 이유가 두 feature 이상에서 반복될 때만 `shared`로 이동한다. 농장 도메인 공통 타입·UI는 `entities/farm`, 한 feature에만 필요한 추상화는 해당 feature에 유지한다.
 - 작업 등록과 판매 전표의 위치별 난 묶음 다중 선택은 `entities/farm`의 공통 선택 화면을 사용한다. 작업의 자동·사용자 그룹 조회와 선택 계약은 Work feature가 제공하고, 판매는 판매 대상 API의 허용 묶음·가용 수량을 위치 자료에 연결한다. 공통 화면은 선택과 배치 표현만 담당하며 업무 API·예약·배분 처리를 소유하지 않는다.
 - 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 다음 기준으로 둔다. 폭이 좁은 패널과 휴대폰에서는 대개 `primaryAction`만 밖에 남는다.
-  - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 입력, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
+  - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 매칭, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
   - `actions`는 폭이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. 일반 작업 → 되돌릴 수 있는 상태 전환 → 되돌릴 수 없는 작업(취소·삭제, 되살릴 수 없는 비활성화) 순서로 두어 위험한 작업이 먼저 접히게 한다. 되돌릴 수 없는 작업은 `tone="danger"`와 확인 창을 쓴다.
   - 편집 중에는 `primaryAction` 자리에 취소만 두고 `actions`는 숨긴다.
 - 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다.
@@ -659,7 +659,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 휴대폰 화면 기준은 1024px 미만(`shared/config/mobileLayout.ts`, Tailwind `lg`)이다. 등록·수정 폼과 다이얼로그는 태블릿 기준을 유지하고, 조회 화면과 휴대폰에서 자주 쓰는 흐름만 휴대폰용으로 바꾼다.
 
-- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
+- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 카드에서 여러 열을 한 줄로 합쳐 보여줄 때는 열의 `meta.cardLine`을 쓴다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
 - 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount하고, 값이 정해지기 전(null)에는 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
