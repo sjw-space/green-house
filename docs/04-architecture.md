@@ -652,7 +652,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
   - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 매칭, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
   - `actions`는 폭이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. 일반 작업 → 되돌릴 수 있는 상태 전환 → 되돌릴 수 없는 작업(취소·삭제, 되살릴 수 없는 비활성화) 순서로 두어 위험한 작업이 먼저 접히게 한다. 되돌릴 수 없는 작업은 `tone="danger"`와 확인 창을 쓴다.
   - 편집 중에는 `primaryAction` 자리에 취소만 두고 `actions`는 숨긴다.
-- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다.
+- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다. `package.json`의 `sideEffects`는 CSS만 예외로 두어, `index.ts`에서 쓰지 않은 화면 코드가 다른 화면의 번들에 들어가지 않게 한다. 그러므로 import만으로 동작하는 모듈(전역 설정, polyfill 등)을 만들지 않으며, 꼭 필요하면 `sideEffects` 목록에 추가한다.
 - `useMemo`, `useCallback`, `memo`는 큰 목록·지도 또는 identity 안정성이 실제 dependency와 렌더 범위를 줄이는 경우에만 사용한다. 성능 판단이 불명확하면 Profiler나 기존 map E2E로 측정한다.
 
 #### 휴대폰 화면
