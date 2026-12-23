@@ -1,6 +1,6 @@
 # 휴대폰 화면 점검 결과와 개선 계획
 
-2026-12-23에 스테이징을 휴대폰 폭으로 열어 조회 화면과 등록 화면을 점검한 결과다. 문제 95건과 고치는 순서를 정리했으며, **아직 하나도 고치지 않았다.** 고친 항목은 표에서 지우고, 모두 끝나면 이 문서를 `docs/archive/plans/`로 옮긴다.
+2026-12-23에 스테이징을 휴대폰 폭으로 열어 조회 화면과 등록 화면을 점검한 결과다. 문제 95건 중 1차를 고쳐 **75건이 남았다.** 고친 항목은 표에서 지우고, 모두 끝나면 이 문서를 `docs/archive/plans/`로 옮긴다.
 
 휴대폰 화면의 구현 기준은 [아키텍처의 `휴대폰 화면`](../04-architecture.md)을 따른다.
 
@@ -32,7 +32,7 @@
 
 | 단계 | 범위 | 이유 |
 |---|---|---|
-| 1차 | 잘못된 정보·동작, 여러 화면의 공통 원인 | 잘못 읽을 수 있는 문제이고, 공통 원인을 먼저 고치면 화면별 작업이 준다 |
+| 1차 (완료) | 잘못된 정보·동작, 여러 화면의 공통 원인 | 잘못 읽을 수 있는 문제이고, 공통 원인을 먼저 고치면 화면별 작업이 준다 |
 | 2차 | 작업 등록·결과 입력·대상 선택 | 부분 수정보다 휴대폰 전체 화면으로 다시 짜는 편이 낫다. 화면 구성을 먼저 합의한다 |
 | 3차 | 나머지 화면별 문제 | 심각도가 높은 것부터 고친다 |
 
@@ -40,30 +40,10 @@
 
 ## 1차: 잘못된 정보와 공통 원인
 
-### 잘못된 정보·동작
+모두 고쳤다. 화면에서 해결할 수 없어 별도 백엔드 작업으로 남긴 것은 다음과 같다.
 
-| ID | 증상 | 원인 | 고치는 방법 | 화면 |
-|---|---|---|---|---|
-| B1 ✔ | 난 묶음 관리의 목록·상세 시트에서 시작 칸이 배치도보다 1 작다. 없는 `0칸`도 나온다 | `features/orchid-management/ui/mobile/MobileOrchidManagement.tsx:257` `placeLabel`이 0부터 세는 값을 그대로 표시 | 배치도가 쓰는 `formatCellRange` 사용 | [목록](../../temp/mobile-audit-20261223/shots/B_og_list.png), [배치도](../../temp/mobile-audit-20261223/shots/B_og_390.png) |
-| B2 ✔ | 같은 목록에 좌측·우측이 없어 같은 줄이 두 번 나온 것처럼 보인다 | 같은 `placeLabel` | `bedZoneName` 추가 | [목록](../../temp/mobile-audit-20261223/shots/B_og_list.png) |
-| B3 ✔ | 농장 현황의 최근 작업이 작업이 있어도 항상 `기록 없음`이다. PC도 같다 | `features/farm-status/ui/components/StatusPanels.tsx:288` 고정 문구. 백엔드 `FarmStatusService.java:74`도 `null` 고정 | 1차에서는 칸을 숨긴다. 실제 값 연결은 별도 백엔드 작업 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_recent.png) |
-| B5 | 농장 현황을 두 손가락으로 확대하면 다른 동을 보고 있어도 제목이 `1동`이다 | `features/farm-status/ui/mobile/MobileFarmStatus.tsx:146`이 선택된 동(기본 1동)을 표시 | 동을 고르기 전에는 제목을 숨기거나 화면 가운데 동을 표시 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_pinch_norm.png) |
-| B6 ✔ | 배치도를 옆으로 밀면 다이가 넘어가면서 손이 닿은 묶음의 상세 시트가 열린다 | `features/orchid-management/ui/components/OrchidGroupBlock.tsx:63` `handlePointerUp`. `BedZoneBlock.tsx`도 같은 구조 | click만 쓰거나 이동 거리를 검사 | [보기](../../temp/mobile-audit-20261223/shots/B_og_swipe.png) |
-| F3 | 배치 칸 선택에서 시작 칸을 지우면 바로 1로 돌아와 원하는 칸을 숫자로 넣기 어렵다. PC도 같을 것으로 추정 | `entities/farm/ui/FarmPlacementPicker.tsx:138` | 입력 중에는 글자를 그대로 두고 칸을 벗어날 때 보정 | [보기](../../temp/mobile-audit-20261223/shots/F_ic_pick2_390.png) |
-| F5 | 새 품종의 속을 치고 `추가`를 누르지 않은 채 다음 칸으로 가면 글자가 사라진다. PC도 같을 것으로 추정 | `features/inventory/ui/common/VarietyCreatableFields.tsx:49,62` | 칸을 벗어날 때 값으로 확정 | [보기](../../temp/mobile-audit-20261223/shots/F_v_type2_390.png) |
-| F6 | 입고 검색칸은 `품종명, 위치`라고 안내하지만 위치로는 찾지 못한다. PC도 같을 것으로 추정 | `features/inventory`의 `InboundFilters.tsx:66`, `inventoryQueryOptions.ts:78` | 문구를 `품종명`으로 변경. 위치 검색은 별도 백엔드 작업 | [보기](../../temp/mobile-audit-20261223/shots/F_in_search3_390.png) |
-| D7 | 전표의 품종·거래처 칸에 글자만 치고 벗어나면 선택된 것처럼 남는다. PC도 같을 것으로 추정 | `SalesRecordedVarietySelect.tsx:129`, `BusinessPartnerSelect.tsx:150` | 칸을 벗어나면 검색어를 지운다 | [보기](../../temp/mobile-audit-20261223/shots/D_kw_390.png) |
-
-### 여러 화면의 공통 원인
-
-| ID | 증상 | 원인 | 고치는 방법 | 화면 |
-|---|---|---|---|---|
-| D5·E1·F1 ✔ | 상세 머리글의 상태 배지와 날짜가 `⋯` 단추에 가린다. 전표(큰 글자나 더 긴 이름), 경매 품목, 입고, 거래처에서 확인 | `shared/ui/DetailCard.tsx:74`의 `max-w-[65%]`, `:477`의 단추 영역 폭 | 단추 폭을 먼저 확보하고 제목이 줄게 한다. 좁으면 배지를 다음 줄로 | [경매](../../temp/mobile-audit-20261223/shots/E_long_390.png), [전표](../../temp/mobile-audit-20261223/shots/D_y1_390L.png), [입고](../../temp/mobile-audit-20261223/shots/F_in_pend7_390.png) |
-| B15·C9 ✔ | 대화상자의 제목과 설명이 옆으로 나란해 제목이 2~4줄로 쪼개진다 | `WorkOperationRegistrationDialog.tsx:137`, `StructureChangeExecutionDialog.tsx:113`, `PottingWorkRecordDialog.tsx:107`, `FarmPlacementPicker.tsx:209` | 휴대폰에서 설명을 제목 아래로. 닫기 단추는 40px 이상 | [작업 등록](../../temp/mobile-audit-20261223/shots/C_x1.png), [위치 선택](../../temp/mobile-audit-20261223/shots/F_in_pick_390.png) |
-| C15·E10 ✔ | 단어 중간에서 줄이 바뀌고(`있습니/다`) 수량과 단위가 갈라진다 | `word-break: keep-all`이 없음 | 전역에 적용하고 수량·단위·날짜는 줄바꿈 금지. 긴 영문·숫자가 넘치지 않는지 확인 | [작업](../../temp/mobile-audit-20261223/shots/C_rep_390_rm.png), [경매](../../temp/mobile-audit-20261223/shots/E_d592_390_0.png) |
-| A4 ✔ | 링크·단추에 준 `min-h-*`가 앱 전체에서 무시된다. PC도 같다 | `app/globals.css:162-164`의 `a, button { min-height: 20px }`가 레이어 밖에 있음 | `@layer base`로 옮긴다. 단추 높이가 바뀌므로 PC도 확인 | [적용한 모습](../../temp/mobile-audit-20261223/shots/A_dash_minh_fixed.png) |
-| C6 ✔ | 작업 목록이 화면보다 넓어져 오른쪽 단추가 잘린다(360·큰 글자). `TabSplit`을 쓰는 다른 목록도 그럴 수 있다(추정) | `shared/ui/TabLayout.tsx:63,110`에 휴대폰 열 정의가 없음 | `grid-cols-[minmax(0,1fr)]` 추가 | [보기](../../temp/mobile-audit-20261223/shots/C_l_390L_m.png) |
-| A10 | 입력 글자가 14px이라 iPhone에서 누르면 화면이 확대될 수 있다(실기기 미확인). 작업 유형 외에 검색·필터·폼 대부분이 같다 | `shared/ui/primitives/input.tsx:6`, `FilterControls.tsx` | 1024px 미만에서 16px | [보기](../../temp/mobile-audit-20261223/shots/A_swt_390_1.png) |
+- 농장 현황의 최근 작업(B3): 값이 연결되지 않아 PC와 휴대폰 모두 칸을 숨겼다. `FarmStatusService`가 `latestWorkDate`를 `null`로 고정한다. 값을 연결해 다시 보일 때는 펼친 내용이 묶음 목록을 가리지 않게 패널 전체를 스크롤한다(B13).
+- 입고의 위치 검색(F6): 서버가 품종명만 찾으므로 안내 문구를 `품종명`으로 바꿨다.
 
 ## 2차: 작업 등록과 대상 선택
 
@@ -121,7 +101,6 @@
 | B10 | 중간 | 배치도에 색상 구별·눈금 조작이 없다. PC에서 켠 색상을 끌 수 없다 | `MobileOrchidManagement.tsx` `BedMap` | 농장 현황과 같은 `보기` 시트 추가 | [보기](../../temp/mobile-audit-20261223/shots/B_og_color.png) |
 | B11 | 중간 | 농장 현황을 새로고침하면 선택이 풀리고, 뒤로가기를 누르면 이전 메뉴로 나간다 | `useFarmStatusMap.ts`의 `useState` | 선택과 보기 설정을 URL에 저장 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_reload.png) |
 | B12 | 중간 | 동 목록에서 묶음을 보고 `‹ 목록`을 누르면 동이 아니라 구역 목록으로 돌아간다 | `useFarmStatusMap.ts` `handleSelectOrchidGroup` | 이전 목록 유지 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_back.png) |
-| B13 | 중간 | 최근 작업을 펼치면 묶음 목록이 거의 안 보인다 | `StatusPanels.tsx` | B3에서 칸을 숨기면 함께 사라진다. 다시 보일 때는 패널 전체를 스크롤 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_recent.png) |
 | B14 | 중간 | `배치도 / 목록` 전환 단추의 글자가 갈라져 테두리를 넘는다(큰 글자) | `MobileOrchidManagement.tsx:134` | 줄바꿈 금지, 좌우 여백 축소 | [보기](../../temp/mobile-audit-20261223/shots/B_og_listbig.png) |
 | B17 | 낮음 | 배치 규격에 `TRAY_15` 같은 코드가 나온다. PC도 같다 | `StatusPanels.tsx:134` | 다른 화면과 같은 한글 이름 | [보기](../../temp/mobile-audit-20261223/shots/B_fs_search_sel.png) |
 | B18 | 낮음 | 배치도의 상태 점이 찌그러지고 병해충이 주의와 같은 색이다(가짜 응답) | `OrchidGroupBlock.tsx:111,129,145` | `shrink-0` 추가, 병해충은 빨강 | [보기](../../temp/mobile-audit-20261223/shots/B_fake_map.png) |
