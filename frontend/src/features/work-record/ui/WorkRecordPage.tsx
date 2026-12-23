@@ -37,9 +37,18 @@ export function WorkRecordPage() {
   }
 
   const headerActions = (
-    <DataTableCreateButton onClick={() => setShowOperationForm(true)}>
-      작업 등록
-    </DataTableCreateButton>
+    <>
+      <DataTableCreateButton
+        className="max-md:hidden"
+        onClick={() => setShowOperationForm(true)}
+      >
+        작업 등록
+      </DataTableCreateButton>
+      {/* The registration form has no phone version yet (docs/08-roadmap.md). */}
+      <span className="text-xs text-muted-foreground md:hidden">
+        등록은 PC·태블릿에서
+      </span>
+    </>
   );
 
   const viewControl = (

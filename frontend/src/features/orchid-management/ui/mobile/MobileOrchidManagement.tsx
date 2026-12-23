@@ -33,7 +33,8 @@ const pagerButton =
 
 /**
  * Phone version of 난 묶음 관리: one bed at a time or a house-wide list, a detail sheet,
- * and work records for one or several orchid groups. Placement edits stay on PC·tablet.
+ * and, on tablets held upright (`md` and up), work records for one or several orchid groups.
+ * Placement edits stay on PC·tablet, and so does work registration until it has a phone version.
  */
 export function MobileOrchidManagement({
   screen,
@@ -324,7 +325,8 @@ function HouseGroupList({
             "h-11 shrink-0 rounded-md border px-3 text-sm font-semibold",
             multiSelection.enabled
               ? "border-primary bg-success-soft text-primary-strong"
-              : "border-input bg-white",
+              : // Phones have nothing to do with a selection; keep only the way out of it.
+                "border-input bg-white max-md:hidden",
           )}
         >
           다중 선택
@@ -447,7 +449,10 @@ function MultiSelectionBar({ screen }: { screen: OrchidManagementScreen }) {
           선택 해제
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <p className="text-xs text-muted-foreground md:hidden">
+        작업 기록·자리 이동은 PC·태블릿에서 할 수 있습니다.
+      </p>
+      <div className="grid grid-cols-2 gap-2 max-md:hidden">
         <Button
           type="button"
           className="h-12"
@@ -582,7 +587,7 @@ function OrchidGroupSheet({
               </p>
             )}
           </section>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 max-md:hidden">
             <Button
               type="button"
               className="h-12 text-base"
@@ -606,6 +611,7 @@ function OrchidGroupSheet({
             </Button>
           </div>
           <p className="text-center text-xs text-muted-foreground">
+            <span className="md:hidden">작업 기록·자리 이동·</span>
             수정·복사·삭제는 PC·태블릿에서 할 수 있습니다.
           </p>
         </SheetContent>
