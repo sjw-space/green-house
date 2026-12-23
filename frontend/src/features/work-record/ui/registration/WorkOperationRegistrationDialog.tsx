@@ -133,15 +133,15 @@ function WorkOperationRegistrationContent({
         }}
       >
         <DialogTitle className="sr-only">작업 등록</DialogTitle>
-        <header className="flex shrink-0 items-start justify-between border-b border-[#dbe8dc] bg-white px-5 py-3">
-          <div className="flex items-end gap-3">
+        <header className="flex shrink-0 items-start justify-between border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:items-center max-lg:py-2 max-lg:pr-2">
+          <div className="flex min-w-0 items-end gap-3 max-lg:flex-col max-lg:items-start max-lg:gap-0.5">
             <h2 className="text-xl font-semibold text-foreground">작업 등록</h2>
             <p className="text-sm text-[#5c6a60]">
               완료된 작업을 기록하거나 기간을 정해 작업을 계획합니다.
             </p>
           </div>
           <button
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:size-11 max-lg:border-0"
             type="button"
             onClick={requestClose}
             aria-label="닫기"

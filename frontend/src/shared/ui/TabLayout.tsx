@@ -8,6 +8,9 @@ import {
 } from "@/shared/lib/mobileDetailPanel";
 
 const defaultColumns = "lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]";
+// Below `lg` the single column must not grow with its content, or the list runs off the screen.
+const splitGrid =
+  "grid min-h-0 min-w-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)]";
 
 export function TabLayout({
   children,
@@ -59,11 +62,7 @@ export function TabSplit({
   selectionInUrl?: boolean;
 }) {
   if (!mobileDetail) {
-    return (
-      <div className={`grid min-h-0 min-w-0 flex-1 ${gap} ${columns}`}>
-        {children}
-      </div>
-    );
+    return <div className={`${splitGrid} ${gap} ${columns}`}>{children}</div>;
   }
   return (
     <MobileDetailSplit
@@ -105,10 +104,7 @@ function MobileDetailSplit({
   }, [open]);
 
   return (
-    <div
-      ref={rootRef}
-      className={`grid min-h-0 min-w-0 flex-1 ${gap} ${columns}`}
-    >
+    <div ref={rootRef} className={`${splitGrid} ${gap} ${columns}`}>
       <div className={open ? "contents max-lg:hidden" : "contents"}>{list}</div>
       <div
         data-mobile-detail=""

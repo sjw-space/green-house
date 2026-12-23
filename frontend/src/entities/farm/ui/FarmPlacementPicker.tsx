@@ -218,8 +218,8 @@ export function FarmPlacementPickerDialog({
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>
-        <header className="flex items-center justify-between border-b border-border px-4 py-2">
-          <div className="flex items-center gap-2">
+        <header className="flex items-center justify-between border-b border-border px-4 py-2 max-lg:py-1 max-lg:pr-1">
+          <div className="flex min-w-0 items-center gap-2 max-lg:flex-col max-lg:items-start max-lg:gap-0">
             <h2 className="text-base font-bold text-foreground">
               {dialogTitle}
             </h2>
@@ -228,6 +228,7 @@ export function FarmPlacementPickerDialog({
           <Button
             variant="outline"
             size="icon-sm"
+            className="max-lg:size-11 max-lg:border-0"
             type="button"
             onClick={onClose}
             aria-label="닫기"

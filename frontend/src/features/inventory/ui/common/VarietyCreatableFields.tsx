@@ -5,6 +5,7 @@ import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import type { Variety } from "../../model/types";
 import { FormField } from "@/shared/ui/FormField";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 
 type SelectOption = {
   label: string;
@@ -132,16 +133,19 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
     color: "#17251b",
     fontSize: 14,
     fontWeight: 600,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

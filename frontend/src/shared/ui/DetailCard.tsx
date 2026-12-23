@@ -74,17 +74,21 @@ export function DetailHeader({
           className={`min-w-0 ${hasActions ? "max-w-[65%] shrink" : "flex-1"}`}
         >
           {metaItems.length > 0 ? (
-            <p className="truncate text-xs font-medium text-muted-foreground">
+            <p className="truncate text-xs font-medium text-muted-foreground max-lg:whitespace-normal">
               {metaItems.map((item, index) => (
-                <span key={index}>
-                  {index > 0 ? " · " : null}
-                  {item}
-                </span>
+                <Fragment key={index}>
+                  {index > 0 ? " " : null}
+                  {/* Phones wrap between items, never inside a date. */}
+                  <span className="max-lg:inline-block max-lg:max-w-full max-lg:truncate max-lg:align-bottom">
+                    {item}
+                    {index < metaItems.length - 1 ? " ·" : null}
+                  </span>
+                </Fragment>
               ))}
             </p>
           ) : null}
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-lg leading-7 font-bold text-foreground">
+          <div className="flex min-w-0 items-center gap-x-2 max-lg:flex-wrap">
+            <h2 className="truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal">
               {title}
             </h2>
             {status}
@@ -137,7 +141,7 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
       {items.map((item, index) => (
         <div
           key={item.label}
-          className={`flex min-w-0 flex-col gap-0.5 mobile-detail:flex-row mobile-detail:items-baseline mobile-detail:gap-1.5 ${
+          className={`flex min-w-0 flex-col gap-0.5 mobile-detail:flex-row mobile-detail:flex-wrap mobile-detail:items-baseline mobile-detail:gap-x-1.5 mobile-detail:gap-y-0 ${
             fillsRow(item, index) ? "mobile-detail:@max-md:col-span-2" : ""
           } ${
             index > 0 ? "@md:border-l @md:border-[#e3e8e1] @md:pl-3" : ""
@@ -406,6 +410,7 @@ function DetailHeaderActions({
   const measureRef = useRef<HTMLDivElement | null>(null);
   const pinnedMeasureRef = useRef<HTMLDivElement | null>(null);
   const [visibleCount, setVisibleCount] = useState(items.length);
+  const [reservedWidth, setReservedWidth] = useState(0);
   const [open, setOpen] = useState(false);
   const itemCount = items.length;
 
@@ -438,6 +443,12 @@ function DetailHeaderActions({
         }
       }
       setVisibleCount((current) => (current === next ? current : next));
+      // Keep room for what never collapses, so the title shrinks instead of being covered.
+      setReservedWidth(
+        widths.length > 0
+          ? Math.min(allWidth, MORE_BUTTON_WIDTH + pinnedSpace)
+          : pinnedWidth,
+      );
       if (next >= widths.length) setOpen(false);
     }
 
@@ -475,6 +486,7 @@ function DetailHeaderActions({
     <div
       ref={rootRef}
       className="relative flex min-w-8 flex-1 items-center justify-end gap-2 [&>*]:shrink-0"
+      style={{ minWidth: reservedWidth || undefined }}
     >
       <div
         ref={measureRef}

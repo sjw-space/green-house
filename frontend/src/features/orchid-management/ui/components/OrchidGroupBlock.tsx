@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, type MouseEvent } from "react";
+import { Fragment, memo, type MouseEvent } from "react";
 import {
   getOrchidVarietyColor,
   getTextColorForHex,
@@ -39,13 +39,11 @@ function OrchidGroupBlock({
   const detailTextClass = varietyColor
     ? "text-inherit opacity-80"
     : "text-[#435047]";
-  const detailText = [
+  const details = [
     orchidGroup.ageYear ? `${orchidGroup.ageYear}년생` : null,
     orchidGroup.potSize,
     positionLabel,
-  ]
-    .filter(Boolean)
-    .join(" / ");
+  ].filter(Boolean);
 
   // Click only: a pointerup also fires when a swipe between beds ends on this block.
   function handleClick(event: MouseEvent<HTMLDivElement>) {
@@ -132,9 +130,14 @@ function OrchidGroupBlock({
               <p className={`text-xs font-bold ${titleTextClass}`}>
                 {orchidGroup.quantity}분
               </p>
-              {detailText ? (
+              {details.length > 0 ? (
                 <p className={`mt-1 text-xs ${detailTextClass}`}>
-                  {detailText}
+                  {details.map((detail, index) => (
+                    <Fragment key={index}>
+                      {index > 0 ? " / " : null}
+                      <span className="max-lg:whitespace-nowrap">{detail}</span>
+                    </Fragment>
+                  ))}
                 </p>
               ) : null}
             </div>

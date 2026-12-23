@@ -110,8 +110,8 @@ export function StructureChangeExecutionDialog({
     "flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl";
   const content = (
     <>
-      <header className="flex items-end justify-between border-b p-2">
-        <div className="flex items-baseline gap-3">
+      <header className="flex items-end justify-between border-b p-2 max-lg:items-center max-lg:py-1 max-lg:pr-1 max-lg:pl-4">
+        <div className="flex min-w-0 items-baseline gap-3 max-lg:flex-col max-lg:gap-0.5">
           <h3 className="font-bold text-foreground">
             {recordMode
               ? `${operation.workType} 작업 결과 입력`
@@ -125,7 +125,12 @@ export function StructureChangeExecutionDialog({
                 : "원본과 결과는 계획 대상에서 자동으로 채웠습니다. 이번 작업의 예외만 수정하세요."}
           </p>
         </div>
-        <button type="button" aria-label="닫기" onClick={onClose}>
+        <button
+          type="button"
+          aria-label="닫기"
+          className="max-lg:flex max-lg:size-11 max-lg:shrink-0 max-lg:items-center max-lg:justify-center"
+          onClick={onClose}
+        >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>

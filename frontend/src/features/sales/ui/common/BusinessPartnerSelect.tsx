@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { BusinessPartnerOption } from "@/entities/farm/types";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import Select from "react-select";
 import {
@@ -201,9 +202,6 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
     new Map(options.map((option) => [option.id, option])).values(),
   );
 }
-
-// Phones (Tailwind max-lg): 16px text keeps iOS from zooming in on focus.
-const phoneFontSize = { "@media (width < 64rem)": { fontSize: 16 } };
 
 const selectStyles = {
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({

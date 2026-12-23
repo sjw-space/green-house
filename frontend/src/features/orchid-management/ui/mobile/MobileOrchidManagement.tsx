@@ -81,7 +81,7 @@ export function MobileOrchidManagement({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -117,7 +117,7 @@ export function MobileOrchidManagement({
         <div
           role="group"
           aria-label="보기"
-          className="ml-auto flex rounded-md border border-input bg-muted p-0.5"
+          className="ml-auto flex shrink-0 rounded-md border border-input bg-muted p-0.5"
         >
           {[
             { label: "배치도", list: false },
@@ -132,7 +132,7 @@ export function MobileOrchidManagement({
               aria-pressed={listView === option.list}
               onClick={() => setListView(option.list)}
               className={cn(
-                "h-[38px] rounded-md px-3 text-sm",
+                "h-[38px] rounded-md px-3 text-sm whitespace-nowrap",
                 listView === option.list
                   ? "bg-white font-bold shadow-xs"
                   : "text-foreground-subtle",

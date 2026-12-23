@@ -29,6 +29,7 @@ import { Textarea } from "@/shared/ui/primitives/textarea";
 import { InventoryDialogShell } from "../common/InventoryDialogShell";
 import { InlineError } from "@/shared/ui/InlineError";
 import { FormField } from "@/shared/ui/FormField";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function InboundCreateDialog({
@@ -358,16 +359,19 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
     color: "#17251b",
     fontSize: 14,
     fontWeight: 600,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

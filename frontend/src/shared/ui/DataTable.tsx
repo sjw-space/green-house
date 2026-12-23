@@ -438,7 +438,7 @@ export function DataTable<TData>({
                     >
                       <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
                         <button
-                          className="inline-flex min-h-0 w-max max-w-none items-center gap-1 whitespace-nowrap"
+                          className="inline-flex w-max max-w-none items-center gap-1 whitespace-nowrap"
                           data-column-content={header.column.id}
                           type="button"
                           disabled={!header.column.getCanSort()}
