@@ -110,7 +110,7 @@ export function StructureChangeExecutionDialog({
     "flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl";
   const content = (
     <>
-      <header className="flex items-end justify-between border-b p-2 max-lg:items-center max-lg:py-1 max-lg:pr-1 max-lg:pl-4">
+      <header className="flex items-end justify-between border-b p-2 max-lg:items-center max-lg:border-border max-lg:py-1 max-lg:pr-1 max-lg:pl-4">
         <div className="flex min-w-0 items-baseline gap-3 max-lg:flex-col max-lg:gap-0.5">
           <h3 className="font-bold text-foreground">
             {recordMode
@@ -218,13 +218,25 @@ export function StructureChangeExecutionDialog({
           </section>
         ) : null}
         {form.error ? (
-          <p className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
+          <p
+            role="alert"
+            className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e] max-lg:hidden"
+          >
             {form.error}
           </p>
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2">
+      {/* Phones: next to the buttons, where the person is looking when saving fails. */}
+      {form.error ? (
+        <p
+          role="alert"
+          className="border-t border-destructive-border bg-destructive-soft px-4 py-2 text-sm font-semibold text-[#9b341e] lg:hidden"
+        >
+          {form.error}
+        </p>
+      ) : null}
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2 max-lg:border-border">
         {recordMode && recordNavigation ? (
           <WorkRecordVarietyNavigation
             activeKey={recordNavigation.activeKey}
@@ -233,7 +245,7 @@ export function StructureChangeExecutionDialog({
           />
         ) : null}
         <button
-          className={`${recordMode && recordNavigation ? "ml-2" : ""} rounded-md border px-4 py-2 text-sm`}
+          className={`${recordMode && recordNavigation ? "ml-2" : ""} rounded-md border px-4 py-2 text-sm max-lg:min-h-10 max-lg:border-input`}
           type="button"
           onClick={onClose}
         >

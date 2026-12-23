@@ -49,6 +49,7 @@ export function WorkOperationDetailPanel({
             onUpdateTitle={actions.updateTitle}
             onExecuteTarget={actions.openExecution}
             onSelectOperation={actions.selectFromGraph}
+            onSelectRelated={actions.select}
             onVoidSaved={actions.voidSaved}
           />
         ) : actions.detailLoading ? (

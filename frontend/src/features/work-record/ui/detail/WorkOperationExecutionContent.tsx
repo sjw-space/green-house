@@ -1,3 +1,4 @@
+import { formatPlacementType } from "@/entities/farm/placementTypes";
 import { type ResultCorrection } from "../../lib/workResultCorrections";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -123,9 +124,6 @@ function sourceLine(source: WorkExecutionSource) {
   if (source.beforeStatus && source.afterStatus) {
     values.push(`상태 ${source.beforeStatus} → ${source.afterStatus}`);
   }
-  if (source.fromBedZoneId != null) {
-    values.push(`이동 전 구역 #${source.fromBedZoneId}`);
-  }
   return values.length > 0 ? `${id} · ${values.join(" · ")}` : id;
 }
 
@@ -164,17 +162,17 @@ function ExecutionResultCard({
         ? `실행 당시 ${result.quantity}분`
         : `${result.quantity}분`,
     );
-  if (result.purpose) attributes.push(purposeLabel(result.purpose));
+  const purpose = result.purpose ? purposeLabel(result.purpose) : null;
+  if (purpose) attributes.push(purpose);
   if (result.potSize) attributes.push(result.potSize);
   if (result.ageYear != null) attributes.push(`${result.ageYear}년생`);
-  if (result.placementType) attributes.push(result.placementType);
+  const placementType = formatPlacementType(result.placementType);
+  if (placementType) attributes.push(placementType);
   if (result.trayCount != null) attributes.push(`${result.trayCount}판`);
 
   const location = result.location
     ? `${result.location.houseNumber}동 ${result.location.physicalBedNumber}다이 ${result.location.bedZoneName}`
-    : result.bedZoneId != null
-      ? `구역 #${result.bedZoneId}`
-      : null;
+    : null;
   const placement: string[] = [];
   if (location) placement.push(location);
   if (result.startPosition != null && result.endPosition != null) {
@@ -334,7 +332,7 @@ function purposeLabel(purpose: string) {
       NORMAL: "일반",
       DIVIDE_CANDIDATE: "분주 예정",
       HELD: "별도 보관",
-    }[purpose] ?? purpose
+    }[purpose] ?? null
   );
 }
 

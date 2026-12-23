@@ -164,9 +164,37 @@ export function WorkOperationDataTable({
               {row.progress.progressPercent}%
             </span>
           </span>
+          <PhoneRelationSummary operation={row} />
         </>
       )}
     />
+  );
+}
+
+/** The card opens the detail, which lists these operations. */
+function PhoneRelationSummary({
+  operation,
+}: {
+  operation: WorkOperationSummary;
+}) {
+  const together = (operation.relationSummary?.creationBatchSize ?? 1) - 1;
+  const linked = operation.relationSummary?.linkedOperationCount ?? 0;
+  if (together <= 0 && linked <= 0 && operation.correctionCount <= 0)
+    return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1">
+      {together > 0 ? (
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+          함께 등록 {together}건
+        </span>
+      ) : null}
+      {linked > 0 ? (
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+          연관 작업 {linked}건
+        </span>
+      ) : null}
+      <WorkCorrectionBadge count={operation.correctionCount} />
+    </span>
   );
 }
 

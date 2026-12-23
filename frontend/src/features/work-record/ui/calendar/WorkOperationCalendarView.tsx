@@ -4,11 +4,11 @@ import { EmptyListState } from "@/shared/ui/EmptyListState";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type {
-  WorkOperationStatus,
-  WorkOperationSummary,
-} from "@/entities/farm/types";
+import type { WorkOperationStatus } from "@/entities/farm/types";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
+import { calendarCells, includesDate } from "../../lib/workCalendar";
+import { PhoneWorkCalendar } from "../mobile/PhoneWorkCalendar";
 import type { WorkRecordUrlState } from "../../lib/workRecordUrlState";
 import { useWorkOperationActions } from "../../model/operation/useWorkOperationActions";
 import { workOperationCalendarQueryOptions } from "../../model/workRecordQueryOptions";
@@ -49,7 +49,10 @@ export function WorkOperationCalendarView({
     const [year, monthNumber] = month.split("-").map(Number);
     const next = new Date(Date.UTC(year, monthNumber - 1 + offset, 1));
     const nextMonth = next.toISOString().slice(0, 7);
-    writeUrlParams((params) => params.set("month", nextMonth));
+    writeUrlParams((params) => {
+      params.set("month", nextMonth);
+      params.delete("day");
+    });
   }
 
   function resetAllFilters() {
@@ -63,10 +66,14 @@ export function WorkOperationCalendarView({
     <TabLayout>
       <TabError message={error} />
 
-      <TabSplit columns="grid-rows-[minmax(32rem,1fr)_minmax(20rem,auto)] lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] lg:grid-rows-1">
+      <TabSplit
+        mobileDetail
+        selectionInUrl={false}
+        columns="lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] lg:grid-rows-1"
+      >
         <section
           aria-busy={loading}
-          className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm"
+          className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm max-lg:h-auto max-lg:min-h-full"
         >
           <div className="shrink-0 border-b border-[#e7ebe5] px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -160,7 +167,16 @@ export function WorkOperationCalendarView({
                 />
               </div>
             ) : null}
-            <div className="grid min-w-[700px] grid-cols-7">
+            <PhoneWorkCalendar
+              month={month}
+              operations={operations}
+              ready={operationsQuery.isSuccess}
+              onSelect={(operationId) => {
+                actions.select(operationId);
+                pushMobileDetailPanel();
+              }}
+            />
+            <div className="grid min-w-[700px] grid-cols-7 max-lg:hidden">
               {WEEKDAYS.map((day) => (
                 <div
                   className="sticky top-0 z-10 border-r border-b border-[#e6ebe3] bg-muted px-2 py-2.5 text-center text-xs font-semibold text-[#4b584f] last:border-r-0"
@@ -216,29 +232,6 @@ export function WorkOperationCalendarView({
         />
       </TabSplit>
     </TabLayout>
-  );
-}
-
-function calendarCells(month: string): Array<string | null> {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const sundayBased = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay();
-  const leading = (sundayBased + 6) % 7;
-  const cells: Array<string | null> = Array.from(
-    { length: leading },
-    () => null,
-  );
-  for (let day = 1; day <= lastDay; day += 1) {
-    cells.push(`${month}-${String(day).padStart(2, "0")}`);
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
-}
-
-function includesDate(operation: WorkOperationSummary, date: string) {
-  return (
-    operation.plannedStartDate <= date &&
-    (operation.plannedEndDate ?? operation.plannedStartDate) >= date
   );
 }
 
