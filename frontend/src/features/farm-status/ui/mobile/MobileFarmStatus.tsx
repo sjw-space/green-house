@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Layers, Maximize, Search, X } from "lucide-react";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { cn } from "@/shared/lib/cn";
@@ -136,71 +136,57 @@ export function MobileFarmStatus({
         }}
       />
 
-      {searching ? (
-        <SearchBar
-          keyword={map.searchFilters.keyword}
-          onChange={(keyword) => {
-            map.updateSearchFilter("keyword", keyword);
-            setResultsOpen(keyword.trim() !== "");
-            selection.close();
-          }}
-          onClose={closeSearch}
-        />
-      ) : (
-        <div className="absolute inset-x-3 top-3 z-[750] flex gap-2">
-          {zoomedIn ? (
-            <>
-              <button
-                type="button"
-                className={floatingButton}
-                onClick={showFarm}
-              >
-                <ChevronLeft size={20} aria-hidden="true" />
-                전체 농장
-              </button>
-              <div className="flex min-w-0 flex-1 justify-center">
-                {housePicked || selection.target ? (
-                  <p
-                    className={cn(floatingButton, "min-w-0 truncate text-base")}
-                  >
-                    {map.selectedHouse?.houseName}
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                aria-label="난 묶음 검색"
-                className={cn(floatingButton, "w-11 px-0")}
-                onClick={() => setSearching(true)}
-              >
-                <Search size={18} aria-hidden="true" />
-              </button>
-            </>
-          ) : (
+      <div className="absolute inset-x-3 top-3 z-[750] flex gap-2">
+        {zoomedIn && !searching ? (
+          <>
+            <button type="button" className={floatingButton} onClick={showFarm}>
+              <ChevronLeft size={20} aria-hidden="true" />
+              전체 농장
+            </button>
+            <div className="flex min-w-0 flex-1 justify-center">
+              {housePicked || selection.target ? (
+                <p className={cn(floatingButton, "min-w-0 truncate text-base")}>
+                  {map.selectedHouse?.houseName}
+                </p>
+              ) : null}
+            </div>
             <button
               type="button"
-              className={cn(
-                floatingButton,
-                "min-w-0 flex-1 justify-start px-3.5 font-normal text-muted-foreground",
-              )}
+              aria-label="난 묶음 검색"
+              className={cn(floatingButton, "w-11 px-0")}
               onClick={() => setSearching(true)}
             >
-              <Search size={18} aria-hidden="true" />난 묶음 검색
+              <Search size={18} aria-hidden="true" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={`지도 보기 설정: ${colorLabel}`}
-            className={floatingButton}
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Layers size={18} aria-hidden="true" />
-            {zoomedIn ? null : colorLabel}
-          </button>
-        </div>
-      )}
+          </>
+        ) : (
+          <SearchBox
+            keyword={map.searchFilters.keyword}
+            // Opened with the button of a zoomed-in map: start typing straight away.
+            autoFocus={searching}
+            closable={zoomedIn}
+            onFocus={() => setSearching(true)}
+            onChange={(keyword) => {
+              setSearching(true);
+              map.updateSearchFilter("keyword", keyword);
+              setResultsOpen(keyword.trim() !== "");
+              selection.close();
+            }}
+            onClose={closeSearch}
+          />
+        )}
+        <button
+          type="button"
+          aria-label={`지도 보기 설정: ${colorLabel}`}
+          className={floatingButton}
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Layers size={18} aria-hidden="true" />
+          {zoomedIn ? null : colorLabel}
+        </button>
+      </div>
 
-      {!searching && !zoomedIn && view.layoutMode === "NORMALIZED" ? (
+      {!zoomedIn && view.layoutMode === "NORMALIZED" ? (
         <p className="pointer-events-none absolute top-[4.25rem] left-3 z-[750] rounded-md bg-[#fff6de] px-2.5 py-1 text-xs font-semibold text-[#6e4a00]">
           정규화 배치 · 실제 크기 아님 · 숫자는 난 묶음 수
         </p>
@@ -292,49 +278,66 @@ export function MobileFarmStatus({
   );
 }
 
-function SearchBar({
+/** Looks like the buttons next to it, so searching does not change the top row. */
+function SearchBox({
   keyword,
+  autoFocus,
+  closable,
+  onFocus,
   onChange,
   onClose,
 }: {
   keyword: string;
+  autoFocus: boolean;
+  /** Offers the close button before anything is typed. */
+  closable: boolean;
+  onFocus: () => void;
   onChange: (keyword: string) => void;
   onClose: () => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="absolute inset-x-0 top-0 z-[750] flex items-center gap-1 border-b border-border bg-white px-1.5 py-2 pr-3 shadow-sm">
-      <button
-        type="button"
-        aria-label="검색 닫기"
-        className="flex size-11 shrink-0 items-center justify-center"
-        onClick={onClose}
-      >
-        <ChevronLeft size={22} aria-hidden="true" />
-      </button>
-      <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border-2 border-primary pr-1.5 pl-3">
-        <input
-          // The search was opened on purpose: start typing straight away.
-          autoFocus
-          type="text"
-          enterKeyHint="search"
-          aria-label="전체 농장 난 묶음 검색"
-          placeholder="품종, 그룹 이름"
-          value={keyword}
-          onChange={(event) => onChange(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-        />
-        {keyword ? (
-          <button
-            type="button"
-            aria-label="검색어 지우기"
-            className="flex size-8 shrink-0 items-center justify-center rounded bg-muted text-foreground-subtle"
-            onClick={() => onChange("")}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        ) : null}
-      </label>
-    </div>
+    <label
+      className={cn(
+        floatingButton,
+        "min-w-0 flex-1 justify-start border-2 border-transparent pr-1 pl-3 focus-within:border-primary",
+      )}
+    >
+      <Search
+        size={18}
+        aria-hidden="true"
+        className="shrink-0 text-muted-foreground"
+      />
+      <input
+        ref={inputRef}
+        autoFocus={autoFocus}
+        type="text"
+        enterKeyHint="search"
+        aria-label="전체 농장 난 묶음 검색"
+        placeholder="품종, 그룹 이름 검색"
+        value={keyword}
+        onFocus={onFocus}
+        onBlur={() => {
+          if (keyword.trim() === "") onClose();
+        }}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-w-0 flex-1 bg-transparent text-base font-normal outline-none placeholder:text-muted-foreground"
+      />
+      {keyword || closable ? (
+        <button
+          type="button"
+          aria-label="검색 닫기"
+          className="flex size-10 shrink-0 items-center justify-center text-foreground-subtle"
+          onClick={() => {
+            // Safari keeps the input focused when a button is tapped.
+            inputRef.current?.blur();
+            onClose();
+          }}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      ) : null}
+    </label>
   );
 }
 
