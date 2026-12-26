@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Funnel, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
 import {
   FilterInput,
   FilterResetButton,
@@ -59,6 +60,7 @@ export function ListFilterToolbar({
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const hasAppliedSearch = Boolean(appliedKeyword.trim());
+  useBackLayer(open, close);
 
   useEffect(() => {
     if (!open) return;

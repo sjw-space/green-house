@@ -652,7 +652,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
   - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 매칭, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
   - `actions`는 폭이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. 일반 작업 → 되돌릴 수 있는 상태 전환 → 되돌릴 수 없는 작업(취소·삭제, 되살릴 수 없는 비활성화) 순서로 두어 위험한 작업이 먼저 접히게 한다. 되돌릴 수 없는 작업은 `tone="danger"`와 확인 창을 쓴다.
   - 편집 중에는 `primaryAction` 자리에 취소만 두고 `actions`는 숨긴다.
-- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다. `package.json`의 `sideEffects`는 CSS만 예외로 두어, `index.ts`에서 쓰지 않은 화면 코드가 다른 화면의 번들에 들어가지 않게 한다. 그러므로 import만으로 동작하는 모듈(전역 설정, polyfill 등)을 만들지 않으며, 꼭 필요하면 `sideEffects` 목록에 추가한다.
+- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다. `package.json`의 `sideEffects`는 CSS만 예외로 두어, `index.ts`에서 쓰지 않은 화면 코드가 다른 화면의 번들에 들어가지 않게 한다. 그러므로 import만으로 동작하는 모듈(전역 설정, polyfill 등)을 만들지 않으며, 꼭 필요하면 `sideEffects` 목록에 추가한다. 라우터보다 먼저 실행해야 하는 코드만 `src/instrumentation-client.ts`에서 부른다.
 - `useMemo`, `useCallback`, `memo`는 큰 목록·지도 또는 identity 안정성이 실제 dependency와 렌더 범위를 줄이는 경우에만 사용한다. 성능 판단이 불명확하면 Profiler나 기존 map E2E로 측정한다.
 
 #### 휴대폰 화면
@@ -661,6 +661,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 - 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 카드에서 여러 열을 한 줄로 합쳐 보여줄 때는 열의 `meta.cardLine`을 쓴다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
 - 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
+- 휴대폰의 뒤로가기는 한 번에 맨 위에 열린 것 하나만 닫는다(`shared/lib/backLayers.ts`). `Dialog`와 시트는 자동으로 적용되어 `onOpenChange(false)`를 부르므로, 저장 중에 막거나 작성 중인 내용을 버릴지 묻는 규칙은 닫기 버튼과 같은 함수에 둔다. `Dialog`가 아닌 패널과 창 안의 단계는 `useBackLayer(open, onBack)`을 붙이고, 열림 상태가 URL에 있어 자기 기록이 있는 시트는 `backLayer={false}`로 뺀다. 창이 열린 동안에는 방문 기록이 하나씩 더 있으므로 `history.back()`·`go()`·`pushState()`·`replaceState()`를 직접 부르지 않고 `useUrlSearchParamsWriter`나 `backLayers()`의 `write`·`traverse`를 쓴다. 창을 닫으면서 `router.refresh()`를 할 때는 기록 이동이 새로고침을 취소하지 않도록 `afterClosing`으로 미룬다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount한다. 서버는 user agent로 짐작한 화면을 먼저 그리고(`guessMobileLayout`), 브라우저가 실제 폭으로 바로잡는다. 짐작할 수 없는 안드로이드 태블릿은 값이 정해지기 전(null)이므로 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
 - 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다. 작업 등록이 여기에 해당하며, 세로로 든 태블릿에서는 쓸 수 있도록 이 구분만 768px(Tailwind `md`)을 기준으로 한다.

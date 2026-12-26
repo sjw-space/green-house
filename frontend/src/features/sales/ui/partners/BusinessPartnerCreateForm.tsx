@@ -28,6 +28,7 @@ export function BusinessPartnerCreateForm({
   return (
     <Dialog
       open={true}
+      saving={saving}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

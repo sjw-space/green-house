@@ -2,6 +2,7 @@ import { useState, type RefObject } from "react";
 import { ChevronRight, CircleAlert, Info, Search } from "lucide-react";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
 import { auctionStageLabel } from "../../lib/auctionDisplay";
 import { resultStateLabels } from "../auction/auction-matching/AuctionResultPane";
 import { BatchControls } from "../auction/auction-matching/BatchControls";
@@ -69,6 +70,7 @@ export function MobileMatchingWorkspace({
     onSavingChange,
     onConfirmed: () => setStep("lot"),
   });
+  useBackLayer(step === "result", () => setStep("lot"));
   const lot = session.currentLot;
   const count = session.picked.size;
 

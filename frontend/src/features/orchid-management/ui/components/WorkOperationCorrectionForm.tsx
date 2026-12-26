@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { OrchidGroup } from "@/entities/farm/types";
+import { backLayers } from "@/shared/lib/backLayers";
 import { createUuid } from "@/shared/lib/id";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
@@ -157,7 +158,7 @@ export default function WorkOperationCorrectionForm({
           queryKey: farmQueryKeys.orchidGroups.all,
         }),
       ]);
-      router.refresh();
+      backLayers().afterClosing(() => router.refresh());
       if (onSaved) onSaved();
       else if (cancelResultCreation) onClose();
     } catch (cause) {

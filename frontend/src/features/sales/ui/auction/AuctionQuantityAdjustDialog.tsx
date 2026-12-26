@@ -25,7 +25,7 @@ export function AuctionQuantityAdjustDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open saving={loading} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col rounded-md">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5">
           <div>

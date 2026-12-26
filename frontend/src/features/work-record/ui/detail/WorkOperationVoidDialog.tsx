@@ -67,7 +67,11 @@ export function WorkOperationVoidDialog({
         : null;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open
+      saving={voidMutation.isPending}
+      onOpenChange={(open) => !open && onClose()}
+    >
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col overflow-hidden rounded-lg">
         <header className="shrink-0 border-b border-[#e4e9e3] p-5 pr-14">
           <DialogTitle className="text-lg font-bold text-foreground">

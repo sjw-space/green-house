@@ -4,8 +4,25 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
 
-const Dialog = DialogPrimitive.Root;
+/** On phones a back press closes it like ✕ does, through `onOpenChange(false)`. */
+function Dialog({
+  backLayer = true,
+  saving = false,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** False when the open state is in the URL, so back already closes it. */
+  backLayer?: boolean;
+  /** A back press waits for the save. Not needed when `onOpenChange` already refuses. */
+  saving?: boolean;
+}) {
+  useBackLayer(backLayer && props.open === true, () => {
+    if (!saving) props.onOpenChange?.(false);
+  });
+  return <DialogPrimitive.Root {...props} />;
+}
+
 const DialogClose = DialogPrimitive.Close;
 const DialogTrigger = DialogPrimitive.Trigger;
 

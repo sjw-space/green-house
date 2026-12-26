@@ -14,6 +14,7 @@ import type {
   MapCellRangePick,
   OrchidManagementMapProps,
 } from "../model/types";
+import { backLayers } from "@/shared/lib/backLayers";
 
 const VARIETY_COLOR_STORAGE_KEY =
   "orchid-management:distinguish-variety-colors";
@@ -275,7 +276,7 @@ export function useOrchidManagementScreen({
     void queryClient.invalidateQueries({
       queryKey: farmQueryKeys.status.viewports,
     });
-    router.refresh();
+    backLayers().afterClosing(() => router.refresh());
   }
 
   return {

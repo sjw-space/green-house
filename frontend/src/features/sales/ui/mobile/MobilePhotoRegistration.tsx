@@ -15,6 +15,7 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
 import { PhotoZoomDialog } from "../slips/SalesSlipPhotoViewer";
 import {
   PhotoDocumentForm,
@@ -50,6 +51,7 @@ export function MobilePhotoRegistration({
   const photoButtonRef = useRef<HTMLButtonElement>(null);
   const { photos, selected } = screen;
   const detail = view === "detail" && selected ? selected : null;
+  useBackLayer(detail != null, () => setView("list"));
 
   function entryTitle(entry: PhotoEntry) {
     const originalIndex = screen.originals.findIndex(

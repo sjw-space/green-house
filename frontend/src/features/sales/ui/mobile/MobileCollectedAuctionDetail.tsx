@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { backLayers } from "@/shared/lib/backLayers";
 import { cn } from "@/shared/lib/cn";
 import { DetailHeader } from "@/shared/ui/DetailCard";
 import { Button } from "@/shared/ui/primitives/button";
@@ -57,7 +58,7 @@ export function MobileCollectedAuctionDetail({
   function closeRow() {
     if (pushedRow.current) {
       pushedRow.current = false;
-      window.history.back();
+      backLayers().leaveEntry();
     } else onClearRow();
   }
 
@@ -92,6 +93,7 @@ export function MobileCollectedAuctionDetail({
         <ResultRows detail={detail} rowsRef={rowsRef} onOpenRow={openRow} />
       )}
       <Dialog
+        backLayer={false}
         open={sheetRow !== undefined}
         onOpenChange={(open) => {
           if (!open) closeRow();

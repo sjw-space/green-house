@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { MOBILE_LAYOUT_QUERY } from "@/shared/config/mobileLayout";
 
+import { backLayers } from "./backLayers";
 import {
   listReturn,
   MOBILE_DETAIL_PARAM,
@@ -82,15 +83,18 @@ export function closeMobileDetail() {
 }
 
 function goBack(from: MobileDetailOpening | null) {
-  const step = listReturn(from, {
-    pathname: window.location.pathname,
-    search: window.location.search,
-    index: currentHistoryIndex(),
-    urlAt: (index) =>
-      pathAndQuery(navigationHistory()?.entries()[index]?.url ?? null),
+  const layers = backLayers();
+  layers.write(() => {
+    const step = listReturn(from, {
+      pathname: window.location.pathname,
+      search: window.location.search,
+      index: currentHistoryIndex(),
+      urlAt: (index) =>
+        pathAndQuery(navigationHistory()?.entries()[index]?.url ?? null),
+    });
+    if (step.kind === "go") layers.traverse(step.delta);
+    else window.history.replaceState(layers.state(), "", step.url);
   });
-  if (step.kind === "go") window.history.go(step.delta);
-  else window.history.replaceState(null, "", step.url);
 }
 
 export function useMobileDetailPanel() {
@@ -108,13 +112,15 @@ export function useMobileDetailPanel() {
  * returns to the list. Does nothing on wider screens or when the detail is already showing.
  */
 export function pushMobileDetailPanel() {
-  const params = new URLSearchParams(window.location.search);
-  if (isMobileDetailOpen(params)) return;
-  openMobileDetailParam(params);
-  if (!isMobileDetailOpen(params)) return;
-  window.history.pushState(
-    null,
-    "",
-    `${window.location.pathname}?${params.toString()}`,
-  );
+  backLayers().write(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (isMobileDetailOpen(params)) return;
+    openMobileDetailParam(params);
+    if (!isMobileDetailOpen(params)) return;
+    window.history.pushState(
+      null,
+      "",
+      `${window.location.pathname}?${params.toString()}`,
+    );
+  });
 }

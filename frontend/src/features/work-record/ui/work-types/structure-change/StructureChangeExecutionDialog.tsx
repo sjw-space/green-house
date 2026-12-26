@@ -310,6 +310,7 @@ export function StructureChangeExecutionDialog({
   return (
     <Dialog
       open={active}
+      saving={form.saving}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

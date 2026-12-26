@@ -9,6 +9,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { Columns3, GripVertical, RotateCcw, Settings2 } from "lucide-react";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
 
 type PersistedColumnSettings = {
   columnOrder?: ColumnOrderState;
@@ -43,6 +44,7 @@ export function DataTableColumnMenu<TData>({
   const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
   const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useBackLayer(open, () => setOpen(false));
   const configurableColumns = table
     .getAllLeafColumns()
     .filter((column) => column.columnDef.meta?.hideable !== false);

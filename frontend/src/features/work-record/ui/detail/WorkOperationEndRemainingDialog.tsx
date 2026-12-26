@@ -28,7 +28,7 @@ export function WorkOperationEndRemainingDialog({
     operation.progress.failed;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open saving={loading} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md rounded-lg p-0">
         <header className="border-b border-[#e4e9e3] p-5 pr-14">
           <DialogTitle className="text-lg font-bold text-foreground">
