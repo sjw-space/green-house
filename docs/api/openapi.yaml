@@ -63,6 +63,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/push/subscriptions:
+    put:
+      tags:
+      - push-controller
+      operationId: subscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
+  /api/push/preferences/{type}:
+    put:
+      tags:
+      - push-controller
+      operationId: updatePreference
+      parameters:
+      - name: type
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/NotificationType'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushPreferenceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
   /api/business-partners/{partnerId}:
     put:
       tags:
@@ -174,6 +216,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZonePlacementProfileResponse'
+  /api/auth/profile:
+    put:
+      tags:
+      - auth-controller
+      operationId: selectProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auction-matching-rules:
     get:
       tags:
@@ -1361,6 +1421,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipImagePreview'
+  /api/push/test:
+    post:
+      tags:
+      - push-controller
+      operationId: test
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushTestResponse'
+  /api/push/subscriptions/remove:
+    post:
+      tags:
+      - push-controller
+      operationId: unsubscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushUnsubscribeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/orchid-groups:
     get:
       tags:
@@ -1581,6 +1671,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseOrchidGroupCollectionResponse'
+  /api/notifications/{id}/read:
+    post:
+      tags:
+      - notification-controller
+      operationId: markRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
+  /api/notifications/read-all:
+    post:
+      tags:
+      - notification-controller
+      operationId: markAllRead
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadAllRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
   /api/materials:
     get:
       tags:
@@ -3593,6 +3720,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListAuctionShipmentOptionResponse'
+  /api/push/preferences:
+    get:
+      tags:
+      - push-controller
+      operationId: preferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushPreferencesResponse'
+  /api/push/config:
+    get:
+      tags:
+      - push-controller
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePushConfigResponse'
   /api/physical-beds:
     get:
       tags:
@@ -4071,6 +4222,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseOrchidGroupMutationGraphResponse'
+  /api/notifications:
+    get:
+      tags:
+      - notification-controller
+      operationId: list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseNotificationResponse'
+  /api/notifications/{id}:
+    get:
+      tags:
+      - notification-controller
+      operationId: notification
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationResponse'
+  /api/notifications/{id}/targets:
+    get:
+      tags:
+      - notification-controller
+      operationId: targets
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListNotificationTargetStateResponse'
+  /api/notifications/summary:
+    get:
+      tags:
+      - notification-controller
+      operationId: summary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNotificationSummaryResponse'
   /api/houses:
     get:
       tags:
@@ -4511,6 +4745,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseBedZoneResponse'
+  /api/auth/profiles:
+    get:
+      tags:
+      - auth-controller
+      operationId: profiles
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListAuthProfileResponse'
   /api/auth/me:
     get:
       tags:
@@ -4707,6 +4953,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupPage'
+  /api/auction-results/group:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: group
+      parameters:
+      - name: auctionDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionHouseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFaxAuctionResultGroupLocation'
+        '404':
+          description: 해당 경매일·경매장의 결과가 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/auction-results/auto-match/preview:
     get:
       tags:
@@ -5660,6 +5937,78 @@ components:
           type: integer
           format: int32
           description: 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
+    PushSubscriptionKeys:
+      type: object
+      properties:
+        auth:
+          type: string
+          maxLength: 100
+          minLength: 0
+        p256dh:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - auth
+      - p256dh
+    PushSubscriptionRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        keys:
+          $ref: '#/components/schemas/PushSubscriptionKeys'
+      required:
+      - endpoint
+      - keys
+    ApiResponsePushConfigResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushConfigResponse'
+        message:
+          type: string
+    PushConfigResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+        quietEnd:
+          type: string
+        quietStart:
+          type: string
+    PushPreferenceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    ApiResponsePushPreferencesResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushPreferencesResponse'
+        message:
+          type: string
+    PushPreferencesResponse:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushTypePreference'
+    PushTypePreference:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        type:
+          $ref: '#/components/schemas/NotificationType'
     BusinessPartnerUpdateRequest:
       type: object
       properties:
@@ -5959,6 +6308,38 @@ components:
         positionUnitCount:
           type: number
         positionUnitLabel:
+          type: string
+    ProfileSelectRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          minLength: 1
+      required:
+      - profileId
+    ApiResponseAuthenticatedUserResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthenticatedUserResponse'
+        message:
+          type: string
+    AuthenticatedUserResponse:
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - 'null'
+        profileRequired:
+          type: boolean
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - WORKER
+          - DEMO
+        username:
           type: string
     HouseRuleSettings:
       type: object
@@ -7813,6 +8194,31 @@ components:
         y:
           type: number
           format: double
+    ApiResponsePushTestResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PushTestResponse'
+        message:
+          type: string
+    PushTestResponse:
+      type: object
+      properties:
+        delivered:
+          type: integer
+          format: int32
+        subscriptions:
+          type: integer
+          format: int32
+    PushUnsubscribeRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - endpoint
     OrchidGroupCreateRequest:
       type: object
       properties:
@@ -8107,6 +8513,57 @@ components:
           uniqueItems: true
       required:
       - orchidGroupIds
+    ApiResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationResponse'
+        message:
+          type: string
+    NotificationResponse:
+      discriminator:
+        propertyName: type
+        mapping:
+          AUCTION_RESULT_ARRIVED: '#/components/schemas/NotificationResponseAuctionResultArrived'
+          AUCTION_ROUND_FAILURE_INFERRED: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+          AUCTION_WINDOW_EXPIRED: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+      oneOf:
+      - $ref: '#/components/schemas/NotificationResponseAuctionResultArrived'
+      - $ref: '#/components/schemas/NotificationResponseAuctionRoundFailureInferred'
+      - $ref: '#/components/schemas/NotificationResponseAuctionWindowExpired'
+    NotificationTargetResponse:
+      type: object
+      properties:
+        kind:
+          type: string
+        ref:
+          type: string
+    NotificationReadAllRequest:
+      type: object
+      properties:
+        upToId:
+          type: integer
+          format: int64
+      required:
+      - upToId
+    ApiResponseNotificationSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationSummaryResponse'
+        message:
+          type: string
+    NotificationSummaryResponse:
+      type: object
+      properties:
+        latestId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        unreadCount:
+          type: integer
+          format: int64
     MaterialCreateRequest:
       type: object
       properties:
@@ -8668,24 +9125,6 @@ components:
       required:
       - password
       - username
-    ApiResponseAuthenticatedUserResponse:
-      type: object
-      properties:
-        data:
-          $ref: '#/components/schemas/AuthenticatedUserResponse'
-        message:
-          type: string
-    AuthenticatedUserResponse:
-      type: object
-      properties:
-        role:
-          type: string
-          enum:
-          - ADMIN
-          - WORKER
-          - DEMO
-        username:
-          type: string
     CorrectCollectedAuctionResult:
       type: object
       properties:
@@ -12144,6 +12583,60 @@ components:
           format: int64
         truncated:
           type: boolean
+    ApiResponsePageResponseNotificationResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseNotificationResponse'
+        message:
+          type: string
+    PageResponseNotificationResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ApiResponseListNotificationTargetStateResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationTargetStateResponse'
+        message:
+          type: string
+    NotificationTargetStateResponse:
+      type: object
+      properties:
+        facts:
+          type: object
+          additionalProperties:
+            type: string
+          description: 소유 모듈이 알려 주는 표시용 값(이름·날짜·수량). 없으면 비어 있다
+        kind:
+          $ref: '#/components/schemas/NotificationTargetKind'
+        ref:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - CLOSED
+          - GONE
+          - NONE
     ApiResponsePageResponseMaterialResponse:
       type: object
       properties:
@@ -13081,6 +13574,22 @@ components:
           $ref: '#/components/schemas/BedZoneResponse'
         message:
           type: string
+    ApiResponseListAuthProfileResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProfileResponse'
+        message:
+          type: string
+    AuthProfileResponse:
+      type: object
+      properties:
+        displayName:
+          type: string
+        id:
+          type: string
     ApiResponseApplicationContextResponse:
       type: object
       properties:
@@ -13287,6 +13796,22 @@ components:
         totalElements:
           type: integer
           format: int64
+    ApiResponseFaxAuctionResultGroupLocation:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/FaxAuctionResultGroupLocation'
+        message:
+          type: string
+    FaxAuctionResultGroupLocation:
+      type: object
+      properties:
+        group:
+          $ref: '#/components/schemas/FaxAuctionResultGroup'
+        position:
+          type: integer
+          format: int64
+          description: 필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다
     ApiResponseAutoMatchPreview:
       type: object
       properties:
@@ -13889,3 +14414,267 @@ components:
           type: string
         tool:
           type: string
+    NotificationType:
+      type: string
+      enum:
+      - AUCTION_RESULT_ARRIVED
+      - AUCTION_ROUND_FAILURE_INFERRED
+      - AUCTION_WINDOW_EXPIRED
+    NotificationTargetKind:
+      type: string
+      enum:
+      - AUCTION_INFERRED_FAILURE
+      - AUCTION_RESULT_DAY
+      - AUCTION_REVIEW_ITEM
+    NotificationResponseAuctionResultArrived:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            auctionDate:
+              type: string
+            auctionHouseId:
+              type: string
+            auctionHouseName:
+              type: string
+          required:
+          - auctionHouseId
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            matched:
+              type: integer
+              format: int64
+            results:
+              type: integer
+              format: int64
+            review:
+              type: integer
+              format: int64
+          required:
+          - matched
+          - results
+          - review
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_RESULT_DAY
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_RESULT_ARRIVED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionRoundFailureInferred:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_INFERRED_FAILURE
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_ROUND_FAILURE_INFERRED
+      required:
+      - attributes
+      - counts
+      - type
+    NotificationResponseAuctionWindowExpired:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          type: object
+          additionalProperties: false
+          properties:
+            businessDate:
+              type: string
+          required:
+          - businessDate
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            lots:
+              type: integer
+              format: int64
+          required:
+          - lots
+        firstOccurredAt:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        lastOccurredAt:
+          type: string
+          format: date-time
+        occurrenceCount:
+          type: integer
+          format: int32
+        read:
+          type: boolean
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - WARNING
+          - INFO
+        sourceKind:
+          type: string
+          enum:
+          - SYSTEM_JOB
+          - USER_ACTION
+          - AI_AGENT
+          - DEVICE
+        sourceName:
+          type: string
+        target:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          properties:
+            kind:
+              type: string
+              enum:
+              - AUCTION_REVIEW_ITEM
+            ref:
+              type: string
+          required:
+          - kind
+          - ref
+        targetCount:
+          type: integer
+          format: int32
+          description: 저장된 대상 수. 최대 200
+        targetsTruncated:
+          type: boolean
+          description: 상한을 넘어 저장하지 못한 대상이 있음
+        type:
+          type: string
+          enum:
+          - AUCTION_WINDOW_EXPIRED
+      required:
+      - attributes
+      - counts
+      - type

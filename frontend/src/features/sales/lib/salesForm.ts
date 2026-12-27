@@ -135,7 +135,7 @@ export function addSelectedGroupsToSalesItems(
           varietyId: group.varietyId == null ? "" : String(group.varietyId),
           varietyName: group.varietyName,
           genus: group.genus,
-          locationLabel: `${group.houseNumber}동 ${group.physicalBedNumber}배드 ${group.bedZoneName}`,
+          locationLabel: `${group.houseNumber}동 ${group.physicalBedNumber}다이 ${group.bedZoneName}`,
           availableQuantity: group.availableQuantity,
           quantity: "0",
         },
@@ -343,6 +343,13 @@ export function createInitialSalesForm(businessDate: string): SalesSlipForm {
   };
 }
 
+/** Whether closing the form would lose something the person entered. */
+export function hasSalesFormInput(form: SalesSlipForm, opened: SalesSlipForm) {
+  const entered = ({ saleDate, partnerId, memo, items }: SalesSlipForm) =>
+    JSON.stringify([saleDate, partnerId, memo, items]);
+  return entered(form) !== entered(opened);
+}
+
 export function withSalesRecordingMode(
   form: SalesSlipForm,
   recordOnly: boolean,
@@ -478,7 +485,7 @@ export function toSalesSlipForm(salesSlip: SalesSlip): SalesSlipForm {
           varietyId: item.varietyId == null ? "" : String(item.varietyId),
           varietyName: allocation.varietyName,
           genus: item.genus ?? "",
-          locationLabel: `${allocation.houseNumber}동 ${allocation.physicalBedNumber}배드 ${allocation.bedZoneName}`,
+          locationLabel: `${allocation.houseNumber}동 ${allocation.physicalBedNumber}다이 ${allocation.bedZoneName}`,
           availableQuantity:
             allocation.availableQuantity + allocation.allocatedQuantity,
           quantity: String(allocation.allocatedQuantity),

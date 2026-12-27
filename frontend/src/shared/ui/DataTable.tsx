@@ -15,6 +15,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import { EmptyListState } from "./EmptyListState";
 import {
@@ -66,6 +67,17 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   totalPages?: number;
   onPageChange?: (pageIndex: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
+  /**
+   * Below 1024px rows show as cards instead of the table, which a phone would cut off. A function
+   * draws the card: put only what tells rows apart, the detail holds the rest. "fields" lists the
+   * visible columns as label and value, for tables without a detail of their own.
+   */
+  mobileCard?: ((row: TData) => ReactNode) | "fields";
+  /**
+   * The screen's own list, not a table inside a detail or dialog. Below 1024px it drops its frame
+   * (border, background, inner side padding) so the cards sit on the page.
+   */
+  pageList?: boolean;
 };
 
 const ROW_NUMBER_COLUMN_SIZE = 40;
@@ -97,6 +109,8 @@ export function DataTable<TData>({
   totalPages,
   onPageChange,
   onPageSizeChange,
+  mobileCard,
+  pageList = false,
 }: DataTableProps<TData>) {
   const tableBodyRef = useRef<HTMLDivElement | null>(null);
   const resizeTouchRef = useRef<{ columnId: string; time: number } | null>(
@@ -210,10 +224,76 @@ export function DataTable<TData>({
     header.getResizeHandler()(event);
   }
 
+  function renderMobileCard(row: Row<TData>) {
+    if (typeof mobileCard === "function") return mobileCard(row.original);
+    const [first, ...rest] = row
+      .getVisibleCells()
+      .filter((cell) => cell.column.id !== ROW_NUMBER_COLUMN_ID)
+      // An accessor column with nothing in it only adds a "-" line to the card.
+      .filter((cell, index) => {
+        if (index === 0 || !cell.column.accessorFn) return true;
+        const value = cell.getValue();
+        return value != null && value !== "";
+      });
+    return (
+      <>
+        {first ? (
+          <span className="block text-base font-bold">
+            {flexRender(first.column.columnDef.cell, first.getContext())}
+          </span>
+        ) : null}
+        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+          {rest.map((cell) => {
+            const line = cell.column.columnDef.meta?.cardLine?.(row.original);
+            if (line === null) return null;
+            if (line !== undefined)
+              return (
+                <div key={cell.id} className="col-span-2">
+                  {line}
+                </div>
+              );
+            const header = table
+              .getFlatHeaders()
+              .find((item) => item.column.id === cell.column.id);
+            return (
+              <div key={cell.id} className="contents">
+                <dt className="text-muted-foreground">
+                  {header
+                    ? flexRender(
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )
+                    : cell.column.id}
+                </dt>
+                <dd className="min-w-0 text-right break-words">
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </>
+    );
+  }
+
   const hasPagination =
     pageIndex != null && pageSize != null && totalPages != null && onPageChange;
+  const pageSizeSetting =
+    hasPagination && pageSize != null && onPageSizeChange
+      ? {
+          value: pageSize,
+          options: pageSizeOptions,
+          onChange: onPageSizeChange,
+        }
+      : undefined;
   const columnSettings = (
-    <DataTableColumnMenu iconOnly label="목록 설정" table={table} />
+    <DataTableColumnMenu
+      iconOnly
+      label="목록 설정"
+      table={table}
+      pageSize={pageSizeSetting}
+      columnsOnMobile={!mobileCard}
+    />
   );
   const heading = (
     <div className="flex h-8 min-w-0 items-center gap-2">
@@ -227,8 +307,19 @@ export function DataTable<TData>({
   );
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm">
-      <div className={`shrink-0 border-b border-border-subtle px-3 py-2`}>
+    <section
+      className={cn(
+        "flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm",
+        pageList &&
+          "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none",
+      )}
+    >
+      <div
+        className={cn(
+          "shrink-0 border-b border-border-subtle px-3 py-2",
+          pageList && "max-lg:border-0 max-lg:px-0 max-lg:pt-0",
+        )}
+      >
         {headerToolbar ? (
           headerToolbar(columnSettings, heading)
         ) : (
@@ -237,7 +328,11 @@ export function DataTable<TData>({
             <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3">
               {actions}
               {typeof toolbar !== "function" ? (
-                <DataTableColumnMenu table={table} />
+                <DataTableColumnMenu
+                  table={table}
+                  pageSize={pageSizeSetting}
+                  columnsOnMobile={!mobileCard}
+                />
               ) : null}
             </div>
           </div>
@@ -249,7 +344,65 @@ export function DataTable<TData>({
         ) : null}
       </div>
 
-      <div ref={tableBodyRef} className="min-h-0 flex-1 overflow-auto bg-white">
+      {mobileCard ? (
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-auto lg:hidden",
+            pageList ? "" : "bg-muted",
+          )}
+        >
+          {isLoading || errorMessage || data.length === 0 ? (
+            <div
+              className={cn(
+                "bg-white px-3 py-14 text-center text-sm text-muted-foreground",
+                pageList && "rounded-md border border-border",
+              )}
+            >
+              {isLoading ? (
+                "불러오는 중입니다."
+              ) : errorMessage ? (
+                errorMessage
+              ) : (
+                <EmptyListState
+                  message={emptyMessage}
+                  filteredMessage={filteredEmptyMessage}
+                  hasAppliedFilters={hasAppliedFilters}
+                  action={emptyAction}
+                />
+              )}
+            </div>
+          ) : (
+            <ul
+              className={cn("flex flex-col gap-2", pageList ? "pb-2" : "p-2")}
+            >
+              {table.getRowModel().rows.map((row) => (
+                <li key={row.id}>
+                  {onRowClick ? (
+                    <button
+                      type="button"
+                      className="block w-full rounded-md border border-border bg-white px-3.5 py-3 text-left shadow-sm hover:bg-secondary"
+                      onClick={() => onRowClick(row.original)}
+                    >
+                      {renderMobileCard(row)}
+                    </button>
+                  ) : (
+                    <div className="rounded-md border border-border bg-white px-3.5 py-3 shadow-sm">
+                      {renderMobileCard(row)}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      <div
+        ref={tableBodyRef}
+        className={`min-h-0 flex-1 overflow-auto bg-white ${
+          mobileCard ? "max-lg:hidden" : ""
+        }`}
+      >
         <table
           className="w-full table-fixed border-collapse text-left text-xs"
           style={{
@@ -293,7 +446,7 @@ export function DataTable<TData>({
                     >
                       <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
                         <button
-                          className="inline-flex min-h-0 w-max max-w-none items-center gap-1 whitespace-nowrap"
+                          className="inline-flex w-max max-w-none items-center gap-1 whitespace-nowrap"
                           data-column-content={header.column.id}
                           type="button"
                           disabled={!header.column.getCanSort()}
@@ -382,16 +535,18 @@ export function DataTable<TData>({
       </div>
 
       {hasPagination ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5">
+        <div
+          className={cn(
+            "flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5",
+            pageList && "max-lg:border-0 max-lg:px-0 max-lg:pb-0",
+          )}
+        >
           <PaginationControls
             nextLabel="다음"
             pageCount={totalPages}
             pageIndex={pageIndex}
-            pageSize={pageSize}
-            pageSizeOptions={pageSizeOptions}
             previousLabel="이전"
             onPageChange={onPageChange}
-            onPageSizeChange={onPageSizeChange}
           />
         </div>
       ) : null}
@@ -462,7 +617,10 @@ function StateRow({
         className="py-14 text-center text-sm text-muted-foreground"
         colSpan={colSpan}
       >
-        {children}
+        {/* Phones scroll the table sideways: keep the message centred in the visible part. */}
+        <div className="max-lg:sticky max-lg:left-0 max-lg:w-[min(100%,calc(100vw-3rem))]">
+          {children}
+        </div>
       </td>
     </tr>
   );

@@ -164,7 +164,7 @@ function ResultRowFields({
   onRemove: () => void;
 }) {
   return (
-    <section className="rounded-md border bg-muted p-3">
+    <section className="rounded-md border bg-muted p-3 max-lg:border-border">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-bold">
           {operation.workTypeCode === "MOVEMENT"

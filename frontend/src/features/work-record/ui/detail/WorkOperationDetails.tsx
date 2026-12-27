@@ -1,5 +1,8 @@
 import { groupResultCorrections } from "../../lib/workResultCorrections";
+import { workOperationDetailFields } from "../../lib/workOperationDetailFields";
 import { useState } from "react";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { PhoneRelatedWork } from "../mobile/PhoneRelatedWork";
 import { useQuery } from "@tanstack/react-query";
 import type { WorkOperation } from "@/entities/farm/types";
 import {
@@ -25,38 +28,6 @@ import {
 } from "./WorkOperationDetailText";
 import { TargetCompletionHistory, TargetsTab } from "./WorkOperationTargetsTab";
 
-const DETAIL_LABELS: Record<string, string> = {
-  actualQuantity: "실제 수량",
-  ageYear: "년생",
-  bottleCount: "병 수",
-  createdCount: "생성된 난 묶음 수",
-  dilutionRatio: "희석 배수",
-  estimatedQuantity: "예상 수량",
-  genus: "속명",
-  growthStage: "생육 단계",
-  inboundType: "입고 유형",
-  materialName: "자재명",
-  originalWorkOperationId: "원본 작업",
-  placementType: "배치 규격",
-  potSize: "화분 크기",
-  pottingDueDate: "포트 예정일",
-  quantity: "사용량",
-  reason: "보정 사유",
-  resultCount: "결과 난 묶음 수",
-  rowCount: "생성 예정 건수",
-  status: "상태",
-  tempLocation: "임시 위치",
-  trayCount: "판수",
-  varietyName: "품종",
-};
-
-const HIDDEN_DETAIL_KEYS = new Set([
-  "inboundRecordId",
-  "orchidGroupId",
-  "requestKey",
-  "idempotencyKey",
-]);
-
 type DetailTab = "overview" | "execution" | "targets" | "graph";
 
 const TABS: Array<{ id: DetailTab; label: string; developmentOnly?: boolean }> =
@@ -75,6 +46,7 @@ export function WorkOperationDetails({
   onExecuteTarget,
   onRequestTargetCompletion,
   onSelectOperation,
+  onSelectRelated,
 }: {
   operation: WorkOperation;
   actionLoading: boolean;
@@ -86,6 +58,7 @@ export function WorkOperationDetails({
   onExecuteTarget?: (target: WorkOperation["targets"][number]) => void;
   onRequestTargetCompletion: (targetId: number) => void;
   onSelectOperation: (id: number) => void;
+  onSelectRelated: (id: number) => void;
 }) {
   const appEnvironment = useAppEnvironment();
   const graphEnabled = appEnvironment === "dev";
@@ -106,21 +79,10 @@ export function WorkOperationDetails({
       : detailQuery.error
         ? "완료 상세를 불러오지 못했습니다."
         : null;
-  const details =
-    detail?.fields.filter((field) => !isHiddenDetailKey(field.key)) ??
-    Object.entries(operation.details ?? {})
-      .filter(
-        ([key, value]) =>
-          !isHiddenDetailKey(key) &&
-          value !== null &&
-          value !== undefined &&
-          value !== "",
-      )
-      .map(([key, value]) => ({
-        key,
-        label: detailLabel(operation, key),
-        value: formatDetailValue(value),
-      }));
+  const details = workOperationDetailFields(
+    operation.details,
+    (key, defaultLabel) => detailLabel(operation, key, defaultLabel),
+  );
 
   return (
     <section className="mt-4 overflow-hidden rounded-md border border-border bg-background">
@@ -133,7 +95,7 @@ export function WorkOperationDetails({
           <button
             aria-controls={`work-detail-${operation.id}-${tab.id}`}
             aria-selected={activeTab === tab.id}
-            className={`border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+            className={`border-b-2 px-4 py-3 text-sm font-bold transition-colors max-lg:px-3 max-lg:whitespace-nowrap ${
               activeTab === tab.id
                 ? "border-primary text-[#10783a]"
                 : "border-transparent text-neutral hover:text-foreground-subtle"
@@ -157,7 +119,11 @@ export function WorkOperationDetails({
         role="tabpanel"
       >
         {activeTab === "overview" ? (
-          <OverviewTab details={details} operation={operation} />
+          <OverviewTab
+            details={details}
+            operation={operation}
+            onSelectRelated={onSelectRelated}
+          />
         ) : null}
         {activeTab === "execution" ? (
           <ExecutionTab
@@ -191,10 +157,14 @@ export function WorkOperationDetails({
 function OverviewTab({
   operation,
   details,
+  onSelectRelated,
 }: {
   operation: WorkOperation;
   details: Array<{ key: string; label: string; value: string }>;
+  onSelectRelated: (id: number) => void;
 }) {
+  // Wider screens list related work below the work list.
+  const mobile = useMobileLayout() === true;
   const orchidGroupCount = operation.targets.filter(
     (target) => target.targetReferenceType === "ORCHID_GROUP",
   ).length;
@@ -203,9 +173,11 @@ function OverviewTab({
     (sum, target) => sum + target.quantitySnapshot,
     0,
   );
-  const period = operation.plannedEndDate
-    ? `${operation.plannedStartDate} ~ ${operation.plannedEndDate}`
-    : operation.plannedStartDate;
+  const sameDay = operation.plannedEndDate === operation.plannedStartDate;
+  const period =
+    operation.plannedEndDate && !(mobile && sameDay)
+      ? `${operation.plannedStartDate} ~ ${operation.plannedEndDate}`
+      : operation.plannedStartDate;
   const commonItems = [
     { key: "workType", label: "작업 유형", value: operation.workType },
     {
@@ -269,6 +241,9 @@ function OverviewTab({
         </div>
         <ProgressSummary operation={operation} />
       </div>
+      {mobile ? (
+        <PhoneRelatedWork operation={operation} onSelect={onSelectRelated} />
+      ) : null}
     </div>
   );
 }
@@ -415,15 +390,11 @@ function ProgressSummary({ operation }: { operation: WorkOperation }) {
   );
 }
 
-function isHiddenDetailKey(key: string) {
-  return (
-    HIDDEN_DETAIL_KEYS.has(key) ||
-    key === "migrationSource" ||
-    key.startsWith("legacy")
-  );
-}
-
-function detailLabel(operation: WorkOperation, key: string) {
+function detailLabel(
+  operation: WorkOperation,
+  key: string,
+  defaultLabel: string,
+) {
   if (
     key === "materialName" &&
     isVisibleWorkRecordField(operation.workTypeTemplate, "materialName")
@@ -442,23 +413,5 @@ function detailLabel(operation: WorkOperation, key: string) {
   ) {
     return getWorkRecordFieldLabel(operation.workTypeTemplate, "quantity");
   }
-  return DETAIL_LABELS[key] ?? key;
-}
-
-function formatDetailValue(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value.map(formatDetailValue).join(", ");
-  }
-  if (typeof value === "object" && value !== null) {
-    return Object.entries(value)
-      .map(
-        ([key, nestedValue]) =>
-          `${DETAIL_LABELS[key] ?? key}: ${formatDetailValue(nestedValue)}`,
-      )
-      .join(" / ");
-  }
-  if (typeof value === "boolean") {
-    return value ? "예" : "아니오";
-  }
-  return String(value);
+  return defaultLabel;
 }

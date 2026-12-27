@@ -15,6 +15,17 @@ public interface AuctionResultLineRepository extends JpaRepository<AuctionResult
           + "join fetch attempt.shipmentLot lot join fetch lot.shipment where line.id in :ids")
   List<AuctionResultLine> findAllWithLotByIdIn(@Param("ids") Collection<Long> ids);
 
+  /** Inferred-failure lines among the given ids that still wait for a decision. */
+  @Query(
+      "select line.id from AuctionResultLine line where line.id in :ids"
+          + " and line.inferredFailureInitialQuantity is not null"
+          + " and line.inferredFailureConfirmedAt is null and line.inferredFailureDismissedAt is null"
+          + " and line.quantity > 0")
+  List<Long> findUndecidedInferredFailureIdsIn(@Param("ids") Collection<Long> ids);
+
+  @Query("select line.id from AuctionResultLine line where line.id in :ids")
+  List<Long> findExistingIdsIn(@Param("ids") Collection<Long> ids);
+
   @Query(
       "select coalesce(sum(line.amount), 0) from AuctionResultLine line "
           + "where line.auctionAttempt.shipmentLot.id in :lotIds")

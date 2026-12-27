@@ -1,25 +1,10 @@
 import type { House } from "@/entities/farm/types";
-import type {
-  InboundRecord,
-  InboundStatus,
-  InboundType,
-  InboundRecordUpdatePayload,
-} from "../model/types";
+import type { InboundRecord, InboundRecordUpdatePayload } from "../model/types";
 
-export const INBOUND_TYPE_LABELS: Record<InboundType, string> = {
-  FLASK_SEEDLING: "유리병 모종",
-  POTTED_SEEDLING: "포트 모종",
-  PRODUCT_POT: "상품분",
-  SAMPLE: "샘플",
-  ETC: "기타",
-};
-
-export const INBOUND_STATUS_LABELS: Record<InboundStatus, string> = {
-  POTTING_PENDING: "포트작업대기",
-  POTTING_IN_PROGRESS: "작업중",
-  PLACED: "배치완료",
-  CANCELED: "취소",
-};
+export {
+  INBOUND_STATUS_LABELS,
+  INBOUND_TYPE_LABELS,
+} from "@/entities/farm/inboundLabels";
 
 export function createInboundEditForm(
   record: InboundRecord,

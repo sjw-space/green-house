@@ -81,6 +81,11 @@ export const PAGE_META = [
     description: "품종과 자재, 비료 정보를 등록하고 관리하세요.",
   },
   {
+    href: COMMON_ROUTES.notifications,
+    title: "알림",
+    description: "알림이 가리키는 대상과 지금 처리 상태를 확인하세요.",
+  },
+  {
     href: COMMON_ROUTES.mutationLab,
     title: "Mutation 테스트",
     description: "난 묶음 Mutation 원장의 상태 전이와 연결 관계를 확인하세요.",

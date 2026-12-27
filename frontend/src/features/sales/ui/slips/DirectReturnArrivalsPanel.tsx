@@ -1,6 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
+import { DialogActions } from "@/shared/ui/primitives/dialog";
 import type {
   DirectReturnArrivalState,
   DirectPendingReturn,
@@ -151,7 +152,10 @@ export function DirectArrivalCancelForm({
     }
   }
   return (
-    <form className="space-y-3 p-5" onSubmit={(event) => void submit(event)}>
+    <form
+      className="space-y-3 p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:p-0"
+      onSubmit={(event) => void submit(event)}
+    >
       <h3 className="font-semibold">도착 취소 정정</h3>
       <p>
         도착 #{arrival.id} · {arrival.quantity}분
@@ -188,9 +192,9 @@ export function DirectArrivalCancelForm({
           {error}
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      <DialogActions className="flex justify-end gap-2">
         <button
-          className={buttonClass}
+          className={`${buttonClass} max-lg:hidden`}
           type="button"
           disabled={saving}
           onClick={onClose}
@@ -204,7 +208,7 @@ export function DirectArrivalCancelForm({
         >
           도착 취소 저장
         </button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

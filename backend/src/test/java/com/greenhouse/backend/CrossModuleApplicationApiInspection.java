@@ -41,7 +41,7 @@ final class CrossModuleApplicationApiInspection {
         && !module(target).isEmpty()
         && !module(origin).equals(module(target))
         && (ArchitecturePackages.role(target.getPackageName()).equals("application")
-            || (Set.of("farm", "work", "sales")
+            || (Set.of("farm", "work", "sales", "notification")
                     .contains(ArchitecturePackages.module(target.getPackageName()))
                 && ArchitecturePackages.isExplicitContract(target.getPackageName())));
   }

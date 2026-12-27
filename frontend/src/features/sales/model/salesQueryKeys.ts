@@ -165,6 +165,8 @@ export const salesQueryKeys = {
     groups: ["sales", "fax-auction-result-groups"] as const,
     groupPage: (query: string) =>
       ["sales", "fax-auction-result-groups", query] as const,
+    group: (query: string) =>
+      ["sales", "fax-auction-result-groups", "one", query] as const,
     rows: ["sales", "fax-auction-result-rows"] as const,
     rowPage: (groupKey: string | undefined, query: string) =>
       ["sales", "fax-auction-result-rows", groupKey, query] as const,

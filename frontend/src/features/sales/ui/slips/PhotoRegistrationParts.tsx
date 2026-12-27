@@ -1,0 +1,357 @@
+import type { RefObject } from "react";
+import dynamic from "next/dynamic";
+import {
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  LoaderCircle,
+  ScanLine,
+} from "lucide-react";
+import { cn } from "@/shared/lib/cn";
+import {
+  calculateSalesTotal,
+  salesAllocationIssue,
+  selectedSalesGroups,
+} from "../../lib/salesForm";
+import { SalesSlipCreateForm } from "./SalesSlipCreateForm";
+import { SalesSlipPhotoProgress } from "./SalesSlipPhotoProgress";
+import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
+import { SalesSlipSourceRegions } from "./SalesSlipSourceRegions";
+import type {
+  PhotoEntry,
+  PhotoRegistrationScreen,
+  PhotoStatus,
+} from "./usePhotoRegistrationScreen";
+
+const photoStatuses = {
+  regionsNeeded: { label: "영역 선택 필요", tone: "waiting", icon: ScanLine },
+  regionsReady: { label: "영역 선택 완료", tone: "complete", icon: Check },
+  regionProcessing: {
+    label: "전표 찾는 중",
+    tone: "processing",
+    icon: LoaderCircle,
+  },
+  regionFailed: { label: "영역 처리 실패", tone: "error", icon: CircleAlert },
+  waiting: { label: "사진 읽기 대기", tone: "waiting", icon: Clock3 },
+  reading: { label: "읽어 입력 중", tone: "processing", icon: LoaderCircle },
+  readFailed: { label: "사진 읽기 실패", tone: "error", icon: CircleAlert },
+  review: { label: "확인 필요", tone: "review", icon: CircleAlert },
+  needsAttention: { label: "확인 필요", tone: "error", icon: CircleAlert },
+  saving: { label: "저장 중", tone: "processing", icon: LoaderCircle },
+  saved: { label: "저장 완료", tone: "complete", icon: CheckCircle2 },
+  saveUncertain: {
+    label: "저장 결과 확인 필요",
+    tone: "review",
+    icon: CircleAlert,
+  },
+} as const satisfies Record<PhotoStatus, unknown>;
+
+const photoStatusTones = {
+  waiting: "border-[#dce3df] bg-muted text-[#526158]",
+  processing: "border-[#c9dcf4] bg-info-soft text-[#245b94]",
+  review: "border-[#efd7a8] bg-[#fff7e7] text-[#835719]",
+  complete: "border-[#bedfc7] bg-secondary text-[#176638]",
+  error: "border-[#efc8bf] bg-destructive-soft text-[#9b341e]",
+};
+
+const SalesSlipRegionEditor = dynamic(
+  () =>
+    import("./SalesSlipRegionEditor").then(
+      (module) => module.SalesSlipRegionEditor,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        role="status"
+        className="fixed inset-0 z-[1051] flex items-center justify-center bg-black/30 text-white"
+      >
+        전표 영역 편집기 여는 중…
+      </div>
+    ),
+  },
+);
+
+export function photoDataUrl(entry: PhotoEntry) {
+  return `data:${entry.photo.contentType};base64,${entry.photo.contentBase64}`;
+}
+
+export function PhotoStatusBadge({
+  screen,
+  entry,
+  className,
+}: {
+  screen: PhotoRegistrationScreen;
+  entry: PhotoEntry;
+  className?: string;
+}) {
+  const status = screen.statusOf(entry);
+  const badge = photoStatuses[status];
+  const StatusIcon = badge.icon;
+  const reviewCount = status === "review" ? screen.reviewCountOf(entry) : 0;
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium",
+        photoStatusTones[badge.tone],
+        className,
+      )}
+    >
+      <StatusIcon
+        className={`h-3.5 w-3.5 shrink-0 ${badge.tone === "processing" ? "animate-spin motion-reduce:animate-none" : ""}`}
+        aria-hidden="true"
+      />
+      {status === "regionProcessing"
+        ? screen.regionProcessingLabel
+        : status === "review"
+          ? reviewCount > 0
+            ? `확인 필요 ${reviewCount}건`
+            : "저장 대기"
+          : badge.label}
+    </span>
+  );
+}
+
+export function PhotoFileInputs({
+  screen,
+  fileRef,
+  cameraRef,
+}: {
+  screen: PhotoRegistrationScreen;
+  fileRef: RefObject<HTMLInputElement | null>;
+  cameraRef: RefObject<HTMLInputElement | null>;
+}) {
+  const { photos } = screen;
+  return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="전표 사진 추가"
+        disabled={photos.busy !== null}
+        onChange={(event) => {
+          void photos.addFiles(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/jpeg,image/png"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="전표 사진 촬영"
+        disabled={photos.busy !== null}
+        onChange={(event) => {
+          void photos.addFiles(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
+    </>
+  );
+}
+
+export function PhotoRegistrationProgress({
+  screen,
+}: {
+  screen: PhotoRegistrationScreen;
+}) {
+  const { photos } = screen;
+  if (!photos.busy) return null;
+  return (
+    <SalesSlipPhotoProgress
+      key={photos.cancelling ? "cancel" : photos.busy}
+      operation={photos.cancelling ? "cancel" : photos.busy}
+      regionProcessingMode={screen.regionProcessingMode}
+      regionProcessingProgress={photos.regionProcessingProgress ?? undefined}
+      extractionProgress={photos.extractionProgress ?? undefined}
+      readingProgress={photos.readingProgress}
+      readingProgressUnavailable={photos.readingProgressUnavailable}
+      preparingReadingSession={photos.preparingReadingSession}
+      activePhotos={photos.entries
+        .filter((entry) =>
+          (photos.busy === "prepare"
+            ? screen.processingPhotoIds
+            : photos.busy === "read"
+              ? (photos.extractionProgress?.photoIds ?? [])
+              : []
+          ).includes(entry.id),
+        )
+        .map((entry) => ({
+          id: entry.id,
+          fileName: entry.photo.fileName,
+        }))}
+      onSelectPhoto={photos.busy === "read" ? photos.setSelectedId : undefined}
+    />
+  );
+}
+
+/** The original with its document regions, or a cropped document photo. */
+export function PhotoFigureImage({
+  screen,
+  entry,
+  className = "max-h-80 w-full rounded-md bg-muted object-contain",
+}: {
+  screen: PhotoRegistrationScreen;
+  entry: PhotoEntry;
+  className?: string;
+}) {
+  const { photos } = screen;
+  if (!entry.parentId)
+    return (
+      <SalesSlipSourceRegions
+        photo={entry.photo}
+        regions={photos.entries
+          .filter((child) => child.parentId === entry.id && child.region)
+          .map((child) => ({
+            id: child.id,
+            region: child.region!,
+            locked: child.save !== "draft" || Boolean(child.pendingPayload),
+          }))}
+        disabled={photos.busy !== null}
+        onSelect={(id) => screen.openRegionEditor(id)}
+      />
+    );
+  return (
+    <SalesSlipPhotoViewer
+      src={photoDataUrl(entry)}
+      alt="잘라낸 전표 사진"
+      width={900}
+      height={600}
+      className={className}
+    />
+  );
+}
+
+/** Error, recognition and save notes of the selected photo. */
+export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
+  return (
+    <>
+      {!entry.parentId && entry.error ? (
+        <p role="alert" className="mt-3 text-sm text-[#9b341e]">
+          {entry.error}
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-[#5c6a60]">
+        사진 ID: {entry.id.slice(0, 12)}
+      </p>
+      {entry.recognition ? (
+        <p className="mt-2 text-sm text-[#526158]" role="status">
+          인식 신뢰도 {entry.recognition.confidence}/100 · AI 자체 평가
+          {entry.recognition.imageLongEdge
+            ? ` · 긴 변 ${entry.recognition.imageLongEdge}px`
+            : ""}
+          {entry.recognition.attempts === 2 ? " · 고해상도 재인식 시도" : ""}
+        </p>
+      ) : null}
+      {entry.parentId && entry.notes.length ? (
+        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-[#526158]">
+          {entry.notes.map((note, index) => (
+            <li key={index}>{note}</li>
+          ))}
+        </ul>
+      ) : null}
+      {entry.pendingPayload ? (
+        <p role="status" className="mt-3 text-sm text-[#9b4f19]">
+          저장 여부를 확인하지 못했습니다. 다시 저장을 눌러 결과를 확인하세요.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Slip form of the selected document photo, or its saved notice. */
+export function PhotoDocumentForm({
+  screen,
+  entry,
+}: {
+  screen: PhotoRegistrationScreen;
+  entry: PhotoEntry;
+}) {
+  const { photos } = screen;
+  if (!entry.parentId) return null;
+  if (entry.save === "saved")
+    return (
+      <div
+        role="status"
+        className="m-5 rounded-md border border-[#cfe0d2] bg-white p-4 text-sm text-[#10783a]"
+      >
+        전표 #{entry.slipId} 저장 완료. 다른 전표를 선택해 계속 등록하세요.
+        {entry.error ? (
+          <p className="mt-2 text-[#9b341e]">{entry.error}</p>
+        ) : null}
+      </div>
+    );
+  return (
+    <SalesSlipCreateForm
+      key={entry.id}
+      embedded
+      readOnly={photos.busy !== null || Boolean(entry.pendingPayload)}
+      errorMessage={entry.error}
+      form={entry.form}
+      onConfirmReview={photos.confirmReview}
+      mode="create"
+      saving={photos.busy !== null}
+      totalAmount={calculateSalesTotal(entry.form.items)}
+      submitLabel={entry.pendingPayload ? "저장 결과 다시 확인" : "전표 저장"}
+      pendingLabel={
+        photos.busy === "read"
+          ? "전표 읽어 입력 중"
+          : photos.busy === "prepare"
+            ? screen.regionProcessingLabel
+            : photos.busy === "upload"
+              ? "사진 추가 중"
+              : "저장 중"
+      }
+      onConnectGroups={photos.connectGroups}
+      selectedGroups={selectedSalesGroups(entry.form.items)}
+      allocationIssue={salesAllocationIssue(
+        entry.form.items,
+        entry.form.recordOnly,
+      )}
+      onSelectGroups={photos.actions.selectSalesGroups}
+      onRemoveGroup={photos.actions.removeSalesGroup}
+      onAutomaticAllocation={photos.actions.useAutomaticAllocation}
+      onResetAllocation={photos.actions.resetSalesAllocation}
+      onAddItem={photos.actions.addSalesItem}
+      onAllocationChange={photos.actions.updateAllocation}
+      onChange={photos.actions.updateSalesForm}
+      onRemoveItem={photos.actions.removeSalesItem}
+      onSalesTypeChange={photos.actions.selectSalesType}
+      onRecordingModeChange={photos.setRecordingMode}
+      onUpdateItem={photos.actions.updateItem}
+      onCancel={screen.requestClose}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void photos.saveSelected();
+      }}
+    />
+  );
+}
+
+export function PhotoRegionEditorHost({
+  screen,
+}: {
+  screen: PhotoRegistrationScreen;
+}) {
+  const { regionOwner, regionEditor } = screen;
+  if (!regionOwner || !regionEditor) return null;
+  return (
+    <SalesSlipRegionEditor
+      key={regionOwner.id}
+      photo={regionOwner.photo}
+      regions={screen.editableRegions}
+      selectedId={regionEditor.selectedId}
+      busy={screen.photos.busy !== null}
+      error={regionOwner.error}
+      onApply={screen.applyDocumentRegions}
+      onClose={() => screen.setRegionEditor(null)}
+    />
+  );
+}

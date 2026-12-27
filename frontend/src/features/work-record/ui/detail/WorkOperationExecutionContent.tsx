@@ -1,3 +1,4 @@
+import { formatPlacementType } from "@/entities/farm/placementTypes";
 import { type ResultCorrection } from "../../lib/workResultCorrections";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { WorkOperationCorrectionForm } from "@/features/orchid-management";
 import { fetchApi } from "@/shared/api/client";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -123,9 +125,6 @@ function sourceLine(source: WorkExecutionSource) {
   if (source.beforeStatus && source.afterStatus) {
     values.push(`상태 ${source.beforeStatus} → ${source.afterStatus}`);
   }
-  if (source.fromBedZoneId != null) {
-    values.push(`이동 전 구역 #${source.fromBedZoneId}`);
-  }
   return values.length > 0 ? `${id} · ${values.join(" · ")}` : id;
 }
 
@@ -164,17 +163,17 @@ function ExecutionResultCard({
         ? `실행 당시 ${result.quantity}분`
         : `${result.quantity}분`,
     );
-  if (result.purpose) attributes.push(purposeLabel(result.purpose));
+  const purpose = result.purpose ? purposeLabel(result.purpose) : null;
+  if (purpose) attributes.push(purpose);
   if (result.potSize) attributes.push(result.potSize);
   if (result.ageYear != null) attributes.push(`${result.ageYear}년생`);
-  if (result.placementType) attributes.push(result.placementType);
+  const placementType = formatPlacementType(result.placementType);
+  if (placementType) attributes.push(placementType);
   if (result.trayCount != null) attributes.push(`${result.trayCount}판`);
 
   const location = result.location
     ? `${result.location.houseNumber}동 ${result.location.physicalBedNumber}다이 ${result.location.bedZoneName}`
-    : result.bedZoneId != null
-      ? `구역 #${result.bedZoneId}`
-      : null;
+    : null;
   const placement: string[] = [];
   if (location) placement.push(location);
   if (result.startPosition != null && result.endPosition != null) {
@@ -225,6 +224,8 @@ function ExecutionResultCard({
       {editing ? (
         <Dialog
           open
+          confirmDiscard
+          saving={saving}
           onOpenChange={(open) => {
             if (!open && !saving) closeEditor();
           }}
@@ -233,6 +234,7 @@ function ExecutionResultCard({
             className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-md"
             showCloseButton={false}
             aria-describedby={undefined}
+            phoneScreen={{ title: "작업 보정", back: "작업 상세" }}
             onCloseAutoFocus={(event) => {
               if (returnFocus?.isConnected) {
                 event.preventDefault();
@@ -246,29 +248,31 @@ function ExecutionResultCard({
               if (saving) event.preventDefault();
             }}
           >
-            <DialogTitle className="sr-only">
-              난 묶음 #{result.orchidGroupId} 보정
-            </DialogTitle>
-            {group.isError ? (
-              <div role="alert">
-                <p>{group.error.message}</p>
-                <button type="button" onClick={() => void group.refetch()}>
-                  다시 시도
-                </button>
-              </div>
-            ) : group.isPending ? (
-              <p role="status">현재 난 묶음 확인 중</p>
-            ) : (
-              <WorkOperationCorrectionForm
-                key={group.data.id}
-                originalWorkOperationId={operation.id}
-                orchidGroup={group.data}
-                showHistory={false}
-                onClose={closeEditor}
-                onSaved={closeEditor}
-                onPendingChange={setSaving}
-              />
-            )}
+            <DialogBody>
+              <DialogTitle className="sr-only">
+                난 묶음 #{result.orchidGroupId} 보정
+              </DialogTitle>
+              {group.isError ? (
+                <div role="alert">
+                  <p>{group.error.message}</p>
+                  <button type="button" onClick={() => void group.refetch()}>
+                    다시 시도
+                  </button>
+                </div>
+              ) : group.isPending ? (
+                <p role="status">현재 난 묶음 확인 중</p>
+              ) : (
+                <WorkOperationCorrectionForm
+                  key={group.data.id}
+                  originalWorkOperationId={operation.id}
+                  orchidGroup={group.data}
+                  showHistory={false}
+                  onClose={closeEditor}
+                  onSaved={closeEditor}
+                  onPendingChange={setSaving}
+                />
+              )}
+            </DialogBody>
           </DialogContent>
         </Dialog>
       ) : null}
@@ -334,7 +338,7 @@ function purposeLabel(purpose: string) {
       NORMAL: "일반",
       DIVIDE_CANDIDATE: "분주 예정",
       HELD: "별도 보관",
-    }[purpose] ?? purpose
+    }[purpose] ?? null
   );
 }
 

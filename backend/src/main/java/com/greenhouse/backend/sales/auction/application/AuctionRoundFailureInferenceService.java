@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.application;
 
 import com.greenhouse.backend.common.config.TimeConfig;
+import com.greenhouse.backend.sales.auction.domain.AuctionResultLine;
 import com.greenhouse.backend.sales.auction.domain.matching.AuctionLotMatcher;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository;
 import com.greenhouse.backend.sales.auction.repository.AtAuctionObservationRepository.AuctionDay;
@@ -36,6 +37,7 @@ public class AuctionRoundFailureInferenceService {
   private final AtAuctionObservationRepository auctionDays;
   private final AuctionShipmentLotRepository lots;
   private final AuctionAttemptRepository attempts;
+  private final AuctionNotifications notifications;
   private final Clock clock;
 
   /** One held auction day and the earliest shipment date that can still reach it. */
@@ -91,14 +93,14 @@ public class AuctionRoundFailureInferenceService {
     var candidates = lots.findRoundLotsWithAttempts(ids);
     // Initialize both collection levels in batches, without joining two collections at once.
     attempts.findAllWithResultLinesByLotIdIn(ids);
-    int inferred = 0;
+    var inferred = new ArrayList<AuctionResultLine>();
     for (var lot : candidates) {
       int quantity = lot.unknownRoundQuantity(round.auctionDate());
-      if (quantity > 0) {
-        lot.inferRoundFailure(round.auctionDate(), quantity);
-        inferred++;
-      }
+      if (quantity > 0) inferred.add(lot.inferRoundFailure(round.auctionDate(), quantity));
     }
-    return inferred;
+    // The notification points at the new result lines, so they need their ids first.
+    lots.flush();
+    notifications.roundFailuresInferred(inferred);
+    return inferred.size();
   }
 }

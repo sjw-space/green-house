@@ -30,6 +30,19 @@ export class ApiError extends Error {
   }
 }
 
+export const NETWORK_ERROR_MESSAGE =
+  "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+
+/**
+ * `fetch` rejects with a TypeError ("Failed to fetch") when no response arrived. It stays a plain
+ * Error: the server may have handled the request, unlike an ApiError. Aborts pass through.
+ */
+export function describeFetchFailure(error: unknown): unknown {
+  return error instanceof TypeError
+    ? new Error(NETWORK_ERROR_MESSAGE, { cause: error })
+    : error;
+}
+
 export function createApiError(
   status: number,
   payload: unknown,

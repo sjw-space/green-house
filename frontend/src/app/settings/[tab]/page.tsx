@@ -18,12 +18,12 @@ export default async function Page({
   const { tab } = await params;
   if (!isSettingsTab(tab)) notFound();
 
-  if (isAdminOnlySettingsTab(tab)) {
-    const user = await getRequestUser().catch(() => null);
-    if (!canManageOperations(user)) {
-      redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
-    }
+  const user = await getRequestUser().catch(() => null);
+  if (isAdminOnlySettingsTab(tab) && !canManageOperations(user)) {
+    redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
   }
 
-  return <SettingsRoutePage activeTab={tab} />;
+  return (
+    <SettingsRoutePage activeTab={tab} username={user?.username ?? null} />
+  );
 }

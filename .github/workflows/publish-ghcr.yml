@@ -1,10 +1,10 @@
 name: Publish GHCR Images
 
+# - 릴리스 tag push: 운영·데모용 이미지를 발행하고 운영 배포 PR을 연다.
+# - 브랜치에서 수동 실행: 스테이징용 이미지만 발행한다. 배포 PR은 열지 않는다.
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
     tags:
       - "v*"
 
@@ -22,16 +22,11 @@ concurrency:
 jobs:
   publish:
     name: Build and push images
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref_type == 'branch'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        include:
-          - component: backend
-            context: backend
-          - component: frontend
-            context: frontend
-          - component: ai-runtime
-            context: ai-runtime
+        component: [backend, frontend, ai-runtime]
 
     steps:
       - name: Checkout
@@ -47,21 +42,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # 브랜치 이미지는 develop-<sha 8자리> 또는 branch-<sha 8자리>다. 릴리스 tag와 겹치지 않는다.
+      - name: Staging image tag
+        id: staging
+        if: github.ref_type == 'branch'
+        run: |
+          prefix=branch
+          [[ "$GITHUB_REF" == refs/heads/develop ]] && prefix=develop
+          echo "tag=$prefix-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.component }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: ${{ github.ref_type == 'tag' && 'type=ref,event=tag' || format('type=raw,value={0}', steps.staging.outputs.tag) }}
 
       - name: Build and push ${{ matrix.component }}
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: ${{ matrix.component }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -96,11 +96,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git commit -am "chore: deploy $TAG"
+          git commit -am "chore: $TAG 배포"
           git push --force origin "$branch"
           url="$(gh pr list --head "$branch" --state open --json url -q '.[0].url')"
           if [[ -z "$url" ]]; then
-            url="$(gh pr create --base main --head "$branch" --title "chore: deploy $TAG" --body-file "$RUNNER_TEMP/deploy-pr.md")"
+            url="$(gh pr create --base main --head "$branch" --title "chore: $TAG 배포" --body-file "$RUNNER_TEMP/deploy-pr.md")"
           fi
           gh pr list --state open --base main --json number,headRefName \
             -q ".[] | select(.headRefName | startswith(\"chore/deploy-\")) | select(.headRefName != \"$branch\") | .number" |

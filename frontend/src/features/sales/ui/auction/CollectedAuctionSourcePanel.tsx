@@ -18,10 +18,13 @@ type SourcePage = components["schemas"]["FaxOriginalPage"];
 export function CollectedAuctionSourcePanel({
   documents,
   selected,
+  numberedDocuments = false,
   toggle,
 }: {
   documents: ReadonlyMap<string, Result[]>;
   selected?: Result;
+  /** 파일 이름 대신 `결과지 1`처럼 순번으로 부른다(휴대폰). */
+  numberedDocuments?: boolean;
   toggle: ReactNode;
 }) {
   const selectedDocument = selected?.documentId ?? selected?.originalPath;
@@ -75,20 +78,22 @@ export function CollectedAuctionSourcePanel({
             <span className="sr-only">결과지</span>
             <select
               value={currentDocument}
-              className="h-7 max-w-48 min-w-0 rounded-md border border-input px-1.5"
+              className="h-7 max-w-48 min-w-0 rounded-md border border-input px-1.5 max-lg:h-10 max-lg:text-base"
               onChange={(event) =>
                 setChoice({ documentId: event.target.value })
               }
             >
-              {[...documents].map(([id, rows]) => (
+              {[...documents].map(([id, rows], index) => (
                 <option key={id} value={id}>
-                  {rows[0]?.originalPath ?? id}
+                  {numberedDocuments
+                    ? `결과지 ${index + 1}`
+                    : (rows[0]?.originalPath ?? id)}
                 </option>
               ))}
             </select>
           </label>
         )}
-        {documents.size === 1 && sourceRows[0] && (
+        {!numberedDocuments && documents.size === 1 && sourceRows[0] && (
           <span className="min-w-0 truncate text-xs break-all text-muted-foreground">
             {sourceRows[0].originalPath ?? currentDocument}
           </span>
@@ -105,6 +110,7 @@ export function CollectedAuctionSourcePanel({
                 type="button"
                 size="sm"
                 variant="outline"
+                className="max-lg:h-10 max-lg:px-3"
                 aria-label="이전 페이지"
                 disabled={image.isPending || page <= 1}
                 onClick={() => setChoice({ documentId, page: page - 1 })}
@@ -120,6 +126,7 @@ export function CollectedAuctionSourcePanel({
                 type="button"
                 size="sm"
                 variant="outline"
+                className="max-lg:h-10 max-lg:px-3"
                 aria-label="다음 페이지"
                 disabled={page >= (image.data?.pageCount ?? page)}
                 onClick={() => setChoice({ documentId, page: page + 1 })}
@@ -153,6 +160,7 @@ export function CollectedAuctionSourcePanel({
               key={`${currentDocument}/${page}`}
               alt={`팩스 원본 ${page}쪽`}
               title="팩스 원본"
+              back="경매 결과"
               src={`data:image/png;base64,${image.data.contentBase64}`}
               width={image.data.width}
               height={image.data.height}

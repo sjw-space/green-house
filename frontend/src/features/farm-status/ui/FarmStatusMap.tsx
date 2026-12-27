@@ -3,19 +3,62 @@
 import { useMemo, useState } from "react";
 import { Pin, PinOff, X } from "lucide-react";
 import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
-import { useFarmStatusMap } from "../model/useFarmStatusMap";
-import type { FarmStatusMapProps } from "../model/types";
+import { useSearchParams } from "next/navigation";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import {
+  readColorMode,
+  readLayoutMode,
+  writeColorMode,
+  writeLayoutMode,
+} from "../lib/farmStatusUrl";
+import {
+  useFarmStatusMap,
+  type FarmStatusScreen,
+} from "../model/useFarmStatusMap";
+import type { FarmStatusMapProps, FarmStatusView } from "../model/types";
 import FarmMapCanvas from "./components/FarmMapCanvas";
 import { FarmStatusSearchPanel } from "./components/FarmStatusSearchPanel";
 import { SelectionSummaryPanel } from "./components/StatusPanels";
+import { MobileFarmStatus } from "./mobile/MobileFarmStatus";
 
 export function FarmStatusMap(props: FarmStatusMapProps) {
   const { mapData } = props;
   const houses = useMemo(() => hydrateMapHouses(mapData), [mapData]);
+  // The state lives here so the selection survives a tablet rotating across the phone breakpoint.
   const map = useFarmStatusMap({
     ...props,
     mapData: { ...mapData, houses },
   });
+  const searchParams = useSearchParams();
+  const writeParams = useUrlSearchParamsWriter();
+  const mobile = useMobileLayout();
+  const view: FarmStatusView = {
+    colorMode: readColorMode(searchParams),
+    houses,
+    layoutMode: readLayoutMode(searchParams),
+    onColorModeChange: (mode) =>
+      writeParams((params) => writeColorMode(params, mode)),
+    onLayoutModeChange: (mode) =>
+      writeParams((params) => writeLayoutMode(params, mode)),
+  };
+
+  if (mobile === null) return null;
+  return mobile ? (
+    <MobileFarmStatus map={map} view={view} />
+  ) : (
+    <DesktopFarmStatus map={map} view={view} />
+  );
+}
+
+function DesktopFarmStatus({
+  map,
+  view,
+}: {
+  map: FarmStatusScreen;
+  view: FarmStatusView;
+}) {
+  const { houses } = view;
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelPinned, setPanelPinned] = useState(false);
 
@@ -27,7 +70,11 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
         </div>
       ) : null}
       <FarmMapCanvas
+        colorMode={view.colorMode}
         detailPanelOpen={panelOpen}
+        layoutMode={view.layoutMode}
+        onColorModeChange={view.onColorModeChange}
+        onLayoutModeChange={view.onLayoutModeChange}
         filterMatches={map.filterMatches}
         houses={houses}
         hasActiveSearch={map.hasActiveSearch}

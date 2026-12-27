@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: green-house-config
+  namespace: green-house
+data:
+  DATABASE_URL: jdbc:postgresql://green-house-postgres:5432/greenhouse
+  FRONTEND_ORIGIN_PATTERNS: https://staging-host.invalid
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-house-backend
+  namespace: green-house
+spec:
+  # Two backends would run the scheduled jobs twice and exceed the namespace quota.
+  strategy:
+    $patch: replace
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        green-house/deployed-at: set-by-deploy-time
+    spec:
+      volumes:
+        - name: sales-photos
+          persistentVolumeClaim:
+            claimName: green-house-sales-photos
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-house-ai-runtime
+  namespace: green-house
+spec:
+  template:
+    metadata:
+      annotations:
+        green-house/deployed-at: set-by-deploy-time
+    spec:
+      volumes:
+        - name: codex-home
+          persistentVolumeClaim:
+            claimName: green-house-ai-codex
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-house-frontend
+  namespace: green-house
+spec:
+  template:
+    metadata:
+      annotations:
+        green-house/deployed-at: set-by-deploy-time

@@ -1,0 +1,17 @@
+[Unit]
+Description=Green House staging database refresh from the latest production backup
+Wants=network-online.target
+# A backup that is still running finishes first.
+After=network-online.target green-house-backup.service
+
+[Service]
+Type=oneshot
+User=sjw
+Group=sjw
+WorkingDirectory=/opt/green-house/staging
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=STAGING_ENV_FILE=/etc/green-house/staging-refresh.env
+Environment=SKIP_CONFIRM=true
+ExecStart=/bin/bash /opt/green-house/staging/scripts/staging/refresh-db.sh
+TimeoutStartSec=20min
+UMask=0077

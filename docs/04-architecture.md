@@ -77,7 +77,9 @@ sales
 dashboard
 analytics
 print
+ai
 demo
+notification
 ```
 
 ### common
@@ -231,8 +233,20 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - `auth`가 데모 필터를 조립하며 `demo`는 `auth` 타입을 참조하지 않아 모듈 순환을 만들지 않는다.
 - 로그인·로그아웃의 세션 lifecycle은 AuthService, 쿠키 생성·갱신·만료는 한 writer가 담당한다.
 - 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다.
+- 프로필을 쓰면 세션의 인증 주체를 프로필로 바꿔 업무 모듈이 사용자 이름만 읽어도 사람별로 기록되게 한다. 요청 밖 작업이 사용자 존재를 확인할 때는 `common`의 `SignInDirectory`(auth 구현)를 쓴다.
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.
+
+### notification
+
+- 사람이 일으키지 않은 커밋된 업무 사실 가운데 확인이 필요한 것을 알림으로 저장하고, 사용자별 읽음을 관리한다. 업무 상태를 소유하지 않으며 대상은 소유 모듈의 종류 코드와 식별자로만 가리킨다.
+- 생산자는 `notification.api.NotificationPublisher`로 발행한다. 발행은 호출자의 트랜잭션에 참여(`MANDATORY`)하므로 업무 변경과 알림이 함께 커밋·롤백된다. `notification`은 `common`에만 의존한다.
+- 알림 종류는 발행하는 모듈이 `NotificationTypeDefinition`(코드, 중요도, 받는 대상, counts·attributes 키, 대상 종류)으로 정의하고 `NotificationTypeCatalog` bean으로 등록한다. 알림 모듈은 등록된 정의만 발행하고 선언 밖 키·필수 키 누락·받는 대상 위반·선언 밖 대상 종류를 거절한다.
+- 알림은 소유 모듈의 대상(`NotificationTarget(kind, ref)`)을 가리킨다. 대상은 `notification_targets`에 병합 시 합집합으로 알림당 200개까지 저장한다. 대상의 현재 상태와 알림 상세에 보일 값(`describe`, 값만 보내고 문구는 프론트)은 그 종류를 가진 모듈이 `NotificationTargetReader`로 일괄 판정하며, 선언된 대상 종류마다 reader가 하나 있어야 시작한다. 생산자는 대상 ID가 필요하면 flush 뒤 발행한다. OpenAPI customizer가 등록된 종류로 `NotificationType` enum과 종류별 응답 스키마를 만든다.
+- 생산자는 묶음 범위(`scope`)만 넘기고, `groupKey`는 종류 코드·받는 사람·범위로 만든다. 같은 `groupKey`의 발행은 한 알림으로 묶어 건수를 합산하고 다시 안 읽음으로 만든다. 같은 발생에 나중에 알게 된 건수는 `supplement`로 더하며 읽음·발생 횟수·푸시를 바꾸지 않는다. 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
+- 받는 대상은 종류가 정한 방식으로 저장한다. 역할 대상은 계정 역할, 사람 대상은 발행 때 지정한 사람(프로필 ID 또는 계정)이다. 둘 중 하나만 둔다. 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
+- Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 `common`의 `SignInDirectory`로 계정·프로필을 확인한다.
+- 표시 문구와 이동 화면(대상이 하나면 그 대상, 여럿이면 알림 상세, 기록이 없으면 목록), 상세의 대상 행 문구는 종류를 소유한 프론트 기능이 렌더러로 내놓고, `widgets/app-shell`이 모아 빠짐을 타입으로 검사한 뒤 provider로 넘긴다. `features/notifications`는 업무 화면을 모른다. 푸시 문구는 같은 문구 모듈을 `pwa/notification-wording.json` 목록으로 모아 서비스워커를 생성한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
 
 ### dashboard / analytics
 
@@ -242,7 +256,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 
 ## 4. 계층 구조
 
-Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboard·Analytics·Print 등 지원 모듈의 기존 계층 배치는 유지한다.
+Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboard·Analytics·Print·Notification 등 지원 모듈은 기능 하위 구분 없이 application/domain/repository/controller/dto 계층으로 배치한다.
 
 ```text
 {module}/
@@ -267,7 +281,7 @@ Farm·Work·Sales는 업무 기능 아래 역할을 배치한다. Audit·Dashboa
 - Repository는 데이터 접근만 담당한다.
 - 다른 모듈의 Repository를 직접 참조하지 않고 해당 모듈의 application API 또는 port를 사용한다.
 - 외부로 노출되는 구조는 DTO로 제한한다.
-- `ModularArchitectureTests`는 `analytics`, `auth`, `demo`를 포함한 실제 10개 모듈의 선언 의존성, 순환, 타 모듈 Repository 직접 접근을 검사한다. 계층형 업무 모듈은 표준 레이어 규칙도 검사한다.
+- `ModularArchitectureTests`는 `ai`, `analytics`, `auth`, `demo`, `notification`을 포함한 실제 12개 모듈의 선언 의존성, 순환, 타 모듈 Repository 직접 접근을 검사한다. 계층형 업무 모듈은 표준 레이어 규칙도 검사한다.
 - `ModuleBoundaryInventoryTest`는 컴파일된 의존성과 `@Query`를 추가 검사한다. Entity·Q 타입·HTTP DTO 결합과 직접 시간 조회의 예외는 `backend/src/test/resources/architecture/`에서 정확한 호출자별로 추적한다. 별도 application 계약 목록은 모듈 밖에서 사용하는 타입·정확한 메서드/생성자를 검토 대상으로 고정하며 타입 승인만으로 새 public helper 사용을 허용하지 않는다. 신규 우회와 불필요하게 남은 항목 모두 실패 조건이다. 공개 값 계약의 generic/record·사용한 method/constructor·구현 port 안의 Entity·Repository projection·저장 callback도 검사한다. query root는 schema/FQCN·quoted 이름을 정규화하지만 별칭·comma join·동적 쿼리는 별도 코드 검토가 필요하다.
 - OrchidGroup writer 검사는 이름 목록 대신 bytecode 필드 쓰기와 내부 위임을 찾아 Engine 단일 Writer 경계를 검사한다. 외부 필드 쓰기·메서드/생성자 참조도 포함한다. reflection·raw SQL·연관 객체 변경·transaction 안전성은 구조 검사만으로 증명하지 않으며 PostgreSQL write fence·rollback·경쟁 회귀와 함께 판단한다.
 - 분석 Repository는 조회 행 타입만 반환하며 API 응답 DTO 조립은 application 계층에서 담당한다.
@@ -634,9 +648,29 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - page나 section이 조회 상태, form state, dialog state, 도메인 변환을 모두 소유하면 응집된 feature hook 또는 하위 section으로 나눈다. hook 하나가 모든 화면 상태와 callback을 반환하는 God Object가 되지 않게 한다.
 - 동일한 변경 이유가 두 feature 이상에서 반복될 때만 `shared`로 이동한다. 농장 도메인 공통 타입·UI는 `entities/farm`, 한 feature에만 필요한 추상화는 해당 feature에 유지한다.
 - 작업 등록과 판매 전표의 위치별 난 묶음 다중 선택은 `entities/farm`의 공통 선택 화면을 사용한다. 작업의 자동·사용자 그룹 조회와 선택 계약은 Work feature가 제공하고, 판매는 판매 대상 API의 허용 묶음·가용 수량을 위치 자료에 연결한다. 공통 화면은 선택과 배치 표현만 담당하며 업무 API·예약·배분 처리를 소유하지 않는다.
-- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 `actions`에 두면 오른쪽 정렬되고 폭이 부족할 때 뒤에서부터 `⋯` 메뉴로 모이며, 항상 보여야 하는 주요 작업만 `primaryAction`에 둔다.
-- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다.
+- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 다음 기준으로 둔다. 폭이 좁은 패널과 휴대폰에서는 대개 `primaryAction`만 밖에 남는다.
+  - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 매칭, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
+  - `actions`는 폭이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. 일반 작업 → 되돌릴 수 있는 상태 전환 → 되돌릴 수 없는 작업(취소·삭제, 되살릴 수 없는 비활성화) 순서로 두어 위험한 작업이 먼저 접히게 한다. 되돌릴 수 없는 작업은 `tone="danger"`와 확인 창을 쓴다.
+  - 편집 중에는 `primaryAction` 자리에 취소만 두고 `actions`는 숨긴다.
+- 다른 feature와 `app`·`widgets`는 `features/<name>/index.ts`의 공개 API만 사용한다. public API는 실제 외부 사용 항목만 export한다. `package.json`의 `sideEffects`는 CSS만 예외로 두어, `index.ts`에서 쓰지 않은 화면 코드가 다른 화면의 번들에 들어가지 않게 한다. 그러므로 import만으로 동작하는 모듈(전역 설정, polyfill 등)을 만들지 않으며, 꼭 필요하면 `sideEffects` 목록에 추가한다. 라우터보다 먼저 실행해야 하는 코드만 `src/instrumentation-client.ts`에서 부른다.
 - `useMemo`, `useCallback`, `memo`는 큰 목록·지도 또는 identity 안정성이 실제 dependency와 렌더 범위를 줄이는 경우에만 사용한다. 성능 판단이 불명확하면 Profiler나 기존 map E2E로 측정한다.
+
+#### 휴대폰 화면
+
+휴대폰 화면 기준은 1024px 미만(`shared/config/mobileLayout.ts`, Tailwind `lg`)이다. 등록·수정 폼과 다이얼로그는 태블릿 기준을 유지하고, 조회 화면과 휴대폰에서 자주 쓰는 흐름만 휴대폰용으로 바꾼다.
+
+- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 카드에서 여러 열을 한 줄로 합쳐 보여줄 때는 열의 `meta.cardLine`을 쓴다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
+- 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
+- 휴대폰의 뒤로가기는 한 번에 맨 위에 열린 것 하나만 닫는다(`shared/lib/backLayers.ts`). `Dialog`와 시트는 자동으로 적용되어 `onOpenChange(false)`를 부르므로, 저장 중에 막거나 작성 중인 내용을 버릴지 묻는 규칙은 닫기 버튼과 같은 함수에 둔다. `Dialog`가 아닌 패널과 창 안의 단계는 `useBackLayer(open, onBack)`을 붙이고, 열림 상태가 URL에 있어 자기 기록이 있는 시트는 `backLayer={false}`로 뺀다. 창이 열린 동안에는 방문 기록이 하나씩 더 있으므로 `history.back()`·`go()`·`pushState()`·`replaceState()`를 직접 부르지 않고 `useUrlSearchParamsWriter`나 `backLayers()`의 `write`·`traverse`를 쓴다. 창을 닫으면서 `router.refresh()`를 할 때는 기록 이동이 새로고침을 취소하지 않도록 `afterClosing`으로 미룬다.
+- 휴대폰에서 입력하다가 뒤로가기를 누르면, 바꾼 것이 없으면 그냥 닫고, 있으면 버릴지 묻고, 저장 중이면 닫지 않는다. 입력을 받는 창에는 `Dialog`의 `confirmDiscard`와 `saving`을 넣고, 닫아도 입력이 남는 창은 `onDiscard`에서 비운다. 상세 안에서 바로 고치는 화면은 `useEditBack`을 붙인다. 이때 뒤로가기는 수정만 끝내고 상세에 남으며, `‹ 목록`은 같은 확인을 거쳐 목록으로 간다. 창의 `‹`·`✕`·바깥 누름도 똑같이 묻는다. 상세 안 수정의 취소 버튼, ESC와 PC 화면은 묻지 않는다. PC에서도 묻는 창은 `onOpenChange`에서 직접 처리하고 `confirmDiscard`를 켜지 않는다.
+- 휴대폰의 창은 세 가지 모양만 쓴다. `DialogContent`에 `phoneScreen`이나 `phoneSheet`를 넘기면 1024px 미만에서만 모양이 바뀌고 PC·가로 태블릿은 그대로다.
+  - 전체 화면(`phoneScreen`): 여러 칸을 입력하거나 목록·배치도에서 고르는 창. 왼쪽 위 `‹ 이전 화면 이름`으로만 돌아간다. 창 위에 연 창은 바로 아래 창의 이름이 자동으로 붙고, 창 안의 단계는 `Dialog`의 `onStepBack`으로 되돌린다.
+  - 아래 시트(`phoneSheet`, 휴대폰 전용이면 `SheetContent title`): 하나를 고르거나 한두 칸을 입력하는 창. 오른쪽 위 `✕`로 닫는다.
+  - 가운데 창(둘 다 없음): 예·아니요만 묻는 확인 창.
+  - 본문은 `DialogBody`, 단추는 아래에 붙는 `DialogActions`(시트는 `SheetActions`)에 넣는다. PC용 머리글과 닫기만 하는 단추는 `max-lg:hidden`으로 숨긴다. `‹`·`✕`·바깥 누름은 뒤로가기와 같은 함수를 쓰므로 화면에서 따로 처리하지 않는다.
+- 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount한다. 서버는 user agent로 짐작한 화면을 먼저 그리고(`guessMobileLayout`), 브라우저가 실제 폭으로 바로잡는다. 짐작할 수 없는 안드로이드 태블릿은 값이 정해지기 전(null)이므로 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
+- 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
+- 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다. 작업 등록이 여기에 해당하며, 세로로 든 태블릿에서는 쓸 수 있도록 이 구분만 768px(Tailwind `md`)을 기준으로 한다.
 
 #### Form, 오류, 접근성
 

@@ -28,3 +28,5 @@ data:
   SALES_AUCTION_AT_ENABLED: "true"
   # Past auction results were backfilled on 2026-12-10.
   SALES_AUCTION_ROUND_FAILURE_ENABLED: "true"
+  # Fax results are auto-matched right after they are stored; the arrival notification shows the outcome.
+  SALES_AUCTION_AUTO_MATCH_ENABLED: "true"

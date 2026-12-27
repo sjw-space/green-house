@@ -67,6 +67,7 @@ class AuctionRoundFailureInferenceJobTest {
             auctionDays,
             mock(AuctionShipmentLotRepository.class),
             mock(AuctionAttemptRepository.class),
+            mock(AuctionNotifications.class),
             clock);
 
     assertThat(service.pendingRounds(3))
@@ -100,6 +101,7 @@ class AuctionRoundFailureInferenceJobTest {
             auctionDays,
             mock(AuctionShipmentLotRepository.class),
             mock(AuctionAttemptRepository.class),
+            mock(AuctionNotifications.class),
             clock);
 
     assertThat(service.pendingRounds(3))

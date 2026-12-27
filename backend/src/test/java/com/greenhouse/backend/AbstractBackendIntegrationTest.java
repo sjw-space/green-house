@@ -10,6 +10,7 @@ import com.greenhouse.backend.farm.structure.repository.PhysicalBedRepository;
 import com.greenhouse.backend.farm.support.FarmTestFixtures;
 import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
 import com.greenhouse.backend.support.OrchidGroupLedgerTestFixture;
+import com.greenhouse.backend.support.TestNotificationTypes;
 import com.greenhouse.backend.work.operation.repository.WorkCommandReceiptRepository;
 import com.greenhouse.backend.work.operation.repository.WorkTypeRepository;
 import jakarta.persistence.EntityManager;
@@ -29,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(OrchidGroupLedgerTestFixture.class)
+@Import({OrchidGroupLedgerTestFixture.class, TestNotificationTypes.class})
 abstract class AbstractBackendIntegrationTest {
 
   @Autowired protected MockMvc mockMvc;

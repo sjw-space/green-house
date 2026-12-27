@@ -22,7 +22,7 @@ import {
   searchKey,
 } from "./matchingPaneStyles";
 
-const labels = {
+export const resultStateLabels = {
   UNLINKED: "미연결",
   REVIEW_REQUIRED: "판독 검토",
   FAILED: "유찰",
@@ -286,7 +286,7 @@ export function AuctionResultPane({
                                 #{edge.lotId}
                               </span>
                             ))
-                          : labels[row.state ?? "REVIEW_REQUIRED"]}
+                          : resultStateLabels[row.state ?? "REVIEW_REQUIRED"]}
                         {row.state === "CORRECTION_REQUIRED" &&
                           connected.length > 0 && (
                             <span className="text-[#a64835]">정정 필요</span>

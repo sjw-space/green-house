@@ -1,7 +1,8 @@
 "use client";
 
-import type { PointerEvent } from "react";
+import { useCallback, useState } from "react";
 import type { BedZone } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import type { MapCellRangePick } from "../../model/types";
 import {
   buildOccupiedCells,
@@ -48,8 +49,11 @@ export default function BedZoneBlock({
     resolvedMaxPosition,
     layoutMaxPosition ?? resolvedMaxPosition,
   );
+  const mobile = useMobileLayout() === true;
+  const [measureRef, measuredHeight] = useTextScaledHeight();
   const densityCellHeight =
-    DENSITY_REFERENCE_HEIGHT / resolvedLayoutMaxPosition;
+    Math.min(DENSITY_REFERENCE_HEIGHT, measuredHeight) /
+    resolvedLayoutMaxPosition;
   const placementHeight = `${
     (resolvedMaxPosition / resolvedLayoutMaxPosition) * 100
   }%`;
@@ -78,13 +82,6 @@ export default function BedZoneBlock({
     resolvedMaxPosition,
   );
 
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse" || cellRangePick.active) {
-      return;
-    }
-    onSelectBedZone(zone.id);
-  }
-
   return (
     <div
       data-testid={`bed-zone-${zone.id}`}
@@ -99,11 +96,10 @@ export default function BedZoneBlock({
           onSelectBedZone(zone.id);
         }
       }}
-      onPointerUp={handlePointerUp}
       role="button"
       tabIndex={0}
     >
-      <div className="flex min-h-0 flex-1 items-start gap-0">
+      <div ref={measureRef} className="flex min-h-0 flex-1 items-start gap-0">
         {showScale ? (
           <div
             className="grid w-3 shrink-0"
@@ -253,6 +249,7 @@ export default function BedZoneBlock({
                 }}
               >
                 <OrchidGroupBlock
+                  compactDetails={mobile}
                   distinguishVarietyColors={distinguishVarietyColors}
                   heightPx={heightPx}
                   muted={!matched}
@@ -277,6 +274,26 @@ export default function BedZoneBlock({
       </div>
     </div>
   );
+}
+
+/** Height of an element in px at the normal text size: larger text leaves room for less. */
+function useTextScaledHeight() {
+  const [height, setHeight] = useState(DENSITY_REFERENCE_HEIGHT);
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    const measure = () => {
+      const rootFontSize = parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
+      if (element.clientHeight > 0)
+        setHeight((element.clientHeight * 16) / (rootFontSize || 16));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, height] as const;
 }
 
 function buildCells(maxPosition: number) {

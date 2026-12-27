@@ -1,6 +1,6 @@
 # Green House — 농장 관리 시스템
 
-[![Verify](https://github.com/sjw-space/green-house/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/sjw-space/green-house/actions/workflows/verify.yml)
+[![Verify](https://github.com/sjw-space/green-house/actions/workflows/verify.yml/badge.svg?branch=develop&event=pull_request)](https://github.com/sjw-space/green-house/actions/workflows/verify.yml)
 
 ![농장 현황](.github/img/농장현황.png)
 

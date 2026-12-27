@@ -80,7 +80,9 @@ Deployment는 ConfigMap·Secret과 볼륨을 연결한다. 사진 저장 경로�
 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION`을 설정한다. 조건을 만족하지 못한
 인스턴스는 startup guard에서 기동이 거부된다. guard 비활성화는 읽기 전용 대사 명령 내부에서만 사용한다. Legacy 모드는 제거됐으며 기본 writer version은 `2.0.0`이다. 원장 없는 기존 난 묶음이나 PREPARING coverage가 있으면 현재 release로 업무 서버를 시작하지 않고 ACTIVE 원장이 포함된 백업과 복원 절차를 확인한다.
 
-운영 로그인 계정은 Secret에서 관리한다. 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
+운영 로그인 계정은 Secret에서 관리하고, 사용하는 사람은 Secret의 `AUTH_PROFILES`에 프로필로 둔다([인증](features/authentication.md#프로필-auth_profiles)). 데모의 인증·요청 한도는 demo overlay에서만 지정한다. Flyway 접속 설정은 별도 DDL 계정이 필요한 경우에만 지정하고, 생략하면 `DATABASE_*`를 재사용한다.
+
+휴대폰 알림(Web Push)은 Secret의 `PUSH_VAPID_PUBLIC_KEY`·`PUSH_VAPID_PRIVATE_KEY`·`PUSH_VAPID_SUBJECT`(`mailto:` 또는 `https://`)로 켠다. 키는 `node scripts/generate-vapid-keys.mjs`로 한 번 만들고 Secret과 별도로 보관한다. 키를 바꾸거나 잃으면 모든 기기가 설정 화면에서 다시 켜야 한다. 셋 다 비우면 푸시만 꺼지고 알림함은 그대로 동작하며, 하나만 있으면 backend가 시작하지 않는다. backend는 푸시 서비스(FCM·Apple·Mozilla·Windows)로 HTTPS를 내보내야 하고, 기기 구독은 HTTPS 접속에서만 된다. 야간 보류 시간은 `PUSH_QUIET_START`·`PUSH_QUIET_END`(기본 22:00~07:00, 농장 시간)로 바꾼다. 데모에는 키를 두지 않는다.
 
 수탁증에 거래처명이 없을 때 자동 연결할 활성 경매장의 ID를 Spring의 `AI_DEFAULT_AUCTION_PARTNER_ID`로 설정한다. 기본값 `0`은 자동 연결 비활성이다. 이름 변경에는 영향받지 않으며 ID가 없거나 비활성·경매장 이외 유형이면 직접 선택 대상으로 남긴다. 환경변수 변경 후 백엔드를 재시작한다.
 
@@ -114,6 +116,10 @@ OCR은 이 부여 전에는 실행되지 않고, 발신 번호를 등록하고 �
 ### 경매 유찰 추정
 
 `SALES_AUCTION_ROUND_FAILURE_ENABLED=true`로 켠다. 기본값은 비활성이며 데모에서는 실행하지 않는다. aT 실적 수집 결과를 개최 근거로 사용하므로 실적 수집을 함께 켠다. 기본 일정은 한국시간 매일 07:00(`SALES_AUCTION_ROUND_FAILURE_CRON`)이며, 개최가 확인된 전날까지 최근 7일의 회차를 매번 다시 확인한다. 이미 추정한 LOT·회차는 건너뛰므로 재실행해도 중복 등록하지 않는다. 회차 상한은 매칭 설정의 공통 최대 회차(기본 6)를 매칭과 함께 사용한다. 회차별 실패와 대상 상한 초과는 작업 로그에 남기고 다음 실행에서 다시 처리한다.
+
+### 팩스 결과 자동 매칭
+
+`SALES_AUCTION_AUTO_MATCH_ENABLED=true`로 켠다. 기본값은 비활성이며 데모에서는 실행하지 않는다. 팩스 결과 수집 작업이 새 결과 행을 저장한 주기에 바로 자동 매칭을 실행한다. 규칙은 경매 결과 화면의 `자동 매칭` 버튼과 같고(현재 매칭 규칙 버전, 확실한 행만 확정, 애매한 행은 검토 필요), 실행자는 비어 있으며 확정 기록의 `automatic`과 규칙 버전으로 구분한다. 연결한 행과 새로 검토 필요가 된 행은 그 경매장·경매일의 `경매 결과 도착` 알림 건수에 더하며 다시 알리지 않는다. 실패는 작업 로그와 `fax-result-auto-match` 지표에 남기고, 남은 행은 다음 도착 때나 버튼으로 처리한다.
 
 ### 운영 AI 설정
 
@@ -172,9 +178,16 @@ Next.js의 `NODE_ENV=development`일 때만 `dev`로 보정하며 그 외에는 
 
 ## 4. 운영 배포
 
-`Verify` workflow는 모든 PR과 `main` push에서 실행한다. `develop` push에서는 실행하지 않아
-PR 검증과 중복되는 실행을 줄인다. 같은 PR 또는 같은 push 대상 ref에 새 검증이 시작되면
-이전 실행을 취소하며, 서로 다른 PR과 `main` push 검증은 별도 그룹으로 유지한다.
+`Verify` workflow는 PR에서만 실행하고, 필요하면 Actions 화면에서 수동 실행한다. `develop`·`main`
+push에서는 실행하지 않는다. release PR(`develop` → `main`)이 머지 전 검증이며, `main` 머지와
+배포 PR 머지 뒤에 같은 코드를 다시 검증하지 않는다. `k8s/overlays/prod/`만 바뀐 PR(배포 PR,
+release 직후 `main` → `develop` 역머지 PR)은 건너뛴다. 역머지가 늦어져 다른 변경이 섞이면 그 PR은
+정상적으로 검증한다. 같은 PR에 새 검증이 시작되면 이전 실행을 취소한다.
+
+이 전제를 위해 `main` branch protection은 `Require branches to be up to date before merging`을
+켜고 필수 check는 지정하지 않는다. PR 결과가 곧 머지 결과의 검증이며, 배포 PR은 Verify가
+실행되지 않아도 bypass 없이 머지할 수 있다. 필수 check가 없으므로 Verify가 실패한 PR을 머지하지 않는 것은 머지하는
+사람이 확인한다. release PR 전에 `main` → `develop` 역머지가 되어 있어야 update 요구가 생기지 않는다.
 
 운영은 미니 PC 2대(mini-pc, sub-pc)로 구성한 k3s 클러스터에서 실행한다. 노드, 스토리지, 모니터링, Argo CD는 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)가 소유한다. 외부 접속은 Traefik에서 HTTPS로 받고, DB와 전표 사진 백업은 클러스터와 분리된 Google Drive에 보관한다.
 
@@ -197,7 +210,8 @@ PostgreSQL
 
 적용 전 확인:
 
-- `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경
+- `k8s/base/secret.yaml`의 운영 DB·로그인 비밀번호 변경과 `AUTH_PROFILES`
+- 휴대폰 알림을 쓰면 `PUSH_VAPID_*` 추가와 키 별도 보관
 - `k8s/base/postgres-host-service.yaml`의 host PostgreSQL IP 확인
 - Traefik TLS secret 이름 확인
 - 운영 환경에서 Swagger/OpenAPI 비활성화 확인
@@ -210,7 +224,7 @@ ghcr.io/<owner>/<repo>-frontend
 ghcr.io/<owner>/<repo>-ai-runtime
 ```
 
-태그는 branch, git tag(`vYYYY.MM.DD`), `sha-<commit>`, 기본 브랜치의 `latest`를 사용한다. 운영 배포에는 릴리스 tag를 사용한다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
+운영과 데모 이미지는 릴리스 tag(`vYYYY.MM.DD`) push에서만 발행하고 tag도 릴리스 tag 하나만 붙인다. `main`·`develop` push로는 이미지를 만들지 않는다. 예외로 스테이징용 이미지는 `Publish GHCR Images`를 브랜치에서 수동 실행해 `develop-<sha>`(그 밖의 브랜치는 `branch-<sha>`)로 발행하며, 운영과 데모에는 배포하지 않는다. private image를 k3s에서 pull하려면 `green-house` namespace에 `ghcr-secret`을 먼저 생성한다.
 
 AI 전표 진행 알림은 같은 `/api` 프록시를 통과하는 SSE다. 응답 버퍼링·압축 버퍼링을 적용하지 않고, 유휴 연결 종료 시간은 15초 heartbeat보다 길게 둔다. 서버는 `Cache-Control: no-cache, no-transform`과 `X-Accel-Buffering: no`를 보내며 Next.js의 기존 proxy timeout 안에서 10분에 한 번 연결을 종료한다. 프론트는 종료 중인 추출 POST를 재전송하지 않고 SSE만 재연결한다. 외부 프록시를 추가하거나 설정을 바꾸면 첫 이벤트가 응답 완료 전 전달되는지 확인한다.
 
@@ -236,7 +250,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
 
 릴리스 절차:
 
-1. `develop` → `main` PR을 머지한다.
+1. [스테이징](#스테이징-배포)에서 `develop` 최신 커밋을 확인한 뒤 `develop` → `main` PR(`release: vYYYY.MM.DD`)을 머지한다. 확인을 시작한 뒤 `develop`에 새 변경이 들어가면 다시 배포해 확인한다.
 2. `main`의 머지 commit에 annotated tag를 push한다.
 
    ```bash
@@ -246,7 +260,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
    git push origin "$version"
    ```
 
-3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행하고, 이어서 `chore: deploy $version` PR을 연다. PR은 prod overlay의 이미지 tag 3개만 바꾸고 본문에 직전 배포 tag와 비교한 확인 항목을 적는다. 더 새 tag의 배포 PR이 열리면 이전 배포 PR은 자동으로 닫힌다.
+3. tag push로 실행된 `Publish GHCR Images`가 세 이미지를 `$version` tag로 발행하고, 이어서 `chore: $version 배포` PR을 연다. PR은 prod overlay의 이미지 tag 3개만 바꾸고 본문에 직전 배포 tag와 비교한 확인 항목을 적는다. 더 새 tag의 배포 PR이 열리면 이전 배포 PR은 자동으로 닫힌다.
 
    ```bash
    gh run list --workflow "Publish GHCR Images" -L 1
@@ -258,7 +272,7 @@ Argo CD가 관리하는 Deployment에는 `scripts/deploy/deploy.sh`와 `apply-ma
 6. Argo CD `green-house-prod`에서 diff가 이미지 tag와 예상한 설정 변경뿐인지 확인하고 Sync한다. `Synced`·`Healthy`와 외부 접속을 확인한다. rollout이 실패하면 이전 ReplicaSet이 계속 서비스하고 `DeploymentUnavailable` 알림이 발생한다.
 7. 데모는 [데모 환경](#데모-환경) 순서대로 데이터 리프레시 성공 후 같은 tag를 배포한다.
 
-배포 PR 커밋은 `main`에만 생기므로 다음 `develop` → `main` 전에 `main`을 `develop`에 역머지한다. 배포 PR이 실패하거나 열리지 않으면 Actions 로그를 확인하고 workflow를 재실행한다. 직접 overlay를 바꾸는 PR도 같은 효과를 가진다.
+배포 PR 커밋은 `main`에만 생기므로 다음 `develop` → `main` 전에 `main`을 `develop`에 역머지한다(`chore: $version 배포 반영`). 배포 PR이 실패하거나 열리지 않으면 Actions 로그를 확인하고 workflow를 재실행한다. 직접 overlay를 바꾸는 PR도 같은 효과를 가진다.
 
 push한 tag는 옮기거나 지우지 않는다. 문제가 있으면 수정 후 새 tag를 만든다. 이미지 rollback은 배포 PR을 revert하는 PR을 머지한 뒤 Sync한다. 급하면 Argo CD History에서 이전 revision으로 rollback하고 같은 revert를 `main`에 반영한다. 새 Flyway migration이 포함된 릴리스는 이전 이미지로 단순 rollback하지 않고 백업 복원 기준을 따른다. 긴급 수정은 `fix/*`를 `main`에 머지해 tag를 달고, 같은 변경을 `develop`에도 반영한다.
 
@@ -306,6 +320,82 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
   --from=cronjob/green-house-dev-fax-ocr
 ```
 
+### 스테이징 배포
+
+release PR을 머지하기 전에 `develop`을 운영 클러스터의 `green-house-staging`에서 확인한다. overlay는 운영 base를 재사용하고 다음만 바꾼다.
+
+- DB는 namespace 안의 PostgreSQL 14다. 운영 host PostgreSQL Service는 렌더링하지 않는다.
+- 팩스 원본은 운영과 같은 파일을 스테이징 전용 볼륨으로 읽기만 한다. 전표 사진은 별도 `local-path` PVC에 두고 DB 갱신 때 운영 사진을 복사한다.
+- AI runtime은 스테이징 전용 Pod와 Codex 로그인을 쓴다. 운영 로그인은 공유하지 않지만 같은 계정으로 로그인하면 사용 한도는 함께 줄어든다.
+- 보조 노드에 고정하고 backend는 `Recreate`로 교체한다. 예약 작업이 겹쳐 돌지 않는다.
+- namespace, 자원 상한, 배포 권한은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/staging/`이 소유한다.
+
+접속 주소와 Secret 값은 저장소에 두지 않는다. dev PC에 다음 파일을 권한 `600`으로 만든다.
+
+```bash
+install -d -m 700 ~/.config/green-house
+install -m 600 scripts/staging/staging.env.example ~/.config/green-house/staging.env
+install -m 600 scripts/staging/staging-secret.env.example ~/.config/green-house/staging-secret.env
+# staging.kubeconfig는 home-infra k3s/staging/README.md의 절차로 발급한다.
+```
+
+`develop`을 배포한다. 이미지 발행이 끝난 뒤 배포한다.
+
+```bash
+gh workflow run publish-ghcr.yml --ref develop
+./scripts/staging/deploy.sh                  # origin/develop의 이미지
+./scripts/staging/deploy.sh branch-1a2b3c4d  # 기능 브랜치나 릴리스 tag를 지정할 때
+```
+
+스테이징은 운영 데이터 복사본을 담으므로 로그인 비밀번호를 운영과 다르게, 16자 이상으로 둔다. VAPID 키도 따로 만든다. 스크립트는 운영을 바꿀 수 있는 kubeconfig와 짧은 비밀번호를 거부하고, 배포 후 HTTPS 접속과 로그인 없는 API 요청의 401을 확인한다. DB가 이미 migration됐을 수 있어 실패해도 이전 이미지로 자동 rollback하지 않는다. `DATABASE_PASSWORD`는 DB를 처음 만들 때만 적용된다.
+
+배포 스크립트가 backend와 AI runtime의 공유 인증키(`green-house-ai-secret`)를 처음 한 번 만든다. AI 전표 인식은 최초 배포 뒤 로그인해야 동작하고, 로그인은 PVC에 남아 재배포와 DB 갱신 뒤에도 유지된다. 로그인이 없으면 배포 스크립트가 경고한다.
+
+```bash
+kubectl --kubeconfig ~/.config/green-house/staging.kubeconfig exec -it deployment/green-house-ai-runtime -- \
+  ./node_modules/.bin/codex -c 'cli_auth_credentials_store="file"' login --device-auth
+```
+
+새 팩스 결과로 자동 매칭과 도착 알림을 확인하려면 `SALES_AUCTION_FAX_*`에 운영 `fax_ingest`를 읽는 스테이징 전용 로그인을 넣는다. 이 로그인에는 `fax_ingest_reader` 역할만 준다. 운영과 스테이징이 각자 같은 결과를 가져와 각자의 DB에 저장하고 매칭하므로, 스테이징에서 매칭을 바꿔도 운영에는 반영되지 않는다. aT 실적 수집과 유찰 추정도 운영과 같은 시각에 스테이징 DB를 대상으로 실행한다.
+
+#### 스테이징 DB 갱신
+
+`./scripts/staging/refresh-db.sh`는 최신 운영 백업으로 스테이징 DB를 바꾼다. 백업 위치는 `staging.env`의 `STAGING_BACKUP_DIR`·`STAGING_BACKUP_SSH`로 정한다. dump는 중간 디스크에 남기지 않고 바로 복원하며 운영은 읽기만 한다.
+
+- 새 DB에 복원한 뒤 교체한다. 복원에 실패하면 쓰던 DB가 그대로 남는다.
+- 운영에서 복사된 푸시 구독과 대기 중인 발송은 backend를 올리기 전에 지운다. 스테이징에서 등록한 시험 기기 구독은 유지한다.
+- backend가 시작하면서 운영에 없는 migration을 적용한다. 실패하면 backend가 내려간 채로 끝나고 이전 DB는 `greenhouse_prev`로 남는다. 고친 이미지를 배포하고 다시 실행한다.
+- 스테이징에서 입력한 업무 데이터는 사라진다.
+- 마지막에 운영 전표 사진을 스테이징 PVC로 복사하고 DB가 참조하는 사진이 모두 있는지 센다. 사진 위치는 `STAGING_PHOTOS_DIR`이며 비워 두면 복사하지 않는다.
+- 미확정 migration이 있는 기능 브랜치를 올렸다면 `develop`으로 되돌린 뒤 갱신한다.
+
+#### 스테이징 DB 자동 갱신
+
+운영 호스트의 `green-house-staging-refresh.timer`가 매주 월요일 04:00(Asia/Seoul)에 같은 스크립트를 실행한다. 그 사이에는 스테이징 데이터가 유지되므로 최신 운영 데이터가 필요하면 수동으로 실행한다. 운영 백업이 아직 돌고 있으면 끝난 뒤 시작한다. 운영에 없는 migration을 운영 데이터에 적용해 보는 셈이므로, 실패하면 release PR을 머지하기 전에 원인을 고친다. 실패는 다음 성공까지 호스트 작업 알림으로 남으므로, 고친 뒤 호스트에서 service를 다시 실행한다. 호스트가 꺼져 있어 놓친 실행은 다음 주까지 건너뛴다.
+
+`develop`의 스크립트를 쓰므로 운영 릴리스인 `/opt/green-house/current`와 별도로 `/opt/green-house/staging`에 설치한다. `scripts/staging/`이 바뀌면 첫 명령 묶음만, `deploy/systemd/`의 스테이징 파일이 바뀌면 둘 다 다시 실행한다. 운영 호스트의 저장소에서 실행하며 checkout은 바꾸지 않는다.
+
+```bash
+git fetch origin develop
+sudo install -d -m 0755 /opt/green-house/staging
+git archive FETCH_HEAD -- scripts/staging deploy/systemd \
+  | sudo tar --no-same-owner --no-same-permissions -xf - -C /opt/green-house/staging
+```
+
+처음 한 번은 환경 파일과 timer도 설치한다. timer를 켜기 전에 service를 실행하면 systemd가 실행 기록을 남기지 않아 작업 지표에 잡히지 않는다. `/etc/green-house/staging.kubeconfig`는 home-infra `k3s/staging/README.md`의 절차로 `root:sjw`, `0640`으로 만든다.
+
+```bash
+cd /opt/green-house/staging/deploy/systemd
+sudo install -o root -g sjw -m 0640 staging-refresh.env.example /etc/green-house/staging-refresh.env
+sudo install -m 0644 green-house-staging-refresh.service green-house-staging-refresh.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now green-house-staging-refresh.timer
+sudo systemctl start green-house-staging-refresh.service   # 바로 한 번 실행해 확인
+journalctl -u green-house-staging-refresh.service -n 50 --no-pager
+```
+
+갱신 중복 방지 lock은 호스트마다 따로다. 월요일 04:00 전후에는 dev PC에서 갱신하거나 배포하지 않는다.
+
 ### NFS 동적 볼륨
 
 클러스터 공통 NFS export, CSI 드라이버, `nfs-csi` StorageClass와 2026-11-27 운영 볼륨 이관 기록은 [`sjw-space/home-infra`](https://github.com/sjw-space/home-infra)의 `k3s/storage/`가 소유한다. 설치·장애 대응 절차는 해당 저장소의 `k3s/storage/README.md`를 따른다.
@@ -320,7 +410,7 @@ kubectl -n green-house-dev create job "green-house-dev-fax-ocr-$(date +%s)" \
 
 운영 백업과 데모 갱신 서비스는 `sjw`로 실행하며 `/opt/green-house/current`를 작업 디렉터리로 사용한다. `current`는 `/opt/green-house/releases/<commit>`의 운영 릴리스를 가리킨다. 릴리스는 호스트 관리자가 설치하고, 서비스 계정은 읽기·실행 권한을 갖는다.
 
-두 작업이 유휴 상태일 때 사용할 커밋에서 다음 파일을 릴리스 디렉터리에 배포한다. 데모 Compose의 빌드 컨텍스트와 Flyway SQL 검증이 아래 상대 경로를 사용한다.
+두 작업이 유휴 상태일 때 사용할 커밋에서 다음 파일을 릴리스 디렉터리에 배포한다. 데모 Compose의 빌드 컨텍스트와 Flyway SQL 검증이 아래 상대 경로를 사용한다. 데모 갱신은 호스트 릴리스의 backend로 Flyway validate와 orchid ledger 검증을 실행하므로, backend가 바뀐 릴리스는 호스트 릴리스도 갱신한다. 배포 PR의 `Sync 전 확인`은 아래 경로와 `deploy/`가 바뀌면 이 절차를 안내한다.
 
 ```bash
 release=$(git rev-parse --short=12 HEAD)
@@ -803,7 +893,7 @@ CLI 복원 회귀는 `./gradlew workE2eTest --tests '*OrchidGroupLedgerCliPostgr
 ```bash
 NAMESPACE=green-house-demo \
 APP_URL=https://green-house-demo.sjw-project.site \
-./scripts/deploy/deploy.sh sha-xxxx
+./scripts/deploy/deploy.sh vYYYY.MM.DD
 ```
 
 로그인 우회, 데모 인증 주체, 요청 제한은 `DEMO_MODE=true`에서만 활성화된다.

@@ -292,7 +292,12 @@ public class CollectedAuctionResultRepository {
     return houses.size() == 1 ? Optional.of(houses.getFirst()) : Optional.empty();
   }
 
-  public void importRow(
+  /**
+   * Stores one observed row and reports whether it created a new result. Rows already observed at
+   * this document version, later versions of a known row and rows merged into an existing result
+   * are not new.
+   */
+  public boolean importRow(
       String key, Source source, long auctionHouseId, CollectedAuctionRow row, JsonNode original) {
     if (jdbc.sql(
             """
@@ -305,7 +310,7 @@ public class CollectedAuctionResultRepository {
         .param("row", source.row())
         .query(Integer.class)
         .optional()
-        .isPresent()) return;
+        .isPresent()) return false;
 
     var samePosition =
         jdbc.sql(
@@ -342,19 +347,21 @@ public class CollectedAuctionResultRepository {
       }
     }
 
-    jdbc.sql(
-            """
+    boolean created =
+        jdbc.sql(
+                    """
         INSERT INTO auction_collected_results(identity_key, auction_date, market, auction_number,
             auction_house_id)
         VALUES (:key, :date, :market, :number, :house)
         ON CONFLICT (identity_key) DO NOTHING
         """)
-        .param("key", key)
-        .param("date", row.auctionDate())
-        .param("market", row.market())
-        .param("number", row.auctionNumber())
-        .param("house", auctionHouseId)
-        .update();
+                .param("key", key)
+                .param("date", row.auctionDate())
+                .param("market", row.market())
+                .param("number", row.auctionNumber())
+                .param("house", auctionHouseId)
+                .update()
+            == 1;
     // A result linked before houses existed (no matching name) takes the house of this import.
     jdbc.sql(
             """
@@ -386,9 +393,62 @@ public class CollectedAuctionResultRepository {
         .param("original", original.toString())
         .param("fingerprint", json)
         .update();
+    return created;
   }
 
   public record GroupPage(List<Group> items, long totalElements) {}
+
+  private static final String GROUP_COLUMNS =
+      """
+      auction_date, auction_house_id, count(*) AS total,
+          count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
+          count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
+          count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
+          CAST(sum(CAST(raw ->> 'saleAmount' AS bigint)) AS bigint) AS total_sale_amount
+      """;
+
+  private static Group group(ResultSet rs) throws SQLException {
+    return new Group(
+        rs.getObject("auction_date", LocalDate.class),
+        rs.getObject("auction_house_id", Long.class),
+        rs.getLong("total"),
+        rs.getLong("pending"),
+        rs.getLong("review"),
+        rs.getLong("confirmed"),
+        rs.getObject("total_sale_amount", Long.class));
+  }
+
+  /**
+   * One group by its key (a null date or house matches results without one) and its 0-based
+   * position in the unfiltered group list, ordered as {@link #groups} orders it.
+   */
+  public Optional<LocatedGroup> group(LocalDate date, Long auctionHouseId) {
+    return jdbc.sql(
+            LISTED
+                + """
+        , result_groups AS (
+        """
+                + " SELECT "
+                + GROUP_COLUMNS
+                + """
+          FROM listed_rows
+          GROUP BY auction_date, auction_house_id
+        )
+        SELECT * FROM (
+          SELECT result_groups.*, row_number() OVER (
+              ORDER BY auction_date DESC NULLS LAST, auction_house_id NULLS LAST) - 1 AS position
+          FROM result_groups
+        ) ranked
+        WHERE auction_date IS NOT DISTINCT FROM CAST(:date AS date)
+          AND auction_house_id IS NOT DISTINCT FROM CAST(:house AS bigint)
+        """)
+        .param("date", date)
+        .param("house", auctionHouseId)
+        .query((rs, row) -> new LocatedGroup(group(rs), rs.getLong("position")))
+        .optional();
+  }
+
+  public record LocatedGroup(Group group, long position) {}
 
   public GroupPage groups(
       LocalDate from,
@@ -402,11 +462,10 @@ public class CollectedAuctionResultRepository {
             LISTED
                 + """
         , result_groups AS (
-          SELECT auction_date, auction_house_id, count(*) AS total,
-               count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
-               count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
-               count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
-               CAST(sum(CAST(raw ->> 'saleAmount' AS bigint)) AS bigint) AS total_sale_amount
+        """
+                + " SELECT "
+                + GROUP_COLUMNS
+                + """
           FROM listed_rows
           WHERE (CAST(:from AS date) IS NULL OR auction_date >= :from)
             AND (CAST(:to AS date) IS NULL OR auction_date <= :to)
@@ -437,18 +496,8 @@ public class CollectedAuctionResultRepository {
               long totalElements = rs.getLong("group_count");
               var items = new ArrayList<Group>();
               do {
-                long total = rs.getLong("total");
-                if (!rs.wasNull()) {
-                  items.add(
-                      new Group(
-                          rs.getObject("auction_date", LocalDate.class),
-                          rs.getObject("auction_house_id", Long.class),
-                          total,
-                          rs.getLong("pending"),
-                          rs.getLong("review"),
-                          rs.getLong("confirmed"),
-                          rs.getObject("total_sale_amount", Long.class)));
-                }
+                rs.getLong("total");
+                if (!rs.wasNull()) items.add(group(rs));
               } while (rs.next());
               return new GroupPage(List.copyOf(items), totalElements);
             });

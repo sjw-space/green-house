@@ -2,9 +2,10 @@ name: Verify
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
+    # 배포 PR과 main → develop 역머지 PR은 prod overlay 이미지 tag만 바꾼다.
+    paths-ignore:
+      - "k8s/overlays/prod/**"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -39,6 +40,8 @@ jobs:
         run: python3 -m unittest discover -s scripts/deploy -p 'test_prepare_deploy_pr.py' -v
       - name: Render production overlay
         run: kubectl kustomize k8s/overlays/prod > /dev/null
+      - name: Render staging overlay
+        run: kubectl kustomize k8s/overlays/staging > /dev/null
 
   ai-runtime:
     runs-on: ubuntu-latest

@@ -4,6 +4,7 @@ import type { AuctionLot, AuctionTrackingSummary } from "@/entities/farm/types";
 import { createEmptyPage } from "@/shared/api/page";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { openMobileDetailParam } from "@/shared/lib/mobileDetailPanel";
 import { adjustAuctionQuantity, getAuctionLot } from "../api/salesApi";
 import type { AuctionRouteState } from "../lib/salesRouteParams";
 import {
@@ -39,6 +40,12 @@ export function useAuctionTracking({
     writeUrlParams((params) => {
       params.set("lotId", String(id));
       params.delete("arrivalPage");
+    }, "push");
+  const selectFromList = (id: number) =>
+    writeUrlParams((params) => {
+      params.set("lotId", String(id));
+      params.delete("arrivalPage");
+      openMobileDetailParam(params);
     }, "push");
   const resultEntry = useAuctionResultEntry();
   const pageResult =
@@ -127,6 +134,7 @@ export function useAuctionTracking({
     setPage: listState.changePage,
     setPageSize: listState.changePageSize,
     setSelectedId,
+    selectFromList,
     adjustQuantity,
     addResult: resultEntry.submit,
   };

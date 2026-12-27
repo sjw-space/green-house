@@ -1,9 +1,13 @@
 package com.greenhouse.backend.auth;
 
+import com.greenhouse.backend.auth.dto.AuthProfileResponse;
 import com.greenhouse.backend.auth.dto.AuthenticatedUserResponse;
+import com.greenhouse.backend.common.exception.ConflictException;
+import com.greenhouse.backend.common.exception.NotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -24,27 +28,45 @@ public class AuthService {
 
   private final SessionCookieWriter sessionCookieWriter;
 
+  private final AuthProfiles profiles;
+
   public AuthenticatedUserResponse login(
       String username, String password, HttpServletRequest request, HttpServletResponse response) {
     Authentication authentication =
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(username, password));
-    var context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(authentication);
-    SecurityContextHolder.setContext(context);
-
-    HttpSession session = request.getSession(true);
-    session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-    sessionCookieWriter.refresh(session, response);
+    store(authentication, request.getSession(true), response);
     return toResponse(authentication);
   }
 
   public AuthenticatedUserResponse currentUser(Authentication authentication) {
-    if (authentication == null
-        || !authentication.isAuthenticated()
-        || authentication instanceof AnonymousAuthenticationToken) {
-      return null;
-    }
+    if (!signedIn(authentication)) return null;
+    return toResponse(authentication);
+  }
+
+  public List<AuthProfileResponse> profiles() {
+    return profiles.all().stream()
+        .map(profile -> new AuthProfileResponse(profile.id(), profile.displayName()))
+        .toList();
+  }
+
+  /**
+   * Acts as {@code profileId} from now on in this session; switching keeps the shared account and
+   * its roles. The session id changes because the user changes.
+   */
+  public AuthenticatedUserResponse selectProfile(
+      String profileId, HttpServletRequest request, HttpServletResponse response) {
+    var current = SecurityContextHolder.getContext().getAuthentication();
+    HttpSession session = request.getSession(false);
+    if (!signedIn(current) || session == null)
+      throw new ConflictException("PROFILE_UNAVAILABLE", "로그인한 뒤 프로필을 고를 수 있습니다.");
+    var profile =
+        profiles.find(profileId).orElseThrow(() -> new NotFoundException("프로필을 찾을 수 없습니다."));
+    String account =
+        current instanceof ProfileAuthenticationToken chosen ? chosen.account() : current.getName();
+    var authentication = new ProfileAuthenticationToken(profile, account, current.getAuthorities());
+    request.changeSessionId();
+    store(authentication, session, response);
     return toResponse(authentication);
   }
 
@@ -55,15 +77,34 @@ public class AuthService {
     sessionCookieWriter.expire(response);
   }
 
+  private void store(
+      Authentication authentication, HttpSession session, HttpServletResponse response) {
+    var context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(authentication);
+    SecurityContextHolder.setContext(context);
+    session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+    sessionCookieWriter.refresh(session, response);
+  }
+
+  private static boolean signedIn(Authentication authentication) {
+    return authentication != null
+        && authentication.isAuthenticated()
+        && !(authentication instanceof AnonymousAuthenticationToken);
+  }
+
   private AuthenticatedUserResponse toResponse(Authentication authentication) {
-    String roleName =
+    AuthRole role =
         authentication.getAuthorities().stream()
             .map(GrantedAuthority::getAuthority)
             .filter(authority -> authority.startsWith("ROLE_"))
-            .map(authority -> authority.substring("ROLE_".length()))
+            .map(authority -> AuthRole.valueOf(authority.substring("ROLE_".length())))
             .findFirst()
-            .orElse(AuthRole.WORKER.name());
-
-    return new AuthenticatedUserResponse(authentication.getName(), AuthRole.valueOf(roleName));
+            .orElse(AuthRole.WORKER);
+    if (authentication instanceof ProfileAuthenticationToken chosen) {
+      return new AuthenticatedUserResponse(
+          chosen.getName(), chosen.profile().displayName(), role, false);
+    }
+    boolean profileRequired = profiles.enabled() && role != AuthRole.DEMO;
+    return new AuthenticatedUserResponse(authentication.getName(), null, role, profileRequired);
   }
 }

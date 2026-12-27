@@ -4,6 +4,7 @@ import type { BusinessPartnerForm } from "../../model/types";
 import { TextField } from "../common/FormFields";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -14,6 +15,7 @@ export function BusinessPartnerCreateForm({
   saving,
   onChange,
   onClose,
+  onDiscard,
   onSubmit,
 }: {
   form: BusinessPartnerForm;
@@ -23,11 +25,15 @@ export function BusinessPartnerCreateForm({
     value: BusinessPartnerForm[K],
   ) => void;
   onClose: () => void;
+  onDiscard: () => void;
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }) {
   return (
     <Dialog
       open={true}
+      saving={saving}
+      confirmDiscard
+      onDiscard={onDiscard}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
@@ -36,10 +42,11 @@ export function BusinessPartnerCreateForm({
         aria-describedby={undefined}
         className="z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col rounded-md bg-white shadow-xl"
         overlayClassName="z-[1000] bg-black/35"
+        phoneScreen={{ title: "거래처 등록", back: "거래처 목록" }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">거래처 등록</DialogTitle>
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5 max-lg:hidden">
           <div>
             <p className="text-sm font-semibold text-[#3d6f91]">거래처</p>
             <h2 className="mt-1 text-xl font-semibold">거래처 등록</h2>
@@ -55,7 +62,7 @@ export function BusinessPartnerCreateForm({
         </div>
 
         <form
-          className="min-h-0 space-y-3 overflow-y-auto p-5"
+          className="min-h-0 space-y-3 overflow-y-auto p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:px-4 max-lg:pt-3 max-lg:pb-0"
           onSubmit={onSubmit}
         >
           <label className="block text-sm font-semibold text-[#415047]">
@@ -103,9 +110,11 @@ export function BusinessPartnerCreateForm({
             value={form.memo}
             onChange={(value) => onChange("memo", value)}
           />
-          <Button className="h-10 w-full" disabled={saving} type="submit">
-            {saving ? "저장 중" : "거래처 저장"}
-          </Button>
+          <DialogActions>
+            <Button className="h-10 w-full" disabled={saving} type="submit">
+              {saving ? "저장 중" : "거래처 저장"}
+            </Button>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

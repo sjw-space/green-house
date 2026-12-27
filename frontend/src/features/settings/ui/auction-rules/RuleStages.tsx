@@ -70,7 +70,8 @@ export function RuleStageNav({
       aria-label="처리 단계"
       className="border-b border-border-subtle bg-[#f7f9f6] px-4 py-2"
     >
-      <ol className="grid grid-cols-5 gap-1.5 text-xs">
+      {/* Phones: one scrolling row of stage names; the summaries stay on wider screens. */}
+      <ol className="scrollbar-hidden grid grid-cols-5 gap-1.5 text-xs max-lg:-mx-4 max-lg:flex max-lg:overflow-x-auto max-lg:px-4">
         {RULE_STAGES.map((stage) => {
           const label = (
             <>
@@ -81,11 +82,13 @@ export function RuleStageNav({
               >
                 {stage.number} {stage.title}
               </b>
-              <span className="block truncate">{stage.summary}</span>
+              <span className="block truncate max-lg:hidden">
+                {stage.summary}
+              </span>
             </>
           );
           return (
-            <li key={stage.id} className="min-w-0">
+            <li key={stage.id} className="min-w-0 max-lg:shrink-0">
               {enabled.includes(stage.id) ? (
                 <button
                   type="button"
@@ -209,10 +212,7 @@ export function RuleHelp({
     <Popover>
       <PopoverTrigger
         aria-label={`${topic} 설명`}
-        // globals.css gives every button a 20px min-height outside any layer,
-        // which a Tailwind utility cannot override.
-        style={{ minHeight: 0 }}
-        className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38]"
+        className="relative inline-flex h-3.5 min-h-0 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38]"
       >
         i
       </PopoverTrigger>
@@ -223,6 +223,8 @@ export function RuleHelp({
           "w-96 space-y-2 leading-relaxed",
           wide && "w-[36rem]",
           contentClassName,
+          // Never wider than the space it may use (narrow on phones); wide sample sheets scroll.
+          "max-w-(--radix-popover-content-available-width) overflow-x-auto",
         )}
       >
         {when ? <HelpPart title="하는 일">{when}</HelpPart> : null}

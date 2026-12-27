@@ -12,21 +12,27 @@ import {
 } from "../../api/salesApi";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 
 export function PartnerPrintSettingsSection({
   partner,
   embedded = false,
   mode = "read",
   onSaved,
+  onCancel,
 }: {
   partner: BusinessPartner | null;
   embedded?: boolean;
   mode?: "read" | "edit";
   onSaved?: () => void;
+  onCancel?: () => void;
 }) {
   const [settings, setSettings] = useState<PartnerSettlementSettings | null>(
     null,
   );
+  const [stored, setStored] = useState<PartnerSettlementSettings | null>(null);
+  // Leaving the edit without saving shows the stored values again.
+  if (mode !== "edit" && settings !== stored) setSettings(stored);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -42,6 +48,7 @@ export function PartnerPrintSettingsSection({
         const result = await getPartnerSettlementSettings(partner.id);
         if (!active) return;
         setSettings(result);
+        setStored(result);
       } catch (error) {
         if (!active) return;
         setMessage(
@@ -58,6 +65,13 @@ export function PartnerPrintSettingsSection({
       active = false;
     };
   }, [partner]);
+
+  useEditBack({
+    editing: mode === "edit",
+    changed: useDraftChanged(mode === "edit", settings),
+    saving,
+    onDiscard: () => onCancel?.(),
+  });
 
   function update<K extends keyof PartnerSettlementSettings>(
     key: K,
@@ -92,6 +106,7 @@ export function PartnerPrintSettingsSection({
         shipperName: settings.shipperName,
       });
       setSettings(saved);
+      setStored(saved);
       setMessage("인쇄 설정 저장 완료");
       onSaved?.();
     } catch (error) {

@@ -48,20 +48,33 @@ public class CollectedAuctionReadService {
         result.items().stream()
             .map(
                 group ->
-                    new FaxAuctionResultGroup(
-                        group.auctionDate(),
-                        group.auctionHouseId(),
+                    response(
+                        group,
                         group.auctionHouseId() == null
                             ? null
-                            : houses.get(group.auctionHouseId()).name(),
-                        group.resultCount(),
-                        group.pendingCount(),
-                        group.reviewCount(),
-                        group.confirmedCount(),
-                        group.totalSaleAmount()))
+                            : houses.get(group.auctionHouseId()).name()))
             .toList(),
         offset + size < result.totalElements(),
         result.totalElements());
+  }
+
+  /**
+   * One group by auction date and house (null for results without one) with its position in the
+   * unfiltered group list; 404 when it has no rows.
+   */
+  public FaxAuctionResultGroupLocation group(LocalDate auctionDate, Long auctionHouseId) {
+    if (!source.configured()) throw new NotFoundException("경매 결과를 찾을 수 없습니다.");
+    var located =
+        results
+            .group(auctionDate, auctionHouseId)
+            .orElseThrow(() -> new NotFoundException("경매 결과를 찾을 수 없습니다."));
+    var group = located.group();
+    var house =
+        group.auctionHouseId() == null
+            ? null
+            : partners.getIdentities(List.of(group.auctionHouseId())).get(group.auctionHouseId());
+    return new FaxAuctionResultGroupLocation(
+        response(group, house == null ? null : house.name()), located.position());
   }
 
   public FaxResultPage<FaxAuctionResultRow> rows(
@@ -139,6 +152,23 @@ public class CollectedAuctionReadService {
       List<FaxAuctionResultGroup> items,
       boolean hasNext,
       long totalElements) {}
+
+  private static FaxAuctionResultGroup response(
+      CollectedAuctionResultRepository.Group group, String houseName) {
+    return new FaxAuctionResultGroup(
+        group.auctionDate(),
+        group.auctionHouseId(),
+        houseName,
+        group.resultCount(),
+        group.pendingCount(),
+        group.reviewCount(),
+        group.confirmedCount(),
+        group.totalSaleAmount());
+  }
+
+  public record FaxAuctionResultGroupLocation(
+      FaxAuctionResultGroup group,
+      @Schema(description = "필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다") long position) {}
 
   public record FaxAuctionResultGroup(
       LocalDate auctionDate,

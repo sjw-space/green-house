@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { WorkOperation } from "@/entities/farm/types";
+import { useEditBack } from "@/shared/ui/useEditBack";
 import { getWorkExecutionKind } from "../../model/work-types/workTypeDefinition";
 import { WorkCompletionDateDialog } from "./WorkCompletionDateDialog";
 import { WorkOperationDetails } from "./WorkOperationDetails";
@@ -19,6 +20,7 @@ export function OperationResult({
   onUpdateTitle,
   onExecuteTarget,
   onSelectOperation,
+  onSelectRelated,
   onVoidSaved,
 }: {
   className?: string;
@@ -38,6 +40,7 @@ export function OperationResult({
   onUpdateTitle: (title: string) => Promise<WorkOperation>;
   onExecuteTarget?: (target: WorkOperation["targets"][number]) => void;
   onSelectOperation: (id: number) => void;
+  onSelectRelated: (id: number) => void;
   onVoidSaved: (operation: WorkOperation) => void;
 }) {
   const [completionTargetId, setCompletionTargetId] = useState<
@@ -47,6 +50,14 @@ export function OperationResult({
   const [endRemainingDialogOpen, setEndRemainingDialogOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(operation.title);
+  useEditBack({
+    editing: editingTitle,
+    changed: titleDraft.trim() !== operation.title,
+    onDiscard: () => {
+      setTitleDraft(operation.title);
+      setEditingTitle(false);
+    },
+  });
   const completed = operation.status === "COMPLETED";
   const canceled = operation.status === "CANCELED";
   const stopped = operation.status === "STOPPED";
@@ -62,10 +73,13 @@ export function OperationResult({
 
   return (
     <div
-      className={`${className} rounded-md border border-[#cfe0d2] bg-white p-4`}
+      className={`${className} rounded-md border border-[#cfe0d2] bg-white p-4 mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:p-3`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        {/* Phones: the action buttons go below the title instead of squeezing it. */}
+        <div
+          className={`min-w-0 flex-1 ${terminal ? "" : "max-lg:basis-full"}`}
+        >
           {editingTitle ? (
             <form
               className="relative max-w-lg"
@@ -134,7 +148,7 @@ export function OperationResult({
               {operation.title}
             </button>
           )}
-          <p className="mt-1 text-sm text-[#5c6a60]">
+          <p className="mt-1 text-sm text-[#5c6a60] max-lg:hidden">
             {operation.plannedStartDate}
             {operation.plannedEndDate
               ? ` ~ ${operation.plannedEndDate}`
@@ -143,6 +157,7 @@ export function OperationResult({
               ? ` · ${completed ? "완료" : "종료"} ${operation.actualEndAt.slice(0, 10)}`
               : ""}
           </p>
+          <PhoneDates operation={operation} terminal={terminal} />
         </div>
         {terminal ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -256,6 +271,7 @@ export function OperationResult({
         onExecuteTarget={onExecuteTarget}
         onRequestTargetCompletion={setCompletionTargetId}
         onSelectOperation={onSelectOperation}
+        onSelectRelated={onSelectRelated}
         onTargetAction={(targetId, action) => onTargetAction(targetId, action)}
       />
       {completionTargetId != null ? (
@@ -296,6 +312,42 @@ export function OperationResult({
   );
 }
 
+/** Phones: each date once and unbroken; a finished operation shows its status as a badge below. */
+function PhoneDates({
+  operation,
+  terminal,
+}: {
+  operation: WorkOperation;
+  terminal: boolean;
+}) {
+  const start = operation.plannedStartDate;
+  const end = operation.plannedEndDate ?? start;
+  const ended = operation.actualEndAt?.slice(0, 10);
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5c6a60] lg:hidden">
+      {terminal ? null : (
+        <span className="rounded-full bg-border-subtle px-2 py-0.5 text-xs font-semibold text-[#435047]">
+          {operationStatusLabel(operation.status)}
+        </span>
+      )}
+      <span>
+        <span className="whitespace-nowrap">{start}</span>
+        {end !== start ? (
+          <>
+            {" "}
+            <span className="whitespace-nowrap">~ {end}</span>
+          </>
+        ) : null}
+      </span>
+      {ended && ended !== end ? (
+        <span className="whitespace-nowrap">
+          {operation.status === "COMPLETED" ? "완료" : "종료"} {ended}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
 function StatusAction({
   label,
   disabled,
@@ -319,7 +371,7 @@ function StatusAction({
 
   return (
     <button
-      className={`rounded-md border font-semibold disabled:opacity-45 ${color} ${
+      className={`rounded-md border font-semibold disabled:opacity-45 max-lg:min-h-10 ${color} ${
         small ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm"
       }`}
       disabled={disabled}

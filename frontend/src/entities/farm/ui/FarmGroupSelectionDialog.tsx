@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
 import type { ReactNode } from "react";
 import {
@@ -39,6 +40,7 @@ export function FarmGroupSelectionDialog({
   onClose,
   onConfirm,
   title,
+  phoneBack,
   description,
   searchPlaceholder = "위치, 품종 또는 그룹 이름 검색",
   renderQuickSelection,
@@ -57,6 +59,8 @@ export function FarmGroupSelectionDialog({
   onClose: () => void;
   onConfirm: (selectedIds: Set<number>) => void;
   title: string;
+  /** The screen it was opened from, for `‹` on phones. Inside another window: that window. */
+  phoneBack?: string;
   description: string;
   searchPlaceholder?: string;
   renderQuickSelection?: (context: FarmSelectionContext) => ReactNode;
@@ -103,6 +107,19 @@ export function FarmGroupSelectionDialog({
   );
   const normalizedKeyword = keyword.trim().toLocaleLowerCase("ko");
   const firstSearchHouseId = normalizedKeyword ? visibleTree[0]?.id : null;
+  const mobile = useMobileLayout() === true;
+  // Phones show one bed at a time: while searching, only the beds with results are stops.
+  const searchStops = useMemo(() => {
+    if (!mobile || !normalizedKeyword) return null;
+    const bedIds = new Set(
+      visibleTree.flatMap((house) =>
+        house.beds.filter((bed) => bed.groups.length > 0).map((bed) => bed.id),
+      ),
+    );
+    return bedOrder.flatMap((bed, index) =>
+      bedIds.has(bed.id) ? [index] : [],
+    );
+  }, [bedOrder, mobile, normalizedKeyword, visibleTree]);
   const targetHouseNavigation = useMemo(
     () =>
       houseNavigation ??
@@ -145,24 +162,25 @@ export function FarmGroupSelectionDialog({
           onEscapeKeyDown={(event) => event.stopPropagation()}
           showCloseButton={false}
           overlayClassName="z-[1200]"
-          className="z-[1201] flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted"
+          className="z-[1201] flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+          phoneScreen={{ title, back: phoneBack }}
           onMouseDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (returnFocus?.isConnected) returnFocus.focus();
           }}
         >
-          <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border bg-white px-5 py-1.5">
+          <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border bg-white px-5 py-1.5 max-lg:border-b-0 max-lg:px-3 max-lg:pt-2 max-lg:pb-0">
             <div className="flex min-w-0 flex-col gap-0 sm:flex-row sm:gap-2">
-              <DialogTitle className="text-lg font-bold text-foreground">
+              <DialogTitle className="text-lg font-bold text-foreground max-lg:hidden">
                 {title}
               </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-neutral">
+              <DialogDescription className="mt-1 text-sm text-neutral max-lg:mt-0">
                 {description}
               </DialogDescription>
             </div>
             <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:hidden"
               type="button"
               aria-label="닫기"
               onClick={onClose}
@@ -199,7 +217,7 @@ export function FarmGroupSelectionDialog({
             })}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 max-lg:overscroll-contain">
             {error ? (
               <p role="alert">
                 {error}{" "}
@@ -267,7 +285,11 @@ export function FarmGroupSelectionDialog({
                                 {searching
                                   ? `검색 ${house.groups.length}개 · `
                                   : ""}
-                                전체 {originalHouse.groups.length}개
+                                전체{" "}
+                                {originalHouse.groups.length.toLocaleString(
+                                  "ko-KR",
+                                )}
+                                개
                               </span>
                             </button>
                           </div>
@@ -287,6 +309,7 @@ export function FarmGroupSelectionDialog({
                       new Map(groups.map((group) => [group.id, group]))
                     }
                     houseNavigation={targetHouseNavigation}
+                    searchStops={searchStops}
                     onViewportIndexChange={loadAround}
                     onToggleGroups={toggleGroups}
                   />
@@ -299,16 +322,17 @@ export function FarmGroupSelectionDialog({
             )}
           </div>
 
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-1.5">
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-1.5 max-lg:px-3 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-lg:[&_button]:h-11">
             <div>
               <p className="text-sm font-bold text-[#26352b]">
-                {selectedGroups.length}묶음 · {selectedQuantity}분
+                {selectedGroups.length.toLocaleString("ko-KR")}묶음 ·{" "}
+                {selectedQuantity.toLocaleString("ko-KR")}분
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {selectedZoneCount}개 구역에서 선택
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               <Button
                 variant="outline"
                 disabled={selectedIds.size === 0}

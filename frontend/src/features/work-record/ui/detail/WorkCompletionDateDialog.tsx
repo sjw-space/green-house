@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
   Dialog,
+  DialogActions,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -30,11 +31,12 @@ export function WorkCompletionDateDialog({
       <DialogContent
         className="z-[1401] max-w-sm rounded-lg shadow-2xl"
         overlayClassName="z-[1400] bg-black/45"
+        phoneSheet={{ title }}
         showCloseButton={false}
       >
-        <header className="flex items-start justify-between gap-3 border-b p-4">
+        <header className="flex items-start justify-between gap-3 border-b p-4 max-lg:border-0 max-lg:pt-0 max-lg:pb-0">
           <div>
-            <DialogTitle className="font-bold text-foreground">
+            <DialogTitle className="font-bold text-foreground max-lg:hidden">
               {title}
             </DialogTitle>
             <DialogDescription className="mt-1 text-sm text-muted-foreground">
@@ -42,7 +44,7 @@ export function WorkCompletionDateDialog({
             </DialogDescription>
           </div>
           <DialogClose
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047]"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] max-lg:hidden"
             aria-label="닫기"
           >
             ×
@@ -61,8 +63,13 @@ export function WorkCompletionDateDialog({
             />
           </label>
         </div>
-        <footer className="flex justify-end gap-2 border-t p-4">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <DialogActions flush className="flex justify-end gap-2 border-t p-4">
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             취소
           </Button>
           <Button
@@ -75,7 +82,7 @@ export function WorkCompletionDateDialog({
           >
             완료 처리
           </Button>
-        </footer>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

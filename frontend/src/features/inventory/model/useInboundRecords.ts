@@ -154,6 +154,12 @@ export function useInboundRecords({
       await invalidateRelatedInventory();
     },
   });
+  const saving =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    pottingMutation.isPending ||
+    cancelMutation.isPending ||
+    voidPottingMutation.isPending;
   return {
     ...listState,
     resetPopupFilters: () => listState.removeFilters(["inboundType", "status"]),
@@ -197,14 +203,8 @@ export function useInboundRecords({
           ),
       });
     },
-    loading:
-      query.isFetching ||
-      selectedQuery.isFetching ||
-      createMutation.isPending ||
-      updateMutation.isPending ||
-      pottingMutation.isPending ||
-      cancelMutation.isPending ||
-      voidPottingMutation.isPending,
+    loading: query.isFetching || selectedQuery.isFetching || saving,
+    saving,
     housesLoading: housesQuery.isFetching,
     housesError: toMessage(housesQuery.error),
     error: toMessage(

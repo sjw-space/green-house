@@ -9,6 +9,10 @@ import {
   ReviewSelectInput,
   type InputReview,
 } from "../common/InputReview";
+import {
+  menuAboveBars,
+  revealSelectOnPhone,
+} from "@/shared/ui/reactSelectPhoneMenu";
 import type { VarietyOption } from "@/entities/farm/types";
 import { getSalesRecordedVarieties } from "../../api/salesApi";
 
@@ -77,69 +81,79 @@ export function SalesRecordedVarietySelect({
       id={`${id}-review`}
       review={review}
       disabled={disabled}
-      className="w-1/2 min-w-0 shrink-0 space-y-1"
+      className="w-1/2 min-w-0 shrink-0 space-y-1 max-sm:w-full"
     >
-      <label
-        htmlFor={id}
-        className="block text-sm font-semibold text-[#435047]"
-      >
-        품종명 / 속 <span className="text-red-600">*</span>
-        {review ? <ReviewBadge /> : null}
-      </label>
-      <Select<Option, false>
-        components={{ Input: ReviewSelectInput }}
-        inputId={id}
-        aria-describedby={`${id}-review`}
-        instanceId={id}
-        inputValue={keyword}
-        value={selected}
-        options={options}
-        filterOption={null}
-        isDisabled={disabled}
-        isLoading={query.isFetching}
-        menuPosition="fixed"
-        placeholder="품종명 또는 속명 검색"
-        loadingMessage={() => "품종 검색 중"}
-        noOptionsMessage={() =>
-          query.isError
-            ? "품종을 불러오지 못했습니다."
-            : "검색 결과가 없습니다."
-        }
-        styles={{
-          control: (base) => ({
-            ...base,
-            minHeight: 40,
-            borderColor: review ? "#d97706" : "#cfd8cc",
-            backgroundColor: review ? "#fffbeb" : base.backgroundColor,
-            borderRadius: 6,
-          }),
-          menu: (base) => ({ ...base, zIndex: 1300 }),
-          option: (base, state) => ({
-            ...base,
-            fontSize: 14,
-            color: "#17251b",
-            backgroundColor: state.isSelected
-              ? "#eaf7eb"
-              : state.isFocused
-                ? "#f3f9f3"
-                : "#fff",
-          }),
-        }}
-        onInputChange={(value, action) => {
-          if (action.action === "input-change") setKeyword(value);
-        }}
-        onChange={(option) => {
-          if (option) {
-            onSelect({ id: option.id, name: option.name, genus: option.genus });
-            review?.onConfirm();
+      <div data-select-field="" className="space-y-1">
+        <label
+          htmlFor={id}
+          className="block text-sm font-semibold text-[#435047]"
+        >
+          품종명 / 속 <span className="text-red-600">*</span>
+          {review ? <ReviewBadge /> : null}
+        </label>
+        <Select<Option, false>
+          components={{ Input: ReviewSelectInput }}
+          inputId={id}
+          aria-describedby={`${id}-review`}
+          instanceId={id}
+          inputValue={keyword}
+          value={selected}
+          options={options}
+          filterOption={null}
+          isDisabled={disabled}
+          isLoading={query.isFetching}
+          menuPosition="fixed"
+          placeholder="품종명 또는 속명 검색"
+          loadingMessage={() => "품종 검색 중"}
+          noOptionsMessage={() =>
+            query.isError
+              ? "품종을 불러오지 못했습니다."
+              : "검색 결과가 없습니다."
           }
-          setKeyword("");
-        }}
-        onMenuScrollToBottom={() => {
-          if (query.hasNextPage && !query.isFetchingNextPage)
-            void query.fetchNextPage();
-        }}
-      />
+          styles={{
+            ...menuAboveBars,
+            control: (base) => ({
+              ...base,
+              minHeight: 40,
+              borderColor: review ? "#d97706" : "#cfd8cc",
+              backgroundColor: review ? "#fffbeb" : base.backgroundColor,
+              borderRadius: 6,
+            }),
+            menu: (base) => ({ ...base, zIndex: 1300 }),
+            option: (base, state) => ({
+              ...base,
+              fontSize: 14,
+              color: "#17251b",
+              backgroundColor: state.isSelected
+                ? "#eaf7eb"
+                : state.isFocused
+                  ? "#f3f9f3"
+                  : "#fff",
+            }),
+          }}
+          onInputChange={(value, action) => {
+            if (action.action === "input-change") setKeyword(value);
+            // Text left without choosing an option is not a selection.
+            if (action.action === "input-blur") setKeyword("");
+          }}
+          onChange={(option) => {
+            if (option) {
+              onSelect({
+                id: option.id,
+                name: option.name,
+                genus: option.genus,
+              });
+              review?.onConfirm();
+            }
+            setKeyword("");
+          }}
+          onMenuOpen={() => revealSelectOnPhone(id)}
+          onMenuScrollToBottom={() => {
+            if (query.hasNextPage && !query.isFetchingNextPage)
+              void query.fetchNextPage();
+          }}
+        />
+      </div>
       {query.isError ? (
         <p role="alert" className="text-xs text-[#9b341e]">
           품종을 불러오지 못했습니다.{" "}

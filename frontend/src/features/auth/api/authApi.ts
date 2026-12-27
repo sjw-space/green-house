@@ -13,9 +13,16 @@ export type AuthRole = NonNullable<
 >;
 
 export type AuthenticatedUser = {
+  /** The chosen profile id, or the shared account while a profile is required. */
   username: string;
+  /** Profile name; null without profiles. */
+  displayName: string | null;
   role: AuthRole;
+  /** Signed in with profiles configured but none chosen yet; the API answers 403 until then. */
+  profileRequired: boolean;
 };
+
+export type AuthProfile = { id: string; displayName: string };
 
 export async function login(username: string, password: string) {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
@@ -62,6 +69,26 @@ export async function getCurrentUser() {
   const payload =
     (await response.json()) as ApiResponse<AuthenticatedUser | null>;
   return payload.data;
+}
+
+export function getProfiles() {
+  return requestApi<AuthProfile[]>(
+    "/auth/profiles",
+    { cache: "no-store" },
+    "프로필 목록을 불러오지 못했습니다.",
+  );
+}
+
+export function selectProfile(profileId: string) {
+  return requestApi<AuthenticatedUser>(
+    "/auth/profile",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profileId }),
+    },
+    "프로필을 바꾸지 못했습니다.",
+  );
 }
 
 /** Server components read the signed-in user with the incoming request's cookies. */

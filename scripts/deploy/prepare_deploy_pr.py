@@ -26,7 +26,11 @@ APP_URL = "https://green-house.sjw-project.site"
 MIGRATION_PATHS = ["backend/src/main/resources/db/migration"]
 MANIFEST_PATHS = ["k8s/base", "k8s/overlays/prod"]
 ENDPOINTS_PATHS = ["k8s/base/postgres-host-service.yaml"]
+# 호스트 릴리스(`git archive`)에 들어가는 경로와 systemd 설치 파일. 데모 갱신은 호스트의 backend로
+# Flyway validate와 orchid ledger 검증을 실행하므로 backend 변경도 호스트 릴리스 갱신 대상이다.
 HOST_PATHS = [
+    ".dockerignore",
+    "backend",
     "deploy",
     "scripts/demo",
     "scripts/backup-with-photos.sh",

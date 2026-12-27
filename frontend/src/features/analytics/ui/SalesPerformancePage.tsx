@@ -1,63 +1,51 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
-import { getApiErrorMessage } from "@/shared/api/client";
-import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
-import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { TabError } from "@/shared/ui/TabLayout";
-import {
-  readSalesPerformanceRouteState,
-  toSalesPerformanceSearchParams,
-  type SalesPerformanceRouteState,
-} from "../lib/salesPerformanceRouteState";
-import type { ChartMetric } from "../lib/salesPerformanceView";
-import {
-  salesPerformanceFilterOptionsQueryOptions,
-  salesPerformanceQueryOptions,
-} from "../model/salesPerformanceQueryOptions";
+import { MobileSalesPerformance } from "./mobile/MobileSalesPerformance";
 import { SalesPerformanceConditions } from "./SalesPerformanceConditions";
 import { SalesPerformanceReport } from "./SalesPerformanceReport";
 import { SalesPerformanceSummary } from "./SalesPerformanceSummary";
+import {
+  useSalesPerformanceScreen,
+  type SalesPerformanceScreen,
+} from "./useSalesPerformanceScreen";
 
 export function SalesPerformancePage() {
-  const writeSearchParams = useUrlSearchParamsWriter();
-  const state = readSalesPerformanceRouteState(useSearchParams());
-  const { businessDate } = useRuntimeContext();
-  const report = useQuery(salesPerformanceQueryOptions(state));
-  const filterOptions = useQuery(salesPerformanceFilterOptionsQueryOptions());
-  const [chartMetric, setChartMetric] = useState<ChartMetric>("AMOUNT");
+  // The chart value survives a tablet rotating across the phone breakpoint.
+  const screen = useSalesPerformanceScreen();
+  const mobile = useMobileLayout();
+  if (mobile === null) return null;
+  return mobile ? (
+    <MobileSalesPerformance screen={screen} />
+  ) : (
+    <DesktopSalesPerformance screen={screen} />
+  );
+}
 
-  function navigate(next: SalesPerformanceRouteState) {
-    writeSearchParams((params) => {
-      for (const key of [...params.keys()]) params.delete(key);
-      toSalesPerformanceSearchParams(next).forEach((value, key) =>
-        params.set(key, value),
-      );
-    }, "push");
-  }
-
-  const data = report.data;
+function DesktopSalesPerformance({
+  screen,
+}: {
+  screen: SalesPerformanceScreen;
+}) {
+  const { state, data, navigate } = screen;
   const range = data?.range;
-  const error = report.error
-    ? getApiErrorMessage(report.error, "판매 실적을 불러오지 못했습니다.")
-    : null;
 
   return (
     <main className="flex flex-col gap-2 fit-screen:min-h-0">
       <SalesPerformanceConditions
         key={JSON.stringify(state)}
         state={state}
-        businessDate={businessDate}
+        preset={screen.activePreset}
         appliedFrom={range?.from ?? state.from}
         appliedTo={range?.to ?? state.to}
         commissionRate={data?.auctionCommissionRate}
-        filterOptions={filterOptions.data}
-        loading={report.isFetching}
+        filterOptions={screen.filterOptions}
+        loading={screen.loading}
         onChange={navigate}
+        onPresetChange={screen.selectPreset}
       />
-      <TabError message={error} />
+      <TabError message={screen.error} />
       {data ? (
         <>
           <SalesPerformanceSummary
@@ -67,9 +55,9 @@ export function SalesPerformancePage() {
           <SalesPerformanceReport
             data={data}
             groupBy={state.groupBy}
-            chartMetric={chartMetric}
-            loading={report.isFetching}
-            onChartMetricChange={setChartMetric}
+            chartMetric={screen.chartMetric}
+            loading={screen.loading}
+            onChartMetricChange={screen.setChartMetric}
             onGroupByChange={(groupBy) => navigate({ ...state, groupBy })}
           />
         </>

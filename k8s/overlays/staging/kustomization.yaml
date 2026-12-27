@@ -1,0 +1,96 @@
+# Pre-release check of develop on the production cluster. Rendered and applied only by
+# scripts/staging/deploy.sh, which fills in the host and image tag placeholders.
+# The namespace, its quota and the deployer's RBAC belong to sjw-space/home-infra (k3s/staging).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: green-house-staging
+resources:
+  - ../../base
+  - postgres.yaml
+patches:
+  - path: environment-patches.yaml
+  # Owned by home-infra, or never shared with production.
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: green-house-secret
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: green-house-postgres-host
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: Endpoints
+      metadata:
+        name: green-house-postgres-host
+        namespace: green-house
+      $patch: delete
+  - patch: |-
+      apiVersion: v1
+      kind: PersistentVolume
+      metadata:
+        name: green-house-fax-originals
+      $patch: delete
+  # Same originals through a read-only volume of its own (home-infra k3s/staging).
+  - target:
+      kind: PersistentVolumeClaim
+      name: green-house-fax-originals
+    patch: |-
+      - op: replace
+        path: /spec/volumeName
+        value: green-house-staging-fax-originals
+  # A Codex login of its own, never the production one.
+  - target:
+      kind: PersistentVolumeClaim
+      name: green-house-ai-codex-nfs
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: green-house-ai-codex
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path
+  - target:
+      kind: PersistentVolumeClaim
+      name: green-house-sales-photos-nfs
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: green-house-sales-photos
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path
+  - target:
+      kind: Ingress
+      name: green-house
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging-host.invalid
+  # Stay on the secondary node; never fall back to the production node.
+  - target:
+      kind: Deployment|StatefulSet
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          workload-tier: secondary
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - key: workload-tier
+            operator: Equal
+            value: secondary
+            effect: NoSchedule

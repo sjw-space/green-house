@@ -13,6 +13,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.StreamSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,20 +25,23 @@ public class CollectedAuctionImportService {
 
   private final CollectedAuctionResultRepository repository;
   private final AuctionHouseFaxSenderRepository senders;
+  private final AuctionNotifications notifications;
 
   /**
    * Stores the rows of one OCR document under the auction house that sent the fax.
    *
    * <p>The house comes from the registered sender fax number, or for documents read before the
    * number was published, from earlier observations of the same document. A document with neither
-   * is not stored and returns {@code false}; the import job reads every document again on its next
-   * pass, so it is stored once its number is registered.
+   * is not stored and returns empty; the import job reads every document again on its next pass, so
+   * it is stored once its number is registered.
+   *
+   * @return the number of rows stored for the first time, empty when the house is unknown
    */
   @Transactional
-  public boolean store(Document document) {
+  public OptionalInt store(Document document) {
     JsonNode payload = document.payload();
     var house = auctionHouse(document);
-    if (house.isEmpty()) return false;
+    if (house.isEmpty()) return OptionalInt.empty();
     long auctionHouseId = house.get();
     var rows = FaxOcrRows.project(payload);
     boolean structured = payload.path("schemaVersion").asInt() == 3;
@@ -45,6 +49,7 @@ public class CollectedAuctionImportService {
     String market = CollectedAuctionNormalization.market(marketOriginal);
     LocalDate auctionDate = date(payload, "auctionDate");
     LocalDate shipmentDate = date(payload, "shipmentDate");
+    int created = 0;
     for (var sourceRow : rows) {
       int page = sourceRow.path("page").asInt();
       int position = sourceRow.path("row").asInt();
@@ -73,7 +78,7 @@ public class CollectedAuctionImportService {
               number(sourceRow, "saleAmount"),
               strings(sourceRow, "reviewFields"),
               List.copyOf(checks));
-      repository.importRow(
+      if (repository.importRow(
           key(document, page, position, row, auctionHouseId),
           new Source(
               document.id(),
@@ -84,9 +89,10 @@ public class CollectedAuctionImportService {
               document.finishedAt()),
           auctionHouseId,
           row,
-          sourceRow);
+          sourceRow)) created++;
     }
-    return true;
+    notifications.resultsArrived(auctionHouseId, auctionDate, created);
+    return OptionalInt.of(created);
   }
 
   private Optional<Long> auctionHouse(Document document) {

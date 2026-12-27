@@ -32,20 +32,33 @@ public class CollectedAuctionAutoMatchService {
         plan.rulesVersion());
   }
 
+  /** Runs the button's auto-match for the person who pressed it, after their preview. */
   public AutoMatchResult autoMatch(String actor, Long rulesVersion) {
+    return run(actor, rulesVersion, false);
+  }
+
+  /**
+   * Runs the auto-match after new fax results arrive, with the current rules and no actor (a system
+   * job). Rows it connects or newly sends to review are added to their day's arrival notification.
+   */
+  public AutoMatchResult autoMatchArrivals() {
+    return run(null, null, true);
+  }
+
+  private AutoMatchResult run(String actor, Long rulesVersion, boolean notify) {
     var plan = review.planAutomaticMatches();
     if (rulesVersion != null && rulesVersion != plan.rulesVersion())
       throw new ConflictException(
           "AUCTION_MATCHING_RULES_CHANGED", "매칭 규칙이 변경됐습니다. 미리보기를 다시 열어주세요.");
     int needsReview = 0;
     for (var item : plan.reviews()) {
-      if (review.recordAutomaticReview(item, plan.rulesVersion()) && !item.reasons().isEmpty())
-        needsReview++;
+      if (review.recordAutomaticReview(item, plan.rulesVersion(), notify)
+          && !item.reasons().isEmpty()) needsReview++;
     }
     int confirmed = 0;
     for (var match : plan.matches()) {
       try {
-        if (review.confirmAutomaticMatch(match, actor)) confirmed++;
+        if (review.confirmAutomaticMatch(match, actor, notify)) confirmed++;
       } catch (ConflictException e) {
         if (!"COLLECTED_RESULT_CAPACITY_CHANGED".equals(e.getCode())
             && !"COLLECTED_RESULT_CHANGED".equals(e.getCode())) throw e;

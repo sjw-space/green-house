@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useRef, type MouseEvent, type PointerEvent } from "react";
+import { Fragment, memo, type MouseEvent } from "react";
 import {
   getOrchidVarietyColor,
   getTextColorForHex,
@@ -9,6 +9,7 @@ import type { OrchidGroup } from "@/entities/farm/types";
 
 function OrchidGroupBlock({
   distinguishVarietyColors,
+  compactDetails = false,
   heightPx,
   muted,
   orchidGroup,
@@ -18,6 +19,8 @@ function OrchidGroupBlock({
   onSelect,
 }: {
   distinguishVarietyColors: boolean;
+  /** Phones: a block too low for three lines keeps the size and cells on a second one. */
+  compactDetails?: boolean;
   heightPx: number;
   muted: boolean;
   orchidGroup: OrchidGroup;
@@ -26,9 +29,13 @@ function OrchidGroupBlock({
   selected: boolean;
   onSelect: (orchidGroupId: number) => void;
 }) {
-  const suppressClickRef = useRef(false);
   const warning = orchidGroup.statusCategory !== "NORMAL";
-  const density = resolveDensity(heightPx);
+  const density = resolveDensity(heightPx, compactDetails);
+  const dotColor = muted
+    ? "bg-[#9aa39a]"
+    : orchidGroup.statusCategory === "ABNORMAL"
+      ? "bg-[#dc2626]"
+      : "bg-[#f59e0b]";
   const varietyColor =
     distinguishVarietyColors && !muted && !selected
       ? getOrchidVarietyColor(orchidGroup)
@@ -40,38 +47,18 @@ function OrchidGroupBlock({
   const detailTextClass = varietyColor
     ? "text-inherit opacity-80"
     : "text-[#435047]";
-  const detailText = [
+  const details = [
     orchidGroup.ageYear ? `${orchidGroup.ageYear}년생` : null,
     orchidGroup.potSize,
     positionLabel,
-  ]
-    .filter(Boolean)
-    .join(" / ");
+  ].filter(Boolean);
 
+  // Click only: a pointerup also fires when a swipe between beds ends on this block.
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     event.stopPropagation();
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
     if (muted) {
       return;
     }
-    onSelect(orchidGroupId);
-  }
-
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse") {
-      return;
-    }
-    event.stopPropagation();
-    if (muted) {
-      return;
-    }
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 500);
     onSelect(orchidGroupId);
   }
 
@@ -90,7 +77,6 @@ function OrchidGroupBlock({
         muted ? "cursor-default" : "cursor-pointer"
       }`}
       onClick={handleClick}
-      onPointerUp={handlePointerUp}
       role="button"
       style={
         varietyColor
@@ -108,12 +94,41 @@ function OrchidGroupBlock({
           <div className="flex h-full items-center justify-end px-1">
             {warning || muted ? (
               <span
-                className={`inline-block h-2 w-2 rounded-full ${
-                  muted ? "bg-[#9aa39a]" : "bg-[#f59e0b]"
-                }`}
+                className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
               />
             ) : null}
           </div>
+        ) : density === "compact" || density === "low" ? (
+          <>
+            <div className="flex min-w-0 items-center gap-1">
+              <p
+                className={`min-w-0 flex-1 truncate text-sm font-bold ${titleTextClass}`}
+              >
+                {orchidGroup.varietyName}
+              </p>
+              {warning || muted ? (
+                <span
+                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
+                />
+              ) : null}
+            </div>
+            <p className={`truncate text-xs ${detailTextClass}`}>
+              <span className={`font-bold ${titleTextClass}`}>
+                {orchidGroup.quantity}분
+              </span>
+              {density === "low" && positionLabel ? ` ${positionLabel}` : null}
+            </p>
+            {density === "compact" ? (
+              <p className={`truncate text-xs ${detailTextClass}`}>
+                {[
+                  positionLabel,
+                  ...details.slice(0, positionLabel ? -1 : undefined),
+                ]
+                  .filter(Boolean)
+                  .join(" / ")}
+              </p>
+            ) : null}
+          </>
         ) : density === "tiny" ? (
           <div className="flex h-full min-w-0 items-center gap-2">
             <p
@@ -126,9 +141,7 @@ function OrchidGroupBlock({
             </p>
             {warning || muted ? (
               <span
-                className={`inline-block h-2 w-2 rounded-full ${
-                  muted ? "bg-[#9aa39a]" : "bg-[#f59e0b]"
-                }`}
+                className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
               />
             ) : null}
           </div>
@@ -142,9 +155,7 @@ function OrchidGroupBlock({
               </p>
               {warning || muted ? (
                 <span
-                  className={`mt-0.5 inline-block h-2 w-2 rounded-full ${
-                    muted ? "bg-[#9aa39a]" : "bg-[#f59e0b]"
-                  }`}
+                  className={`mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
                 />
               ) : null}
             </div>
@@ -152,9 +163,14 @@ function OrchidGroupBlock({
               <p className={`text-xs font-bold ${titleTextClass}`}>
                 {orchidGroup.quantity}분
               </p>
-              {detailText ? (
+              {details.length > 0 ? (
                 <p className={`mt-1 text-xs ${detailTextClass}`}>
-                  {detailText}
+                  {details.map((detail, index) => (
+                    <Fragment key={index}>
+                      {index > 0 ? " / " : null}
+                      <span className="max-lg:whitespace-nowrap">{detail}</span>
+                    </Fragment>
+                  ))}
                 </p>
               ) : null}
             </div>
@@ -167,12 +183,20 @@ function OrchidGroupBlock({
 
 export default memo(OrchidGroupBlock);
 
-function resolveDensity(heightPx: number) {
+function resolveDensity(heightPx: number, compactDetails: boolean) {
   if (heightPx < 16) {
     return "dot";
   }
   if (heightPx < 70) {
-    return "tiny";
+    return compactDetails && heightPx >= 44
+      ? heightPx >= 62
+        ? "compact"
+        : "low"
+      : "tiny";
+  }
+  // Narrow blocks wrap the details onto a second line.
+  if (compactDetails && heightPx < 96) {
+    return "compact";
   }
   return "full";
 }
@@ -182,6 +206,8 @@ function paddingClass(density: string) {
     case "dot":
       return "px-1 py-0";
     case "tiny":
+    case "compact":
+    case "low":
       return "px-2 py-1";
     default:
       return "px-3 py-2";

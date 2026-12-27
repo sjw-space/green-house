@@ -110,9 +110,11 @@ export function StructureChangeExecutionDialog({
     "flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl";
   const content = (
     <>
-      <header className="flex items-end justify-between border-b p-2">
-        <div className="flex items-baseline gap-3">
-          <h3 className="font-bold text-foreground">
+      <header className="flex items-end justify-between border-b p-2 max-lg:border-border max-lg:px-4">
+        <div className="flex min-w-0 items-baseline gap-3 max-lg:flex-col max-lg:gap-0.5">
+          <h3
+            className={`font-bold text-foreground ${embedded ? "" : "max-lg:hidden"}`}
+          >
             {recordMode
               ? `${operation.workType} 작업 결과 입력`
               : `${operation.workType} 실행 회차 등록`}
@@ -125,7 +127,12 @@ export function StructureChangeExecutionDialog({
                 : "원본과 결과는 계획 대상에서 자동으로 채웠습니다. 이번 작업의 예외만 수정하세요."}
           </p>
         </div>
-        <button type="button" aria-label="닫기" onClick={onClose}>
+        <button
+          type="button"
+          aria-label="닫기"
+          className="max-lg:hidden"
+          onClick={onClose}
+        >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
@@ -213,13 +220,25 @@ export function StructureChangeExecutionDialog({
           </section>
         ) : null}
         {form.error ? (
-          <p className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
+          <p
+            role="alert"
+            className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e] max-lg:hidden"
+          >
             {form.error}
           </p>
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2">
+      {/* Phones: next to the buttons, where the person is looking when saving fails. */}
+      {form.error ? (
+        <p
+          role="alert"
+          className="border-t border-destructive-border bg-destructive-soft px-4 py-2 text-sm font-semibold text-[#9b341e] lg:hidden"
+        >
+          {form.error}
+        </p>
+      ) : null}
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-2 max-lg:border-border max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
         {recordMode && recordNavigation ? (
           <WorkRecordVarietyNavigation
             activeKey={recordNavigation.activeKey}
@@ -228,7 +247,7 @@ export function StructureChangeExecutionDialog({
           />
         ) : null}
         <button
-          className={`${recordMode && recordNavigation ? "ml-2" : ""} rounded-md border px-4 py-2 text-sm`}
+          className={`${recordMode && recordNavigation ? "ml-2" : ""} rounded-md border px-4 py-2 text-sm max-lg:hidden`}
           type="button"
           onClick={onClose}
         >
@@ -270,7 +289,7 @@ export function StructureChangeExecutionDialog({
     // so drafts survive switching; only the active pane is visible.
     return (
       <div
-        className={`absolute inset-0 items-center justify-center p-4 ${
+        className={`absolute inset-0 items-center justify-center p-4 max-lg:p-0 ${
           active
             ? "pointer-events-auto visible flex"
             : "pointer-events-none invisible flex"
@@ -279,7 +298,7 @@ export function StructureChangeExecutionDialog({
         role="presentation"
       >
         <section
-          className={`w-full ${panelClassName}`}
+          className={`w-full ${panelClassName} max-lg:h-full max-lg:max-h-none max-lg:rounded-none max-lg:shadow-none`}
           role="group"
           aria-label={title}
           onMouseDown={(event) => event.stopPropagation()}
@@ -293,6 +312,8 @@ export function StructureChangeExecutionDialog({
   return (
     <Dialog
       open={active}
+      saving={form.saving}
+      confirmDiscard
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
@@ -300,6 +321,7 @@ export function StructureChangeExecutionDialog({
       <DialogContent
         aria-describedby={undefined}
         className={`z-[1301] ${panelClassName}`}
+        phoneScreen={{ title: operation.workType, back: "작업 상세" }}
         overlayClassName="z-[1300] bg-black/45"
         showCloseButton={false}
       >

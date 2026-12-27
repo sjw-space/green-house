@@ -130,6 +130,14 @@ EXCLUDED_DEMO_TABLES = (
     "auction_collected_observations",
     "auction_collected_results",
     "auction_house_fax_senders",
+    # Notifications point at production results and job runs; the demo starts without them.
+    "notification_events",
+    "notification_reads",
+    "notification_targets",
+    # Push subscriptions are production devices; the demo never sends pushes.
+    "push_deliveries",
+    "push_muted_types",
+    "push_subscriptions",
     "sales_slip_photos",
 )
 PRICE_JSON_FIELDS = {"unitPrice", "previousUnitPrice", "nextUnitPrice"}

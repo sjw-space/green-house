@@ -8,6 +8,21 @@ export type CollectedAuctionReviewDetail =
 export type CollectedAuctionConfirmation =
   components["schemas"]["ConfirmCollectedAuctionResult"];
 
+/** 매칭 창이 먼저 보여 줄 출하 품목: 연결된 품목, 추천, 후보, 이전 연결 순서. */
+export function primaryReviewLotId(
+  review: Pick<
+    CollectedAuctionReviewDetail,
+    "allocations" | "suggested" | "candidates" | "historicalLotId"
+  >,
+) {
+  return (
+    review.allocations?.[0]?.lotId ??
+    review.suggested?.[0]?.lotId ??
+    review.candidates?.[0]?.lotId ??
+    review.historicalLotId
+  );
+}
+
 export function collectedAuctionReviewOptions(resultId?: number | null) {
   return queryOptions({
     queryKey: salesQueryKeys.collectedResults.review(resultId),

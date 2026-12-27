@@ -21,6 +21,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["subscribe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/preferences/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/business-partners/{partnerId}": {
         parameters: {
             query?: never;
@@ -62,6 +94,22 @@ export interface paths {
         };
         get: operations["get_1"];
         put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["selectProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -694,6 +742,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orchid-groups": {
         parameters: {
             query?: never;
@@ -784,6 +864,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAllRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1849,6 +1961,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/physical-beds": {
         parameters: {
             query?: never;
@@ -2077,6 +2221,70 @@ export interface paths {
         };
         /** @description 노드·깊이 한도 안에서 탐색하며 표시되는 Mutation 간 관계는 최대 maxNodes × 4건이다. 노드·탐색·관계가 생략되면 truncated=true이며 전체 이력으로 취급하지 않는다. */
         get: operations["getMutationGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2359,6 +2567,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -2463,6 +2687,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["group"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2974,6 +3214,38 @@ export interface components {
              */
             totalAmount?: number;
         };
+        PushSubscriptionKeys: {
+            auth: string;
+            p256dh: string;
+        };
+        PushSubscriptionRequest: {
+            endpoint: string;
+            keys: components["schemas"]["PushSubscriptionKeys"];
+        };
+        ApiResponsePushConfigResponse: {
+            data?: components["schemas"]["PushConfigResponse"];
+            message?: string;
+        };
+        PushConfigResponse: {
+            enabled?: boolean;
+            publicKey?: string;
+            quietEnd?: string;
+            quietStart?: string;
+        };
+        PushPreferenceRequest: {
+            enabled: boolean;
+        };
+        ApiResponsePushPreferencesResponse: {
+            data?: components["schemas"]["PushPreferencesResponse"];
+            message?: string;
+        };
+        PushPreferencesResponse: {
+            types?: components["schemas"]["PushTypePreference"][];
+        };
+        PushTypePreference: {
+            enabled?: boolean;
+            type?: components["schemas"]["NotificationType"];
+        };
         BusinessPartnerUpdateRequest: {
             address?: string;
             memo?: string;
@@ -3106,6 +3378,20 @@ export interface components {
             physicalBedNumber?: number;
             positionUnitCount?: number;
             positionUnitLabel?: string;
+        };
+        ProfileSelectRequest: {
+            profileId: string;
+        };
+        ApiResponseAuthenticatedUserResponse: {
+            data?: components["schemas"]["AuthenticatedUserResponse"];
+            message?: string;
+        };
+        AuthenticatedUserResponse: {
+            displayName?: string | null;
+            profileRequired?: boolean;
+            /** @enum {string} */
+            role?: "ADMIN" | "WORKER" | "DEMO";
+            username?: string;
         };
         HouseRuleSettings: {
             /** Format: int64 */
@@ -3875,6 +4161,19 @@ export interface components {
             /** Format: double */
             y?: number;
         };
+        ApiResponsePushTestResponse: {
+            data?: components["schemas"]["PushTestResponse"];
+            message?: string;
+        };
+        PushTestResponse: {
+            /** Format: int32 */
+            delivered?: number;
+            /** Format: int32 */
+            subscriptions?: number;
+        };
+        PushUnsubscribeRequest: {
+            endpoint: string;
+        };
         OrchidGroupCreateRequest: {
             /** Format: int32 */
             ageYear?: number;
@@ -4002,6 +4301,29 @@ export interface components {
         OrchidGroupCollectionMemberAddRequest: {
             createdBy?: string;
             orchidGroupIds: number[];
+        };
+        ApiResponseNotificationResponse: {
+            data?: components["schemas"]["NotificationResponse"];
+            message?: string;
+        };
+        NotificationResponse: components["schemas"]["NotificationResponseAuctionResultArrived"] | components["schemas"]["NotificationResponseAuctionRoundFailureInferred"] | components["schemas"]["NotificationResponseAuctionWindowExpired"];
+        NotificationTargetResponse: {
+            kind?: string;
+            ref?: string;
+        };
+        NotificationReadAllRequest: {
+            /** Format: int64 */
+            upToId: number;
+        };
+        ApiResponseNotificationSummaryResponse: {
+            data?: components["schemas"]["NotificationSummaryResponse"];
+            message?: string;
+        };
+        NotificationSummaryResponse: {
+            /** Format: int64 */
+            latestId?: number | null;
+            /** Format: int64 */
+            unreadCount?: number;
         };
         MaterialCreateRequest: {
             category: string;
@@ -4226,15 +4548,6 @@ export interface components {
         LoginRequest: {
             password: string;
             username: string;
-        };
-        ApiResponseAuthenticatedUserResponse: {
-            data?: components["schemas"]["AuthenticatedUserResponse"];
-            message?: string;
-        };
-        AuthenticatedUserResponse: {
-            /** @enum {string} */
-            role?: "ADMIN" | "WORKER" | "DEMO";
-            username?: string;
         };
         CorrectCollectedAuctionResult: {
             grade?: string;
@@ -5898,6 +6211,35 @@ export interface components {
             rootOrchidGroupId?: number;
             truncated?: boolean;
         };
+        ApiResponsePageResponseNotificationResponse: {
+            data?: components["schemas"]["PageResponseNotificationResponse"];
+            message?: string;
+        };
+        PageResponseNotificationResponse: {
+            content?: components["schemas"]["NotificationResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ApiResponseListNotificationTargetStateResponse: {
+            data?: components["schemas"]["NotificationTargetStateResponse"][];
+            message?: string;
+        };
+        NotificationTargetStateResponse: {
+            /** @description 소유 모듈이 알려 주는 표시용 값(이름·날짜·수량). 없으면 비어 있다 */
+            facts?: {
+                [key: string]: string;
+            };
+            kind?: components["schemas"]["NotificationTargetKind"];
+            ref?: string;
+            /** @enum {string} */
+            state?: "OPEN" | "CLOSED" | "GONE" | "NONE";
+        };
         ApiResponsePageResponseMaterialResponse: {
             data?: components["schemas"]["PageResponseMaterialResponse"];
             message?: string;
@@ -6396,6 +6738,14 @@ export interface components {
             data?: components["schemas"]["BedZoneResponse"];
             message?: string;
         };
+        ApiResponseListAuthProfileResponse: {
+            data?: components["schemas"]["AuthProfileResponse"][];
+            message?: string;
+        };
+        AuthProfileResponse: {
+            displayName?: string;
+            id?: string;
+        };
         ApiResponseApplicationContextResponse: {
             data?: components["schemas"]["ApplicationContextResponse"];
             message?: string;
@@ -6515,6 +6865,18 @@ export interface components {
             sourceConfigured?: boolean;
             /** Format: int64 */
             totalElements?: number;
+        };
+        ApiResponseFaxAuctionResultGroupLocation: {
+            data?: components["schemas"]["FaxAuctionResultGroupLocation"];
+            message?: string;
+        };
+        FaxAuctionResultGroupLocation: {
+            group?: components["schemas"]["FaxAuctionResultGroup"];
+            /**
+             * Format: int64
+             * @description 필터 없는 묶음 목록에서의 순서(0부터). 목록 페이지를 고를 때 쓴다
+             */
+            position?: number;
         };
         ApiResponseAutoMatchPreview: {
             data?: components["schemas"]["AutoMatchPreview"];
@@ -6841,6 +7203,136 @@ export interface components {
             query?: string;
             tool?: string;
         };
+        /** @enum {string} */
+        NotificationType: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
+        /** @enum {string} */
+        NotificationTargetKind: "AUCTION_INFERRED_FAILURE" | "AUCTION_RESULT_DAY" | "AUCTION_REVIEW_ITEM";
+        NotificationResponseAuctionResultArrived: {
+            attributes: {
+                auctionDate?: string;
+                auctionHouseId: string;
+                auctionHouseName?: string;
+            };
+            counts: {
+                /** Format: int64 */
+                matched: number;
+                /** Format: int64 */
+                results: number;
+                /** Format: int64 */
+                review: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_RESULT_DAY";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_RESULT_ARRIVED";
+        };
+        NotificationResponseAuctionRoundFailureInferred: {
+            attributes: {
+                businessDate: string;
+            };
+            counts: {
+                /** Format: int64 */
+                lots: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_INFERRED_FAILURE";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_ROUND_FAILURE_INFERRED";
+        };
+        NotificationResponseAuctionWindowExpired: {
+            attributes: {
+                businessDate: string;
+            };
+            counts: {
+                /** Format: int64 */
+                lots: number;
+            };
+            /** Format: date-time */
+            firstOccurredAt?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            lastOccurredAt?: string;
+            /** Format: int32 */
+            occurrenceCount?: number;
+            read?: boolean;
+            /** @enum {string} */
+            severity?: "CRITICAL" | "WARNING" | "INFO";
+            /** @enum {string} */
+            sourceKind?: "SYSTEM_JOB" | "USER_ACTION" | "AI_AGENT" | "DEVICE";
+            sourceName?: string;
+            target?: {
+                /** @enum {string} */
+                kind: "AUCTION_REVIEW_ITEM";
+                ref: string;
+            } | null;
+            /**
+             * Format: int32
+             * @description 저장된 대상 수. 최대 200
+             */
+            targetCount?: number;
+            /** @description 상한을 넘어 저장하지 못한 대상이 있음 */
+            targetsTruncated?: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "AUCTION_WINDOW_EXPIRED";
+        };
     };
     responses: never;
     parameters: never;
@@ -6912,6 +7404,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
+                };
+            };
+        };
+    };
+    updatePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: components["schemas"]["NotificationType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
                 };
             };
         };
@@ -7034,6 +7576,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseBedZonePlacementProfileResponse"];
+                };
+            };
+        };
+    };
+    selectProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSelectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuthenticatedUserResponse"];
                 };
             };
         };
@@ -8212,6 +8778,50 @@ export interface operations {
             };
         };
     };
+    test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushTestResponse"];
+                };
+            };
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushUnsubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
+                };
+            };
+        };
+    };
     getOrchidGroups: {
         parameters: {
             query?: {
@@ -8429,6 +9039,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOrchidGroupCollectionResponse"];
+                };
+            };
+        };
+    };
+    markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadAllRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationSummaryResponse"];
                 };
             };
         };
@@ -10390,6 +11046,46 @@ export interface operations {
             };
         };
     };
+    preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushPreferencesResponse"];
+                };
+            };
+        };
+    };
+    config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePushConfigResponse"];
+                };
+            };
+        };
+    };
     getPhysicalBeds: {
         parameters: {
             query: {
@@ -10721,6 +11417,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOrchidGroupMutationGraphResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                unreadOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePageResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationResponse"];
+                };
+            };
+        };
+    };
+    targets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListNotificationTargetStateResponse"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseNotificationSummaryResponse"];
                 };
             };
         };
@@ -11114,6 +11898,26 @@ export interface operations {
             };
         };
     };
+    profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListAuthProfileResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -11280,6 +12084,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroupPage"];
+                };
+            };
+        };
+    };
+    group: {
+        parameters: {
+            query?: {
+                auctionDate?: string;
+                auctionHouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseFaxAuctionResultGroupLocation"];
+                };
+            };
+            /** @description 해당 경매일·경매장의 결과가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

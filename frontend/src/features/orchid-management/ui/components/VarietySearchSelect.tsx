@@ -4,6 +4,7 @@ import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import AsyncSelect from "react-select/async";
 import type { VarietyOption } from "@/entities/farm/types";
 import { searchOrchidVarieties } from "../../api/orchidManagementApi";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 
 type VarietySelectOption = {
   value: number;
@@ -103,10 +104,12 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

@@ -1,0 +1,6 @@
+[
+  {
+    "module": "src/features/sales/lib/auctionNotificationWording.ts",
+    "export": "auctionNotificationWording"
+  }
+]

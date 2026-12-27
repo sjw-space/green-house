@@ -1,5 +1,9 @@
 import { createUuid } from "@/shared/lib/id";
-import { createApiError, type ApiErrorResponse } from "./error";
+import {
+  createApiError,
+  describeFetchFailure,
+  type ApiErrorResponse,
+} from "./error";
 
 export { ApiError, createApiError, getApiErrorMessage } from "./error";
 export type { ApiErrorResponse } from "./error";
@@ -32,14 +36,16 @@ export function buildApiHeaders(initial?: HeadersInit): Headers {
   return headers;
 }
 
-export function fetchWithClientInstance(
+export async function fetchWithClientInstance(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  return globalThis.fetch(input, {
-    ...init,
-    headers: buildApiHeaders(init?.headers),
-  });
+  const headers = buildApiHeaders(init?.headers);
+  try {
+    return await globalThis.fetch(input, { ...init, headers });
+  } catch (error) {
+    throw describeFetchFailure(error);
+  }
 }
 
 async function buildRequestHeaders(): Promise<HeadersInit> {
@@ -129,6 +135,8 @@ async function requestApiResponse(
     cache: "no-store",
     credentials: "include",
     headers,
+  }).catch((error: unknown) => {
+    throw describeFetchFailure(error);
   });
   await handleAuthExpired(response);
   if (!response.ok) {

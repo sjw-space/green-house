@@ -8,6 +8,7 @@ type ApplicationRuntimeContext = {
   appEnvironment: AppEnvironment;
   imagePreparationConcurrency: number;
   businessContext: RuntimeContext | null;
+  mobileLayoutGuess: boolean | null;
 };
 
 const RuntimeContextValue = createContext<ApplicationRuntimeContext | null>(
@@ -17,11 +18,13 @@ const RuntimeContextValue = createContext<ApplicationRuntimeContext | null>(
 export function RuntimeContextProvider({
   appEnvironment,
   imagePreparationConcurrency,
+  mobileLayoutGuess,
   children,
   value,
 }: {
   appEnvironment: AppEnvironment;
   imagePreparationConcurrency: number;
+  mobileLayoutGuess: boolean | null;
   children: ReactNode;
   value: RuntimeContext | null;
 }) {
@@ -31,6 +34,7 @@ export function RuntimeContextProvider({
         appEnvironment,
         imagePreparationConcurrency,
         businessContext: value,
+        mobileLayoutGuess,
       }}
     >
       {children}
@@ -64,4 +68,9 @@ export function useImagePreparationConcurrency() {
   if (!value)
     throw new Error("애플리케이션 실행 환경 정보를 불러오지 못했습니다.");
   return value.imagePreparationConcurrency;
+}
+
+/** For `useMobileLayout` only: what the server assumed before the browser knew the width. */
+export function useMobileLayoutGuess() {
+  return useContext(RuntimeContextValue)?.mobileLayoutGuess ?? null;
 }

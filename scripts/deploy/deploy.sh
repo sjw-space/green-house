@@ -8,8 +8,8 @@ set -euo pipefail
 #   ./scripts/deploy/deploy.sh <backend-tag> <frontend-tag>
 #
 # Example:
-#   ./scripts/deploy/deploy.sh 20260710-a1b2c3d
-#   ./scripts/deploy/deploy.sh backend-20260710-a1b2c3d frontend-20260710-a1b2c3d
+#   ./scripts/deploy/deploy.sh v2026.12.19
+#   ./scripts/deploy/deploy.sh v2026.12.19 v2026.12.17
 #
 # Required:
 #   - kubectl context must point to mini-pc k3s cluster
@@ -42,7 +42,6 @@ BACKEND_IMAGE="${BACKEND_IMAGE:-ghcr.io/${GHCR_OWNER}/green-house-backend}"
 FRONTEND_IMAGE="${FRONTEND_IMAGE:-ghcr.io/${GHCR_OWNER}/green-house-frontend}"
 
 APP_URL="${APP_URL:-https://green-house.sjw-project.site}"
-BACKEND_HEALTH_PATH="${BACKEND_HEALTH_PATH:-/api/dashboard/summary}"
 
 ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-180s}"
 OPERATION_LOCK_FILE="${GREENHOUSE_OPERATION_LOCK_FILE:-/tmp/green-house-operation.lock}"

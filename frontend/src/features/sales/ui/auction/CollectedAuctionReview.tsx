@@ -7,7 +7,9 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { salesHref } from "@/shared/config/routes";
+import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { Button } from "@/shared/ui/primitives/button";
+import { useEditBack } from "@/shared/ui/useEditBack";
 import {
   label,
   numberLabel,
@@ -19,6 +21,7 @@ import { salesQueryKeys } from "../../model/salesQueryKeys";
 
 import {
   collectedAuctionReviewOptions,
+  primaryReviewLotId,
   type CollectedAuctionReviewDetail as Review,
 } from "./collectedAuctionReviewQueries";
 
@@ -45,8 +48,10 @@ const matchingReasonLabels: Record<
   REVIEW_REQUIRED: "원문이나 정정값을 확인해주세요.",
 };
 
+// Phones show this inside a bottom sheet: 16px inputs keep iOS from zooming in on focus.
 const field =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm";
+  "h-8 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm max-lg:h-11 max-lg:text-base";
+const phoneButton = "max-lg:h-11 max-lg:flex-1 max-lg:text-sm";
 const card = "min-w-0 rounded-md border border-border bg-white px-2.5 py-2";
 const cardTitle = "text-xs font-bold text-[#344138]";
 const MAX_CANDIDATE_ROWS = 3;
@@ -195,15 +200,18 @@ function ReviewForm({
 }) {
   const formId = useId();
   const [correcting, setCorrecting] = useState(false);
+  const [corrected, setCorrected] = useState(false);
+  useEditBack({
+    editing: correcting,
+    changed: corrected,
+    saving: pending,
+    onDiscard: () => setCorrecting(false),
+  });
   const lotRows = review.candidates ?? [];
   const existing = review.allocations ?? [];
   const values = review.values;
   const recommended = review.suggested ?? [];
-  const primaryLotId =
-    existing[0]?.lotId ??
-    recommended[0]?.lotId ??
-    lotRows[0]?.lotId ??
-    review.historicalLotId;
+  const primaryLotId = primaryReviewLotId(review);
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
   const notes = readingNotes(row, review);
   const candidates = new Map(lotRows.map((lot) => [lot.lotId, lot]));
@@ -268,16 +276,23 @@ function ReviewForm({
   const source = review.source;
   return (
     <section
-      className="shrink-0 border-t border-border bg-[#fbfcfa] px-3 pt-2 pb-3"
+      className="shrink-0 border-t border-border bg-[#fbfcfa] px-3 pt-2 pb-3 max-lg:border-0 max-lg:bg-transparent max-lg:p-0"
       aria-label="선택한 결과 행"
     >
       <header className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-xs font-semibold text-muted-foreground">
+        {/* On phones the sheet title already names the row and its status. */}
+        <span
+          className={`text-xs font-semibold text-muted-foreground ${correcting ? "" : "max-lg:hidden"}`}
+        >
           {correcting ? "판독값 정정" : "선택한 행"}
         </span>
-        <h3 className="text-base font-bold">{label(row.auctionNumber)}</h3>
+        <h3 className="text-base font-bold max-lg:hidden">
+          {label(row.auctionNumber)}
+        </h3>
         {status && (
-          <span className={`text-xs font-semibold ${statusStyles[status]}`}>
+          <span
+            className={`text-xs font-semibold max-lg:hidden ${statusStyles[status]}`}
+          >
             {statusLabels[status]}
           </span>
         )}
@@ -286,19 +301,26 @@ function ReviewForm({
             ? `원래 판독: ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
             : `원본 ${row.pageNumber}쪽`}
         </span>
-        <div className="ml-auto flex gap-1.5">
+        <div className="ml-auto flex gap-1.5 max-lg:w-full max-lg:gap-2">
           {correcting ? (
             <>
               <Button
                 type="button"
                 size="sm"
+                className={phoneButton}
                 variant="outline"
                 disabled={pending}
                 onClick={() => setCorrecting(false)}
               >
                 취소
               </Button>
-              <Button type="submit" size="sm" form={formId} disabled={pending}>
+              <Button
+                type="submit"
+                size="sm"
+                className={phoneButton}
+                form={formId}
+                disabled={pending}
+              >
                 정정 저장
               </Button>
             </>
@@ -308,9 +330,13 @@ function ReviewForm({
                 <Button
                   type="button"
                   size="sm"
+                  className={phoneButton}
                   variant="outline"
                   disabled={pending}
-                  onClick={() => setCorrecting(true)}
+                  onClick={() => {
+                    setCorrected(false);
+                    setCorrecting(true);
+                  }}
                 >
                   판독값 정정
                 </Button>
@@ -319,12 +345,13 @@ function ReviewForm({
                 <Button
                   type="button"
                   size="sm"
+                  className={phoneButton}
                   disabled={pending || loading}
                   onClick={(event) =>
                     onOpenMatching(event.currentTarget, primaryLotId)
                   }
                 >
-                  출하 품목 매칭
+                  경매 결과 매칭
                 </Button>
               )}
             </>
@@ -341,6 +368,7 @@ function ReviewForm({
         <form
           id={formId}
           onSubmit={submitCorrection}
+          onInput={() => setCorrected(true)}
           aria-label={`${label(row.auctionNumber)} 판독값 정정`}
           className={`${card} grid grid-cols-2 gap-x-3 gap-y-2 @xl:grid-cols-4`}
         >
@@ -453,7 +481,66 @@ function ReviewForm({
               </span>
             </div>
             {lotTable && (
-              <table className="w-full table-fixed border-collapse text-xs">
+              // Phones: one line per lot; the seven columns would not fit.
+              <div className="text-sm lg:hidden">
+                <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-xs font-semibold text-muted-foreground">
+                  <span>{lotTable.title}</span>
+                  {lotTable.quantityLabel ? (
+                    <span>{lotTable.quantityLabel}</span>
+                  ) : null}
+                </p>
+                <ul className="divide-y divide-border-subtle">
+                  {lotTable.rows.map(({ lotId, quantity }) => {
+                    const lot = candidates.get(lotId);
+                    // A linked lot is often no longer a candidate, so only its number is known.
+                    const facts = lot
+                      ? [
+                          lot.shipmentDate,
+                          lot.auctionRound == null
+                            ? null
+                            : `${lot.auctionRound}회`,
+                          lot.availableQuantity == null
+                            ? null
+                            : `연결 가능 ${numberLabel(lot.availableQuantity, "분")}`,
+                        ].filter(Boolean)
+                      : [];
+                    return (
+                      <li key={lotId} className="py-2">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0">
+                            <LotLink id={lotId} />
+                          </span>
+                          {lotTable.quantityLabel && quantity != null ? (
+                            <span className="shrink-0 font-bold tabular-nums">
+                              {numberLabel(quantity, "분")}
+                            </span>
+                          ) : null}
+                        </span>
+                        {lot?.varietyName || lot?.grade ? (
+                          <span className="mt-0.5 block break-keep text-foreground-subtle">
+                            {[lot.varietyName, lot.grade]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {lot.gradeMatches ? (
+                              <span className="ml-1 whitespace-nowrap text-accent-foreground">
+                                ✓ 등급 일치
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        {facts.length ? (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {facts.join(" · ")}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {lotTable && (
+              <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
                 <thead>
                   <tr className="bg-muted text-left text-muted-foreground">
                     <th
@@ -598,7 +685,10 @@ function CorrectionField({
 
 function LotLink({ id }: { id: number }) {
   return (
-    <Link className={link} href={salesHref("auction", { lotId: id }) as Route}>
+    <Link
+      className={link}
+      href={salesHref("auction", { lotId: id, ...MOBILE_DETAIL_LINK }) as Route}
+    >
       출하 품목 #{id}
     </Link>
   );
