@@ -24,6 +24,7 @@ const result = (confidence: number) => ({
   warnings: [],
   confidence,
   reviewFields: [],
+  bundles: [],
 });
 
 test("field review metadata identifies uncertainty without discarding the candidate value", () => {
@@ -34,24 +35,38 @@ test("field review metadata identifies uncertainty without discarding the candid
     spec: "중",
     unit: 10,
     boxes: null,
+    looseQuantity: null,
     quantity: 20,
     unitPrice: 100,
     amount: 2000,
     memo: null,
+    dittoFields: [],
+    mark: null,
   };
   const value = {
     ...result(90),
     items: [item],
     reviewFields: [
-      { field: "QUANTITY", itemIndex: 0, reason: "수량 끝자리 불명확" },
+      {
+        field: "QUANTITY",
+        itemIndex: 0,
+        reason: "수량 끝자리 불명확",
+        cause: "OVERWRITTEN",
+      },
     ],
   };
   assert.equal(validateResult(value), value);
   assert.equal(value.items[0].quantity, 20);
   for (const review of [
-    { field: "UNKNOWN", itemIndex: 0, reason: "확인 필요" },
-    { field: "QUANTITY", itemIndex: -1, reason: "확인 필요" },
-    { field: "QUANTITY", itemIndex: 0, reason: "" },
+    { field: "UNKNOWN", itemIndex: 0, reason: "확인 필요", cause: "UNCLEAR" },
+    { field: "QUANTITY", itemIndex: -1, reason: "확인 필요", cause: "UNCLEAR" },
+    { field: "QUANTITY", itemIndex: 0, reason: "", cause: "UNCLEAR" },
+    {
+      field: "QUANTITY",
+      itemIndex: 0,
+      reason: "확인 필요",
+      cause: "CALCULATED",
+    },
   ])
     assert.throws(() => validateResult({ ...value, reviewFields: [review] }));
 });
@@ -64,10 +79,13 @@ test("extraction units accept only positive integer numbers or null", () => {
     spec: "중",
     unit: null as unknown,
     boxes: null,
+    looseQuantity: null,
     quantity: 2,
     unitPrice: 100,
     amount: 200,
     memo: null,
+    dittoFields: [],
+    mark: null,
   };
   for (const unit of [null, 1, 10, 2147483647])
     assert.doesNotThrow(() =>
@@ -187,6 +205,7 @@ test("batch retries only low-confidence larger originals and shares session, dea
   const input = request([high, low, small]);
   const calls: SlipInput[] = [];
   const contexts: RunContext[] = [];
+  const steps: unknown[] = [];
   const provider: AgentProvider = {
     name: "mock",
     model: "mock",
@@ -209,11 +228,10 @@ test("batch retries only low-confidence larger originals and shares session, dea
       };
     },
   };
-  const output = (await extractWithResolutionFallback(
-    provider,
-    input,
-    context(),
-  )) as {
+  const output = (await extractWithResolutionFallback(provider, input, {
+    ...context(),
+    reportStep: (step, photoIds) => steps.push([step, photoIds]),
+  })) as {
     photos: {
       photoId: string;
       result: ReturnType<typeof result> & {
@@ -223,6 +241,11 @@ test("batch retries only low-confidence larger originals and shares session, dea
     }[];
   };
   assert.equal(calls.length, 2);
+  assert.deepEqual(steps, [
+    ["FIRST_READ_DONE", ["high", "low", "small"]],
+    ["REREAD_STARTED", ["low"]],
+    ["REREAD_DONE", ["low"]],
+  ]);
   assert.equal(calls[0].photos?.length, 3);
   assert.deepEqual(
     calls[1].photos?.map((p) => p.photoId),

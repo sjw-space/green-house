@@ -1,15 +1,19 @@
-/** Best-effort summary delivery: at most one request and one pending snapshot per inference. */
+export type ProgressStep =
+  "FIRST_READ_DONE" | "REREAD_STARTED" | "REREAD_DONE" | "REREAD_FAILED";
+
+/** Best-effort delivery, one request at a time. Steps keep their order; only the latest summary waits. */
 export function createProgressReporter(baseUrl: string, token: string) {
   const controller = new AbortController();
+  const steps: { step: ProgressStep; photoIds: string[] }[] = [];
   let pending: string | undefined;
   let sending = false;
   let previous = "";
   async function drain() {
     sending = true;
     try {
-      while (pending && !controller.signal.aborted) {
-        const summary = pending;
-        pending = undefined;
+      while ((steps.length || pending) && !controller.signal.aborted) {
+        const body = steps.shift() ?? { summary: pending };
+        if ("summary" in body) pending = undefined;
         try {
           await fetch(new URL("/internal/ai/tools/progress", baseUrl), {
             method: "POST",
@@ -17,7 +21,7 @@ export function createProgressReporter(baseUrl: string, token: string) {
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ summary }),
+            body: JSON.stringify(body),
             signal: AbortSignal.any([
               controller.signal,
               AbortSignal.timeout(2000),
@@ -41,8 +45,14 @@ export function createProgressReporter(baseUrl: string, token: string) {
       pending = summary;
       if (!sending) void drain();
     },
+    step(step: ProgressStep, photoIds: string[]) {
+      if (controller.signal.aborted || steps.length >= 20) return;
+      steps.push({ step, photoIds });
+      if (!sending) void drain();
+    },
     close() {
       pending = undefined;
+      steps.length = 0;
       controller.abort();
     },
   };
