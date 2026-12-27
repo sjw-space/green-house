@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { WorkOperation } from "@/entities/farm/types";
+import { useEditBack } from "@/shared/ui/useEditBack";
 import { getWorkExecutionKind } from "../../model/work-types/workTypeDefinition";
 import { WorkCompletionDateDialog } from "./WorkCompletionDateDialog";
 import { WorkOperationDetails } from "./WorkOperationDetails";
@@ -49,6 +50,14 @@ export function OperationResult({
   const [endRemainingDialogOpen, setEndRemainingDialogOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(operation.title);
+  useEditBack({
+    editing: editingTitle,
+    changed: titleDraft.trim() !== operation.title,
+    onDiscard: () => {
+      setTitleDraft(operation.title);
+      setEditingTitle(false);
+    },
+  });
   const completed = operation.status === "COMPLETED";
   const canceled = operation.status === "CANCELED";
   const stopped = operation.status === "STOPPED";

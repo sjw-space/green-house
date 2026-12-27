@@ -131,6 +131,9 @@ export function useDirectSaleChangeActions(documentId: number | null) {
       {action ? (
         <Dialog
           open
+          confirmDiscard={
+            action.type !== "HISTORY" && action.type !== "ARRIVALS"
+          }
           onOpenChange={(opened) => {
             if (!opened && !changes.saving) setAction(null);
           }}

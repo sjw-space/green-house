@@ -12,17 +12,24 @@ import {
 export function InventoryDialogShell({
   children,
   className,
+  saving = false,
   title,
   onClose,
+  onDiscard,
 }: {
   children: ReactNode;
   className?: string;
+  saving?: boolean;
   title: string;
   onClose: () => void;
+  onDiscard?: () => void;
 }) {
   return (
     <Dialog
       open
+      saving={saving}
+      confirmDiscard
+      onDiscard={onDiscard}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

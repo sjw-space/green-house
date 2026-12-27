@@ -82,6 +82,22 @@ export function closeMobileDetail() {
   goBack(from);
 }
 
+/** Set while the detail is being edited: may ask, and tells whether to leave. */
+let leaveGuard: (() => Promise<boolean>) | null = null;
+
+export function guardMobileDetail(guard: () => Promise<boolean>) {
+  leaveGuard = guard;
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null;
+  };
+}
+
+/** `‹ 목록`: like `closeMobileDetail`, but does not drop edited input without asking. */
+export async function leaveMobileDetail() {
+  if (leaveGuard && !(await leaveGuard())) return;
+  closeMobileDetail();
+}
+
 function goBack(from: MobileDetailOpening | null) {
   const layers = backLayers();
   layers.write(() => {

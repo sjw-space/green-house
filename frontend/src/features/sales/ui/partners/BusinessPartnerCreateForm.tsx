@@ -14,6 +14,7 @@ export function BusinessPartnerCreateForm({
   saving,
   onChange,
   onClose,
+  onDiscard,
   onSubmit,
 }: {
   form: BusinessPartnerForm;
@@ -23,12 +24,15 @@ export function BusinessPartnerCreateForm({
     value: BusinessPartnerForm[K],
   ) => void;
   onClose: () => void;
+  onDiscard: () => void;
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }) {
   return (
     <Dialog
       open={true}
       saving={saving}
+      confirmDiscard
+      onDiscard={onDiscard}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

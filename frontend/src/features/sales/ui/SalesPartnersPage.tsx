@@ -3,6 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 import { useState } from "react";
 import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
@@ -26,6 +27,13 @@ export function SalesPartnersPage() {
     setPartnerDetailMode(mode);
     if (mode === "read") partners.resetEditForm();
   }
+  const editingBasic = partnerDetailMode === "basic";
+  useEditBack({
+    editing: editingBasic,
+    changed: useDraftChanged(editingBasic, partners.editForm),
+    saving: partners.savingEdit,
+    onDiscard: () => changeDetailMode("read"),
+  });
   async function handleCreateBusinessPartner(
     event: SubmitEvent<HTMLFormElement>,
   ) {
@@ -105,6 +113,7 @@ export function SalesPartnersPage() {
                 embedded
                 mode={partnerDetailMode === "print" ? "edit" : "read"}
                 onSaved={() => changeDetailMode("read")}
+                onCancel={() => changeDetailMode("read")}
               />
             </BusinessPartnerEditSection>
           </div>
@@ -115,6 +124,7 @@ export function SalesPartnersPage() {
             saving={partners.savingCreate}
             onChange={partners.updateCreateForm}
             onClose={() => setShowCreatePartner(false)}
+            onDiscard={partners.resetCreateForm}
             onSubmit={handleCreateBusinessPartner}
           />
         ) : null}

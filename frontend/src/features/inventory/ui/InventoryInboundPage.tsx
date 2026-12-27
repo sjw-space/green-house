@@ -6,6 +6,7 @@ import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { readInboundRouteState } from "../lib/inventoryRouteState";
 import { useInboundRecords } from "../model/useInboundRecords";
 import type { InboundRecordUpdatePayload } from "../model/types";
@@ -30,11 +31,20 @@ export function InventoryInboundPage() {
   const [dialog, setDialog] = useState<
     "create" | "potting" | "pottingVoid" | "cancel" | null
   >(null);
+  // The dialogs stay mounted while closed; a new key empties their forms.
+  const [draftKey, setDraftKey] = useState(0);
+  const discardDraft = () => setDraftKey((key) => key + 1);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<InboundRecordUpdatePayload>({
     inboundDate: "",
   });
   const selected = inbound.selected;
+  useEditBack({
+    editing,
+    changed: useDraftChanged(editing, editForm),
+    saving: inbound.saving,
+    onDiscard: () => setEditing(false),
+  });
 
   function openPlacementDialog(nextDialog: "create" | "potting") {
     setDialog(nextDialog);
@@ -125,10 +135,13 @@ export function InventoryInboundPage() {
         </TabSplit>
 
         <InboundCreateDialog
+          key={`create-${draftKey}`}
           houses={inbound.houses}
           open={dialog === "create" && !placementDialogWaiting}
+          saving={inbound.saving}
           varieties={inbound.varietyOptions}
           onClose={() => setDialog(null)}
+          onDiscard={discardDraft}
           onSubmit={async (payload) => {
             await inbound.create(payload);
             inbound.changePage(0);
@@ -138,10 +151,12 @@ export function InventoryInboundPage() {
 
         <InboundPottingDialog
           houses={inbound.houses}
-          key={selected?.id ?? "no-inbound-selection"}
+          key={`${selected?.id ?? "no-inbound-selection"}-${draftKey}`}
           open={dialog === "potting" && !!selected && !placementDialogWaiting}
+          saving={inbound.saving}
           record={selected}
           onClose={() => setDialog(null)}
+          onDiscard={discardDraft}
           onSubmit={async (payload) => {
             if (!selected) return;
             await inbound.pot(selected.id, payload);
@@ -158,7 +173,9 @@ export function InventoryInboundPage() {
         />
 
         <CancelDialog
+          key={`cancel-${draftKey}`}
           open={dialog === "cancel" && !!selected}
+          saving={inbound.saving}
           title="입고 기록 취소"
           description={
             selected?.inboundType === "FLASK_SEEDLING" &&
@@ -167,6 +184,7 @@ export function InventoryInboundPage() {
               : "입고로 생성된 난 묶음을 되돌리고 입고 기록을 취소합니다."
           }
           onClose={() => setDialog(null)}
+          onDiscard={discardDraft}
           onSubmit={async (memo) => {
             if (!selected) return;
             await inbound.cancel(selected.id, memo);
@@ -175,10 +193,13 @@ export function InventoryInboundPage() {
         />
 
         <CancelDialog
+          key={`void-${draftKey}`}
           open={dialog === "pottingVoid" && !!selected}
+          saving={inbound.saving}
           title="포트 작업 취소"
           description="생성된 난 묶음을 되돌리고 입고 기록을 포트 작업 대기 상태로 복원합니다. 같은 포트 작업에 포함된 다른 입고도 함께 복원됩니다."
           onClose={() => setDialog(null)}
+          onDiscard={discardDraft}
           onSubmit={async (reason) => {
             if (!selected) return;
             await inbound.voidPotting(selected.id, reason);

@@ -223,6 +223,7 @@ function ExecutionResultCard({
       {editing ? (
         <Dialog
           open
+          confirmDiscard
           onOpenChange={(open) => {
             if (!open && !saving) closeEditor();
           }}

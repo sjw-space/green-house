@@ -82,6 +82,7 @@ export function DiscardExecutionDialog({
     <Dialog
       open={true}
       saving={saving}
+      confirmDiscard
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

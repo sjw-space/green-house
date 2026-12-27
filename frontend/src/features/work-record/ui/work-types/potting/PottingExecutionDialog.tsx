@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { X } from "lucide-react";
 import {
   PottingExecutionForm,
@@ -20,25 +21,34 @@ export function PottingExecutionDialog({
   onClose,
   onSaved,
 }: WorkExecutionDialogProps) {
+  const [saving, setSaving] = useState(false);
+
   async function complete(values: PottingExecutionValues) {
     if (target.id == null) {
       throw new Error("포트 작업 대상을 찾을 수 없습니다.");
     }
-    const updated = await transitionWorkOperationTarget(
-      operation.id,
-      target.id,
-      "complete",
-      values.worker ?? null,
-      values,
-      values.pottingDate,
-    );
-    onSaved(updated);
-    onClose();
+    setSaving(true);
+    try {
+      const updated = await transitionWorkOperationTarget(
+        operation.id,
+        target.id,
+        "complete",
+        values.worker ?? null,
+        values,
+        values.pottingDate,
+      );
+      onSaved(updated);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <Dialog
       open={true}
+      saving={saving}
+      confirmDiscard
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

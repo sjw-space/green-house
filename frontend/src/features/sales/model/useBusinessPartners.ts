@@ -114,6 +114,10 @@ export function useBusinessPartners({
     setEditDraft({ partnerId: null, form: createEmptyBusinessPartnerForm() });
   }
 
+  function resetCreateForm() {
+    setCreateForm(createEmptyBusinessPartnerForm());
+  }
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSavingCreate(true);
@@ -217,6 +221,7 @@ export function useBusinessPartners({
     updateCreateForm,
     updateEditForm,
     resetEditForm,
+    resetCreateForm,
     handleCreate,
     handleUpdate,
   };

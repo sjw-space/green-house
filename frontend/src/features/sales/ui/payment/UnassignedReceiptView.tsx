@@ -504,6 +504,7 @@ function ReceiptPanel({
       )}
       <Dialog
         open={cancelId != null}
+        confirmDiscard
         onOpenChange={(open) => {
           if (!open && !saving) setCancelId(null);
         }}

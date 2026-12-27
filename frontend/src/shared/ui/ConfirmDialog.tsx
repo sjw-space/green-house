@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/primitives/button";
 import {
   Dialog,
@@ -17,18 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
+import { ConfirmContext, type Confirm, type ConfirmOptions } from "./confirm";
 
-export type ConfirmOptions = {
-  title: string;
-  description?: ReactNode;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  tone?: "default" | "destructive";
-};
-
-type Confirm = (options: ConfirmOptions) => Promise<boolean>;
-
-const ConfirmContext = createContext<Confirm | null>(null);
+export {
+  DISCARD_DRAFT_CONFIRM,
+  useConfirm,
+  type ConfirmOptions,
+} from "./confirm";
 
 type PendingConfirm = ConfirmOptions & { resolve: (value: boolean) => void };
 
@@ -104,18 +92,3 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     </ConfirmContext.Provider>
   );
 }
-
-export function useConfirm(): Confirm {
-  const confirm = useContext(ConfirmContext);
-  if (!confirm) {
-    throw new Error("ConfirmProvider가 없습니다.");
-  }
-  return confirm;
-}
-
-export const DISCARD_DRAFT_CONFIRM: ConfirmOptions = {
-  title: "작성 중인 내용을 버리고 닫을까요?",
-  description: "입력한 내용은 저장되지 않습니다.",
-  confirmLabel: "닫기",
-  tone: "destructive",
-};

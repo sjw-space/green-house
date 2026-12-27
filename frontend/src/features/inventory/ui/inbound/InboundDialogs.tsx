@@ -34,15 +34,19 @@ import { Button } from "@/shared/ui/primitives/button";
 
 export function InboundCreateDialog({
   open,
+  saving,
   varieties,
   houses,
   onClose,
+  onDiscard,
   onSubmit,
 }: {
   open: boolean;
+  saving: boolean;
   varieties: Variety[];
   houses: House[];
   onClose: () => void;
+  onDiscard: () => void;
   onSubmit: (payload: InboundRecordPayload) => Promise<void>;
 }) {
   const { businessDate } = useRuntimeContext();
@@ -79,9 +83,11 @@ export function InboundCreateDialog({
 
   return (
     <InventoryDialogShell
+      saving={saving}
       className="max-w-3xl"
       title="새 입고 등록"
       onClose={onClose}
+      onDiscard={onDiscard}
     >
       <form
         className="mt-4 grid gap-3 md:grid-cols-2"
@@ -396,15 +402,19 @@ const selectStyles = {
 
 export function InboundPottingDialog({
   open,
+  saving,
   record,
   houses,
   onClose,
+  onDiscard,
   onSubmit,
 }: {
   open: boolean;
+  saving: boolean;
   record: InboundRecord | null;
   houses: House[];
   onClose: () => void;
+  onDiscard: () => void;
   onSubmit: (payload: InboundPottingPayload) => Promise<void>;
 }) {
   const requestKey = useRef(createUuid());
@@ -412,9 +422,11 @@ export function InboundPottingDialog({
 
   return (
     <InventoryDialogShell
+      saving={saving}
       className="max-w-3xl"
       title="포트 작업 즉시 실행"
       onClose={onClose}
+      onDiscard={onDiscard}
     >
       <p className="rounded-md border border-[#cfe0d2] bg-muted px-3 py-2 text-sm text-[#526057]">
         완료하면 작업 관리에 포트 작업이 자동으로 기록되고 결과 난 묶음이
@@ -442,15 +454,19 @@ export function InboundPottingDialog({
 
 export function CancelDialog({
   open,
+  saving,
   title,
   description,
   onClose,
+  onDiscard,
   onSubmit,
 }: {
   open: boolean;
+  saving: boolean;
   title: string;
   description?: string;
   onClose: () => void;
+  onDiscard: () => void;
   onSubmit: (memo: string) => Promise<void>;
 }) {
   const [memo, setMemo] = useState("");
@@ -458,7 +474,13 @@ export function CancelDialog({
   if (!open) return null;
 
   return (
-    <InventoryDialogShell className="max-w-3xl" title={title} onClose={onClose}>
+    <InventoryDialogShell
+      saving={saving}
+      className="max-w-3xl"
+      title={title}
+      onClose={onClose}
+      onDiscard={onDiscard}
+    >
       {description ? (
         <p className="mt-3 text-sm text-neutral">{description}</p>
       ) : null}

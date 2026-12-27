@@ -22,7 +22,7 @@ import {
 } from "@/shared/config/navigation";
 import { getVisibleNavigation } from "@/shared/config/visibleNavigation";
 import {
-  closeMobileDetail,
+  leaveMobileDetail,
   isMobileDetailOpen,
 } from "@/shared/lib/mobileDetailPanel";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
@@ -482,7 +482,9 @@ export function AppShell({
             demoMode={demoMode}
             notificationLink={demoMode ? null : <NotificationBellLink />}
             onBeforeLogout={demoMode ? undefined : forgetPushDevice}
-            onBack={mobileDetailOpen ? closeMobileDetail : undefined}
+            onBack={
+              mobileDetailOpen ? () => void leaveMobileDetail() : undefined
+            }
           />
 
           <main

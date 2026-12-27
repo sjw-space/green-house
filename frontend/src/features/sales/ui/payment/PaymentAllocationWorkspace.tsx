@@ -476,6 +476,7 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
       )}
       <Dialog
         open={mode != null}
+        confirmDiscard
         onOpenChange={(open) => {
           if (!open && !saving) setMode(null);
         }}

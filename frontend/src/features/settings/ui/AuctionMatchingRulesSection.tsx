@@ -3,9 +3,11 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/error";
+import { backLayers } from "@/shared/lib/backLayers";
 import { cn } from "@/shared/lib/cn";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { Button } from "@/shared/ui/primitives/button";
+import { useEditBack } from "@/shared/ui/useEditBack";
 import {
   AuctionRulesDraftError,
   auctionRuleScopeKey,
@@ -99,6 +101,22 @@ function RulesEditor({
   const pendingLinks = changedHouseLinks(linkEdits);
   const changes = ruleChanges + pendingLinks.length;
   const busy = saving || saveLinks.isPending;
+  function revert() {
+    setDraftError("");
+    saveLinks.reset();
+    setDraft(toAuctionRulesDraft(rules));
+    setLinkEdits({});
+  }
+  // The changes are the whole screen's, so dropping them also leaves it.
+  useEditBack({
+    editing: changes > 0,
+    changed: true,
+    saving: busy,
+    onDiscard: () => {
+      revert();
+      backLayers().leaveEntry();
+    },
+  });
   const conflict =
     saveError instanceof ApiError && saveError.code === RULES_CHANGED;
   const houseNames = Object.fromEntries(
@@ -306,12 +324,7 @@ function RulesEditor({
             variant="outline"
             className="h-9"
             disabled={busy || changes === 0}
-            onClick={() => {
-              setDraftError("");
-              saveLinks.reset();
-              setDraft(toAuctionRulesDraft(rules));
-              setLinkEdits({});
-            }}
+            onClick={revert}
           >
             되돌리기
           </Button>

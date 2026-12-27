@@ -43,6 +43,7 @@ export default function OrchidGroupStockCountDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}

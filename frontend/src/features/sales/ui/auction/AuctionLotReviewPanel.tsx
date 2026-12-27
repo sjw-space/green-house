@@ -90,6 +90,7 @@ export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
 
       <Dialog
         open={review !== null}
+        confirmDiscard
         onOpenChange={(open) => {
           if (!open && !dismissal.isPending) setTarget(null);
         }}

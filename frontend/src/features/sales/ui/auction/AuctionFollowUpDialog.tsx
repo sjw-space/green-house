@@ -92,6 +92,7 @@ export function AuctionFollowUpDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}

@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type {
   ConnectedOrchidGroup,
@@ -125,6 +126,11 @@ export function VarietyView({
     color: selected?.color ?? null,
     description: selected?.description ?? "",
     memo: selected?.memo ?? "",
+  });
+  useEditBack({
+    editing,
+    changed: useDraftChanged(editing, form),
+    onDiscard: () => setEditing(false),
   });
   const columns = useMemo<ColumnDef<Variety, unknown>[]>(
     () => [

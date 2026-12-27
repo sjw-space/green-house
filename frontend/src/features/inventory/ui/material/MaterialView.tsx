@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { Material, MaterialPayload } from "../../model/types";
 import { DetailRow } from "../common/InventoryPrimitives";
@@ -75,6 +76,11 @@ export function MaterialView({
     stockQuantity: selected?.stockQuantity ?? "",
     storageLocation: selected?.storageLocation ?? "",
     usage: selected?.usage ?? "",
+  });
+  useEditBack({
+    editing,
+    changed: useDraftChanged(editing, form),
+    onDiscard: () => setEditing(false),
   });
   const columns = useMemo<ColumnDef<Material, unknown>[]>(
     () => [

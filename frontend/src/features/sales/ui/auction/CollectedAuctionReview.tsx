@@ -9,6 +9,7 @@ import type { components } from "@/shared/api/generated/openapi";
 import { salesHref } from "@/shared/config/routes";
 import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { Button } from "@/shared/ui/primitives/button";
+import { useEditBack } from "@/shared/ui/useEditBack";
 import {
   label,
   numberLabel,
@@ -199,6 +200,13 @@ function ReviewForm({
 }) {
   const formId = useId();
   const [correcting, setCorrecting] = useState(false);
+  const [corrected, setCorrected] = useState(false);
+  useEditBack({
+    editing: correcting,
+    changed: corrected,
+    saving: pending,
+    onDiscard: () => setCorrecting(false),
+  });
   const lotRows = review.candidates ?? [];
   const existing = review.allocations ?? [];
   const values = review.values;
@@ -325,7 +333,10 @@ function ReviewForm({
                   className={phoneButton}
                   variant="outline"
                   disabled={pending}
-                  onClick={() => setCorrecting(true)}
+                  onClick={() => {
+                    setCorrected(false);
+                    setCorrecting(true);
+                  }}
                 >
                   판독값 정정
                 </Button>
@@ -357,6 +368,7 @@ function ReviewForm({
         <form
           id={formId}
           onSubmit={submitCorrection}
+          onInput={() => setCorrected(true)}
           aria-label={`${label(row.auctionNumber)} 판독값 정정`}
           className={`${card} grid grid-cols-2 gap-x-3 gap-y-2 @xl:grid-cols-4`}
         >

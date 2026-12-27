@@ -311,6 +311,7 @@ export function StructureChangeExecutionDialog({
     <Dialog
       open={active}
       saving={form.saving}
+      confirmDiscard
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}

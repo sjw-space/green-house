@@ -86,6 +86,7 @@ export function ResultSplitAllocationDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}

@@ -142,6 +142,7 @@ export function AuctionResultDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !loading) onClose();
       }}

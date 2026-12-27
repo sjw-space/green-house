@@ -5,22 +5,55 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
+import { ConfirmContext, DISCARD_DRAFT_CONFIRM } from "@/shared/ui/confirm";
+
+/** Tells the nearest `Dialog` that the person entered something in it. */
+const DialogEntryContext = React.createContext<() => void>(() => {});
 
 /** On phones a back press closes it like ✕ does, through `onOpenChange(false)`. */
 function Dialog({
   backLayer = true,
   saving = false,
+  confirmDiscard = false,
+  onDiscard,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
   /** False when the open state is in the URL, so back already closes it. */
   backLayer?: boolean;
   /** A back press waits for the save. Not needed when `onOpenChange` already refuses. */
   saving?: boolean;
+  /**
+   * For forms: a back press asks before dropping what was entered. Leave it out when
+   * `onOpenChange` already asks.
+   */
+  confirmDiscard?: boolean;
+  /** Clears input that outlives the window, once the person agreed to drop it. */
+  onDiscard?: () => void;
 }) {
-  useBackLayer(backLayer && props.open === true, () => {
-    if (!saving) props.onOpenChange?.(false);
+  const open = props.open === true;
+  const confirm = React.useContext(ConfirmContext);
+  const entered = React.useRef(false);
+  const markEntered = React.useCallback(() => {
+    entered.current = true;
+  }, []);
+
+  React.useEffect(() => {
+    entered.current = false;
+  }, [open, confirmDiscard]);
+
+  useBackLayer(backLayer && open, async () => {
+    if (saving) return;
+    if (confirmDiscard && entered.current && confirm) {
+      if (!(await confirm(DISCARD_DRAFT_CONFIRM))) return;
+      onDiscard?.();
+    }
+    props.onOpenChange?.(false);
   });
-  return <DialogPrimitive.Root {...props} />;
+  return (
+    <DialogEntryContext value={markEntered}>
+      <DialogPrimitive.Root {...props} />
+    </DialogEntryContext>
+  );
 }
 
 const DialogClose = DialogPrimitive.Close;
@@ -31,11 +64,14 @@ function DialogContent({
   className,
   overlayClassName,
   showCloseButton = true,
+  onInput,
+  onClick,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string;
   showCloseButton?: boolean;
 }) {
+  const markEntered = React.useContext(DialogEntryContext);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -48,6 +84,19 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-[1001] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-white shadow-xl focus:outline-none",
           className,
         )}
+        onInput={(event) => {
+          markEntered();
+          onInput?.(event);
+        }}
+        onClick={(event) => {
+          // Choices of `react-select`, which do not come as input events.
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[role="option"]')
+          )
+            markEntered();
+          onClick?.(event);
+        }}
         {...props}
       >
         {children}
