@@ -3,6 +3,7 @@ package com.greenhouse.backend.ai.slip.application;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.greenhouse.backend.ai.RegisteredNames;
 import com.greenhouse.backend.ai.api.AgentException;
 import com.greenhouse.backend.ai.slip.application.port.out.AgentRuntimePort;
 import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
@@ -29,13 +30,11 @@ import org.junit.jupiter.params.provider.Arguments;
 class SlipExtractionServiceTest {
   @Test
   void keepsUniquePrefixCandidatesSourceReadingsAndRequiredReviews() {
-    var partners = mock(BusinessPartnerQueryApi.class);
-    var varieties = mock(VarietySearchApi.class);
-    when(partners.searchOptions("대구 상상", null, 10))
-        .thenReturn(
-            List.of(new BusinessPartnerQueryApi.Option(3L, "대구 싱싱", PartnerType.WHOLESALE, true)));
-    when(varieties.searchOptions("하니 몬", null, 10))
-        .thenReturn(List.of(new VarietySearchApi.Option(5L, "하니 문", "테스트속", true)));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(3L, "대구 싱싱", PartnerType.WHOLESALE, true));
+    var varieties =
+        RegisteredNames.varieties(new VarietySearchApi.Option(5L, "하니 문", "테스트속", true));
     var tools = new AgentToolGateway(varieties, partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("short-fragment", "worker")) {
@@ -45,8 +44,14 @@ class SlipExtractionServiceTest {
       tools.execute(
           authorization, "search_varieties", new AgentToolGateway.Arguments("하니 몬", null, null));
       var partnerReview =
-          new SlipFieldReview(SlipFieldReview.Field.PARTNER, null, "거래처 판독 보정·확인 필요");
-      var varietyReview = new SlipFieldReview(SlipFieldReview.Field.ITEM_NAME, 0, "품종 판독 보정·확인 필요");
+          new SlipFieldReview(
+              SlipFieldReview.Field.PARTNER,
+              null,
+              "거래처 판독 보정·확인 필요",
+              SlipFieldReview.Cause.UNCLEAR);
+      var varietyReview =
+          new SlipFieldReview(
+              SlipFieldReview.Field.ITEM_NAME, 0, "품종 판독 보정·확인 필요", SlipFieldReview.Cause.UNCLEAR);
       var model =
           new SlipModelResult(
               "DIRECT",
@@ -55,7 +60,10 @@ class SlipExtractionServiceTest {
               3L,
               null,
               List.of(
-                  new SlipModelResult.Item("하니 몬", "테스트속", 5L, null, null, null, 1, 10, 10L, null)),
+                  new SlipModelResult.Item(
+                      "하니 몬", "테스트속", 5L, null, null, null, null, 1, 10, 10L, null, List.of(),
+                      null)),
+              List.of(),
               List.of(),
               80,
               1024,
@@ -69,7 +77,114 @@ class SlipExtractionServiceTest {
       assertThat(result.rawPartnerName()).isEqualTo("대구 상상");
       assertThat(result.items().getFirst().varietyId()).isEqualTo(5L);
       assertThat(result.items().getFirst().rawItemName()).isEqualTo("하니 몬");
-      assertThat(result.reviewFields()).contains(partnerReview, varietyReview);
+      assertThat(result.reviewFields())
+          .filteredOn(r -> r.field() != SlipFieldReview.Field.SALE_DATE)
+          .extracting(SlipFieldReview::reason)
+          .satisfiesExactlyInAnyOrder(
+              reason -> assertThat(reason).contains(partnerReview.reason()),
+              reason -> assertThat(reason).contains(varietyReview.reason()));
+    }
+  }
+
+  @Test
+  void linksExactNamesOnItsOwnAndOffersCandidatesForTheRest() {
+    var varieties =
+        RegisteredNames.varieties(
+            new VarietySearchApi.Option(1L, "가람 핑크", "속", true),
+            new VarietySearchApi.Option(2L, "나래(중투)", "속", true),
+            new VarietySearchApi.Option(3L, "다솜", "속", false));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(1L, "하늘", PartnerType.WHOLESALE, true),
+            new BusinessPartnerQueryApi.Option(2L, "하늘", PartnerType.AUCTION_HOUSE, true));
+    var tools = new AgentToolGateway(varieties, partners, Clock.systemUTC(), 5, 120);
+    try (var factory = Validation.buildDefaultValidatorFactory();
+        var scope = tools.open("r", "worker")) {
+      var service =
+          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+      var items =
+          Stream.of("가람핑크(실생)", "나래(중투)", "다솜(7)", "가람", "전혀 다름")
+              .map(
+                  name ->
+                      new SlipModelResult.Item(
+                          name, null, null, null, null, null, null, 7, 100, 700L, "메모", null, null))
+              .toList();
+      var result =
+          service.validate(
+              "r",
+              new SlipModelResult(
+                  "DIRECT",
+                  "2026-01-15",
+                  "하 늘",
+                  null,
+                  null,
+                  items,
+                  null,
+                  List.of(),
+                  90,
+                  1024,
+                  1,
+                  List.of()),
+              scope);
+      assertThat(result.partnerId()).isEqualTo(1L);
+      assertThat(result.items())
+          .extracting(SlipExtractionResult.Item::varietyId)
+          .containsExactly(1L, 2L, 3L, null, null);
+      assertThat(result.items())
+          .extracting(SlipExtractionResult.Item::memo)
+          .containsExactly("메모, 실생", "메모", "메모", "메모", "메모");
+      assertThat(result.items().get(3).varietyCandidates())
+          .extracting(SlipExtractionResult.NameCandidate::id)
+          .containsExactly(1L);
+      assertThat(result.items().get(4).varietyCandidates()).isEmpty();
+      assertThat(result.reviewFields())
+          .extracting(SlipFieldReview::field, SlipFieldReview::itemIndex)
+          .containsExactly(
+              tuple(SlipFieldReview.Field.ITEM_NAME, 3), tuple(SlipFieldReview.Field.ITEM_NAME, 4));
+      assertThat(scope.calls()).isZero();
+    }
+  }
+
+  @Test
+  void leavesTheLinkOpenWhenTheModelChoiceContradictsTheWrittenName() {
+    var varieties =
+        RegisteredNames.varieties(
+            new VarietySearchApi.Option(1L, "가람", "속", true),
+            new VarietySearchApi.Option(2L, "가람 핑크", "속", true));
+    var tools =
+        new AgentToolGateway(varieties, RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
+    try (var factory = Validation.buildDefaultValidatorFactory();
+        var scope = tools.open("r", "worker")) {
+      tools.execute(
+          "Bearer " + scope.token(),
+          "search_varieties",
+          new AgentToolGateway.Arguments("가람", null, null));
+      var service =
+          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+      var item =
+          new SlipModelResult.Item(
+              "가람", null, 2L, null, null, null, null, 7, 100, 700L, null, null, null);
+      var result =
+          service.validate(
+              "r",
+              new SlipModelResult(
+                  "DIRECT",
+                  "2026-01-15",
+                  null,
+                  null,
+                  null,
+                  List.of(item),
+                  null,
+                  List.of(),
+                  90,
+                  1024,
+                  1,
+                  List.of()),
+              scope);
+      assertThat(result.items().getFirst().varietyId()).isNull();
+      assertThat(result.items().getFirst().varietyCandidates())
+          .extracting(SlipExtractionResult.NameCandidate::id)
+          .containsExactly(1L, 2L);
     }
   }
 
@@ -98,7 +213,7 @@ class SlipExtractionServiceTest {
 
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.MethodSource("arithmeticChecks")
-  void checksQuantityAndAmountIndependentlyWithoutChangingReadValues(
+  void checksQuantityAndAmountIndependentlyAndFillsOnlyBlankQuantities(
       Integer unit,
       Integer boxes,
       Integer quantity,
@@ -108,18 +223,15 @@ class SlipExtractionServiceTest {
       boolean amountMismatch) {
     var tools =
         new AgentToolGateway(
-            mock(VarietySearchApi.class),
-            mock(BusinessPartnerQueryApi.class),
-            Clock.systemUTC(),
-            5,
-            120);
+            RegisteredNames.varieties(), RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
       var item =
           new SlipModelResult.Item(
-              "하니문", null, null, null, unit, boxes, quantity, unitPrice, amount, null);
+              "하니문", null, null, null, unit, boxes, null, quantity, unitPrice, amount, null,
+              List.of(), null);
       var raw =
           new SlipModelResult(
               "DIRECT",
@@ -129,6 +241,7 @@ class SlipExtractionServiceTest {
               null,
               List.of(item),
               List.of(),
+              List.of(),
               95,
               1024,
               1,
@@ -137,7 +250,7 @@ class SlipExtractionServiceTest {
       var actual = result.items().getFirst();
       assertThat(actual.unit()).isEqualTo(unit);
       assertThat(actual.boxes()).isEqualTo(boxes);
-      assertThat(actual.quantity()).isEqualTo(quantity);
+      assertThat(actual.quantity()).isEqualTo(quantity == null ? Integer.valueOf(100) : quantity);
       assertThat(actual.unitPrice()).isEqualTo(unitPrice);
       assertThat(actual.amount()).isEqualTo(amount);
       for (var field :
@@ -173,12 +286,11 @@ class SlipExtractionServiceTest {
 
   @Test
   void acceptsConfirmedFixedPartnerWithoutInventingAReviewAndPreservesExplicitReviews() {
-    var partners = mock(BusinessPartnerQueryApi.class);
-    when(partners.searchOptions("양재", true, 10))
-        .thenReturn(
-            List.of(new BusinessPartnerQueryApi.Option(3L, "양재", PartnerType.AUCTION_HOUSE, true)));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(3L, "양재", PartnerType.AUCTION_HOUSE, true));
     var tools =
-        new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+        new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       tools.execute(
@@ -187,7 +299,9 @@ class SlipExtractionServiceTest {
           new AgentToolGateway.Arguments("양재", null, true));
       var service =
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
-      var explicitReview = new SlipFieldReview(SlipFieldReview.Field.PARTNER, null, "거래처 확인 필요");
+      var explicitReview =
+          new SlipFieldReview(
+              SlipFieldReview.Field.PARTNER, null, "거래처 확인 필요", SlipFieldReview.Cause.UNCLEAR);
       for (var reviews : List.of(List.<SlipFieldReview>of(), List.of(explicitReview))) {
         var raw =
             new SlipModelResult(
@@ -196,6 +310,7 @@ class SlipExtractionServiceTest {
                 null,
                 3L,
                 null,
+                List.of(),
                 List.of(),
                 List.of(),
                 90,
@@ -218,6 +333,7 @@ class SlipExtractionServiceTest {
               null,
               List.of(),
               List.of(),
+              List.of(),
               90,
               1024,
               1,
@@ -229,13 +345,13 @@ class SlipExtractionServiceTest {
 
   @Test
   void serverAssignsConsignmentPartnerWithoutAiLookupOrReviewAndQueriesOncePerBatch() {
-    var partners = mock(BusinessPartnerQueryApi.class);
+    var partners = RegisteredNames.partners();
     when(partners.getInfo(3L))
         .thenReturn(
             new BusinessPartnerInfo(
-                3L, "이름을 변경한 경매장", PartnerType.AUCTION_HOUSE, true, null, null, null, null));
+                3L, "이름을 변경한 경매장", PartnerType.AUCTION_HOUSE, true, null, null, null, null, null));
     var tools =
-        new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+        new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
@@ -249,10 +365,16 @@ class SlipExtractionServiceTest {
               null,
               List.of(),
               List.of(),
+              List.of(),
               90,
               1024,
               1,
-              List.of(new SlipFieldReview(SlipFieldReview.Field.PARTNER, null, "원문 거래처명 없음")));
+              List.of(
+                  new SlipFieldReview(
+                      SlipFieldReview.Field.PARTNER,
+                      null,
+                      "원문 거래처명 없음",
+                      SlipFieldReview.Cause.UNCLEAR)));
       for (int i = 0; i < 16; i++) {
         var result = service.validate("r", raw, scope, DocumentForm.CONSIGNMENT_RECEIPT);
         assertThat(result.partnerId()).isEqualTo(3L);
@@ -270,9 +392,9 @@ class SlipExtractionServiceTest {
 
   @Test
   void formDefaultsNeverOverrideReadableNamesOrApplyToOtherFormsAndSalesTypes() {
-    var partners = mock(BusinessPartnerQueryApi.class);
+    var partners = RegisteredNames.partners();
     var tools =
-        new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+        new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
@@ -287,6 +409,7 @@ class SlipExtractionServiceTest {
                   null,
                   null,
                   null,
+                  List.of(),
                   List.of(),
                   List.of(),
                   90,
@@ -308,6 +431,7 @@ class SlipExtractionServiceTest {
               null,
               List.of(),
               List.of(),
+              List.of(),
               90,
               1024,
               1,
@@ -315,14 +439,14 @@ class SlipExtractionServiceTest {
       var result = service.validate("r", explicit, scope, DocumentForm.CONSIGNMENT_RECEIPT);
       assertThat(result.partnerId()).isNull();
       assertThat(result.rawPartnerName()).isEqualTo("다른 경매장");
-      verifyNoInteractions(partners);
+      verify(partners, never()).getInfo(any());
     }
   }
 
   @Test
   void unsetMissingInactiveOrNonAuctionFixedPartnersRemainUnselected() {
     for (int scenario = 0; scenario < 4; scenario++) {
-      var partners = mock(BusinessPartnerQueryApi.class);
+      var partners = RegisteredNames.partners();
       if (scenario == 1) {
         when(partners.getInfo(3L)).thenThrow(new NotFoundException("거래처를 찾을 수 없습니다."));
       } else if (scenario > 1) {
@@ -336,10 +460,11 @@ class SlipExtractionServiceTest {
                     null,
                     null,
                     null,
+                    null,
                     null));
       }
       var tools =
-          new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+          new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
       try (var factory = Validation.buildDefaultValidatorFactory();
           var scope = tools.open("r", "worker")) {
         var service =
@@ -352,6 +477,7 @@ class SlipExtractionServiceTest {
                 null,
                 null,
                 null,
+                List.of(),
                 List.of(),
                 List.of(),
                 90,
@@ -377,17 +503,17 @@ class SlipExtractionServiceTest {
   void preservesUncertainValuesAndReturnsSpecificReviewTargets() {
     var tools =
         new AgentToolGateway(
-            mock(VarietySearchApi.class),
-            mock(BusinessPartnerQueryApi.class),
-            Clock.systemUTC(),
-            5,
-            120);
+            RegisteredNames.varieties(), RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
-      var item = new SlipModelResult.Item("하니문", "속", null, "중", 10, 2, 20, 100, 2000L, null);
-      var review = new SlipFieldReview(SlipFieldReview.Field.QUANTITY, 0, "수량 끝자리 불명확");
+      var item =
+          new SlipModelResult.Item(
+              "하니문", "속", null, "중", 10, 2, null, 20, 100, 2000L, null, List.of(), null);
+      var review =
+          new SlipFieldReview(
+              SlipFieldReview.Field.QUANTITY, 0, "수량 끝자리 불명확", SlipFieldReview.Cause.UNCLEAR);
       var raw =
           new SlipModelResult(
               "DIRECT",
@@ -396,6 +522,7 @@ class SlipExtractionServiceTest {
               null,
               null,
               List.of(item),
+              List.of(),
               List.of(),
               90,
               1024,
@@ -427,24 +554,35 @@ class SlipExtractionServiceTest {
   void rejectsReviewTargetsOutsideTheirSlipOrItemScope() {
     var tools =
         new AgentToolGateway(
-            mock(VarietySearchApi.class),
-            mock(BusinessPartnerQueryApi.class),
-            Clock.systemUTC(),
-            5,
-            120);
+            RegisteredNames.varieties(), RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
       for (var review :
           List.of(
-              new SlipFieldReview(SlipFieldReview.Field.SALE_DATE, 0, "날짜 확인 필요"),
-              new SlipFieldReview(SlipFieldReview.Field.QUANTITY, null, "수량 확인 필요"),
-              new SlipFieldReview(SlipFieldReview.Field.QUANTITY, 0, "수량 확인 필요"),
-              new SlipFieldReview(SlipFieldReview.Field.SALE_DATE, null, " "))) {
+              new SlipFieldReview(
+                  SlipFieldReview.Field.SALE_DATE, 0, "날짜 확인 필요", SlipFieldReview.Cause.UNCLEAR),
+              new SlipFieldReview(
+                  SlipFieldReview.Field.QUANTITY, null, "수량 확인 필요", SlipFieldReview.Cause.UNCLEAR),
+              new SlipFieldReview(
+                  SlipFieldReview.Field.QUANTITY, 0, "수량 확인 필요", SlipFieldReview.Cause.UNCLEAR),
+              new SlipFieldReview(
+                  SlipFieldReview.Field.SALE_DATE, null, " ", SlipFieldReview.Cause.UNCLEAR))) {
         var raw =
             new SlipModelResult(
-                null, null, null, null, null, List.of(), List.of(), 90, 1024, 1, List.of(review));
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                90,
+                1024,
+                1,
+                List.of(review));
         assertThatThrownBy(() -> service.validate("r", raw, scope))
             .isInstanceOf(AgentException.class)
             .extracting("code")
@@ -455,13 +593,11 @@ class SlipExtractionServiceTest {
 
   @Test
   void acceptsOnlyCandidatesReturnedByThisRunAndKeepsRawValuesAndAmountWarning() {
-    var varieties = mock(VarietySearchApi.class);
-    var partners = mock(BusinessPartnerQueryApi.class);
-    when(varieties.searchOptions("오독", null, 10))
-        .thenReturn(List.of(new VarietySearchApi.Option(7L, "정식 품종", "온시디움", true)));
-    when(partners.searchOptions("농장", false, 10))
-        .thenReturn(
-            List.of(new BusinessPartnerQueryApi.Option(3L, "정식 거래처", PartnerType.WHOLESALE, true)));
+    var varieties =
+        RegisteredNames.varieties(new VarietySearchApi.Option(7L, "정식 품종", "온시디움", true));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(3L, "정식 거래처", PartnerType.WHOLESALE, true));
     var tools = new AgentToolGateway(varieties, partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("request", "worker")) {
@@ -470,11 +606,11 @@ class SlipExtractionServiceTest {
       tools.execute(
           "Bearer " + scope.token(),
           "search_varieties",
-          new AgentToolGateway.Arguments("오독", null, null));
+          new AgentToolGateway.Arguments("정식", null, null));
       tools.execute(
           "Bearer " + scope.token(),
           "search_partners",
-          new AgentToolGateway.Arguments("농장", null, false));
+          new AgentToolGateway.Arguments("정식", null, false));
       var raw =
           new SlipModelResult(
               "DIRECT",
@@ -483,7 +619,10 @@ class SlipExtractionServiceTest {
               3L,
               null,
               List.of(
-                  new SlipModelResult.Item("오독 품종", "오독 속", 7L, "A", 10, null, 2, 100, 999L, null)),
+                  new SlipModelResult.Item(
+                      "오독 품종", "오독 속", 7L, "A", 10, null, null, 2, 100, 999L, null, List.of(),
+                      null)),
+              List.of(),
               List.of(),
               90,
               1024,
@@ -497,15 +636,17 @@ class SlipExtractionServiceTest {
       assertThat(result.items().getFirst().rawItemName()).isEqualTo("오독 품종");
       assertThat(result.items().getFirst().calculatedAmount()).isEqualTo(200L);
       assertThat(result.items().getFirst().amount()).isEqualTo(999L);
-      assertThat(result.warnings()).anyMatch(w -> w.contains("금액"));
+      assertThat(result.reviewFields())
+          .anyMatch(r -> r.cause() == SlipFieldReview.Cause.MISMATCH && r.reason().contains("금액"));
       try (var other = tools.open("other", "worker")) {
         var rejected = service.validate("other", raw, other);
         assertThat(rejected.partnerId()).isNull();
         assertThat(rejected.items().getFirst().varietyId()).isNull();
       }
     }
-    verify(varieties).searchOptions("오독", null, 10);
-    verify(partners).searchOptions("농장", false, 10);
+    // Once per execution, however many names the slip has.
+    verify(varieties, times(2)).openNameIndex();
+    verify(partners, times(2)).openNameIndex();
     verifyNoMoreInteractions(varieties, partners);
   }
 
@@ -513,11 +654,7 @@ class SlipExtractionServiceTest {
   void rejectsMalformedModelNumbersInsteadOfApplyingThemToTheForm() {
     var tools =
         new AgentToolGateway(
-            mock(VarietySearchApi.class),
-            mock(BusinessPartnerQueryApi.class),
-            Clock.systemUTC(),
-            5,
-            120);
+            RegisteredNames.varieties(), RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "a")) {
       var service =
@@ -530,7 +667,10 @@ class SlipExtractionServiceTest {
               null,
               null,
               List.of(
-                  new SlipModelResult.Item(null, null, null, null, null, null, -1, 0, null, null)),
+                  new SlipModelResult.Item(
+                      null, null, null, null, null, null, null, -1, 0, null, null, List.of(),
+                      null)),
+              List.of(),
               List.of(),
               90,
               1024,
@@ -545,10 +685,9 @@ class SlipExtractionServiceTest {
 
   @Test
   void concurrentExtractionIsRejectedWhileTheFirstRunCanCallTools() throws Exception {
-    var varieties = mock(VarietySearchApi.class);
-    var partners = mock(BusinessPartnerQueryApi.class);
+    var varieties = RegisteredNames.varieties();
+    var partners = RegisteredNames.partners();
     var tools = new AgentToolGateway(varieties, partners, Clock.systemUTC(), 5, 120);
-    when(varieties.searchOptions("난", null, 10)).thenReturn(List.of());
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
     AgentRuntimePort runtime = mock(AgentRuntimePort.class);
@@ -569,7 +708,8 @@ class SlipExtractionServiceTest {
                 throw new IllegalStateException(e);
               }
               return new SlipModelResult(
-                  null, null, null, null, null, List.of(), List.of(), 90, 1024, 1, List.of());
+                  null, null, null, null, null, List.of(), List.of(), List.of(), 90, 1024, 1,
+                  List.of());
             });
     var png = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", png);
@@ -594,18 +734,15 @@ class SlipExtractionServiceTest {
   void validatesSelfRatedConfidenceAndPassesImageResolutionMetadataToReview() {
     var tools =
         new AgentToolGateway(
-            mock(VarietySearchApi.class),
-            mock(BusinessPartnerQueryApi.class),
-            Clock.systemUTC(),
-            5,
-            120);
+            RegisteredNames.varieties(), RegisteredNames.partners(), Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
       var valid =
           new SlipModelResult(
-              null, null, null, null, null, List.of(), List.of(), 65, 2048, 2, List.of());
+              null, null, null, null, null, List.of(), List.of(), List.of(), 65, 2048, 2,
+              List.of());
       var result = service.validate("r", valid, scope);
       assertThat(result.confidence()).isEqualTo(65);
       assertThat(result.imageLongEdge()).isEqualTo(2048);
@@ -613,7 +750,18 @@ class SlipExtractionServiceTest {
       for (Integer confidence : Arrays.asList(-1, 101, null)) {
         var invalid =
             new SlipModelResult(
-                null, null, null, null, null, List.of(), List.of(), confidence, 1024, 1, List.of());
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                confidence,
+                1024,
+                1,
+                List.of());
         assertThatThrownBy(() -> service.validate("r", invalid, scope))
             .isInstanceOf(AgentException.class)
             .extracting("code")
@@ -634,11 +782,11 @@ class SlipExtractionServiceTest {
   @org.junit.jupiter.params.provider.MethodSource("partnerTypes")
   void preservesPriceBasedSalesTypeAndRejectsIncompatiblePartners(
       PartnerType partnerType, String modelType) {
-    var partners = mock(BusinessPartnerQueryApi.class);
-    when(partners.searchOptions("거래처", null, 10))
-        .thenReturn(List.of(new BusinessPartnerQueryApi.Option(3L, "등록 거래처", partnerType, true)));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(3L, "등록 거래처", partnerType, true));
     var tools =
-        new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+        new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       tools.execute(
@@ -649,7 +797,8 @@ class SlipExtractionServiceTest {
           new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
       var raw =
           new SlipModelResult(
-              modelType, null, "사진 원문", 3L, null, List.of(), List.of(), 90, 1024, 1, List.of());
+              modelType, null, "사진 원문", 3L, null, List.of(), List.of(), List.of(), 90, 1024, 1,
+              List.of());
       var result = service.validate("r", raw, scope);
       var expected = modelType == null ? null : SalesType.valueOf(modelType);
       assertThat(result.salesType()).isEqualTo(expected);
@@ -668,14 +817,11 @@ class SlipExtractionServiceTest {
 
   @Test
   void preservesPriceBasedSalesTypeForUnmatchedInactiveOrUnselectedPartners() {
-    var partners = mock(BusinessPartnerQueryApi.class);
-    when(partners.searchOptions("거래처", null, 10))
-        .thenReturn(
-            List.of(
-                new BusinessPartnerQueryApi.Option(
-                    3L, "비활성 거래처", PartnerType.AUCTION_HOUSE, false)));
+    var partners =
+        RegisteredNames.partners(
+            new BusinessPartnerQueryApi.Option(3L, "비활성 거래처", PartnerType.AUCTION_HOUSE, false));
     var tools =
-        new AgentToolGateway(mock(VarietySearchApi.class), partners, Clock.systemUTC(), 5, 120);
+        new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       tools.execute(
@@ -689,8 +835,8 @@ class SlipExtractionServiceTest {
             service.validate(
                 "r",
                 new SlipModelResult(
-                    "AUCTION", null, "사진 원문", id, null, List.of(), List.of(), 90, 1024, 1,
-                    List.of()),
+                    "AUCTION", null, "사진 원문", id, null, List.of(), List.of(), List.of(), 90, 1024,
+                    1, List.of()),
                 scope);
         assertThat(result.partnerId()).isNull();
         assertThat(result.salesType()).isEqualTo(SalesType.AUCTION);

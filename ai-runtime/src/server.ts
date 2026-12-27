@@ -102,12 +102,17 @@ export function createRuntimeServer(
           !body ||
           typeof body.sessionId !== "string" ||
           !/^[a-f0-9-]{36}$/.test(body.sessionId) ||
-          (body.varietyNames !== undefined &&
-            (!Array.isArray(body.varietyNames) ||
-              body.varietyNames.some(
-                (name: unknown) =>
-                  typeof name !== "string" || !name.trim() || name.length > 150,
-              )))
+          [body.varietyNames, body.partnerNames].some(
+            (names) =>
+              names !== undefined &&
+              (!Array.isArray(names) ||
+                names.some(
+                  (name: unknown) =>
+                    typeof name !== "string" ||
+                    !name.trim() ||
+                    name.length > 150,
+                )),
+          )
         )
           throw new RuntimeError(400, "AI_INVALID_REQUEST");
         if (!sessions.has(body.sessionId)) {
@@ -115,6 +120,7 @@ export function createRuntimeServer(
             throw new RuntimeError(429, "AI_SESSION_LIMIT");
           sessions.set(body.sessionId, {
             varietyNames: [...new Set<string>(body.varietyNames ?? [])],
+            partnerNames: [...new Set<string>(body.partnerNames ?? [])],
             history: [],
             turns: 0,
             expiresAt: Date.now() + 30 * 60 * 1000,
@@ -198,6 +204,9 @@ export function createRuntimeServer(
     let stage = "upload";
     let progressReporter: ReturnType<typeof createProgressReporter> | undefined;
     let failureCode: string | undefined;
+    let photos = 0;
+    let rereadPhotos = 0;
+    const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
     log("request_received", { provider: provider.name }, true);
     const onDisconnect = () => {
       if (!response.writableFinished) controller.abort();
@@ -251,6 +260,7 @@ export function createRuntimeServer(
         imageBytes += bytes;
       }
       requestId = input.requestId;
+      photos = inputPhotos(input).length;
       const session = input.photos ? sessions.get(input.sessionId) : undefined;
       if (input.photos && !session)
         throw new RuntimeError(410, "AI_SESSION_EXPIRED");
@@ -295,6 +305,15 @@ export function createRuntimeServer(
           signal: controller.signal,
           callTool,
           reportSummary: progressReporter.report,
+          reportStep: (step, photoIds) => {
+            if (step === "REREAD_STARTED") rereadPhotos = photoIds.length;
+            progressReporter?.step(step, photoIds);
+          },
+          reportUsage: (turn) => {
+            usage.inputTokens += turn.inputTokens;
+            usage.cachedInputTokens += turn.cachedInputTokens;
+            usage.outputTokens += turn.outputTokens;
+          },
           maxToolCalls,
           diagnostic,
           session,
@@ -342,6 +361,9 @@ export function createRuntimeServer(
         durationMs: Math.round(performance.now() - started),
         success,
         code: failureCode,
+        photos,
+        rereadPhotos,
+        ...usage,
       });
     }
   });

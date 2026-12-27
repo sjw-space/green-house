@@ -5,6 +5,7 @@ import type {
   SalesItemForm,
   SalesReviewField,
   SalesFieldReviews,
+  SalesNameCandidate,
 } from "../model/types";
 import { createEmptySalesItem, distributeSalesItems } from "./salesForm";
 
@@ -33,8 +34,17 @@ export function withRecognizedSalesSlip(
               ["UNIT_PRICE", "AMOUNT"].includes(review.field)
             ),
         )
-        .map((review) => [review.field, review.reason]),
+        .map((review) => [
+          review.field,
+          { reason: review.reason, cause: review.cause ?? "UNCLEAR" },
+        ]),
     );
+  const sharedQuantities = (result.sharedQuantities ?? []).flatMap(
+    (shared, id) =>
+      shared.quantity == null
+        ? []
+        : [{ id, quantity: shared.quantity, rows: shared.itemIndexes ?? [] }],
+  );
   const items = result.items?.map((item, index) => ({
     ...createEmptySalesItem(),
     fieldReviews: reviewsFor(index),
@@ -53,15 +63,41 @@ export function withRecognizedSalesSlip(
         : item.unitPrice != null && item.unitPrice >= 0
           ? String(item.unitPrice)
           : "",
+    varietyCandidates: toCandidates(item.varietyCandidates),
+    sharedQuantityId: sharedQuantities.find((shared) =>
+      shared.rows.includes(index),
+    )?.id,
   }));
   return {
     ...form,
     fieldReviews: reviewsFor(null),
     saleDate: validDate ? date! : form.saleDate,
     partnerId: partnerId ?? form.partnerId,
+    partnerCandidates: toCandidates(result.partnerCandidates),
+    sharedQuantities: sharedQuantities.map(({ id, quantity }) => ({
+      id,
+      quantity,
+    })),
+    reread: undefined,
     memo: result.memo ?? form.memo,
     items: items?.length ? items : form.items,
   };
+}
+
+function toCandidates(
+  candidates: SalesSlipPhotoExtraction["partnerCandidates"],
+): SalesNameCandidate[] {
+  return (candidates ?? []).flatMap((candidate) =>
+    candidate.id == null || !candidate.name
+      ? []
+      : [
+          {
+            id: String(candidate.id),
+            name: candidate.name,
+            genus: candidate.genus ?? "",
+          },
+        ],
+  );
 }
 
 const formFields: Partial<Record<SalesReviewField, keyof SalesSlipForm>> = {
@@ -88,11 +124,25 @@ function clearChanged<T extends object>(
   fields: Partial<Record<SalesReviewField, keyof T>>,
 ): SalesFieldReviews | undefined {
   if (!reviews) return reviews;
+  const changed = (field: string) => {
+    const key = fields[field as SalesReviewField];
+    return key != null && before[key] !== after[key];
+  };
+  // Numbers of one calculation were marked together, so correcting one settles the calculation.
+  const recalculated = (["MISMATCH", "CALCULATED"] as const).filter((cause) =>
+    Object.entries(reviews).some(
+      ([field, review]) => review.cause === cause && changed(field),
+    ),
+  );
   return Object.fromEntries(
-    Object.entries(reviews).filter(([field]) => {
-      const key = fields[field as SalesReviewField];
-      return key == null || before[key] === after[key];
-    }),
+    Object.entries(reviews).filter(
+      ([field, review]) =>
+        // How a shared total is divided is confirmed for all its rows at once.
+        review.cause === "SHARED" ||
+        !(
+          changed(field) || recalculated.some((cause) => cause === review.cause)
+        ),
+    ),
   );
 }
 
@@ -120,6 +170,7 @@ export function clearEditedSalesReviews(
       );
       if (
         fieldReviews &&
+        fieldReviews.AMOUNT?.cause !== "SHARED" &&
         (previous.quantity !== item.quantity ||
           previous.unitPrice !== item.unitPrice)
       )

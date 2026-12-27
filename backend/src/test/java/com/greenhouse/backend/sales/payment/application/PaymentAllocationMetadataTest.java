@@ -30,7 +30,7 @@ class PaymentAllocationMetadataTest {
             partners);
     for (var type : PartnerType.values()) {
       when(partners.getInfo(7L))
-          .thenReturn(new BusinessPartnerInfo(7L, "거래처", type, true, null, null, null, null));
+          .thenReturn(new BusinessPartnerInfo(7L, "거래처", type, true, null, null, null, null, null));
       assertThat(reader.metadata(7L).targetTypes())
           .containsExactly(
               type == PartnerType.AUCTION_HOUSE

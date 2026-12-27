@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class SlipProgressChannelTest {
   private SlipConversationProgress state(SlipConversationProgress.Stage stage) {
-    return new SlipConversationProgress("r", stage, List.of("photo"), null);
+    return new SlipConversationProgress("r", stage, List.of("photo"), null, List.of());
   }
 
   @Test

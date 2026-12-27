@@ -7,10 +7,20 @@ export type { SalesTab };
 export type SalesReviewField = NonNullable<
   components["schemas"]["AiSlipFieldReview"]["field"]
 >;
-export type SalesFieldReviews = Partial<Record<SalesReviewField, string>>;
+export type SalesReviewCause = NonNullable<
+  components["schemas"]["AiSlipFieldReview"]["cause"]
+>;
+export type SalesFieldReview = { reason: string; cause: SalesReviewCause };
+export type SalesFieldReviews = Partial<
+  Record<SalesReviewField, SalesFieldReview>
+>;
+export type SalesNameCandidate = { id: string; name: string; genus: string };
+/** Rows written with one total. The rows' quantities have to add up to it. */
+export type SalesSharedQuantity = { id: number; quantity: number };
 
 export type BusinessPartnerForm = {
   name: string;
+  alias: string;
   partnerType: PartnerType;
   ownerName: string;
   phone: string;
@@ -41,6 +51,10 @@ export type SalesItemForm = {
   memo: string;
   allocations: SalesAllocationForm[];
   allocationMode: "AUTO" | "MANUAL";
+  varietyCandidates?: SalesNameCandidate[];
+  sharedQuantityId?: number;
+  /** What another reading of the photo says where the person's own value was kept. */
+  reread?: Partial<SalesItemForm>;
 };
 
 export type SalesSlipForm = {
@@ -62,6 +76,9 @@ export type SalesSlipForm = {
   >;
   memo: string;
   items: SalesItemForm[];
+  partnerCandidates?: SalesNameCandidate[];
+  sharedQuantities?: SalesSharedQuantity[];
+  reread?: Partial<SalesSlipForm>;
 };
 
 export type SalesSlipFormMode = "create" | "edit";

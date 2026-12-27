@@ -18,7 +18,7 @@ class SlipProgressSseTest {
     var channel =
         new SlipProgressChannel(
             new SlipConversationProgress(
-                "r", SlipConversationProgress.Stage.READING, List.of("p"), null));
+                "r", SlipConversationProgress.Stage.READING, List.of("p"), null, List.of()));
     when(service.subscribeProgress("worker", "session", "r")).thenReturn(channel.subscribe());
     var writer = new SlipProgressSse();
     try {
@@ -32,7 +32,7 @@ class SlipProgressSseTest {
               .andReturn();
       channel.finish(
           new SlipConversationProgress(
-              "r", SlipConversationProgress.Stage.DONE, List.of("p"), null));
+              "r", SlipConversationProgress.Stage.DONE, List.of("p"), null, List.of()));
       result.getAsyncResult(5000);
       mvc.perform(asyncDispatch(result))
           .andExpect(status().isOk())

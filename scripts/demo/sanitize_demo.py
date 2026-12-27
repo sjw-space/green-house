@@ -156,6 +156,7 @@ AMOUNT_JSON_FIELDS = {
     "originalAmount", "currentAmount", "refundDueAmount",
 }
 SENSITIVE_JSON_FIELDS = {
+    "alias",
     "memo",
     "reason",
     "description",
@@ -472,6 +473,7 @@ def fetch_all(cursor: Any, query: str, params: Sequence[Any] = ()) -> list[tuple
 def collect_original_sensitive_values(cursor: Any) -> set[str]:
     sources = (
         ("business_partners", "address"),
+        ("business_partners", "alias"),
         ("business_partners", "memo"),
         ("business_partners", "name"),
         ("business_partners", "owner_name"),
@@ -537,9 +539,11 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
     for table, column in sources:
         query = f"SELECT DISTINCT {column}::text FROM {table} WHERE {column} IS NOT NULL"
         for (raw,) in fetch_all(cursor, query):
-            value = raw.strip()
-            if is_sensitive_candidate(value):
-                values.add(value)
+            # Aliases are one comma-separated column, and each one is a partner's name.
+            for part in raw.split(",") if column == "alias" else (raw,):
+                value = part.strip()
+                if is_sensitive_candidate(value):
+                    values.add(value)
     for table, column, fields in (
         ("orchid_group_mutation_entries", "before_state", ("genus", "varietyName", "memo")),
         ("orchid_group_mutation_entries", "after_state", ("genus", "varietyName", "memo")),
@@ -738,6 +742,7 @@ def anonymize_partners(cursor: Any, key: str) -> None:
               WHEN 'AUCTION_HOUSE' THEN
                 '데모 경매장 ' || lpad(numbered.type_sequence::text, 3, '0')
             END,
+            alias=NULL,
             owner_name=CASE
               WHEN partner.owner_name IS NULL THEN NULL
               ELSE '데모 대표 ' || lpad(numbered.type_sequence::text, 3, '0')

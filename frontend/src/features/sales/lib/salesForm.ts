@@ -17,6 +17,7 @@ import type {
 export function createEmptyBusinessPartnerForm(): BusinessPartnerForm {
   return {
     name: "",
+    alias: "",
     partnerType: "WHOLESALE",
     ownerName: "",
     phone: "",
@@ -30,6 +31,7 @@ export function toBusinessPartnerForm(
 ): BusinessPartnerForm {
   return {
     name: partner.name,
+    alias: partner.alias ?? "",
     partnerType: partner.partnerType,
     ownerName: partner.ownerName ?? "",
     phone: partner.phone ?? "",
@@ -350,6 +352,30 @@ export function hasSalesFormInput(form: SalesSlipForm, opened: SalesSlipForm) {
   return entered(form) !== entered(opened);
 }
 
+/** Partner and payment state belong to one sales type and start over with another. */
+export function withSalesType(
+  form: SalesSlipForm,
+  salesType: SalesSlipForm["salesType"],
+): SalesSlipForm {
+  if (form.salesType === salesType) return form;
+  return {
+    ...form,
+    salesType,
+    partnerId: "",
+    partnerCandidates: undefined,
+    paymentStatus: salesType === "AUCTION" ? "정산 대기" : "미입금",
+    salesStatus: form.recordOnly
+      ? salesType === "AUCTION"
+        ? "출하 완료"
+        : "출고 완료"
+      : "작성중",
+    paymentMethod: salesType === "AUCTION" ? "경매 정산" : "",
+    receiptEnabled: false,
+    receiptAmount: "",
+    items: form.items.length > 0 ? form.items : [createEmptySalesItem()],
+  };
+}
+
 export function withSalesRecordingMode(
   form: SalesSlipForm,
   recordOnly: boolean,
@@ -393,6 +419,7 @@ export function toCreateBusinessPartnerPayload(
 ): CreateBusinessPartnerPayload {
   return {
     name: form.name,
+    alias: nullableText(form.alias),
     partnerType: form.partnerType,
     ownerName: nullableText(form.ownerName),
     phone: nullableText(form.phone),

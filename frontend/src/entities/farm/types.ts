@@ -441,6 +441,7 @@ export type BusinessPartnerOptionPage = Page<BusinessPartnerOption>;
 export type BusinessPartner = {
   id: number;
   name: string;
+  alias: string | null;
   partnerType: PartnerType;
   ownerName: string | null;
   phone: string | null;

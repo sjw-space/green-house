@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runPhotoExtractionBatches } from "../src/features/sales/lib/photoExtractionBatches.ts";
+import {
+  pendingPhotoDocuments,
+  runPhotoExtractionBatches,
+} from "../src/features/sales/lib/photoExtractionBatches.ts";
 
-test("documents are extracted in list order, at most ten per turn, without parallel turns", async () => {
+test("documents are extracted in list order, at most five per turn, without parallel turns", async () => {
   const targets = Array.from({ length: 26 }, (_, i) => `photo-${i}`);
   const calls = [];
   let active = 0;
@@ -18,7 +21,7 @@ test("documents are extracted in list order, at most ten per turn, without paral
   );
   assert.deepEqual(
     calls.map(({ batch }) => batch.length),
-    [10, 10, 6],
+    [5, 5, 5, 5, 5, 1],
   );
   assert.deepEqual(
     calls.flatMap(({ batch }) => batch),
@@ -26,11 +29,7 @@ test("documents are extracted in list order, at most ten per turn, without paral
   );
   assert.deepEqual(
     calls.map(({ index, total }) => [index, total]),
-    [
-      [1, 3],
-      [2, 3],
-      [3, 3],
-    ],
+    [1, 2, 3, 4, 5, 6].map((index) => [index, 6]),
   );
 });
 
@@ -45,7 +44,7 @@ test("stopping after a completed turn leaves later documents unrequested", async
       controller.abort();
     },
   );
-  assert.deepEqual(calls, [Array.from({ length: 10 }, (_, i) => i)]);
+  assert.deepEqual(calls, [Array.from({ length: 5 }, (_, i) => i)]);
   await runPhotoExtractionBatches([1], controller.signal, async () =>
     assert.fail("Already stopped"),
   );
@@ -70,7 +69,7 @@ test("a failed turn preserves earlier results and does not submit the remaining 
   assert.deepEqual(started, [1, 2]);
   assert.deepEqual(
     completed,
-    Array.from({ length: 10 }, (_, i) => i),
+    Array.from({ length: 5 }, (_, i) => i),
   );
 });
 
@@ -162,4 +161,27 @@ test("only the session-expired code counts as a dropped conversation", async () 
   assert.equal(isExpiredPhotoSession({ code: "AI_CANCELLED" }), false);
   assert.equal(isExpiredPhotoSession(new Error("x")), false);
   assert.equal(isExpiredPhotoSession(null), false);
+});
+
+test("bulk reading skips documents the person already typed into", () => {
+  const entry = (id, read, extra = {}) => ({
+    id,
+    parentId: "photo",
+    read,
+    save: "draft",
+    pendingPayload: null,
+    ...extra,
+  });
+  const entries = [
+    entry("new", "waiting"),
+    entry("typed", "failed"),
+    entry("read", "ready"),
+    entry("saved", "waiting", { save: "saved" }),
+  ];
+  assert.deepEqual(
+    pendingPhotoDocuments(entries, (item) => item.id === "typed").map(
+      (item) => item.id,
+    ),
+    ["new"],
+  );
 });

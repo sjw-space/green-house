@@ -3080,6 +3080,7 @@ export interface components {
         BusinessPartnerResponse: {
             active?: boolean;
             address?: string;
+            alias?: string;
             /** Format: int64 */
             id?: number;
             memo?: string;
@@ -3248,6 +3249,8 @@ export interface components {
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;
@@ -4461,6 +4464,8 @@ export interface components {
         };
         BusinessPartnerCreateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;
@@ -5013,15 +5018,41 @@ export interface components {
             documentForm?: "CONSIGNMENT_RECEIPT" | "LISTING_REQUEST" | "UNKNOWN";
             photoId: string;
         };
+        /** @description 서버가 판독 원문과 다르게 제안한 값의 근거 */
+        AiSlipCorrection: {
+            /** @description 계산식이나 참조한 행 */
+            basis?: string;
+            /** @enum {string} */
+            field?: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
+            /** Format: int32 */
+            itemIndex?: number;
+            /** @description 사진에서 읽은 값. 비어 있던 칸이면 null */
+            rawValue?: string | null;
+            /** @enum {string} */
+            rule?: "CALCULATED" | "DITTO" | "NOTATION" | "SHARED";
+        };
         AiSlipExtractionItem: {
-            /** Format: int64 */
-            amount?: number;
+            /**
+             * Format: int64
+             * @description 사진에 적힌 금액
+             */
+            amount?: number | null;
             /** Format: int32 */
             boxes?: number;
             /** Format: int64 */
             calculatedAmount?: number;
             genus?: string;
             itemName?: string;
+            /**
+             * Format: int32
+             * @description 상자 외에 따로 적힌 낱개 수량
+             */
+            looseQuantity?: number | null;
+            /**
+             * @description 취소선·서비스 표기
+             * @enum {string|null}
+             */
+            mark?: "CANCELLED" | "SERVICE" | null;
             memo?: string;
             /** Format: int32 */
             quantity?: number;
@@ -5032,12 +5063,19 @@ export interface components {
             unit?: number;
             /** Format: int32 */
             unitPrice?: number;
+            /** @description 연결하지 못한 품종의 선택 후보 */
+            varietyCandidates?: components["schemas"]["AiSlipNameCandidate"][];
             /** Format: int64 */
             varietyId?: number;
         };
         AiSlipFieldReview: {
+            /**
+             * @description 확인이 필요한 원인. 같은 행에서 원인이 같은 표시는 한 번에 확인할 수 있다.
+             * @enum {string}
+             */
+            cause?: "UNCLEAR" | "MISSING" | "CALCULATED" | "DITTO" | "MISMATCH" | "SHARED" | "INCLUSION" | "OVERWRITTEN";
             /** @enum {string} */
-            field: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
+            field: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
             /**
              * Format: int32
              * @description 품목은 0부터 시작하는 행 번호, 전표 기본 정보는 null
@@ -5045,10 +5083,27 @@ export interface components {
             itemIndex?: number | null;
             reason: string;
         };
+        AiSlipNameCandidate: {
+            genus?: string | null;
+            /** Format: int64 */
+            id?: number;
+            /**
+             * @description 등록 이름과 일치한 방식
+             * @enum {string}
+             */
+            match?: "NAME" | "ALIAS" | "NUMBER" | "PARTIAL" | "SIMILAR";
+            name?: string;
+        };
         AiSlipPhotoResult: {
             errorCode?: string;
             photoId?: string;
             result?: components["schemas"]["SlipExtractionResult"];
+        };
+        /** @description 여러 품목에 함께 적힌 수량. 품목별 수량 합이 같아야 한다. */
+        AiSlipSharedQuantity: {
+            itemIndexes?: number[];
+            /** Format: int32 */
+            quantity?: number;
         };
         ApiResponseSlipConversationResult: {
             data?: components["schemas"]["SlipConversationResult"];
@@ -5067,10 +5122,14 @@ export interface components {
              * @description AI 자체 평가 신뢰도(0~100). 실제 정답률이 아닙니다.
              */
             confidence?: number;
+            /** @description 사진의 값과 다르게 제안한 항목의 원문과 근거 */
+            corrections?: components["schemas"]["AiSlipCorrection"][];
             /** Format: int32 */
             imageLongEdge?: number;
             items?: components["schemas"]["AiSlipExtractionItem"][];
             memo?: string;
+            /** @description 연결하지 못한 거래처의 선택 후보 */
+            partnerCandidates?: components["schemas"]["AiSlipNameCandidate"][];
             /** Format: int64 */
             partnerId?: number;
             partnerName?: string;
@@ -5080,6 +5139,7 @@ export interface components {
             saleDate?: string;
             /** @enum {string} */
             salesType?: "DIRECT" | "AUCTION";
+            sharedQuantities?: components["schemas"]["AiSlipSharedQuantity"][];
             warnings?: string[];
         };
         ApiResponseSlipExtractionResult: {
@@ -7184,7 +7244,7 @@ export interface components {
         Activity: {
             /** Format: int32 */
             calls?: number;
-            latestLookup?: components["schemas"]["Lookup"];
+            latestLookup?: components["schemas"]["AiSlipLookup"];
             searching?: boolean;
             summary?: string;
         };
@@ -7194,14 +7254,34 @@ export interface components {
             requestId?: string;
             /** @enum {string} */
             stage?: "WAITING" | "READING" | "VALIDATING" | "DONE";
+            /** @description 실제로 일어난 최근 단계. 오래된 순서 */
+            steps?: components["schemas"]["AiSlipProgressStep"][];
+        };
+        AiSlipLookup: {
+            query?: string;
+            /**
+             * Format: int32
+             * @description 찾은 후보 수. 검색 중이면 null
+             */
+            results?: number | null;
+            tool?: string;
+        };
+        AiSlipProgressStep: {
+            /** Format: date-time */
+            at?: string;
+            /** @enum {string} */
+            kind?: "READING_STARTED" | "LOOKUP_DONE" | "FIRST_READ_DONE" | "REREAD_STARTED" | "REREAD_DONE" | "REREAD_FAILED" | "CHECKING_STARTED";
+            lookup?: components["schemas"]["AiSlipLookup"];
+            photoIds?: string[];
+            /**
+             * Format: int32
+             * @description 요청 안에서 1부터 증가하는 순번
+             */
+            sequence?: number;
         };
         ApiResponseAiSlipConversationProgress: {
             data?: components["schemas"]["AiSlipConversationProgress"];
             message?: string;
-        };
-        Lookup: {
-            query?: string;
-            tool?: string;
         };
         /** @enum {string} */
         NotificationType: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";

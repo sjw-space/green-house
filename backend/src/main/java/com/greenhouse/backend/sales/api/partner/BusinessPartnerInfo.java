@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @com.fasterxml.jackson.annotation.JsonPropertyOrder({
   "id",
   "name",
+  "alias",
   "partnerType",
   "ownerName",
   "phone",
@@ -22,4 +23,5 @@ public record BusinessPartnerInfo(
     String ownerName,
     String phone,
     String address,
-    String memo) {}
+    String memo,
+    String alias) {}

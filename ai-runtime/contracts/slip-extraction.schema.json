@@ -2,24 +2,43 @@
   "type": "object",
   "properties": {
     "salesType": {
-      "type": ["string", "null"],
-      "enum": ["DIRECT", "AUCTION", null]
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "DIRECT",
+        "AUCTION",
+        null
+      ]
     },
     "saleDate": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 10
     },
     "partnerName": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 200
     },
     "partnerId": {
-      "type": ["integer", "null"],
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 1,
       "maximum": 9007199254740991
     },
     "memo": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 1000
     },
     "items": {
@@ -29,50 +48,113 @@
         "type": "object",
         "properties": {
           "itemName": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 150
           },
           "genus": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 100
           },
           "varietyId": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1,
             "maximum": 9007199254740991
           },
           "spec": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 100
           },
           "unit": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1,
             "maximum": 2147483647
           },
           "boxes": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "looseQuantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1,
             "maximum": 2147483647
           },
           "quantity": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1,
             "maximum": 2147483647
           },
           "unitPrice": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
             "maximum": 2147483647
           },
           "amount": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
             "maximum": 9007199254740991
           },
           "memo": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 1000
+          },
+          "dittoFields": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "UNIT",
+                "BOXES",
+                "QUANTITY",
+                "UNIT_PRICE",
+                "AMOUNT"
+              ]
+            }
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CANCELLED",
+              "SERVICE",
+              null
+            ]
           }
         },
         "required": [
@@ -82,12 +164,65 @@
           "spec",
           "unit",
           "boxes",
+          "looseQuantity",
           "quantity",
           "unitPrice",
           "amount",
-          "memo"
+          "memo",
+          "dittoFields",
+          "mark"
         ],
         "additionalProperties": false
+      }
+    },
+    "bundles": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "itemIndexes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            }
+          },
+          "quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "unitPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "itemIndexes",
+          "quantity",
+          "unitPrice",
+          "amount"
+        ]
       }
     },
     "warnings": {
@@ -130,7 +265,10 @@
             ]
           },
           "itemIndex": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
             "maximum": 99
           },
@@ -138,9 +276,21 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "UNCLEAR",
+              "OVERWRITTEN"
+            ]
           }
         },
-        "required": ["field", "itemIndex", "reason"]
+        "required": [
+          "field",
+          "itemIndex",
+          "reason",
+          "cause"
+        ]
       }
     }
   },
@@ -151,6 +301,7 @@
     "partnerId",
     "memo",
     "items",
+    "bundles",
     "warnings",
     "confidence",
     "reviewFields"

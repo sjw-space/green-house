@@ -209,6 +209,8 @@ BusinessPartner 1 ─ N SalesSlip 1 ─ N SalesSlipItem 1 ─ N SalesSlipItemAll
 - 소매상
 - 경매장
 
+- 별칭은 전표에 다르게 적는 이름이며 쉼표로 여러 개를 둔다. 거래처 검색과 사진 전표의 거래처 연결에 사용한다. 중복 등록을 막지 않으며, 여러 거래처가 같은 별칭을 쓰면 자동 연결하지 않는다.
+
 경매장도 거래처로 관리하되, 정산 설정과 경매 출하 품목 연결이 필요하다.
 
 ### SalesSlip

@@ -299,8 +299,9 @@ class SanitizationPostgresTest(unittest.TestCase):
                 INSERT INTO work_creation_batch_memberships VALUES ('chain-test', 447);
                 """)
             connection.execute("""
-                INSERT INTO business_partners (id,created_at,updated_at,name,partner_type)
-                VALUES (9001,now(),now(),'판매개인거래처','RETAIL'),(9002,now(),now(),'경매개인거래처','AUCTION_HOUSE');
+                INSERT INTO business_partners (id,created_at,updated_at,name,alias,partner_type)
+                VALUES (9001,now(),now(),'판매개인거래처','판매개인별칭, 판매개인약칭','RETAIL'),
+                    (9002,now(),now(),'경매개인거래처',NULL,'AUCTION_HOUSE');
                 INSERT INTO auction_at_orchid_observations
                     (partner_id, auction_date, source, last_checked_at, last_confirmed_at, trade_quantity)
                 VALUES (9002,'2026-09-02','STATISTICS',now(),now(),100);

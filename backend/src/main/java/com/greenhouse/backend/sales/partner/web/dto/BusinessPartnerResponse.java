@@ -7,6 +7,7 @@ import com.greenhouse.backend.sales.partner.domain.BusinessPartner;
 public record BusinessPartnerResponse(
     Long id,
     String name,
+    String alias,
     PartnerType partnerType,
     String ownerName,
     String phone,
@@ -17,6 +18,7 @@ public record BusinessPartnerResponse(
     return new BusinessPartnerResponse(
         partner.id(),
         partner.name(),
+        partner.alias(),
         partner.partnerType(),
         partner.ownerName(),
         partner.phone(),
@@ -29,6 +31,7 @@ public record BusinessPartnerResponse(
     return new BusinessPartnerResponse(
         partner.getId(),
         partner.getName(),
+        partner.getAlias(),
         partner.getPartnerType(),
         partner.getOwnerName(),
         partner.getPhone(),

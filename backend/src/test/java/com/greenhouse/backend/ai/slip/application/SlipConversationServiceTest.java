@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.greenhouse.backend.ai.RegisteredNames;
 import com.greenhouse.backend.ai.api.AgentException;
 import com.greenhouse.backend.ai.slip.application.port.out.AgentRuntimePort;
 import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
 import com.greenhouse.backend.common.observability.SlipPhotoObservations;
+import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerInfo;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
@@ -35,8 +37,8 @@ class SlipConversationServiceTest {
   }
 
   private final AgentRuntimePort runtime = mock(AgentRuntimePort.class);
-  private final VarietySearchApi varieties = mock(VarietySearchApi.class);
-  private final BusinessPartnerQueryApi partners = mock(BusinessPartnerQueryApi.class);
+  private final VarietySearchApi varieties = RegisteredNames.varieties();
+  private final BusinessPartnerQueryApi partners = RegisteredNames.partners();
   private final Clock clock = mock(Clock.class);
   private final Instant now = Instant.parse("2026-10-15T00:00:00Z");
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -49,13 +51,14 @@ class SlipConversationServiceTest {
 
   private SlipConversationService service(long defaultPartnerId) {
     when(clock.instant()).thenReturn(now);
-    var tools = new AgentToolGateway(mock(VarietySearchApi.class), partners, clock, 20, 120);
+    var tools = new AgentToolGateway(RegisteredNames.varieties(), partners, clock, 20, 120);
     return new SlipConversationService(
         runtime,
         tools,
         new SlipExtractionService(runtime, tools, factory.getValidator(), defaultPartnerId),
         clock,
         varieties,
+        partners,
         observations,
         recorder);
   }
@@ -74,7 +77,7 @@ class SlipConversationServiceTest {
 
   private SlipModelResult result(String name) {
     return new SlipModelResult(
-        null, null, name, null, null, List.of(), List.of(), 90, 1024, 1, List.of());
+        null, null, name, null, null, List.of(), List.of(), List.of(), 90, 1024, 1, List.of());
   }
 
   @Test
@@ -88,6 +91,7 @@ class SlipConversationServiceTest {
             new SlipExtractionService(runtime, gateway, factory.getValidator(), 0),
             clock,
             varieties,
+            partners,
             observations,
             recorder);
     String session = service.open("worker").sessionId();
@@ -99,13 +103,13 @@ class SlipConversationServiceTest {
         .isEqualTo("AI_SESSION_EXPIRED");
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
-    when(partners.searchOptions("대구 싱싱", null, 10))
+    when(partners.openNameIndex())
         .thenAnswer(
             call -> {
               entered.countDown();
               if (!release.await(5, TimeUnit.SECONDS))
                 throw new IllegalStateException("test timeout");
-              return List.of();
+              return new NameIndex<>(List.of());
             });
     when(runtime.extractConversation(eq("r"), eq(session), anyString(), any()))
         .thenAnswer(
@@ -116,6 +120,10 @@ class SlipConversationServiceTest {
                   new AgentToolGateway.Arguments("대구 싱싱", null, null));
               gateway.reportSummary(
                   "Bearer " + call.getArgument(2, String.class), "전표의 품종 후보를 확인합니다.");
+              gateway.reportStep(
+                  "Bearer " + call.getArgument(2, String.class),
+                  AgentToolGateway.StepKind.REREAD_STARTED,
+                  List.of("p"));
               var after = service.progress("worker", session, "r");
               assertThat(after.activity().searching()).isFalse();
               assertThat(after.activity().summary()).isEqualTo("전표의 품종 후보를 확인합니다.");
@@ -149,6 +157,13 @@ class SlipConversationServiceTest {
     assertThat(service.progress("worker", session, "r").stage())
         .isEqualTo(SlipConversationProgress.Stage.DONE);
     assertThat(service.progress("worker", session, "r").activity()).isNull();
+    assertThat(service.progress("worker", session, "r").steps())
+        .extracting(AgentToolGateway.Step::sequence, AgentToolGateway.Step::kind)
+        .containsExactly(
+            tuple(1, AgentToolGateway.StepKind.READING_STARTED),
+            tuple(2, AgentToolGateway.StepKind.LOOKUP_DONE),
+            tuple(3, AgentToolGateway.StepKind.REREAD_STARTED),
+            tuple(4, AgentToolGateway.StepKind.CHECKING_STARTED));
     when(clock.instant()).thenReturn(now.plusSeconds(1801));
     assertThatThrownBy(() -> service.progress("worker", session, "r"))
         .isInstanceOf(AgentException.class);
@@ -215,7 +230,7 @@ class SlipConversationServiceTest {
                       "worker", session, new SlipConversationInput(List.of(photo("p"))), "next")
                   .photos())
           .hasSize(1);
-      verify(runtime, times(1)).openSession(eq(session), any());
+      verify(runtime, times(1)).openSession(eq(session), any(), any());
     }
   }
 
@@ -225,6 +240,7 @@ class SlipConversationServiceTest {
     var service = service();
     var names = List.of("하니문", "프라그랑스");
     when(varieties.findActiveNamesWithLinkedGroups()).thenReturn(names);
+    when(partners.listActiveNames(anyInt())).thenReturn(List.of("하늘 난원"));
     String session = service.open("worker").sessionId();
     when(runtime.extractConversation(anyString(), eq(session), anyString(), any()))
         .thenAnswer(
@@ -245,7 +261,7 @@ class SlipConversationServiceTest {
     for (var row : batch.photos()) assertThat(row.result().partnerName()).isEqualTo(row.photoId());
     service.extract("worker", session, new SlipConversationInput(List.of(photos.get(0))));
     service.extract("worker", session, new SlipConversationInput(List.of(photo("photo-0"))));
-    verify(runtime).openSession(session, names);
+    verify(runtime).openSession(session, names, List.of("하늘 난원"));
     verify(varieties, times(1)).findActiveNamesWithLinkedGroups();
     verify(runtime, times(3)).extractConversation(anyString(), eq(session), anyString(), any());
     assertThat(readingRequests("success")).isEqualTo(3);
@@ -305,7 +321,7 @@ class SlipConversationServiceTest {
         .extracting("code")
         .isEqualTo("AI_PHOTO_ID_CONFLICT");
     verify(runtime, times(4)).extractConversation(anyString(), eq(session), anyString(), any());
-    verify(runtime, times(1)).openSession(eq(session), any());
+    verify(runtime, times(1)).openSession(eq(session), any(), any());
     assertThat(readingRequests("success")).isEqualTo(4);
     assertThat(readingPhotos("unreadable")).isEqualTo(22);
     assertThat(readingRequests("ai_invalid_request")).isEqualTo(1);
@@ -337,7 +353,7 @@ class SlipConversationServiceTest {
     when(partners.getInfo(3L))
         .thenReturn(
             new BusinessPartnerInfo(
-                3L, "양재", PartnerType.AUCTION_HOUSE, true, null, null, null, null));
+                3L, "양재", PartnerType.AUCTION_HOUSE, true, null, null, null, null, null));
     var raw =
         new SlipModelResult(
             "AUCTION",
@@ -345,6 +361,7 @@ class SlipConversationServiceTest {
             null,
             null,
             null,
+            List.of(),
             List.of(),
             List.of(),
             90,

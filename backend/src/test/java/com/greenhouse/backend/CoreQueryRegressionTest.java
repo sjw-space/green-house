@@ -326,7 +326,8 @@ class CoreQueryRegressionTest {
               new BusinessPartner("이전 이름", PartnerType.WHOLESALE, null, null, null, null));
       salesSlipRepository.save(
           new SalesSlip(date, SalesType.DIRECT, null, partner.getId(), "미입금", "작성중", null, null));
-      partner.update("현재 이름 " + index, PartnerType.WHOLESALE, "대표 Search", "010-7890", "주소", "메모");
+      partner.update(
+          "현재 이름 " + index, null, PartnerType.WHOLESALE, "대표 Search", "010-7890", "주소", "메모");
     }
     entityManager.flush();
     DirectSaleFixtures.copyAllTerms(jdbc);
@@ -375,7 +376,7 @@ class CoreQueryRegressionTest {
       var shipment = new AuctionShipment(date, house.getId(), house.getPartnerType());
       shipment.addLot(new AuctionShipmentLot("난", "Cattleya", "A", null, 10));
       auctionShipmentRepository.save(shipment);
-      house.update("Market " + index, PartnerType.AUCTION_HOUSE, null, null, null, null);
+      house.update("Market " + index, null, PartnerType.AUCTION_HOUSE, null, null, null, null);
     }
     long queries =
         measure(

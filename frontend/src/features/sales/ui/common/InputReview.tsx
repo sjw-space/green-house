@@ -7,7 +7,12 @@ import {
 } from "@/shared/ui/primitives/tooltip";
 import { components, type GroupBase, type InputProps } from "react-select";
 
-export type InputReview = { reason: string; onConfirm: () => void };
+export type InputReview = {
+  reason: string;
+  onConfirm: () => void;
+  /** Reaching the field only shows the reason; the mark goes away through its own button. */
+  explicit?: boolean;
+};
 
 export function ReviewSelectInput<
   Option,
@@ -73,7 +78,7 @@ export function ReviewField({
               if (review) {
                 setReason(review.reason);
                 setOpen(true);
-                review.onConfirm();
+                if (!review.explicit) review.onConfirm();
               }
             }}
             onBlurCapture={(event) => {

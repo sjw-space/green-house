@@ -11,6 +11,7 @@ import {
   createEmptySalesItem,
   distributeSalesItems,
   withSalesRecordingMode,
+  withSalesType,
 } from "../lib/salesForm";
 
 export function createSalesSlipDraftActions(
@@ -31,28 +32,7 @@ export function createSalesSlipDraftActions(
   }
 
   function selectSalesType(salesType: SalesSlipForm["salesType"]) {
-    setSalesForm((current) =>
-      current.salesType === salesType
-        ? current
-        : {
-            ...current,
-            salesType,
-            partnerId: "",
-            paymentStatus: salesType === "AUCTION" ? "정산 대기" : "미입금",
-            salesStatus: current.recordOnly
-              ? salesType === "AUCTION"
-                ? "출하 완료"
-                : "출고 완료"
-              : "작성중",
-            paymentMethod: salesType === "AUCTION" ? "경매 정산" : "",
-            receiptEnabled: false,
-            receiptAmount: "",
-            items:
-              current.items.length > 0
-                ? current.items
-                : [createEmptySalesItem()],
-          },
-    );
+    setSalesForm((current) => withSalesType(current, salesType));
   }
 
   function updateItem(

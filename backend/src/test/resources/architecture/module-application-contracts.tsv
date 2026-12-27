@@ -522,7 +522,7 @@ METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findRegisteredNa
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.genus()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.id()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.name()
-METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.searchOptions(java.lang.String, java.lang.String, int)
+METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.openNameIndex()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findActiveNamesWithLinkedGroups()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findGenera()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findOptionsByIds(java.util.Set)
@@ -531,7 +531,8 @@ METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option.a
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option.id()
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option.name()
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option.partnerType()
-METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.searchOptions(java.lang.String, java.lang.Boolean, int)
+METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.listActiveNames(int)
+METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi.openNameIndex()
 TYPE	com.greenhouse.backend.farm.api.variety.VarietySearchApi
 TYPE	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option
 TYPE	com.greenhouse.backend.sales.api.document.SalesType

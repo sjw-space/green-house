@@ -16,6 +16,7 @@ final class BusinessPartnerInfoFactory {
         partner.getOwnerName(),
         partner.getPhone(),
         partner.getAddress(),
-        partner.getMemo());
+        partner.getMemo(),
+        partner.getAlias());
   }
 }

@@ -202,3 +202,18 @@ tasks.register<JavaExec>("salesPhotoStorage") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.greenhouse.backend.sales.document.application.SalesPhotoStorageCli")
 }
+
+tasks.register<JavaExec>("slipReplay") {
+	group = "verification"
+	description = "Scores stored slip photo readings after the current server rules, without a model or a database."
+	dependsOn(tasks.named("testClasses"))
+	classpath = sourceSets["test"].runtimeClasspath
+	mainClass.set("com.greenhouse.backend.ai.slip.application.replay.SlipReplayCli")
+	val option = { name: String -> providers.gradleProperty("slipReplay.$name") }
+	args(
+		rootProject.file(option("data").orElse("../temp/slip-replay").get()).absolutePath,
+		rootProject.file(option("output").orElse("build/slip-replay").get()).absolutePath,
+		option("readings").orElse("").get(),
+		option("previous").map { rootProject.file(it).absolutePath }.orElse("").get(),
+	)
+}
