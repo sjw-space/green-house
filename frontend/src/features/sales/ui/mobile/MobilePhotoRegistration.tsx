@@ -110,7 +110,10 @@ export function MobilePhotoRegistration({
         <DialogDescription className="sr-only">
           전표 사진을 추가하고 자동 입력한 뒤 확인해 저장합니다.
         </DialogDescription>
-        <PhotoRegistrationProgress screen={screen} />
+        <PhotoRegistrationProgress
+          screen={screen}
+          stoppable={Boolean(detail) || photos.busy !== "read"}
+        />
         {detail ? (
           <PhotoDetail
             screen={screen}
@@ -239,7 +242,7 @@ export function MobilePhotoRegistration({
                   size="lg"
                   className="h-13 flex-1 text-base"
                   disabled={!screen.canAutomaticInput}
-                  onClick={() => void screen.automaticInput()}
+                  onClick={screen.automaticInput}
                 >
                   {photos.busy === "prepare" ? (
                     <LoaderCircle
@@ -279,7 +282,7 @@ function PhotoDetail({
   onRemoved: () => void;
 }) {
   const { photos } = screen;
-  const busy = photos.busy !== null;
+  const busy = screen.isLocked(entry);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -288,7 +291,7 @@ function PhotoDetail({
           role="note"
           className="border-b border-border bg-white px-4 py-2 text-xs text-foreground-subtle"
         >
-          입력값 편집은 자동 입력이 끝나면 가능합니다.
+          편집과 저장은 자동 입력이 끝나면 가능합니다.
         </p>
       ) : null}
       <section
@@ -318,7 +321,9 @@ function PhotoDetail({
                   entry.read !== "ready" &&
                     "border-primary bg-primary text-primary-foreground",
                 )}
-                disabled={busy || screen.cannotRemove}
+                disabled={
+                  busy || photos.reading !== null || screen.cannotRemove
+                }
                 onClick={() => void screen.extractSelectedDocument()}
               >
                 {entry.read === "reading"
