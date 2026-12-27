@@ -59,8 +59,11 @@ public class HttpAgentRuntimeAdapter implements AgentRuntimePort {
         SlipModelResult.class);
   }
 
-  public void openSession(String sessionId, List<String> varietyNames) {
-    call("/sessions", Map.of("sessionId", sessionId, "varietyNames", varietyNames), Map.class);
+  public void openSession(String sessionId, List<String> varietyNames, List<String> partnerNames) {
+    call(
+        "/sessions",
+        Map.of("sessionId", sessionId, "varietyNames", varietyNames, "partnerNames", partnerNames),
+        Map.class);
   }
 
   public void closeSession(String sessionId) {

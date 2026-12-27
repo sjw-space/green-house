@@ -8,7 +8,7 @@ import java.util.List;
 public interface AgentRuntimePort {
   SlipModelResult extract(String requestId, String toolToken, String contentType, byte[] image);
 
-  void openSession(String sessionId, List<String> varietyNames);
+  void openSession(String sessionId, List<String> varietyNames, List<String> partnerNames);
 
   void closeSession(String sessionId);
 

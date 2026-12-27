@@ -16,6 +16,7 @@ import com.greenhouse.backend.farm.structure.domain.PhysicalBed;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
@@ -30,6 +31,13 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
   @Autowired VarietySearchApi varietySearchApi;
 
   @Autowired EntityManager entityManager;
+
+  private List<VarietySearchApi.Option> searchOptions(String query, String genus, int limit) {
+    String hint = genus == null ? "" : genus.trim();
+    return varietySearchApi
+        .openNameIndex()
+        .search(query, v -> true, v -> v.genus().equals(hint), limit);
+  }
 
   @Test
   @Transactional
@@ -70,10 +78,10 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
   @Transactional
   void aiCandidatesCanBeFoundUsingASingleLegibleCharacter() {
     var candidate = saveCandidate("SHORT-READ", "테스트속", "대구 싱싱", null, true);
-    assertThat(varietySearchApi.searchOptions("대", null, 10))
+    assertThat(searchOptions("대", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .contains(candidate.getId());
-    assertThat(varietySearchApi.searchOptions("대구상상", null, 10))
+    assertThat(searchOptions("대구상상", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .contains(candidate.getId());
   }
@@ -83,10 +91,10 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
   void uniquePrefixesCountVarietiesOnceAcrossNamesAndAliasesWithoutUsingLimitOrGenus() {
     var candidate = saveCandidate("PREFIX-ONE", "다른속", "유일가나", "유일가별칭", false);
     saveCandidate("PREFIX-TWO", "힌트속", "유일다라", null, true);
-    assertThat(varietySearchApi.searchOptions("유일가오독", "힌트속", 1))
+    assertThat(searchOptions("유일가오독", "힌트속", 1))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(candidate.getId());
-    assertThat(varietySearchApi.searchOptions("유일오독", "힌트속", 1)).isEmpty();
+    assertThat(searchOptions("유일오독", "힌트속", 1)).isEmpty();
   }
 
   @Test
@@ -127,10 +135,10 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
     saveCandidate("검색테스트목련-CODE", "힌트속", "무관한품종", null, true);
     saveCandidate("AI-GENUS", "검색테스트목련", "속만일치", null, true);
 
-    assertThat(varietySearchApi.searchOptions("검색테스트목련", "힌트속", 10))
+    assertThat(searchOptions("검색테스트목련", "힌트속", 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(name.getId(), alias.getId());
-    assertThat(varietySearchApi.searchOptions("AI-NAME", null, 10)).isEmpty();
+    assertThat(searchOptions("AI-NAME", null, 10)).isEmpty();
     assertThat(varietyRepository.search("AI-NAME", null, null, PageRequest.of(0, 10)))
         .extracting(Variety::getId)
         .containsExactly(name.getId());
@@ -144,10 +152,10 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
     var alias = saveCandidate("AI-EXACT-ALIAS", "힌트속", "가별명품종", "테스트꽃", true);
     var partialAlias = saveCandidate("AI-PARTIAL-ALIAS", "힌트속", "가품종", "테스트꽃별명", true);
 
-    assertThat(varietySearchApi.searchOptions("테스트꽃", "힌트속", 2))
+    assertThat(searchOptions("테스트꽃", "힌트속", 2))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(exact.getId(), alias.getId());
-    var all = varietySearchApi.searchOptions("테스트꽃", "힌트속", 20);
+    var all = searchOptions("테스트꽃", "힌트속", 20);
     assertThat(all).hasSize(15);
     assertThat(all.getFirst().active()).isFalse();
     assertThat(all.getLast().id()).isEqualTo(partialAlias.getId());
@@ -162,13 +170,13 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
     var partial = saveCandidate("SPACE-PARTIAL", "테스트속", "하 니문골드", null, true);
     saveCandidate("하니문-CODE", "테스트속", "무관한공백품종", null, true);
 
-    assertThat(varietySearchApi.searchOptions("하니 문", null, 10))
+    assertThat(searchOptions("하니 문", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(spaced.getId(), compact.getId(), alias.getId(), partial.getId());
-    assertThat(varietySearchApi.searchOptions("하니문", null, 10))
+    assertThat(searchOptions("하니문", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(compact.getId(), spaced.getId(), alias.getId(), partial.getId());
-    assertThat(varietySearchApi.searchOptions("니 문", null, 10))
+    assertThat(searchOptions("니 문", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(spaced.getId(), partial.getId(), compact.getId(), alias.getId());
   }
@@ -177,10 +185,10 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
   @Transactional
   void aiCandidatesIgnoreCommonOcrWhitespaceAndRejectWhitespaceOnlySearches() {
     var mixed = saveCandidate("SPACE-MIXED", "테스트속", "공\t백\u00a0테\u3000스\n트", null, true);
-    assertThat(varietySearchApi.searchOptions("공 백테\r스트", null, 10))
+    assertThat(searchOptions("공 백테\r스트", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(mixed.getId());
-    assertThat(varietySearchApi.searchOptions("\u00a0\u3000\t", null, 10)).isEmpty();
+    assertThat(searchOptions("\u00a0\u3000\t", null, 10)).isEmpty();
   }
 
   @Test
@@ -190,15 +198,15 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
     var hint = saveCandidate("AI-HINT", "힌트속", "ReviewFlower", null, true);
     var alias = saveCandidate("AI-CASE-ALIAS", "힌트속", "별명테스트", "REVIEWFLOWER", true);
 
-    assertThat(varietySearchApi.searchOptions("  reviewflower  ", " 힌트속 ", 10))
+    assertThat(searchOptions("  reviewflower  ", " 힌트속 ", 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(hint.getId(), other.getId(), alias.getId());
-    assertThat(varietySearchApi.searchOptions("reviewflower", null, 10))
+    assertThat(searchOptions("reviewflower", null, 10))
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(other.getId(), hint.getId(), alias.getId());
-    assertThat(varietySearchApi.searchOptions("reviewflower", " ", 10))
-        .isEqualTo(varietySearchApi.searchOptions("reviewflower", null, 10));
-    assertThat(varietySearchApi.searchOptions(" ", null, 10)).isEmpty();
+    assertThat(searchOptions("reviewflower", " ", 10))
+        .isEqualTo(searchOptions("reviewflower", null, 10));
+    assertThat(searchOptions(" ", null, 10)).isEmpty();
   }
 
   private Variety saveCandidate(

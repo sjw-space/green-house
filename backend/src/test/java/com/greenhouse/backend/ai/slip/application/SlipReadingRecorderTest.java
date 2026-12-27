@@ -76,11 +76,17 @@ class SlipReadingRecorderTest {
         "거래처 메모",
         List.of(
             new SlipExtractionResult.Item(
-                "홍조", null, 9L, "홍조", null, "〃", null, 1, 15, 6000, 90000L, 90000L, "메모")),
+                "홍조", null, 9L, "홍조", null, "〃", null, 1, null, 15, 6000, 90000L, 90000L, "메모",
+                null, List.of())),
         List.of("월 확인"),
         82,
         1024,
         1,
-        List.of(new SlipFieldReview(SlipFieldReview.Field.SALE_DATE, null, "월 확인")));
+        List.of(
+            new SlipFieldReview(
+                SlipFieldReview.Field.SALE_DATE, null, "월 확인", SlipFieldReview.Cause.UNCLEAR)),
+        List.of(),
+        List.of(),
+        List.of());
   }
 }

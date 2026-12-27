@@ -70,6 +70,7 @@ public class SlipReadingRecorder {
                             item.spec(),
                             item.unit(),
                             item.boxes(),
+                            item.looseQuantity(),
                             item.quantity(),
                             item.unitPrice(),
                             item.amount()))
@@ -88,6 +89,14 @@ public class SlipReadingRecorder {
               result.partnerId(),
               items,
               reviews,
+              result.corrections() == null || result.corrections().isEmpty()
+                  ? null
+                  : result.corrections().stream()
+                      .map(
+                          c ->
+                              new Snapshot.Correction(
+                                  c.field().name(), c.itemIndex(), c.rawValue(), c.rule().name()))
+                      .toList(),
               result.warnings() == null ? 0 : result.warnings().size(),
               result.confidence()));
     } catch (JsonProcessingException e) {
@@ -109,6 +118,7 @@ public class SlipReadingRecorder {
       Long partnerId,
       List<Item> items,
       List<Review> reviews,
+      List<Correction> corrections,
       int warnings,
       Integer confidence) {
     record Item(
@@ -117,10 +127,14 @@ public class SlipReadingRecorder {
         String spec,
         Integer unit,
         Integer boxes,
+        Integer looseQuantity,
         Integer quantity,
         Integer unitPrice,
         Long amount) {}
 
     record Review(String field, Integer itemIndex) {}
+
+    /** Lets a later replay separate the reading from the server rules of that time. */
+    record Correction(String field, Integer itemIndex, String rawValue, String rule) {}
   }
 }

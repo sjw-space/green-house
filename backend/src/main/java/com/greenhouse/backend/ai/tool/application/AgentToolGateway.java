@@ -2,8 +2,11 @@ package com.greenhouse.backend.ai.tool.application;
 
 import com.greenhouse.backend.ai.api.AgentException;
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
+import com.greenhouse.backend.sales.api.partner.PartnerType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +19,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AgentToolGateway {
+  private static final int MAX_STEPS = 40;
+  private static final int SEARCH_LIMIT = 10;
   private final VarietySearchApi varieties;
   private final BusinessPartnerQueryApi partners;
   private final Clock clock;
@@ -67,17 +72,15 @@ public class AgentToolGateway {
     var log = LoggerFactory.getLogger(AgentToolGateway.class);
     long started = System.nanoTime();
     scope.runningCalls.incrementAndGet();
-    scope.latestLookup = new Lookup(name, args.query().trim());
+    var lookup = new Lookup(name, args.query().trim(), null);
+    scope.latestLookup = lookup;
     scope.changed();
     try {
       List<?> result;
       if (name.equals("search_varieties")) {
-        var found = varieties.searchOptions(args.query().trim(), args.genus(), 10);
-        found.forEach(v -> scope.varieties.put(v.id(), v));
-        result = found;
+        result = scope.lookupVarieties(args.query(), args.genus());
       } else {
-        var found = scope.lookupPartners(args.query(), args.auctionHouse());
-        result = found;
+        result = scope.lookupPartners(args.query(), args.auctionHouse());
       }
       log.info(
           "ai_tool requestId={} tool={} durationMs={} success=true count={}",
@@ -85,6 +88,9 @@ public class AgentToolGateway {
           name,
           (System.nanoTime() - started) / 1000000,
           result.size());
+      lookup = new Lookup(name, lookup.query(), result.size());
+      scope.latestLookup = lookup;
+      scope.step(StepKind.LOOKUP_DONE, List.of(), lookup);
       return result;
     } catch (RuntimeException e) {
       log.info(
@@ -99,7 +105,36 @@ public class AgentToolGateway {
     }
   }
 
-  public record Lookup(String tool, String query) {}
+  /**
+   * @param results number of entries found, or null while searching
+   */
+  @Schema(name = "AiSlipLookup")
+  public record Lookup(
+      String tool,
+      String query,
+      @Schema(nullable = true, description = "찾은 후보 수. 검색 중이면 null") Integer results) {}
+
+  /** Things that really happened during one execution. Nothing here is estimated. */
+  public enum StepKind {
+    READING_STARTED,
+    LOOKUP_DONE,
+    FIRST_READ_DONE,
+    REREAD_STARTED,
+    REREAD_DONE,
+    REREAD_FAILED,
+    CHECKING_STARTED;
+
+    private static final Set<StepKind> FROM_RUNTIME =
+        EnumSet.of(FIRST_READ_DONE, REREAD_STARTED, REREAD_DONE, REREAD_FAILED);
+  }
+
+  @Schema(name = "AiSlipProgressStep")
+  public record Step(
+      @Schema(description = "요청 안에서 1부터 증가하는 순번") int sequence,
+      StepKind kind,
+      Instant at,
+      List<String> photoIds,
+      @Schema(nullable = true) Lookup lookup) {}
 
   public record Activity(Lookup latestLookup, boolean searching, int calls, String summary) {}
 
@@ -115,6 +150,22 @@ public class AgentToolGateway {
     scope.changed();
   }
 
+  /** A stage only the runtime can see, such as reading blurred photos again in high resolution. */
+  public void reportStep(String authorization, StepKind kind, List<String> photoIds) {
+    String token =
+        authorization != null && authorization.startsWith("Bearer ")
+            ? authorization.substring(7)
+            : "";
+    var scope = requireScope(token);
+    if (!StepKind.FROM_RUNTIME.contains(kind)
+        || photoIds == null
+        || photoIds.size() > 10
+        || photoIds.stream().anyMatch(id -> id == null || !id.matches("[-a-zA-Z0-9]{1,64}")))
+      throw new AgentException(400, "AI_PROGRESS_INVALID", "진행 단계를 확인해주세요.");
+    scope.step(kind, photoIds, null);
+    scope.changed();
+  }
+
   private Scope requireScope(String token) {
     var scope = scopes.get(token);
     if (scope == null || !scope.expiresAt.isAfter(clock.instant()))
@@ -123,8 +174,6 @@ public class AgentToolGateway {
   }
 
   public record Arguments(String query, String genus, Boolean auctionHouse) {}
-
-  private record PartnerLookup(String query, Boolean auctionHouse) {}
 
   public final class Scope implements AutoCloseable {
     public final String requestId;
@@ -135,10 +184,30 @@ public class AgentToolGateway {
     private final AtomicInteger runningCalls = new AtomicInteger();
     private volatile Lookup latestLookup;
     private volatile String summary;
+    private final Deque<Step> steps = new ArrayDeque<>();
+    private int sequence;
     private volatile Runnable activityListener = () -> {};
 
     public void onActivity(Runnable listener) {
       activityListener = listener;
+    }
+
+    public void step(StepKind kind, List<String> photoIds) {
+      step(kind, photoIds, null);
+    }
+
+    private void step(StepKind kind, List<String> photoIds, Lookup lookup) {
+      synchronized (steps) {
+        if (steps.size() == MAX_STEPS) steps.removeFirst();
+        steps.addLast(new Step(++sequence, kind, clock.instant(), List.copyOf(photoIds), lookup));
+      }
+    }
+
+    /** The latest steps, oldest first. */
+    public List<Step> steps() {
+      synchronized (steps) {
+        return List.copyOf(steps);
+      }
     }
 
     private void changed() {
@@ -149,8 +218,8 @@ public class AgentToolGateway {
     private final Map<Long, BusinessPartnerQueryApi.Option> partners = new ConcurrentHashMap<>();
     private final Map<Long, Optional<BusinessPartnerQueryApi.Option>> partnerIdLookups =
         new ConcurrentHashMap<>();
-    private final Map<PartnerLookup, List<BusinessPartnerQueryApi.Option>> partnerLookups =
-        new ConcurrentHashMap<>();
+    private NameIndex<VarietySearchApi.Option> varietyNames;
+    private NameIndex<BusinessPartnerQueryApi.Option> partnerNames;
 
     private Scope(String requestId, String actor, String token, Instant expiresAt) {
       this.requestId = requestId;
@@ -194,18 +263,38 @@ public class AgentToolGateway {
           .orElse(null);
     }
 
-    /** Cache agent searches within this execution. */
-    public List<BusinessPartnerQueryApi.Option> lookupPartners(String query, Boolean auctionHouse) {
-      return partnerLookups.computeIfAbsent(
-          new PartnerLookup(query.trim(), auctionHouse),
-          key -> {
-            var found =
-                List.copyOf(
-                    AgentToolGateway.this.partners.searchOptions(
-                        key.query(), key.auctionHouse(), 10));
-            found.forEach(p -> partners.put(p.id(), p));
-            return found;
-          });
+    /** Registered names as of the first lookup, read once per execution. */
+    public synchronized NameIndex<VarietySearchApi.Option> varietyNames() {
+      if (varietyNames == null) varietyNames = AgentToolGateway.this.varieties.openNameIndex();
+      return varietyNames;
+    }
+
+    public synchronized NameIndex<BusinessPartnerQueryApi.Option> partnerNames() {
+      if (partnerNames == null) partnerNames = AgentToolGateway.this.partners.openNameIndex();
+      return partnerNames;
+    }
+
+    private List<VarietySearchApi.Option> lookupVarieties(String query, String genus) {
+      String hint = genus == null ? "" : genus.trim();
+      var found =
+          varietyNames().search(query, v -> true, v -> v.genus().equals(hint), SEARCH_LIMIT);
+      found.forEach(v -> varieties.put(v.id(), v));
+      return found;
+    }
+
+    private List<BusinessPartnerQueryApi.Option> lookupPartners(
+        String query, Boolean auctionHouse) {
+      var found =
+          partnerNames()
+              .search(
+                  query,
+                  p ->
+                      auctionHouse == null
+                          || auctionHouse == (p.partnerType() == PartnerType.AUCTION_HOUSE),
+                  p -> false,
+                  SEARCH_LIMIT);
+      found.forEach(p -> partners.put(p.id(), p));
+      return found;
     }
 
     public BusinessPartnerQueryApi.Option partner(Long id) {

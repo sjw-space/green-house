@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.partner.application;
 
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerInfo;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerTextMatch;
@@ -33,9 +34,22 @@ public class BusinessPartnerReader implements BusinessPartnerQueryApi {
   private final BusinessPartnerRepository partnerRepository;
 
   @Override
-  public List<Option> searchOptions(String keyword, Boolean auctionHouse, int limit) {
-    return partnerRepository.searchCandidates(keyword, auctionHouse, limit).stream()
-        .map(p -> new Option(p.getId(), p.getName(), p.getPartnerType(), p.isActive()))
+  public NameIndex<Option> openNameIndex() {
+    return new NameIndex<>(
+        partnerRepository.findAllActiveByName().stream()
+            .map(
+                p ->
+                    new NameIndex.Entry<>(
+                        new Option(p.getId(), p.getName(), p.getPartnerType(), p.isActive()),
+                        p.getName(),
+                        List.of()))
+            .toList());
+  }
+
+  @Override
+  public List<String> listActiveNames(int limit) {
+    return partnerRepository.findActiveByName(null, null, limit).stream()
+        .map(BusinessPartner::getName)
         .toList();
   }
 

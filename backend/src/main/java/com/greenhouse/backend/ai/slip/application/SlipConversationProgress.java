@@ -6,7 +6,11 @@ import java.util.List;
 
 @Schema(name = "AiSlipConversationProgress")
 public record SlipConversationProgress(
-    String requestId, Stage stage, List<String> photoIds, AgentToolGateway.Activity activity) {
+    String requestId,
+    Stage stage,
+    List<String> photoIds,
+    AgentToolGateway.Activity activity,
+    @Schema(description = "실제로 일어난 최근 단계. 오래된 순서") List<AgentToolGateway.Step> steps) {
   public enum Stage {
     WAITING,
     READING,

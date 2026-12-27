@@ -169,11 +169,12 @@ class HttpAgentRuntimeAdapterTest {
           new HttpAgentRuntimeAdapter(
               "http://127.0.0.1:" + server.getAddress().getPort(), "secret", 5);
       var names = List.of("하니문", "프라그랑스");
-      adapter.openSession("session", names);
+      adapter.openSession("session", names, List.of("하늘 난원"));
       var sessionJson = JsonMapper.builder().build().readTree(sessionPayload.get());
       assertThat(sessionJson.path("varietyNames").size()).isEqualTo(2);
       assertThat(sessionJson.path("varietyNames").get(0).asText()).isEqualTo("하니문");
       assertThat(sessionJson.path("varietyNames").get(1).asText()).isEqualTo("프라그랑스");
+      assertThat(sessionJson.path("partnerNames").get(0).asText()).isEqualTo("하늘 난원");
       var photos = new ArrayList<Photo>();
       for (int i = 0; i < 10; i++) photos.add(new Photo("p-" + i, "image/png", new byte[] {1}));
       var result =
