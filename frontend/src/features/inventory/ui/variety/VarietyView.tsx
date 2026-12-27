@@ -17,6 +17,8 @@ import {
   DetailStats,
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
+import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
+import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type {
   ConnectedOrchidGroup,
@@ -125,6 +127,11 @@ export function VarietyView({
     description: selected?.description ?? "",
     memo: selected?.memo ?? "",
   });
+  useEditBack({
+    editing,
+    changed: useDraftChanged(editing, form),
+    onDiscard: () => setEditing(false),
+  });
   const columns = useMemo<ColumnDef<Variety, unknown>[]>(
     () => [
       {
@@ -168,6 +175,8 @@ export function VarietyView({
       <TabSplit
         columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(25rem,1.5fr)]"
         gap="gap-3"
+        mobileDetail
+        selectionInUrl={false}
       >
         <DataTable
           toolbar={toolbar}
@@ -189,6 +198,7 @@ export function VarietyView({
           pageSizeOptions={[10, 20, 50]}
           selectedRowId={selected == null ? null : String(selected.id)}
           settingsKey="inventory.varieties"
+          pageList
           title="품종 목록"
           totalLabel={`총 ${pageData.totalElements.toLocaleString()}개`}
           totalPages={pageData.totalPages}
@@ -197,7 +207,23 @@ export function VarietyView({
           onRowClick={(row) => {
             setEditing(false);
             onSelect(row.id);
+            pushMobileDetailPanel();
           }}
+          mobileCard={(row) => (
+            <>
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-base font-bold">
+                  {row.name}
+                </span>
+                <StatusBadge tone={row.status === "ACTIVE" ? "green" : "gray"}>
+                  {row.status === "ACTIVE" ? "활성" : "비활성"}
+                </StatusBadge>
+              </span>
+              <span className="mt-1 block truncate text-sm text-muted-foreground">
+                {[row.code, row.genus, row.potSize].filter(Boolean).join(" · ")}
+              </span>
+            </>
+          )}
         />
 
         {selected ? (
@@ -205,12 +231,13 @@ export function VarietyView({
             <DetailHeader
               meta={[selected.code, selected.genus, selected.potSize]}
               title={
-                <span className="inline-flex items-center gap-2">
+                // Phones lay the name out as text, so a long one takes two lines and then `…`.
+                <span className="items-center gap-2 lg:inline-flex">
                   {selected.color ? (
                     <span
                       role="img"
                       aria-label={`품종 색상 ${selected.color}`}
-                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 max-lg:mr-1.5 max-lg:inline-block max-lg:align-[-0.1em]"
                       style={{ backgroundColor: selected.color }}
                     />
                   ) : null}
@@ -250,45 +277,50 @@ export function VarietyView({
                 </DetailActionButton>
               }
               actions={
-                <>
-                  <DetailActionButton
-                    icon={Trash2}
-                    tone="danger"
-                    onClick={async () => {
-                      if (
-                        !(await confirm({
-                          title: "이 품종을 삭제할까요?",
-                          confirmLabel: "삭제",
-                          tone: "destructive",
-                        }))
-                      )
-                        return;
-                      setActionError(null);
-                      void onDelete(selected.id).catch((error: Error) => {
-                        setActionError({
-                          id: selected.id,
-                          message: error.message,
-                        });
-                      });
-                    }}
-                  >
-                    삭제
-                  </DetailActionButton>
-                  {selected.status === "ACTIVE" ? (
+                // 되돌릴 수 없는 작업은 뒤에 두어 폭이 좁으면 먼저 ⋯ 메뉴로 접힌다.
+                editing ? null : (
+                  <>
+                    {selected.status === "ACTIVE" ? (
+                      <DetailActionButton
+                        tone="danger"
+                        onClick={async () => {
+                          if (
+                            !(await confirm({
+                              title: `${selected.name} 품종을 비활성화할까요?`,
+                              confirmLabel: "비활성화",
+                              tone: "destructive",
+                            }))
+                          ) {
+                            return;
+                          }
+                          setActionError(null);
+                          void onDeactivate(selected.id).catch(
+                            (error: Error) => {
+                              setActionError({
+                                id: selected.id,
+                                message: error.message,
+                              });
+                            },
+                          );
+                        }}
+                      >
+                        비활성화
+                      </DetailActionButton>
+                    ) : null}
                     <DetailActionButton
+                      icon={Trash2}
                       tone="danger"
                       onClick={async () => {
                         if (
                           !(await confirm({
-                            title: `${selected.name} 품종을 비활성화할까요?`,
-                            confirmLabel: "비활성화",
+                            title: "이 품종을 삭제할까요?",
+                            confirmLabel: "삭제",
                             tone: "destructive",
                           }))
-                        ) {
+                        )
                           return;
-                        }
                         setActionError(null);
-                        void onDeactivate(selected.id).catch((error: Error) => {
+                        void onDelete(selected.id).catch((error: Error) => {
                           setActionError({
                             id: selected.id,
                             message: error.message,
@@ -296,10 +328,10 @@ export function VarietyView({
                         });
                       }}
                     >
-                      비활성화
+                      삭제
                     </DetailActionButton>
-                  ) : null}
-                </>
+                  </>
+                )
               }
               summary={
                 <DetailStats

@@ -5,6 +5,7 @@ import type {
   FarmStatusOrchidGroupList,
   FarmStatusTargetType,
   FarmStatusZoomData,
+  HouseStatusSummary,
   OrchidGroup,
 } from "@/entities/farm/types";
 
@@ -78,4 +79,13 @@ export type FarmStatusMapProps = {
   mapData: FarmStatusMapData;
   initialSelection: FarmStatusOrchidGroupList | null;
   initialZoom: FarmStatusZoomData | null;
+};
+
+/** Map view options the desktop and phone screens share. */
+export type FarmStatusView = {
+  colorMode: FarmStatusColorMode;
+  houses: HouseStatusSummary[];
+  layoutMode: FarmStatusLayoutMode;
+  onColorModeChange: (mode: FarmStatusColorMode) => void;
+  onLayoutModeChange: (mode: FarmStatusLayoutMode) => void;
 };

@@ -21,7 +21,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { requestApi, requestApiBlob, ApiError } =
+const { fetchWithClientInstance, requestApi, requestApiBlob, ApiError } =
   await import("../src/shared/api/client.ts");
 hooks.deregister();
 
@@ -89,4 +89,35 @@ test("API permission errors preserve the page and structured error; only 401 red
     (error) => error.code === "UNAUTHORIZED",
   );
   assert.deepEqual(redirects, ["/login"]);
+});
+
+test("a request that gets no response reports it in Korean and leaves aborts alone", async (t) => {
+  const beforeWindow = globalThis.window;
+  globalThis.window = {
+    location: { assign() {} },
+    localStorage: { getItem: () => "test-client", setItem() {} },
+  };
+  t.after(() => {
+    if (beforeWindow === undefined) delete globalThis.window;
+    else globalThis.window = beforeWindow;
+  });
+  const fakeFetch = t.mock.method(globalThis, "fetch");
+  const failure = new TypeError("Failed to fetch");
+  const abort = new DOMException("aborted", "AbortError");
+  for (const request of [requestApi, fetchWithClientInstance]) {
+    fakeFetch.mock.mockImplementation(async () => {
+      throw failure;
+    });
+    await assert.rejects(request("/auth/login"), (error) => {
+      // Not an ApiError: the server may have handled the request.
+      assert(!(error instanceof ApiError));
+      assert.match(error.message, /서버에 연결하지 못했습니다/);
+      assert.equal(error.cause, failure);
+      return true;
+    });
+    fakeFetch.mock.mockImplementation(async () => {
+      throw abort;
+    });
+    await assert.rejects(request("/auth/login"), (error) => error === abort);
+  }
 });

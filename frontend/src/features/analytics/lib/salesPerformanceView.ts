@@ -44,6 +44,28 @@ export const CHART_METRIC_LABELS: Record<ChartMetric, string> = {
 
 export const UNSPECIFIED_LABEL = "미기재";
 
+const GROUP_NOTES: Record<SalesPerformanceGroupBy, string> = {
+  MONTH: "",
+  VARIETY: "품종 이름은 현재 품종 관리 이름입니다.",
+  GENUS: "",
+  GENUS_SPEC:
+    "속은 매출 순, 규격은 숫자 → 대·상·중·하 → 보·소 순 · 단위 없는 숫자는 카틀레야=송이, 그 외=대",
+  PARTNER: "",
+  SALES_TYPE: "",
+};
+
+/** 표 위 보조 문구: 묶는 기준의 읽는 법과 경매 날짜 기준. */
+export function reportNote(
+  groupBy: SalesPerformanceGroupBy,
+  auctionDateBasis: string | undefined,
+) {
+  const dateNote =
+    auctionDateBasis === "AUCTION"
+      ? "날짜: 일반=판매일, 경매=낙찰일"
+      : "날짜: 일반=판매일, 경매=출하일";
+  return [GROUP_NOTES[groupBy], dateNote].filter(Boolean).join(" · ");
+}
+
 export function genusLabel(genus: string | null | undefined) {
   return genus || `속 ${UNSPECIFIED_LABEL}`;
 }

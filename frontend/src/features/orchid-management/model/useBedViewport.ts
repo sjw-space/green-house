@@ -7,6 +7,7 @@ import type {
   OrchidManagementViewport,
   VisibleBedCount,
 } from "@/entities/farm/types";
+import { backLayers } from "@/shared/lib/backLayers";
 import { getOrchidManagementViewport } from "../api/orchidManagementApi";
 import {
   clampBedViewportIndex,
@@ -66,18 +67,20 @@ export function useBedViewport(
   const replaceUrl = useCallback(
     (nextIndex: number, nextCount: VisibleBedCount) => {
       const startBed = bedOrder[nextIndex];
-      const url = new URL(window.location.href);
-      const params = url.searchParams;
-      params.delete("houseId");
-      if (startBed) params.set("startBedId", String(startBed.id));
-      else params.delete("startBedId");
-      params.set("bedCount", String(nextCount));
-      const query = params.toString();
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${url.pathname}${query ? `?${query}` : ""}${url.hash}`,
-      );
+      backLayers().write(() => {
+        const url = new URL(window.location.href);
+        const params = url.searchParams;
+        params.delete("houseId");
+        if (startBed) params.set("startBedId", String(startBed.id));
+        else params.delete("startBedId");
+        params.set("bedCount", String(nextCount));
+        const query = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${url.pathname}${query ? `?${query}` : ""}${url.hash}`,
+        );
+      });
     },
     [bedOrder],
   );

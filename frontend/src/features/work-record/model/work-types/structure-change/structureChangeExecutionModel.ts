@@ -143,13 +143,20 @@ export function validateExecution({
   );
   if (!allowsStructureChangeIncrease(workTypeCode) && totalResult > totalInput)
     return "결과 수량은 투입 수량보다 클 수 없습니다.";
+  const rowName = workTypeCode === "MOVEMENT" ? "이동 대상" : "결과";
+  const unplaced = rows.findIndex((row) => !row.placement);
+  if (unplaced >= 0)
+    return `${rowName} ${unplaced + 1}의 배치 칸을 선택해주세요.`;
+  const uncounted = rows.findIndex(
+    (row) =>
+      !Number.isInteger(Number(row.quantity)) || Number(row.quantity) < 1,
+  );
+  if (uncounted >= 0)
+    return `${rowName} ${uncounted + 1}의 수량을 1 이상 입력해주세요.`;
   if (
     rows.length === 0 ||
     rows.some(
       (row) =>
-        !row.placement ||
-        !Number.isInteger(Number(row.quantity)) ||
-        Number(row.quantity) < 1 ||
         row.basisOrchidGroupIds.length === 0 ||
         row.basisOrchidGroupIds.some((id) => !selectedSourceIds.has(id)),
     )

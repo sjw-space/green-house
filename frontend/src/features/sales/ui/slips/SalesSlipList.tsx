@@ -110,12 +110,39 @@ export function SalesSlipList({
         selectedSalesSlipId == null ? null : String(selectedSalesSlipId)
       }
       settingsKey={"sales.slips"}
+      pageList
       title="전표 목록"
       totalLabel={`총 ${totalSalesSlips.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.partner.name}
+            </span>
+            <SalesSlipStatusBadge
+              value={row.salesStatus}
+              salesType={row.salesType}
+            />
+          </span>
+          <span className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-sm text-muted-foreground">
+              {formatShortDate(row.saleDate)} ·{" "}
+              {row.salesType === "AUCTION" ? "경매" : "일반"}
+            </span>
+            <span className="text-base font-bold">
+              {row.totalAmount.toLocaleString()}
+              <span className="text-xs font-medium text-muted-foreground">
+                {" "}
+                원
+              </span>
+            </span>
+          </span>
+        </>
+      )}
     />
   );
 }

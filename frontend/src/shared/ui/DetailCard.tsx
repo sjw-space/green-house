@@ -29,7 +29,7 @@ export function DetailCard({
   return (
     <section
       aria-label={label}
-      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm ${className}`}
+      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none ${className}`}
     >
       {children}
     </section>
@@ -44,9 +44,15 @@ export function DetailHeader({
   summary,
   title,
 }: {
-  /** 오른쪽 정렬되는 작업 버튼. 공간이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. */
+  /**
+   * 오른쪽 정렬되는 작업 버튼. 공간이 부족하면 뒤에서부터 `⋯` 메뉴로 모이므로
+   * 일반 작업 → 상태 전환 → 되돌릴 수 없는 작업 순서로 둔다(docs/04-architecture.md).
+   */
   actions?: ReactNode;
-  /** actions 오른쪽 끝에 항상 보이는 주요 작업. 메뉴로 접히지 않는다. */
+  /**
+   * actions 오른쪽 끝에 항상 보이는 작업 하나. 메뉴로 접히지 않는다. 지금 가능한 다음 단계
+   * 작업을 강조색으로, 없으면 가장 자주 쓰는 일반 작업을 둔다.
+   */
   primaryAction?: ReactNode;
   /** 식별자·유형·일자처럼 목록과 겹치는 보조 속성. ` · `로 이어 한 줄에 표시한다. */
   meta?: ReactNode[];
@@ -68,17 +74,21 @@ export function DetailHeader({
           className={`min-w-0 ${hasActions ? "max-w-[65%] shrink" : "flex-1"}`}
         >
           {metaItems.length > 0 ? (
-            <p className="truncate text-xs font-medium text-muted-foreground">
+            <p className="truncate text-xs font-medium text-muted-foreground max-lg:whitespace-normal">
               {metaItems.map((item, index) => (
-                <span key={index}>
-                  {index > 0 ? " · " : null}
-                  {item}
-                </span>
+                <Fragment key={index}>
+                  {index > 0 ? " " : null}
+                  {/* Phones wrap between items, never inside a date. */}
+                  <span className="max-lg:inline-block max-lg:max-w-full max-lg:truncate max-lg:align-bottom">
+                    {item}
+                    {index < metaItems.length - 1 ? " ·" : null}
+                  </span>
+                </Fragment>
               ))}
             </p>
           ) : null}
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-lg leading-7 font-bold text-foreground">
+          <div className="flex min-w-0 items-center gap-x-2 max-lg:flex-wrap">
+            <h2 className="truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal">
               {title}
             </h2>
             {status}
@@ -99,7 +109,7 @@ export function DetailHeader({
 
 export function DetailEmpty({ children }: { children: ReactNode }) {
   return (
-    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground">
+    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none">
       {children}
     </section>
   );
@@ -117,33 +127,44 @@ export type DetailStatItem = {
   ratio?: { value: number; total: number };
 };
 
-/** 헤더 아래 핵심 수치 띠. 수치만 넣고 속성 정보는 DetailHeader meta에 둔다. */
+/**
+ * 헤더 아래 핵심 수치 띠. 수치만 넣고 속성 정보는 DetailHeader meta에 둔다.
+ * 휴대폰 상세에서는 이름과 값을 한 줄에 붙여 낮게 표시하고 비율 막대는 숨긴다.
+ */
 export function DetailStats({ items }: { items: DetailStatItem[] }) {
+  // 휴대폰 2열에서 한 줄을 다 쓰는 항목: 보조 설명이 붙은 값, 긴 글자 값, 짝 없이 남는 마지막 값
+  const needsRow = (item: DetailStatItem) =>
+    Boolean(item.sub) || isLongText(item.value);
+  const halfRowCount = items.filter((item) => !needsRow(item)).length;
+  const fillsRow = (item: DetailStatItem, index: number) =>
+    needsRow(item) || (index === items.length - 1 && halfRowCount % 2 === 1);
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0 mobile-detail:gap-y-1.5 mobile-detail:bg-white mobile-detail:py-2.5">
       {items.map((item, index) => (
         <div
           key={item.label}
-          className={`flex min-w-0 flex-col gap-0.5 ${
+          className={`flex min-w-0 flex-col gap-0.5 mobile-detail:flex-row mobile-detail:flex-wrap mobile-detail:items-baseline mobile-detail:gap-x-1.5 mobile-detail:gap-y-0 ${
+            fillsRow(item, index) ? "mobile-detail:@max-md:col-span-2" : ""
+          } ${
             index > 0 ? "@md:border-l @md:border-[#e3e8e1] @md:pl-3" : ""
           } ${index < items.length - 1 ? "@md:pr-3" : ""}`}
         >
-          <span className="text-[11px] font-semibold text-muted-foreground">
+          <span className="text-[11px] font-semibold text-muted-foreground mobile-detail:shrink-0 mobile-detail:text-xs">
             {item.label}
           </span>
           <span
-            className={`leading-7 font-bold tabular-nums ${statEmphasisClass(
+            className={`leading-7 font-bold tabular-nums mobile-detail:min-w-0 mobile-detail:text-base mobile-detail:leading-6 ${statEmphasisClass(
               item.emphasis,
-            )}`}
+            )} ${needsRow(item) ? "mobile-detail:break-keep" : "mobile-detail:whitespace-nowrap"}`}
           >
             {item.value}
             {item.unit ? (
-              <span className="ml-0.5 text-xs font-medium text-foreground">
+              <span className="ml-0.5 text-xs font-medium text-foreground mobile-detail:ml-0 mobile-detail:text-base mobile-detail:leading-6 mobile-detail:font-bold mobile-detail:text-inherit">
                 {item.unit}
               </span>
             ) : null}
             {item.sub ? (
-              <span className="ml-1 text-xs font-medium text-muted-foreground">
+              <span className="ml-1 text-xs font-medium text-muted-foreground mobile-detail:inline-block">
                 {item.sub}
               </span>
             ) : null}
@@ -155,13 +176,22 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
   );
 }
 
+/** 위치처럼 반 칸에 들어가지 않는 글자 값. 수치와 날짜는 해당하지 않는다. */
+function isLongText(value: ReactNode) {
+  return (
+    typeof value === "string" &&
+    value.length > 8 &&
+    /[^\d\s,.:~원-]/.test(value)
+  );
+}
+
 function StatRatioBar({ value, total }: { value: number; total: number }) {
   const percent =
     total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
   return (
     <span
       aria-hidden="true"
-      className="block h-1 overflow-hidden rounded-full bg-[#e3e8e1]"
+      className="block h-1 overflow-hidden rounded-full bg-[#e3e8e1] mobile-detail:hidden"
     >
       <span
         className="block h-1 rounded-full bg-primary"
@@ -391,6 +421,7 @@ function DetailHeaderActions({
   const measureRef = useRef<HTMLDivElement | null>(null);
   const pinnedMeasureRef = useRef<HTMLDivElement | null>(null);
   const [visibleCount, setVisibleCount] = useState(items.length);
+  const [reservedWidth, setReservedWidth] = useState(0);
   const [open, setOpen] = useState(false);
   const itemCount = items.length;
 
@@ -423,6 +454,12 @@ function DetailHeaderActions({
         }
       }
       setVisibleCount((current) => (current === next ? current : next));
+      // Keep room for what never collapses, so the title shrinks instead of being covered.
+      setReservedWidth(
+        widths.length > 0
+          ? Math.min(allWidth, MORE_BUTTON_WIDTH + pinnedSpace)
+          : pinnedWidth,
+      );
       if (next >= widths.length) setOpen(false);
     }
 
@@ -460,6 +497,7 @@ function DetailHeaderActions({
     <div
       ref={rootRef}
       className="relative flex min-w-8 flex-1 items-center justify-end gap-2 [&>*]:shrink-0"
+      style={{ minWidth: reservedWidth || undefined }}
     >
       <div
         ref={measureRef}

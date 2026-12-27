@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Script from "next/script";
 import { Suspense } from "react";
 import { Geist } from "next/font/google";
@@ -9,6 +10,7 @@ import { ConfirmProvider } from "@/shared/ui/ConfirmDialog";
 import { getRuntimeContext } from "@/shared/api/runtimeContext";
 import { resolveImagePreparationConcurrency } from "@/shared/config/imagePreparation";
 import { resolveAppEnvironment } from "@/shared/config/appEnvironment";
+import { guessMobileLayout } from "@/shared/config/mobileLayout";
 import { PwaRuntime } from "@/shared/pwa";
 import { RuntimeContextProvider } from "@/shared/runtime/RuntimeContext";
 import { AppShell } from "@/widgets/app-shell/AppShell";
@@ -43,6 +45,9 @@ export default async function RootLayout({
   const imagePreparationConcurrency = resolveImagePreparationConcurrency(
     process.env.SALES_DOCUMENT_IMAGE_WORKERS,
   );
+  const mobileLayoutGuess = guessMobileLayout(
+    (await headers()).get("user-agent"),
+  );
   const [runtimeContext, user] = await Promise.all([
     getRuntimeContext().catch(() => null),
     getRequestUser().catch(() => null),
@@ -75,6 +80,7 @@ export default async function RootLayout({
         <RuntimeContextProvider
           appEnvironment={appEnvironment}
           imagePreparationConcurrency={imagePreparationConcurrency}
+          mobileLayoutGuess={mobileLayoutGuess}
           value={runtimeContext}
         >
           <QueryProvider>

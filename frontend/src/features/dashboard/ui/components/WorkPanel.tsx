@@ -45,7 +45,7 @@ export function WorkPanel({
             <thead className="bg-[#f8faf8] text-left text-xs text-muted-foreground 2xl:text-[13px]">
               <tr>
                 <th
-                  className="w-[15%] px-2 py-2 font-medium lg:py-1.5 2xl:py-2"
+                  className="w-[15%] px-2 py-2 font-medium whitespace-nowrap lg:py-1.5 2xl:py-2"
                   scope="col"
                 >
                   작업일
@@ -63,7 +63,7 @@ export function WorkPanel({
                   작업명
                 </th>
                 <th
-                  className="w-[22%] px-2 py-2 font-medium lg:py-1.5 2xl:py-2"
+                  className="w-[22%] px-2 py-2 font-medium whitespace-nowrap lg:py-1.5 2xl:py-2"
                   scope="col"
                 >
                   상태
@@ -76,7 +76,7 @@ export function WorkPanel({
                   key={operation.id}
                   className={`border-b border-border-subtle last:border-b-0 ${index >= TABLET_ROW_LIMIT ? "lg:max-2xl:hidden" : ""}`}
                 >
-                  <td className="px-2 py-1.5 2xl:py-2.5">
+                  <td className="px-2 py-1.5 whitespace-nowrap 2xl:py-2.5">
                     {shortDate(operation.workDate)}
                   </td>
                   <td className="hidden px-2 py-1.5 2xl:table-cell 2xl:py-2.5">
@@ -95,7 +95,7 @@ export function WorkPanel({
                   </th>
                   <td className="px-2 py-1.5 2xl:py-2.5">
                     <span
-                      className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${statusClass(operation.status)}`}
+                      className={`rounded-md px-1.5 py-0.5 text-xs font-bold whitespace-nowrap ${statusClass(operation.status)}`}
                     >
                       {operationStatusLabel(operation.status)}
                     </span>

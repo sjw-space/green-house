@@ -13,9 +13,11 @@ import { createUuid } from "@/shared/lib/id";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import {
   Dialog,
+  DialogActions,
+  DialogBody,
   DialogContent,
-  DialogTitle,
   DialogDescription,
+  DialogTitle,
 } from "@/shared/ui/primitives/dialog";
 import { FilterPanel } from "@/shared/ui/FilterControls";
 import { PaymentAllocationPanels } from "./PaymentAllocationPanels";
@@ -476,13 +478,19 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
       )}
       <Dialog
         open={mode != null}
+        confirmDiscard
+        saving={saving}
         onOpenChange={(open) => {
           if (!open && !saving) setMode(null);
         }}
       >
         <DialogContent
           showCloseButton={false}
-          className="max-h-[90vh] overflow-auto rounded-md border border-border p-5 sm:max-w-3xl"
+          className="max-h-[90vh] overflow-auto rounded-md border border-border p-5 lg:max-w-3xl"
+          phoneScreen={{
+            title: mode === "CORRECT" ? "배분 정정" : "수납 배분",
+            back: "수납 내역",
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             if (opener.current?.isConnected && !opener.current.disabled)
@@ -496,121 +504,130 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
             if (saving) e.preventDefault();
           }}
         >
-          <DialogTitle>
-            {mode === "CORRECT" ? "배분 정정" : "수납 배분"}
-          </DialogTitle>
-          <DialogDescription>
-            {mode === "CORRECT"
-              ? `${cancellationIds.length}건을 취소합니다. 새 배분을 추가하면 함께 반영됩니다. 실제 수납은 취소하지 않습니다.`
-              : "같은 거래처의 수납과 배분 대상을 선택하세요."}
-          </DialogDescription>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              try {
-                const input =
-                  mode === "CORRECT"
-                    ? {
-                        operation: "CORRECT" as const,
-                        payload: correctionInput(
-                          rows,
-                          date,
-                          cancellationIds,
-                          reason,
-                        ),
-                      }
-                    : {
-                        operation: "ALLOCATE" as const,
-                        payload: allocationInput(rows, date),
-                      };
-                void execute(requests.prepare(partnerId, input));
-              } catch (failure) {
-                setError(
-                  failure instanceof Error
-                    ? failure.message
-                    : "입력 값을 확인하세요.",
-                );
-              }
-            }}
-          >
-            <fieldset disabled={saving || !!pending} className="space-y-3">
-              <label className="block">
-                {mode === "CORRECT" ? "정정일" : "배분일"}
-                <Input
-                  className="mt-1"
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </label>
-              {mode === "CORRECT" && (
+          <DialogBody>
+            <DialogTitle className="max-lg:hidden">
+              {mode === "CORRECT" ? "배분 정정" : "수납 배분"}
+            </DialogTitle>
+            <DialogDescription>
+              {mode === "CORRECT"
+                ? `${cancellationIds.length}건을 취소합니다. 새 배분을 추가하면 함께 반영됩니다. 실제 수납은 취소하지 않습니다.`
+                : "같은 거래처의 수납과 배분 대상을 선택하세요."}
+            </DialogDescription>
+            <form
+              className="max-lg:mt-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                  const input =
+                    mode === "CORRECT"
+                      ? {
+                          operation: "CORRECT" as const,
+                          payload: correctionInput(
+                            rows,
+                            date,
+                            cancellationIds,
+                            reason,
+                          ),
+                        }
+                      : {
+                          operation: "ALLOCATE" as const,
+                          payload: allocationInput(rows, date),
+                        };
+                  void execute(requests.prepare(partnerId, input));
+                } catch (failure) {
+                  setError(
+                    failure instanceof Error
+                      ? failure.message
+                      : "입력 값을 확인하세요.",
+                  );
+                }
+              }}
+            >
+              <fieldset disabled={saving || !!pending} className="space-y-3">
                 <label className="block">
-                  정정 사유
+                  {mode === "CORRECT" ? "정정일" : "배분일"}
                   <Input
                     className="mt-1"
+                    type="date"
                     required
-                    maxLength={1000}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
                   />
                 </label>
+                {mode === "CORRECT" && (
+                  <label className="block">
+                    정정 사유
+                    <Input
+                      className="mt-1"
+                      required
+                      maxLength={1000}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </label>
+                )}
+                {rows.map((row, index) => (
+                  <div key={row.key} className="space-y-2 rounded border p-3">
+                    <h3>새 배분 {index + 1}</h3>
+                    <AllocationRow
+                      partnerId={partnerId}
+                      row={row}
+                      correcting={mode === "CORRECT"}
+                      types={metadata.data?.targetTypes ?? []}
+                      onChange={(updated) =>
+                        setRows((all) =>
+                          all.map((value) =>
+                            value.key === row.key ? updated : value,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      onClick={() =>
+                        setRows((all) =>
+                          all.filter((value) => value.key !== row.key),
+                        )
+                      }
+                    >
+                      항목 삭제
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={rows.length >= 100}
+                  onClick={addRow}
+                >
+                  배분 항목 추가
+                </button>
+                <Button type="submit" className="ml-2 max-lg:hidden">
+                  {mode === "CORRECT" ? "정정 확정" : "배분 확정"}
+                </Button>
+              </fieldset>
+              {error && (
+                <p role="alert" className="text-red-700">
+                  {error}
+                </p>
               )}
-              {rows.map((row, index) => (
-                <div key={row.key} className="space-y-2 rounded border p-3">
-                  <h3>새 배분 {index + 1}</h3>
-                  <AllocationRow
-                    partnerId={partnerId}
-                    row={row}
-                    correcting={mode === "CORRECT"}
-                    types={metadata.data?.targetTypes ?? []}
-                    onChange={(updated) =>
-                      setRows((all) =>
-                        all.map((value) =>
-                          value.key === row.key ? updated : value,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    onClick={() =>
-                      setRows((all) =>
-                        all.filter((value) => value.key !== row.key),
-                      )
-                    }
-                  >
-                    항목 삭제
-                  </button>
-                </div>
-              ))}
               <button
                 type="button"
-                className={buttonClass}
-                disabled={rows.length >= 100}
-                onClick={addRow}
+                className={`${buttonClass} mt-3 max-lg:hidden`}
+                disabled={saving}
+                onClick={() => setMode(null)}
               >
-                배분 항목 추가
+                닫기
               </button>
-              <Button type="submit" className="ml-2">
-                {mode === "CORRECT" ? "정정 확정" : "배분 확정"}
-              </Button>
-            </fieldset>
-            {error && (
-              <p role="alert" className="text-red-700">
-                {error}
-              </p>
-            )}
-            <button
-              type="button"
-              className={`${buttonClass} mt-3`}
-              disabled={saving}
-              onClick={() => setMode(null)}
-            >
-              닫기
-            </button>
-          </form>
+              {/* Phones: the button at the bottom edge instead of after the rows. */}
+              <DialogActions className="hidden">
+                <Button type="submit" disabled={saving || !!pending}>
+                  {mode === "CORRECT" ? "정정 확정" : "배분 확정"}
+                </Button>
+              </DialogActions>
+            </form>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>

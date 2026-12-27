@@ -6,6 +6,7 @@ import type { OrchidGroup } from "@/entities/farm/types";
 import { TextField } from "../../common/FormFields";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -109,21 +110,29 @@ export function DiscardWorkRecordDialog({
         aria-describedby={undefined}
         className="z-[1301] flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl"
         overlayClassName="z-[1300] bg-black/45"
+        phoneScreen={{ title: "폐기 작업 결과 입력", back: "작업 등록" }}
         showCloseButton={false}
         onInteractOutside={(event) => {
           if (isDirty) event.preventDefault();
         }}
       >
         <DialogTitle className="sr-only">폐기 작업 결과 입력</DialogTitle>
-        <header className="flex items-start justify-between border-b p-4">
+        <header className="flex items-start justify-between border-b p-4 max-lg:border-b-0 max-lg:pb-0">
           <div>
-            <h3 className="font-bold text-foreground">폐기 작업 결과 입력</h3>
+            <h3 className="font-bold text-foreground max-lg:hidden">
+              폐기 작업 결과 입력
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               선택한 모든 난 묶음의 폐기 수량과 사유를 입력하세요. 여러 품종은
               품종별 작업으로 나뉘어 저장됩니다.
             </p>
           </div>
-          <button type="button" aria-label="닫기" onClick={requestClose}>
+          <button
+            type="button"
+            aria-label="닫기"
+            className="max-lg:hidden"
+            onClick={requestClose}
+          >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </header>
@@ -202,9 +211,10 @@ export function DiscardWorkRecordDialog({
           ) : null}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t p-4">
+        <DialogActions flush className="flex justify-end gap-2 border-t p-4">
           <Button
             variant="outline"
+            className="max-lg:hidden"
             disabled={saving}
             type="button"
             onClick={requestClose}
@@ -219,7 +229,7 @@ export function DiscardWorkRecordDialog({
           >
             {saving ? "처리 중" : "폐기 작업 기록 저장"}
           </button>
-        </footer>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

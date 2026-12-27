@@ -7,6 +7,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { BusinessPartnerOption } from "@/entities/farm/types";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
+import {
+  menuAboveBars,
+  revealSelectOnPhone,
+} from "@/shared/ui/reactSelectPhoneMenu";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import Select from "react-select";
 import {
@@ -89,9 +94,10 @@ export function BusinessPartnerSelect({
 
   return (
     <div
+      data-select-field=""
       className={
         layout === "row"
-          ? "grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border-subtle py-4 sm:grid-cols-[7rem_minmax(0,1fr)]"
+          ? "max-lg:space-y-1 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
           : "min-w-0 space-y-1"
       }
     >
@@ -148,7 +154,10 @@ export function BusinessPartnerSelect({
           onChange={handleChange}
           onInputChange={(nextKeyword, action) => {
             if (action.action === "input-change") setKeyword(nextKeyword);
+            // Text left without choosing an option is not a selection.
+            if (action.action === "input-blur") setKeyword("");
           }}
+          onMenuOpen={() => revealSelectOnPhone(id)}
           onMenuScrollToBottom={() => {
             if (optionsQuery.hasNextPage && !optionsQuery.isFetchingNextPage) {
               void optionsQuery.fetchNextPage();
@@ -201,6 +210,7 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
 }
 
 const selectStyles = {
+  ...menuAboveBars,
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
     minHeight: 40,
@@ -219,16 +229,19 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
     color: "#17251b",
     fontSize: 14,
     fontWeight: 600,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

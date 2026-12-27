@@ -35,6 +35,7 @@ import {
 } from "./geometry";
 import {
   createBottomMetricIcon,
+  createCompactHouseIcon,
   createLabelIcon,
   createOrchidBlockIcon,
   createSmallLabelIcon,
@@ -61,6 +62,7 @@ export function FarmHouseFeature({
   onSelectHouse,
   onSelectOrchidGroup,
   onSelectPhysicalBed,
+  phone = false,
 }: {
   geometry: FarmHouseGeometry;
   filterMatches: FarmStatusFilterMatches;
@@ -79,11 +81,17 @@ export function FarmHouseFeature({
   onSelectHouse: (house: HouseStatusSummary) => void;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
   onSelectPhysicalBed: (bed: PhysicalBed) => void;
+  /**
+   * Phone: below bed zoom a tap anywhere in the house selects the house, not what is under it,
+   * and one label carries the house number and its orchid group count.
+   */
+  phone?: boolean;
 }) {
   const selected =
     selectedHouseId === house.houseId ||
     (selectedTarget?.type === "HOUSE" && selectedTarget.id === house.houseId);
   const warning = hasHouseWarning(house);
+  const labelColor = selected ? "#246df2" : warning ? "#b76600" : "#155c30";
   const matched = !hasActiveSearch || filterMatches.houseIds.has(house.houseId);
   const mutedOpacity = matched ? 1 : 0.34;
   const showBedLabels = mapZoom >= BED_VISIBLE_ZOOM;
@@ -91,6 +99,14 @@ export function FarmHouseFeature({
   const showOrchidLabels = mapZoom >= ORCHID_VISIBLE_ZOOM;
   const detailSource = getHouseDetailSource(house, zoomData);
   const bedGeometries = getBedGeometries(geometry, detailSource.physicalBeds);
+  const selectHouseFirst = phone && !showBedLabels;
+  const selectHouse = () => onSelectHouse(house);
+  // Orchid blocks are too small to aim at below bed zoom, so a tap there does nothing.
+  const selectOrchidGroup = selectHouseFirst
+    ? selectHouse
+    : showBedLabels
+      ? onSelectOrchidGroup
+      : () => undefined;
 
   return (
     <>
@@ -118,11 +134,20 @@ export function FarmHouseFeature({
       />
 
       <Marker
-        icon={createLabelIcon({
-          background: selected ? "#246df2" : warning ? "#b76600" : "#155c30",
-          text: String(house.houseNumber) + "동",
-          width: 54,
-        })}
+        icon={
+          selectHouseFirst
+            ? createCompactHouseIcon({
+                background: labelColor,
+                groupCount: house.orchidGroupCount,
+                houseNumber: house.houseNumber,
+                width: geometry.width * 2 ** mapZoom,
+              })
+            : createLabelIcon({
+                background: labelColor,
+                text: String(house.houseNumber) + "동",
+                width: 54,
+              })
+        }
         interactive={false}
         keyboard={false}
         position={toLatLng({
@@ -131,7 +156,7 @@ export function FarmHouseFeature({
         })}
       />
 
-      {!showBedLabels ? (
+      {!showBedLabels && !selectHouseFirst ? (
         <Marker
           icon={createBottomMetricIcon({
             status: warning ? "주의" : "정상",
@@ -164,18 +189,19 @@ export function FarmHouseFeature({
           selectedOrchidGroup={selectedOrchidGroup}
           selectedPhysicalBedId={selectedPhysicalBedId}
           showBedLabel={showBedLabels}
+          showGroupCount={!showZoneLabels && !selectHouseFirst}
           showOrchidLabels={showOrchidLabels}
           showZoneLabels={showZoneLabels}
           onSelectBed={(selectedBed) => {
-            if (detailSource.isReal) {
+            if (detailSource.isReal && !selectHouseFirst) {
               onSelectPhysicalBed(selectedBed);
               return;
             }
 
             onSelectHouse(house);
           }}
-          onSelectBedZone={onSelectBedZone}
-          onSelectOrchidGroup={onSelectOrchidGroup}
+          onSelectBedZone={selectHouseFirst ? selectHouse : onSelectBedZone}
+          onSelectOrchidGroup={selectOrchidGroup}
         />
       ))}
     </>
@@ -194,6 +220,7 @@ function FarmBedFeature({
   selectedOrchidGroup,
   selectedPhysicalBedId,
   showBedLabel,
+  showGroupCount,
   showOrchidLabels,
   showZoneLabels,
   onSelectBed,
@@ -211,6 +238,7 @@ function FarmBedFeature({
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
   selectedPhysicalBedId: number | null;
   showBedLabel: boolean;
+  showGroupCount: boolean;
   showOrchidLabels: boolean;
   showZoneLabels: boolean;
   onSelectBed: (bed: PhysicalBed) => void;
@@ -260,7 +288,7 @@ function FarmBedFeature({
           position={toLatLng({ x: rect.x + rect.width / 2, y: rect.y - 7 })}
         />
       ) : null}
-      {!showZoneLabels ? (
+      {showGroupCount ? (
         <Marker
           icon={createTinyBadgeIcon(String(groupCount) + "묶음")}
           interactive={false}
@@ -394,9 +422,7 @@ function FarmZoneFeature({
                 eventHandlers={{
                   click: (event) => {
                     stopLeafletClick(event);
-                    if (mapZoom >= BED_VISIBLE_ZOOM) {
-                      onSelectOrchidGroup(toFarmStatusItem(group, zone));
-                    }
+                    onSelectOrchidGroup(toFarmStatusItem(group, zone));
                   },
                 }}
                 pathOptions={{

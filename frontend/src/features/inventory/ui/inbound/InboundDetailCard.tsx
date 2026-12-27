@@ -70,6 +70,12 @@ export function InboundDetailCard({
       {editing ? "취소" : "수정"}
     </DetailActionButton>
   ) : null;
+  // 포트 작업이 다음 단계면 그 단추를 고정하고, 수정은 접히는 단추 맨 앞으로 옮긴다.
+  const pottingButton = record.availableActions.includes("EXECUTE_POTTING") ? (
+    <DetailActionButton icon={Scissors} tone="primary" onClick={onOpenPotting}>
+      포트 작업 실행
+    </DetailActionButton>
+  ) : null;
   return (
     <DetailCard className="flex flex-col">
       <DetailHeader
@@ -86,15 +92,11 @@ export function InboundDetailCard({
           </StatusBadge>
         }
         summary={<DetailStats items={inboundStats(record)} />}
-        primaryAction={editButton}
+        primaryAction={editing ? editButton : (pottingButton ?? editButton)}
         actions={
           editing ? null : (
             <>
-              {record.availableActions.includes("EXECUTE_POTTING") ? (
-                <DetailActionButton icon={Scissors} onClick={onOpenPotting}>
-                  포트 작업 실행
-                </DetailActionButton>
-              ) : null}
+              {pottingButton ? editButton : null}
               {record.availableActions.includes("VOID_POTTING") ? (
                 <DetailActionButton tone="danger" onClick={onOpenPottingVoid}>
                   포트 작업 취소

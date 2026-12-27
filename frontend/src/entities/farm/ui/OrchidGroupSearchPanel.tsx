@@ -279,7 +279,7 @@ function SearchResultButton({
               {orchidGroup.varietyName}
             </p>
             <p className="mt-1 text-xs text-[#5e6a61]">
-              {orchidGroup.houseNumber}동 {orchidGroup.physicalBedNumber}배드{" "}
+              {orchidGroup.houseNumber}동 {orchidGroup.physicalBedNumber}다이{" "}
               {orchidGroup.bedZoneName}
             </p>
           </div>

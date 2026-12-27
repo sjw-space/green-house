@@ -8,6 +8,7 @@ import type { WorkExecutionDialogProps } from "../../../model/operation/workExec
 import { TextField } from "../../common/FormFields";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -81,6 +82,8 @@ export function DiscardExecutionDialog({
   return (
     <Dialog
       open={true}
+      saving={saving}
+      confirmDiscard
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
@@ -89,13 +92,16 @@ export function DiscardExecutionDialog({
         aria-describedby={undefined}
         className="z-[1301] max-w-lg rounded-lg bg-white shadow-2xl"
         overlayClassName="z-[1300] bg-black/45"
+        phoneScreen={{ title: "폐기 결과", back: "작업 상세" }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">폐기 결과 입력</DialogTitle>
-        <header className="flex items-start justify-between border-b p-4">
+        <header className="flex items-start justify-between border-b p-4 max-lg:border-border max-lg:px-4 max-lg:py-3">
           <div>
-            <p className="text-sm font-semibold text-[#9b341e]">폐기 결과</p>
-            <h2 className="mt-1 text-xl font-semibold text-foreground">
+            <p className="text-sm font-semibold text-[#9b341e] max-lg:hidden">
+              폐기 결과
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-foreground max-lg:mt-0 max-lg:text-lg">
               {source?.varietyName ?? target.varietyName}
             </h2>
             <p className="mt-1 text-sm text-[#5c6a60]">
@@ -106,6 +112,7 @@ export function DiscardExecutionDialog({
           <Button
             variant="outline"
             size="icon-sm"
+            className="max-lg:hidden"
             type="button"
             onClick={onClose}
             aria-label="닫기"
@@ -114,7 +121,7 @@ export function DiscardExecutionDialog({
           </Button>
         </header>
 
-        <div className="space-y-4 p-4">
+        <div className="space-y-4 p-4 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
             <TextField
               label="폐기 수량"
@@ -161,8 +168,13 @@ export function DiscardExecutionDialog({
           ) : null}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t p-4">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <DialogActions flush className="flex justify-end gap-2 border-t p-4">
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             취소
           </Button>
           <button
@@ -173,7 +185,7 @@ export function DiscardExecutionDialog({
           >
             {saving ? "처리 중" : "폐기 결과 저장"}
           </button>
-        </footer>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

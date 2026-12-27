@@ -46,7 +46,7 @@ export function FilterField({
     <label
       className={
         layout === "row"
-          ? "grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border-subtle py-4 sm:grid-cols-[7rem_minmax(0,1fr)]"
+          ? "block lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
           : undefined
       }
     >
@@ -55,7 +55,7 @@ export function FilterField({
           hideLabel
             ? "sr-only"
             : layout === "row"
-              ? "text-sm font-semibold text-foreground-subtle"
+              ? "text-sm font-semibold text-foreground-subtle max-lg:mb-1 max-lg:block"
               : "mb-1 block text-sm font-semibold text-foreground-subtle"
         }
       >
@@ -90,7 +90,7 @@ export function FilterInput({
       <input
         className={cn(
           "h-8 w-full rounded-md border border-input px-2 text-sm",
-          layout === "row" && "h-10 min-w-0",
+          layout === "row" && "h-10 min-w-0 max-lg:h-11 max-lg:text-base",
           className,
         )}
         placeholder={placeholder}
@@ -123,6 +123,7 @@ export function FilterSelect({
         aria-label={layout === "row" ? label : undefined}
         className={cn(
           "h-10 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm",
+          layout === "row" && "max-lg:h-11 max-lg:text-base",
           className,
         )}
         value={value}
@@ -151,14 +152,14 @@ export function FilterDateRange({
     <div
       className={
         layout === "row"
-          ? "grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 py-4 sm:grid-cols-[7rem_minmax(0,1fr)]"
+          ? "lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:py-4"
           : undefined
       }
     >
       <span
         className={
           layout === "row"
-            ? "text-sm font-semibold text-foreground-subtle"
+            ? "text-sm font-semibold text-foreground-subtle max-lg:mb-1 max-lg:block"
             : "mb-1 block text-sm font-semibold text-foreground-subtle"
         }
       >
@@ -169,7 +170,7 @@ export function FilterDateRange({
         role="group"
         className={
           layout === "row"
-            ? "grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center"
+            ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-lg:gap-1.5 max-lg:[&_input]:h-11"
             : "grid grid-cols-[1fr_auto_1fr] items-center gap-2"
         }
       >
@@ -180,13 +181,7 @@ export function FilterDateRange({
           value={from}
           onChange={(event) => onFromChange(event.target.value)}
         />
-        <span
-          aria-hidden="true"
-          className={cn(
-            "text-[#7a8680]",
-            layout === "row" && "hidden sm:block",
-          )}
-        >
+        <span aria-hidden="true" className="text-[#7a8680]">
           ~
         </span>
         <input

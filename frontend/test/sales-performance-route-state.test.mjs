@@ -101,3 +101,16 @@ test("active preset matches the applied range", () => {
     null,
   );
 });
+
+test("a pressed preset wins when several cover the same range", () => {
+  const december = ["2026-01-01", "2026-12-23", "2026-12-23"];
+  assert.equal(activePeriodPreset(...december), "THIS_YEAR");
+  assert.equal(
+    activePeriodPreset(...december, "LAST_12_MONTHS"),
+    "LAST_12_MONTHS",
+  );
+  assert.equal(
+    activePeriodPreset("2026-12-01", "2026-12-23", "2026-12-23", "THIS_YEAR"),
+    "THIS_MONTH",
+  );
+});

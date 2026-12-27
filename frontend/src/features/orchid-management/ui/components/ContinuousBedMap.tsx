@@ -11,6 +11,10 @@ import type { MapCellRangePick, OrchidSelection } from "../../model/types";
 import { resolveActualPlacementMaxPosition } from "../../lib/bedLayoutUtils";
 import PhysicalBedBlock from "./PhysicalBedBlock";
 
+// A finger moves a little during a tap; for touch use the carousel's own drag threshold.
+const MOUSE_DRAG_PX = 6;
+const TOUCH_DRAG_PX = 10;
+
 export default function ContinuousBedMap({
   bedOrder,
   bedsById,
@@ -24,6 +28,7 @@ export default function ContinuousBedMap({
   selection,
   showScale,
   cellRangePick,
+  slideCount,
   onStartBedIndexChange,
   onPickCellRange,
   onSelectBedZone,
@@ -42,12 +47,15 @@ export default function ContinuousBedMap({
   selection: OrchidSelection | null;
   showScale: boolean;
   cellRangePick: MapCellRangePick;
+  /** Beds shown at once; defaults to `visibleBedCount` (the phone shows one). */
+  slideCount?: number;
   onStartBedIndexChange: (index: number) => void;
   onPickCellRange: (bedZoneId: number, cell: number) => void;
   onSelectBedZone: (bedZoneId: number) => void;
   onSelectPhysicalBed: (physicalBedId: number) => void;
   onSelectOrchidGroup: (orchidGroupId: number) => void;
 }) {
+  const perView = slideCount ?? visibleBedCount;
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerDraggedRef = useRef(false);
   const lastDragEndRef = useRef(0);
@@ -74,27 +82,24 @@ export default function ContinuousBedMap({
     if (!emblaApi) return;
     emblaApi.reInit();
     emblaApi.scrollTo(startBedIndex, true);
-  }, [emblaApi, startBedIndex, visibleBedCount]);
+  }, [emblaApi, startBedIndex, perView]);
 
-  const renderStartIndex = Math.max(0, startBedIndex - visibleBedCount);
-  const renderEndIndex = Math.min(
-    bedOrder.length,
-    startBedIndex + visibleBedCount * 2,
-  );
+  const renderStartIndex = Math.max(0, startBedIndex - perView);
+  const renderEndIndex = Math.min(bedOrder.length, startBedIndex + perView * 2);
   const actualPlacementMaxPosition = useMemo(() => {
     if (!actualPlacement) return null;
     const visibleBedOrder = bedOrder.slice(
       startBedIndex,
-      startBedIndex + visibleBedCount,
+      startBedIndex + perView,
     );
     return resolveActualPlacementMaxPosition(
       visibleBedOrder.map((item) => bedsById.get(item.id)?.positionUnitCount),
     );
-  }, [actualPlacement, bedOrder, bedsById, startBedIndex, visibleBedCount]);
+  }, [actualPlacement, bedOrder, bedsById, startBedIndex, perView]);
 
   return (
     <section
-      className="h-full min-h-0 overflow-hidden rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm"
+      className="h-full min-h-0 overflow-hidden rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm max-lg:border-0 max-lg:p-0 max-lg:shadow-none"
       data-testid="map-root"
     >
       <div
@@ -114,7 +119,8 @@ export default function ContinuousBedMap({
           const start = pointerStartRef.current;
           if (
             start &&
-            Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6
+            Math.hypot(event.clientX - start.x, event.clientY - start.y) >
+              (event.pointerType === "mouse" ? MOUSE_DRAG_PX : TOUCH_DRAG_PX)
           ) {
             pointerDraggedRef.current = true;
           }
@@ -138,7 +144,7 @@ export default function ContinuousBedMap({
               <div
                 key={bedOrderItem.id}
                 className="min-w-0 shrink-0 pl-3"
-                style={{ flexBasis: `${100 / visibleBedCount}%` }}
+                style={{ flexBasis: `${100 / perView}%` }}
               >
                 {bed && index >= renderStartIndex && index < renderEndIndex ? (
                   <PhysicalBedBlock
@@ -169,17 +175,14 @@ export default function ContinuousBedMap({
               </div>
             );
           })}
-          {Array.from(
-            { length: Math.max(0, visibleBedCount - 1) },
-            (_, index) => (
-              <div
-                aria-hidden="true"
-                className="min-w-0 shrink-0 pl-3"
-                key={`end-placeholder-${index}`}
-                style={{ flexBasis: `${100 / visibleBedCount}%` }}
-              />
-            ),
-          )}
+          {Array.from({ length: Math.max(0, perView - 1) }, (_, index) => (
+            <div
+              aria-hidden="true"
+              className="min-w-0 shrink-0 pl-3"
+              key={`end-placeholder-${index}`}
+              style={{ flexBasis: `${100 / perView}%` }}
+            />
+          ))}
         </div>
       </div>
     </section>

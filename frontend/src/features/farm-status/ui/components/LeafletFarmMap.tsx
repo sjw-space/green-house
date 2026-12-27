@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MapContainer } from "react-leaflet";
-import { canvas, CRS, type Map as LeafletMap } from "leaflet";
+import { canvas, CRS, point, type Map as LeafletMap } from "leaflet";
 import type {
   BedZone,
   FarmStatusZoomData,
@@ -25,27 +25,40 @@ import {
   MapZoomBridge,
 } from "./leaflet-farm-map/MapBridges";
 import {
+  BED_VISIBLE_ZOOM,
   FARM_ACTUAL_PAN_BOUNDS,
   FARM_PAN_BOUNDS,
   getLevelByMapZoom,
   INITIAL_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
+  ORCHID_VISIBLE_ZOOM,
   WHEEL_PX_PER_ZOOM_LEVEL,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from "./leaflet-farm-map/config";
 import {
+  boundsOf,
   findOrchidGroupCenter,
   getScaledHouseLayout,
   toLatLng,
+  type FarmHouseGeometry,
 } from "./leaflet-farm-map/geometry";
 
-type LeafletFarmMapProps = {
+/** Moves the phone map from outside it: the screen's own buttons and search results. */
+export type FarmMapControls = {
+  showFarm: () => void;
+  focusHouse: (houseId: number) => void;
+  focusOrchidGroup: (orchidGroupId: number) => void;
+};
+
+export type LeafletFarmMapProps = {
+  colorMode: FarmStatusColorMode;
   detailPanelOpen: boolean;
   filterMatches: FarmStatusFilterMatches;
   hasActiveSearch: boolean;
   houses: HouseStatusSummary[];
+  layoutMode: FarmStatusLayoutMode;
   selectedBedZoneId: number | null;
   selectedHouseId: number | null;
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
@@ -60,13 +73,31 @@ type LeafletFarmMapProps = {
   onSelectPhysicalBed: (bed: PhysicalBed) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onColorModeChange: (mode: FarmStatusColorMode) => void;
+  onLayoutModeChange: (mode: FarmStatusLayoutMode) => void;
+  /**
+   * `phone` fits the whole farm to the screen, leaves the controls to the screen
+   * (`onControlsChange`) and selects a house first when zoomed out.
+   */
+  variant?: "desktop" | "phone";
+  onControlsChange?: (controls: FarmMapControls) => void;
 };
 
+// Phone screen chrome over the map: the search row on top, the summary panel over the
+// lower half (see MobileFarmStatus).
+const PHONE_TOP_INSET = 72;
+const PHONE_FARM_BOTTOM_INSET = 64;
+const PHONE_PANEL_SHARE = 0.5;
+/** Narrowest a focused house may be: its beds are wide enough to tap and their names fit. */
+const PHONE_HOUSE_MIN_WIDTH = 152;
+
 export default function LeafletFarmMap({
+  colorMode,
   detailPanelOpen,
   filterMatches,
   hasActiveSearch,
   houses,
+  layoutMode,
   selectedBedZoneId,
   selectedHouseId,
   selectedOrchidGroup,
@@ -81,12 +112,14 @@ export default function LeafletFarmMap({
   onSelectPhysicalBed,
   onZoomIn,
   onZoomOut,
+  onColorModeChange,
+  onLayoutModeChange,
+  variant = "desktop",
+  onControlsChange,
 }: LeafletFarmMapProps) {
+  const phone = variant === "phone";
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [mapZoom, setMapZoom] = useState(INITIAL_ZOOM);
-  const [layoutMode, setLayoutMode] =
-    useState<FarmStatusLayoutMode>("NORMALIZED");
-  const [colorMode, setColorMode] = useState<FarmStatusColorMode>("STATUS");
   const mapRenderer = useMemo(() => canvas({ padding: 0.5 }), []);
   const currentLevel = getLevelByMapZoom(mapZoom);
 
@@ -111,8 +144,81 @@ export default function LeafletFarmMap({
     onReset();
   }, [map, onReset]);
 
+  const controls = useMemo<FarmMapControls | null>(() => {
+    if (!map) return null;
+    const panelInset = () => map.getSize().y * PHONE_PANEL_SHARE;
+    const geometryOfHouse = (houseId: number) => {
+      const house = houses.find((item) => item.houseId === houseId);
+      return scaledHouseLayout.find(
+        (item) => item.houseNumber === house?.houseNumber,
+      );
+    };
+    return {
+      showFarm: () => fitFarm(map, scaledHouseLayout, true),
+      focusHouse: (houseId) => {
+        const geometry = geometryOfHouse(houseId);
+        if (!geometry) return;
+        const size = map.getSize();
+        const top = PHONE_TOP_INSET;
+        // Below the house: its name.
+        const bottom = panelInset() + 36;
+        const fitZoom = map.getBoundsZoom(
+          boundsOf(geometry),
+          false,
+          point(32, top + bottom),
+        );
+        const zoom = Math.max(
+          fitZoom,
+          BED_VISIBLE_ZOOM,
+          Math.log2(PHONE_HOUSE_MIN_WIDTH / geometry.width),
+        );
+        // A house taller than the space above the panel shows its end with the bed names.
+        const screenHeight = geometry.height * 2 ** zoom;
+        const free = Math.max(0, size.y - top - bottom - screenHeight);
+        const houseEnd = map.project(
+          toLatLng({ x: geometry.x + geometry.width / 2, y: geometry.y }),
+          zoom,
+        );
+        const endOnScreen = size.y - bottom - free / 2;
+        map.flyTo(
+          map.unproject(houseEnd.subtract([0, endOnScreen - size.y / 2]), zoom),
+          zoom,
+          { duration: 0.45 },
+        );
+      },
+      focusOrchidGroup: (orchidGroupId) => {
+        const center = findOrchidGroupCenter(
+          orchidGroupId,
+          scaledHouseLayout,
+          houseByNumber,
+          zoomData,
+        );
+        if (!center) return;
+        const zoom = Math.max(map.getZoom(), ORCHID_VISIBLE_ZOOM);
+        // Put the block in the middle of the map area left above the panel.
+        const shift = (panelInset() - PHONE_TOP_INSET) / 2;
+        const target = map.unproject(
+          map.project(toLatLng(center), zoom).add([0, shift]),
+          zoom,
+        );
+        map.flyTo(target, zoom, { duration: 0.45 });
+      },
+    };
+  }, [houseByNumber, houses, map, scaledHouseLayout, zoomData]);
+
+  useEffect(() => {
+    if (phone && controls) onControlsChange?.(controls);
+  }, [controls, onControlsChange, phone]);
+
+  // Phone: start with (and after a layout change, return to) the whole farm on screen.
+  useEffect(() => {
+    if (!phone || !map) return;
+    fitFarm(map, scaledHouseLayout, false);
+  }, [map, phone, scaledHouseLayout]);
+
   useEffect(() => {
     if (
+      phone ||
       !map ||
       (!selectedOrchidGroup && (!selectedHouseId || !detailPanelOpen))
     ) {
@@ -157,6 +263,7 @@ export default function LeafletFarmMap({
     houseByNumber,
     houses,
     map,
+    phone,
     scaledHouseLayout,
     selectedHouseId,
     selectedOrchidGroup,
@@ -164,7 +271,11 @@ export default function LeafletFarmMap({
   ]);
 
   return (
-    <div className="relative h-full min-h-0 overflow-hidden border border-[#cdd9c8] bg-[#95b969] shadow-sm">
+    <div
+      className={`relative h-full min-h-0 overflow-hidden bg-[#95b969] ${
+        phone ? "" : "border border-[#cdd9c8] shadow-sm"
+      }`}
+    >
       <MapContainer
         attributionControl={false}
         center={toLatLng({ x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 })}
@@ -212,6 +323,7 @@ export default function LeafletFarmMap({
               selectedOrchidGroup={selectedOrchidGroup}
               selectedPhysicalBedId={selectedPhysicalBedId}
               selectedTarget={selectedTarget}
+              phone={phone}
               zoomData={zoomData}
               onSelectBedZone={onSelectBedZone}
               onSelectHouse={onSelectHouse}
@@ -222,20 +334,57 @@ export default function LeafletFarmMap({
         })}
       </MapContainer>
 
-      <FarmMapOverlay
-        currentLevel={currentLevel}
-        colorMode={colorMode}
-        houses={houses}
-        layoutMode={layoutMode}
-        map={map}
-        mapZoom={mapZoom}
-        resetMap={resetMap}
-        onColorModeChange={setColorMode}
-        onLayoutModeChange={(mode) => {
-          setLayoutMode(mode);
-          resetMap();
-        }}
-      />
+      {phone ? null : (
+        <FarmMapOverlay
+          currentLevel={currentLevel}
+          colorMode={colorMode}
+          houses={houses}
+          layoutMode={layoutMode}
+          map={map}
+          mapZoom={mapZoom}
+          resetMap={resetMap}
+          onColorModeChange={onColorModeChange}
+          onLayoutModeChange={(mode) => {
+            onLayoutModeChange(mode);
+            resetMap();
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** Fits every house on a phone screen, letting the map zoom out that far. */
+function fitFarm(
+  map: LeafletMap,
+  layout: FarmHouseGeometry[],
+  animate: boolean,
+) {
+  if (layout.length === 0) return;
+  // Room for the house labels drawn above each house.
+  const margin = 24;
+  const left = Math.min(...layout.map((item) => item.x)) - margin;
+  const top = Math.min(...layout.map((item) => item.y)) - margin;
+  const right = Math.max(...layout.map((item) => item.x + item.width)) + margin;
+  const bottom =
+    Math.max(...layout.map((item) => item.y + item.height)) + margin;
+  const bounds = boundsOf({
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  });
+  const padding = {
+    paddingTopLeft: [12, PHONE_TOP_INSET] as [number, number],
+    paddingBottomRight: [12, PHONE_FARM_BOTTOM_INSET] as [number, number],
+  };
+  // getBoundsZoom never goes below the current minimum, so lift it first.
+  map.setMinZoom(-10);
+  const fitZoom = map.getBoundsZoom(
+    bounds,
+    false,
+    point(24, PHONE_TOP_INSET + PHONE_FARM_BOTTOM_INSET),
+  );
+  map.setMinZoom(Math.min(MIN_ZOOM, fitZoom - 0.5));
+  map.fitBounds(bounds, { ...padding, animate });
 }

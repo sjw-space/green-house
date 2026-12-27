@@ -1,6 +1,16 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { Children, useEffect, useRef, type ReactNode } from "react";
+import {
+  closeMobileDetail,
+  useMobileDetailPanel,
+  wasMobileDetailOpenedFromList,
+} from "@/shared/lib/mobileDetailPanel";
 
 const defaultColumns = "lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]";
+// Below `lg` the single column must not grow with its content, or the list runs off the screen.
+const splitGrid =
+  "grid min-h-0 min-w-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)]";
 
 export function TabLayout({
   children,
@@ -34,14 +44,74 @@ export function TabSplit({
   children,
   columns = defaultColumns,
   gap = "gap-3",
+  mobileDetail = false,
+  selectionInUrl = true,
 }: {
   children: ReactNode;
   columns?: string;
   gap?: string;
+  /**
+   * Below 1024px show the list (first child) or the detail (second child), not both. The list's
+   * row selection must call `openMobileDetailParam`.
+   */
+  mobileDetail?: boolean;
+  /**
+   * False when the selection lives only in the screen's state: after a reload or a link the
+   * detail would have nothing selected, so the list shows instead.
+   */
+  selectionInUrl?: boolean;
 }) {
+  if (!mobileDetail) {
+    return <div className={`${splitGrid} ${gap} ${columns}`}>{children}</div>;
+  }
   return (
-    <div className={`grid min-h-0 min-w-0 flex-1 ${gap} ${columns}`}>
+    <MobileDetailSplit
+      columns={columns}
+      gap={gap}
+      selectionInUrl={selectionInUrl}
+    >
       {children}
+    </MobileDetailSplit>
+  );
+}
+
+function MobileDetailSplit({
+  children,
+  columns,
+  gap,
+  selectionInUrl,
+}: {
+  children: ReactNode;
+  columns: string;
+  gap: string;
+  selectionInUrl: boolean;
+}) {
+  const { open: detailInUrl } = useMobileDetailPanel();
+  const open =
+    detailInUrl && (selectionInUrl || wasMobileDetailOpenedFromList());
+  const stale = detailInUrl && !open;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [list, ...rest] = Children.toArray(children);
+
+  useEffect(() => {
+    // Nothing selected to show: drop the flag so the header offers the menu again.
+    if (stale) closeMobileDetail();
+  }, [stale]);
+
+  useEffect(() => {
+    // The page scrolls inside the app shell; start the other pane at its top.
+    rootRef.current?.closest(".app-content")?.scrollTo({ top: 0 });
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={`${splitGrid} ${gap} ${columns}`}>
+      <div className={open ? "contents max-lg:hidden" : "contents"}>{list}</div>
+      <div
+        data-mobile-detail=""
+        className={open ? "contents" : "contents max-lg:hidden"}
+      >
+        {rest}
+      </div>
     </div>
   );
 }

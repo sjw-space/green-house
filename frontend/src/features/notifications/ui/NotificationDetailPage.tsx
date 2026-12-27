@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { COMMON_ROUTES } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
@@ -31,6 +31,13 @@ const STATE_BADGE: Partial<
   OPEN: { label: "남음", tone: "orange" },
   CLOSED: { label: "처리됨", tone: "green" },
   GONE: { label: "없어짐", tone: "gray" },
+};
+
+const STATE_ORDER: Record<NotificationTargetState, number> = {
+  OPEN: 0,
+  NONE: 1,
+  CLOSED: 2,
+  GONE: 3,
 };
 
 /**
@@ -66,13 +73,23 @@ export function NotificationDetailPage({ id }: { id: number }) {
   const item = notification.data;
   const view = describeNotification(item, renderers);
   const listHref = notificationListHref(item, renderers);
+  // What is left to handle comes first; the server keeps the recorded order within each state.
   const rows = targets.data
-    ? describeTargets(item.type, targets.data, renderers)
+    ? describeTargets(item.type, targets.data, renderers).sort(
+        (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state],
+      )
     : [];
   const counts = countTargetStates(rows);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-1 md:p-6">
+      <Link
+        href={COMMON_ROUTES.notifications}
+        className="-mb-2 flex h-11 w-fit items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground-subtle hover:bg-muted lg:hidden"
+      >
+        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        알림
+      </Link>
       <header className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">
           알림 · {formatOccurredAt(item.lastOccurredAt, timeZone)}
@@ -156,18 +173,18 @@ function TargetRow({ row }: { row: NotificationTargetRow }) {
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            "block truncate text-base",
+            "line-clamp-2 text-base",
             done ? "font-medium text-muted-foreground" : "font-semibold",
           )}
         >
           {row.label}
         </span>
         {row.details.length > 0 ? (
-          // Each detail stays on one line; lines break between them.
+          // Lines break between the details; one longer than the row breaks inside.
           <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-[#4f5d55]">
             {row.details.map((part, index) => (
-              <span key={index} className="whitespace-nowrap">
-                {part}
+              <span key={index} className="flex min-w-0">
+                <span className="min-w-0">{part}</span>
                 {index < row.details.length - 1 ? (
                   <span aria-hidden="true" className="ml-1.5">
                     ·

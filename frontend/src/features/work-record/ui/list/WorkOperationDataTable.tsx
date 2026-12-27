@@ -123,6 +123,7 @@ export function WorkOperationDataTable({
 
   return (
     <DataTable
+      pageList
       actions={actions}
       columns={columns}
       data={operations}
@@ -144,7 +145,56 @@ export function WorkOperationDataTable({
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.title}
+            </span>
+            <span className="shrink-0 rounded bg-border-subtle px-2 py-1 text-[11px] font-bold text-[#435047]">
+              {operationStatusLabel(row.status)}
+            </span>
+          </span>
+          <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate text-muted-foreground">
+              {formatDateRange(row)} · {row.workType} ·{" "}
+              {workOperationScopeLabel(row)}
+            </span>
+            <span className="shrink-0 font-semibold">
+              {row.progress.progressPercent}%
+            </span>
+          </span>
+          <PhoneRelationSummary operation={row} />
+        </>
+      )}
     />
+  );
+}
+
+/** The card opens the detail, which lists these operations. */
+function PhoneRelationSummary({
+  operation,
+}: {
+  operation: WorkOperationSummary;
+}) {
+  const together = (operation.relationSummary?.creationBatchSize ?? 1) - 1;
+  const linked = operation.relationSummary?.linkedOperationCount ?? 0;
+  if (together <= 0 && linked <= 0 && operation.correctionCount <= 0)
+    return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1">
+      {together > 0 ? (
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+          함께 등록 {together}건
+        </span>
+      ) : null}
+      {linked > 0 ? (
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+          연관 작업 {linked}건
+        </span>
+      ) : null}
+      <WorkCorrectionBadge count={operation.correctionCount} />
+    </span>
   );
 }
 

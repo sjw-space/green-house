@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/primitives/button";
 import {
   Dialog,
@@ -17,18 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
+import { ConfirmContext, type Confirm, type ConfirmOptions } from "./confirm";
 
-export type ConfirmOptions = {
-  title: string;
-  description?: ReactNode;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  tone?: "default" | "destructive";
-};
-
-type Confirm = (options: ConfirmOptions) => Promise<boolean>;
-
-const ConfirmContext = createContext<Confirm | null>(null);
+export {
+  DISCARD_DRAFT_CONFIRM,
+  useConfirm,
+  type ConfirmOptions,
+} from "./confirm";
 
 type PendingConfirm = ConfirmOptions & { resolve: (value: boolean) => void };
 
@@ -85,9 +73,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 </DialogDescription>
               ) : null}
             </DialogHeader>
-            <DialogFooter className="mt-5">
+            <DialogFooter className="mt-5 max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
               <Button variant="outline" onClick={() => settle(false)}>
-                {pending.cancelLabel ?? "취소"}
+                {pending.phoneCancelLabel ? (
+                  <>
+                    <span className="lg:hidden">
+                      {pending.phoneCancelLabel}
+                    </span>
+                    <span className="max-lg:hidden">
+                      {pending.cancelLabel ?? "취소"}
+                    </span>
+                  </>
+                ) : (
+                  (pending.cancelLabel ?? "취소")
+                )}
               </Button>
               <Button
                 variant={
@@ -104,18 +103,3 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     </ConfirmContext.Provider>
   );
 }
-
-export function useConfirm(): Confirm {
-  const confirm = useContext(ConfirmContext);
-  if (!confirm) {
-    throw new Error("ConfirmProvider가 없습니다.");
-  }
-  return confirm;
-}
-
-export const DISCARD_DRAFT_CONFIRM: ConfirmOptions = {
-  title: "작성 중인 내용을 버리고 닫을까요?",
-  description: "입력한 내용은 저장되지 않습니다.",
-  confirmLabel: "닫기",
-  tone: "destructive",
-};

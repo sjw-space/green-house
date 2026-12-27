@@ -25,7 +25,7 @@ export function DashboardPanel({
         <h2 className="text-[17px] font-bold text-foreground 2xl:text-[19px]">
           {title}
           {subtitle ? (
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
+            <span className="ml-2 text-sm font-normal text-muted-foreground max-sm:ml-0 max-sm:block">
               {subtitle}
             </span>
           ) : null}

@@ -36,10 +36,11 @@ export function WorkTypeSettingsSection() {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#d7ddd4] bg-white shadow-sm">
-      <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
-        <div>
+      {/* Phones: the count sits beside the title and the description gets the full width. */}
+      <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1">
+        <div className="max-lg:contents">
           <h2 className="text-xl font-semibold">작업 유형</h2>
-          <p className="mt-1 text-sm text-[#5c6a60]">
+          <p className="mt-1 text-sm text-[#5c6a60] max-lg:col-span-2 max-lg:row-start-2 max-lg:mt-0">
             작업 등록 화면과 같은 구분으로 보여 줍니다. 바꾸면 바로 저장되고
             작업 등록 화면에 반영됩니다.
           </p>
@@ -290,14 +291,14 @@ function FixedWorkTypes({
         {workTypes.map((workType) => (
           <li
             key={workType.id}
-            className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-background px-3 py-2 text-sm"
+            className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-background px-3 py-2 text-sm max-lg:flex-wrap max-lg:gap-y-0.5"
           >
             <Lock
-              className="h-3.5 w-3.5 text-muted-foreground"
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
             <span className="font-semibold">{workType.name}</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
               {getWorkTypeTemplateLabel(workType.template)}
             </span>
             {!workType.active ? (

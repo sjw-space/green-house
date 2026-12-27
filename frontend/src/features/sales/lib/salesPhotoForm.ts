@@ -185,7 +185,7 @@ export function withConnectedSalesGroups(
                     varietyId: String(group.varietyId),
                     varietyName: group.varietyName,
                     genus: group.genus,
-                    locationLabel: `${group.houseNumber}동 ${group.physicalBedNumber}배드 ${group.bedZoneName}`,
+                    locationLabel: `${group.houseNumber}동 ${group.physicalBedNumber}다이 ${group.bedZoneName}`,
                     availableQuantity: group.availableQuantity,
                     quantity: "0",
                   })),

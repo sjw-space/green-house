@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   formatCompactWon,
   formatNumber,
@@ -29,12 +29,12 @@ export function SalesPerformanceSummary({
   return (
     <section
       aria-label="합계"
-      className="grid grid-cols-2 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]"
+      className="grid grid-cols-3 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]"
     >
       <Card
         label="매출"
         badge={netOfCommission ? "경매 수수료 차감 추정" : undefined}
-        className="col-span-2 md:col-span-1"
+        className="col-span-3 md:col-span-1"
       >
         <strong className="text-xl leading-tight tabular-nums">
           {formatWon(amount)}
@@ -69,9 +69,7 @@ export function SalesPerformanceSummary({
         </p>
       </Card>
       <Card label="판매 수량" note="경매는 낙찰 수량">
-        <strong className="text-xl leading-tight tabular-nums">
-          {formatNumber(total.quantity ?? 0)}
-        </strong>
+        <SmallValue>{formatNumber(total.quantity ?? 0)}</SmallValue>
       </Card>
       <Card
         label="전표"
@@ -82,16 +80,28 @@ export function SalesPerformanceSummary({
           )
           .join(" · ")}
       >
-        <strong className="text-xl leading-tight tabular-nums">
-          {formatNumber(total.slipCount ?? 0)}건
-        </strong>
+        <SmallValue>{`${formatNumber(total.slipCount ?? 0)}건`}</SmallValue>
       </Card>
       <Card label="평균 단가" note="매출 ÷ 판매 수량">
-        <strong className="text-xl leading-tight tabular-nums">
-          {formatWon(total.averageUnitPrice)}
-        </strong>
+        <SmallValue>{formatWon(total.averageUnitPrice)}</SmallValue>
       </Card>
     </section>
+  );
+}
+
+/** Phones put the three small cards in one row, so a long value shrinks to its card instead of being cut. */
+function SmallValue({ children }: { children: string }) {
+  // A digit is about 0.62em wide; the rest is room for the wider unit.
+  const fit = 100 / (children.length * 0.62 + 0.5);
+  return (
+    <span className="@container block">
+      <strong
+        className="block text-xl leading-tight whitespace-nowrap tabular-nums max-md:text-[length:min(1rem,var(--fit))]"
+        style={{ "--fit": `${fit.toFixed(1)}cqi` } as CSSProperties}
+      >
+        {children}
+      </strong>
+    </span>
   );
 }
 
@@ -110,7 +120,7 @@ function Card({
 }) {
   return (
     <div
-      className={`flex min-h-25 min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-white px-3 py-2.5 ${className}`}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-white px-3 py-2.5 md:min-h-25 ${className}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-foreground-subtle">
@@ -122,7 +132,9 @@ function Card({
       </div>
       {children}
       {note !== undefined ? (
-        <span className="min-h-4 text-xs text-muted-foreground">{note}</span>
+        <span className="min-h-4 text-xs text-muted-foreground max-md:hidden">
+          {note}
+        </span>
       ) : null}
     </div>
   );

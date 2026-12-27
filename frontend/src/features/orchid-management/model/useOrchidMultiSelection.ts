@@ -27,8 +27,12 @@ export function useOrchidMultiSelection(house: House) {
     setEnabled((current) => !current);
   }
 
-  function toggleOrchidGroup(orchidGroupId: number) {
-    const orchidGroup = orchidGroupsById.get(orchidGroupId);
+  /** `fallback` selects a group whose bed is not loaded, e.g. from a house-wide list. */
+  function toggleOrchidGroup(
+    orchidGroupId: number,
+    fallback?: ReturnType<typeof orchidGroupsFromHouse>[number],
+  ) {
+    const orchidGroup = orchidGroupsById.get(orchidGroupId) ?? fallback;
     if (!orchidGroup) return;
     setSelectedById((current) => {
       const next = new Map(current);
@@ -44,6 +48,7 @@ export function useOrchidMultiSelection(house: House) {
     selectedOrchidGroups,
     toggleEnabled,
     toggleOrchidGroup,
+    clear: () => setSelectedById(new Map()),
   };
 }
 

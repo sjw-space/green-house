@@ -4,7 +4,7 @@ import { LogOut } from "lucide-react";
 import { logout } from "../api/authApi";
 
 type LogoutButtonProps = {
-  variant?: "header" | "sidebar";
+  variant?: "header" | "sidebar" | "drawer";
   onBeforeLogout?: () => Promise<void>;
 };
 
@@ -30,7 +30,9 @@ export function LogoutButton({
       className={
         variant === "sidebar"
           ? "mt-3 flex h-8 w-full items-center justify-center gap-1 overflow-hidden rounded-md bg-white/10 px-2 text-xs font-medium whitespace-nowrap text-white hover:bg-white/15"
-          : "flex h-8 items-center gap-1 rounded-md border border-[#d7ddd4] px-2 text-xs font-medium text-[#4f5d55] hover:bg-muted"
+          : variant === "drawer"
+            ? "flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-white/30 px-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-white/10"
+            : "flex h-8 items-center gap-1 rounded-md border border-[#d7ddd4] px-2 text-xs font-medium text-[#4f5d55] hover:bg-muted"
       }
     >
       <LogOut className="h-4 w-4" aria-hidden="true" />

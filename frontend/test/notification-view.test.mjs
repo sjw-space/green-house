@@ -144,11 +144,11 @@ test("a notification with one target opens that target", () => {
     ).href;
   assert.equal(
     decodeURIComponent(result("3:2026-12-20")),
-    '/sales/auction-results?group=["2026-12-20",3]',
+    '/sales/auction-results?group=["2026-12-20",3]&panel=detail',
   );
   assert.equal(
     decodeURIComponent(result("3:none")),
-    '/sales/auction-results?group=["",3]',
+    '/sales/auction-results?group=["",3]&panel=detail',
   );
 
   const expiry = {
@@ -162,7 +162,7 @@ test("a notification with one target opens that target", () => {
   };
   assert.equal(
     describeNotification(expiry, renderers).href,
-    "/sales/auction?lotId=41",
+    "/sales/auction?lotId=41&panel=detail",
   );
   // Several targets open the notification detail; none recorded (old ones) the filtered list.
   assert.equal(
@@ -208,7 +208,7 @@ test("the detail lists each target by the facts of its module", () => {
     label: "카틀레야 CA15 특",
     details: ["음성 26-06-01 출하 1,200분", "26-06-20 기간 종료"],
     state: "OPEN",
-    href: "/sales/auction?lotId=41",
+    href: "/sales/auction?lotId=41&panel=detail",
   });
   // A target that no longer exists shows by its id and opens nothing.
   assert.equal(rows[1].label, "출하 품목 #42");
@@ -249,7 +249,7 @@ test("the detail lists each target by the facts of its module", () => {
   assert.equal(day.label, "유통(양재) · 26-06-08 경매");
   assert.equal(
     decodeURIComponent(day.href),
-    '/sales/auction-results?group=["2026-06-08",3]',
+    '/sales/auction-results?group=["2026-06-08",3]&panel=detail',
   );
 
   // Unknown types (a newer server) still list their targets, by ref.

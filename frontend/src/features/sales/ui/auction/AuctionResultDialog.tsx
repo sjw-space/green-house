@@ -4,6 +4,7 @@ import type { AuctionAttemptStatus, AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -142,12 +143,14 @@ export function AuctionResultDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !loading) onClose();
       }}
     >
       <DialogContent
         className="flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md"
+        phoneScreen={{ title: "경매 결과 입력", back: "출하 품목" }}
         onCloseAutoFocus={(event) => {
           if (onRestoreFocus) {
             event.preventDefault();
@@ -155,12 +158,12 @@ export function AuctionResultDialog({
           }
         }}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5 max-lg:px-4 max-lg:py-2">
           <div>
             <p className="text-sm font-semibold text-[#3d6f91]">
               출하 품목 #{lot.id}
             </p>
-            <DialogTitle className="mt-1 text-xl font-semibold">
+            <DialogTitle className="mt-1 text-xl font-semibold max-lg:hidden">
               경매 결과 입력
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -170,7 +173,7 @@ export function AuctionResultDialog({
         </div>
 
         <form
-          className="min-h-0 space-y-3 overflow-y-auto p-5"
+          className="min-h-0 space-y-3 overflow-y-auto p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:px-4 max-lg:pt-3 max-lg:pb-0"
           onSubmit={submitResult}
         >
           {saveError && (
@@ -330,8 +333,8 @@ export function AuctionResultDialog({
             />
           </label>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:mt-auto max-lg:border-t max-lg:border-border-subtle max-lg:bg-white max-lg:pt-2">
+            <p className="text-xs text-muted-foreground max-lg:px-4 max-lg:text-sm">
               {resultStatus === "SOLD"
                 ? "낙찰은 대기 수량 전체 입력"
                 : resultStatus === "PARTIALLY_SOLD"
@@ -340,9 +343,13 @@ export function AuctionResultDialog({
                     ? "대기 수량 전체를 유찰로 기록"
                     : "대기 수량 전체를 반환 추정으로 기록"}
             </p>
-            <div className="flex gap-2">
+            <DialogActions
+              flush
+              className="flex gap-2 max-lg:w-full max-lg:border-0 max-lg:pt-0"
+            >
               <Button
                 variant="outline"
+                className="max-lg:hidden"
                 type="button"
                 onClick={onClose}
                 disabled={loading}
@@ -356,7 +363,7 @@ export function AuctionResultDialog({
               >
                 경매 결과 저장
               </Button>
-            </div>
+            </DialogActions>
           </div>
         </form>
       </DialogContent>

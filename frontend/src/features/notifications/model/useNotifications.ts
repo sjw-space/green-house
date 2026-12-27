@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
   getNotification,
@@ -17,6 +22,9 @@ const SUMMARY_REFRESH_MS = 60_000;
 
 export const NOTIFICATION_LIST_SIZE = 10;
 
+/** The notification page shows more than the bell: a phone has no popover to peek with. */
+export const NOTIFICATION_PAGE_SIZE = 30;
+
 export function useNotificationSummary(enabled: boolean) {
   return useQuery({
     queryKey: notificationQueryKeys.summary(),
@@ -31,8 +39,28 @@ export function useNotificationSummary(enabled: boolean) {
 export function useNotificationList(open: boolean) {
   return useQuery({
     queryKey: notificationQueryKeys.list(NOTIFICATION_LIST_SIZE),
-    queryFn: ({ signal }) => getNotifications(NOTIFICATION_LIST_SIZE, signal),
+    queryFn: ({ signal }) =>
+      getNotifications(0, NOTIFICATION_LIST_SIZE, signal),
     enabled: open,
+    staleTime: 0,
+  });
+}
+
+/** The notification page: older notifications are added page by page. */
+export function useNotificationPages() {
+  return useInfiniteQuery({
+    queryKey: notificationQueryKeys.pages(NOTIFICATION_PAGE_SIZE),
+    queryFn: ({ pageParam, signal }) =>
+      getNotifications(pageParam, NOTIFICATION_PAGE_SIZE, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last) =>
+      last.page + 1 < last.totalPages ? last.page + 1 : undefined,
+    // A notification that arrives between two pages moves the last one onto the next page too.
+    select: ({ pages }) => [
+      ...new Map(
+        pages.flatMap((page) => page.content).map((item) => [item.id, item]),
+      ).values(),
+    ],
     staleTime: 0,
   });
 }

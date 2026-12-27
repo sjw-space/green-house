@@ -3,6 +3,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Funnel, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { useBackLayer } from "@/shared/lib/useBackLayer";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { Dialog } from "@/shared/ui/primitives/dialog";
+import { SheetActions, SheetContent } from "@/shared/ui/primitives/sheet";
 import {
   FilterInput,
   FilterResetButton,
@@ -59,9 +63,13 @@ export function ListFilterToolbar({
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const hasAppliedSearch = Boolean(appliedKeyword.trim());
+  // Phones: a bottom sheet, which has its own focus, outside tap and back press.
+  const sheet = useMobileLayout() === true;
+  const panelOpen = open && !sheet;
+  useBackLayer(panelOpen, close);
 
   useEffect(() => {
-    if (!open) return;
+    if (!panelOpen) return;
     panelRef.current
       ?.querySelector<HTMLElement>("button, input, select")
       ?.focus();
@@ -74,7 +82,7 @@ export function ListFilterToolbar({
     }
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [open]);
+  }, [panelOpen]);
 
   function close() {
     setOpen(false);
@@ -139,13 +147,14 @@ export function ListFilterToolbar({
           className="shrink-0"
           onBlur={(event) => {
             if (
+              panelOpen &&
               event.relatedTarget instanceof Node &&
               !event.currentTarget.contains(event.relatedTarget)
             )
               setOpen(false);
           }}
           onKeyDown={(event) => {
-            if (open && event.key === "Escape") {
+            if (panelOpen && event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
               close();
@@ -154,7 +163,7 @@ export function ListFilterToolbar({
         >
           <button
             ref={triggerRef}
-            aria-controls={open ? `${filterId}-panel` : undefined}
+            aria-controls={panelOpen ? `${filterId}-panel` : undefined}
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`필터 선택${activeCount > 0 ? `, ${activeCount}개 적용` : ""}`}
@@ -169,7 +178,7 @@ export function ListFilterToolbar({
               </span>
             ) : null}
           </button>
-          {open ? (
+          {panelOpen ? (
             <div
               ref={panelRef}
               aria-labelledby={`${filterId}-title`}
@@ -177,10 +186,10 @@ export function ListFilterToolbar({
               role="dialog"
               tabIndex={-1}
               className={cn(
-                "absolute top-10 right-0 z-30 flex max-h-[calc(100dvh-16rem)] w-[32rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-white shadow-xl sm:max-h-[calc(100dvh-8rem)]",
+                "absolute top-10 right-0 z-30 flex max-h-[calc(100dvh-8rem)] w-[32rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-white shadow-xl",
                 settingsControl
-                  ? "sm:right-10 sm:max-w-[min(calc(100%-2.5rem),calc(100vw-2rem))]"
-                  : "sm:max-w-[min(100%,calc(100vw-2rem))]",
+                  ? "right-10 max-w-[min(calc(100%-2.5rem),calc(100vw-2rem))]"
+                  : "max-w-[min(100%,calc(100vw-2rem))]",
               )}
             >
               <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
@@ -226,46 +235,99 @@ export function ListFilterToolbar({
         </div>
         {settingsControl}
       </div>
-      {appliedBadges.length > 0 ? (
-        <div
-          aria-label="적용된 필터"
-          role="group"
-          className="flex min-w-0 items-center gap-2"
-        >
-          <ul
-            aria-label="적용된 필터"
-            className="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto"
+      {sheet ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <SheetContent
+            aria-describedby={undefined}
+            title="필터"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus();
+            }}
           >
-            {appliedBadges.map((badge) => (
-              <li
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-xs font-medium whitespace-nowrap text-primary-strong"
-                key={badge.key}
-              >
-                {badge.label}
-                {badge.onRemove ? (
-                  <button
-                    aria-label={`${badge.label} 조건 해제`}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-[#dcebd9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong"
-                    type="button"
-                    onClick={badge.onRemove}
-                  >
-                    <X
-                      aria-hidden="true"
-                      className="h-3 w-3"
-                      strokeWidth={1.8}
-                    />
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <FilterResetButton
-            className="shrink-0 lg:mt-0"
-            label="전체 초기화"
-            onClick={onReset}
-          />
-        </div>
+            <form
+              className="flex flex-col gap-4 *:shrink-0"
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSearch();
+                setOpen(false);
+              }}
+            >
+              {children}
+              {checkboxFilters ? (
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {checkboxFilters}
+                </div>
+              ) : null}
+              <SheetActions className="grid grid-cols-[1fr_2fr] gap-2">
+                <button
+                  className="h-12 rounded-md border border-input bg-white text-base"
+                  type="button"
+                  onClick={onResetFilters}
+                >
+                  초기화
+                </button>
+                <button
+                  className="h-12 rounded-md bg-primary text-base font-semibold text-white disabled:opacity-60"
+                  disabled={loading}
+                  type="submit"
+                >
+                  필터 적용
+                </button>
+              </SheetActions>
+            </form>
+          </SheetContent>
+        </Dialog>
       ) : null}
+      <AppliedFilterBadges badges={appliedBadges} onReset={onReset} />
+    </div>
+  );
+}
+
+/** 적용된 필터 배지와 전체 초기화. 필터 막대와 휴대폰 조건 요약이 함께 쓴다. */
+export function AppliedFilterBadges({
+  badges,
+  onReset,
+}: {
+  badges: readonly AppliedFilterBadge[];
+  onReset: () => void;
+}) {
+  if (badges.length === 0) return null;
+  return (
+    <div
+      aria-label="적용된 필터"
+      role="group"
+      // Phones: every condition shows, wrapped, with the reset after the last one.
+      className="flex min-w-0 items-center gap-2 max-lg:flex-wrap max-lg:gap-1.5"
+    >
+      <ul
+        aria-label="적용된 필터"
+        className="flex min-w-0 flex-1 [scrollbar-width:thin] items-center gap-1.5 overflow-x-auto max-lg:contents"
+      >
+        {badges.map((badge) => (
+          <li
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-xs font-medium whitespace-nowrap text-primary-strong max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal"
+            key={badge.key}
+          >
+            {badge.label}
+            {badge.onRemove ? (
+              <button
+                aria-label={`${badge.label} 조건 해제`}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-[#dcebd9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong max-lg:-my-1 max-lg:-mr-2 max-lg:size-8"
+                type="button"
+                onClick={badge.onRemove}
+              >
+                <X aria-hidden="true" className="h-3 w-3" strokeWidth={1.8} />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <FilterResetButton
+        className="shrink-0 lg:mt-0"
+        label="전체 초기화"
+        onClick={onReset}
+      />
     </div>
   );
 }

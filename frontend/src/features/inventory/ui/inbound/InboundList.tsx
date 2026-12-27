@@ -79,16 +79,7 @@ export function InboundList({
       {
         id: "locations",
         header: "배치 위치",
-        cell: ({ row }) => {
-          const locations = [
-            ...new Set(
-              row.original.createdOrchidGroups.map((group) => group.location),
-            ),
-          ];
-          return locations.length
-            ? locations.join(", ")
-            : (row.original.tempLocation ?? "-");
-        },
+        cell: ({ row }) => inboundLocation(row.original) ?? "-",
         size: 150,
       },
       {
@@ -141,14 +132,53 @@ export function InboundList({
       pageSizeOptions={[10, 20, 50]}
       selectedRowId={selectedId == null ? null : String(selectedId)}
       settingsKey="inventory.inboundRecords"
+      pageList
       title="입고 목록"
       totalLabel={`총 ${pageData.totalElements.toLocaleString()}건`}
       totalPages={pageData.totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
+      mobileCard={(row) => (
+        <>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-base font-bold">
+              {row.varietyName}
+            </span>
+            <StatusBadge tone={inboundStatusTone(row.status)}>
+              {INBOUND_STATUS_LABELS[row.status]}
+            </StatusBadge>
+          </span>
+          <span className="mt-1 block truncate text-sm text-muted-foreground">
+            {formatShortDate(row.inboundDate)} ·{" "}
+            {INBOUND_TYPE_LABELS[row.inboundType]}
+          </span>
+          <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+            <span className="min-w-0 break-keep text-foreground-subtle">
+              {inboundLocation(row) ?? "배치 전"}
+            </span>
+            <span className="ml-auto shrink-0 font-bold tabular-nums">
+              {row.createdOrchidGroups.length > 0
+                ? `배치 ${row.placedQuantity.toLocaleString()}분`
+                : null}
+              {row.estimatedQuantity != null ? (
+                <span className="ml-1 text-xs font-medium text-muted-foreground">
+                  예상 {row.estimatedQuantity.toLocaleString()}분
+                </span>
+              ) : null}
+            </span>
+          </span>
+        </>
+      )}
     />
   );
+}
+
+function inboundLocation(row: InboundRecord) {
+  const locations = [
+    ...new Set(row.createdOrchidGroups.map((group) => group.location)),
+  ];
+  return locations.length ? locations.join(", ") : row.tempLocation;
 }
 
 function inboundStatusTone(status: InboundRecord["status"]) {

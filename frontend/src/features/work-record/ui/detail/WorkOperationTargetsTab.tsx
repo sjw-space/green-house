@@ -118,7 +118,7 @@ export function TargetsTab({
                 key={targetKey(target)}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#26352b]">
+                  <p className="truncate text-sm font-semibold text-[#26352b] max-lg:line-clamp-2 max-lg:whitespace-normal">
                     {targetTitle(target)}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -131,48 +131,51 @@ export function TargetsTab({
                       : ""}
                   </p>
                 </div>
-                <span className="rounded-full bg-border-subtle px-2 py-1 text-xs font-semibold text-[#526057]">
+                <span className="shrink-0 rounded-full bg-border-subtle px-2 py-1 text-xs font-semibold text-[#526057]">
                   {targetStatusLabel(target.executionStatus)}
                 </span>
-                {target.id != null &&
-                target.availableActions.includes("START") ? (
-                  <TargetAction
-                    label="시작"
-                    disabled={actionLoading}
-                    onClick={() => onTargetAction(target.id!, "start")}
-                  />
-                ) : null}
-                {target.id != null &&
-                (canComplete || opensDedicatedExecution) ? (
-                  <TargetAction
-                    primary
-                    label={opensDedicatedExecution ? "결과 입력" : "완료"}
-                    disabled={
-                      actionLoading ||
-                      (opensDedicatedExecution && !onExecuteTarget)
-                    }
-                    onClick={() => {
-                      if (opensDedicatedExecution) {
-                        onExecuteTarget?.(target);
-                      } else {
-                        onRequestTargetCompletion(target.id!);
+                {/* Phones: the buttons take their own row under the name. */}
+                <div className="flex w-full gap-2 empty:hidden lg:contents">
+                  {target.id != null &&
+                  target.availableActions.includes("START") ? (
+                    <TargetAction
+                      label="시작"
+                      disabled={actionLoading}
+                      onClick={() => onTargetAction(target.id!, "start")}
+                    />
+                  ) : null}
+                  {target.id != null &&
+                  (canComplete || opensDedicatedExecution) ? (
+                    <TargetAction
+                      primary
+                      label={opensDedicatedExecution ? "결과 입력" : "완료"}
+                      disabled={
+                        actionLoading ||
+                        (opensDedicatedExecution && !onExecuteTarget)
                       }
-                    }}
-                  />
-                ) : null}
-                {target.id != null &&
-                target.availableActions.includes("SKIP") ? (
-                  <TargetAction
-                    label={
-                      structureChange &&
-                      target.executionStatus === "PARTIALLY_COMPLETED"
-                        ? "잔여 제외"
-                        : "건너뛰기"
-                    }
-                    disabled={actionLoading}
-                    onClick={() => onTargetAction(target.id!, "skip")}
-                  />
-                ) : null}
+                      onClick={() => {
+                        if (opensDedicatedExecution) {
+                          onExecuteTarget?.(target);
+                        } else {
+                          onRequestTargetCompletion(target.id!);
+                        }
+                      }}
+                    />
+                  ) : null}
+                  {target.id != null &&
+                  target.availableActions.includes("SKIP") ? (
+                    <TargetAction
+                      label={
+                        structureChange &&
+                        target.executionStatus === "PARTIALLY_COMPLETED"
+                          ? "잔여 제외"
+                          : "건너뛰기"
+                      }
+                      disabled={actionLoading}
+                      onClick={() => onTargetAction(target.id!, "skip")}
+                    />
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -197,7 +200,7 @@ function TargetAction({
 }) {
   return (
     <button
-      className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-45 ${
+      className={`rounded-md border px-2 py-1 text-xs font-semibold disabled:opacity-45 max-lg:h-10 max-lg:flex-1 max-lg:text-sm ${
         primary
           ? "border-primary bg-primary text-white"
           : "border-input bg-white text-[#34503b]"

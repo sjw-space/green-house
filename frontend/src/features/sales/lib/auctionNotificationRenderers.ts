@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import type { NotificationRenderers } from "@/features/notifications";
 import { salesHref } from "@/shared/config/routes";
+import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { auctionResultGroupKey } from "./auctionResultGroupKey";
 import { auctionNotificationWording as wording } from "./auctionNotificationWording";
 
@@ -9,7 +10,7 @@ function lotHref(ref: string) {
   const lotId = Number(ref.slice(0, ref.indexOf(":")));
   return (
     Number.isSafeInteger(lotId) && lotId > 0
-      ? salesHref("auction", { lotId })
+      ? salesHref("auction", { lotId, ...MOBILE_DETAIL_LINK })
       : salesHref("auction")
   ) as Route;
 }
@@ -71,6 +72,7 @@ export const auctionNotificationRenderers = {
           auctionDate: date && date !== "none" ? date : null,
           auctionHouseId: Number(house) || null,
         }),
+        ...MOBILE_DETAIL_LINK,
       }) as Route;
     },
     describeTarget: ({ ref, facts }) => {

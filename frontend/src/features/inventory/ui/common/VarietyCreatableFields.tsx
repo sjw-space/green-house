@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import type { Variety } from "../../model/types";
 import { FormField } from "@/shared/ui/FormField";
+import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 
 type SelectOption = {
   label: string;
@@ -37,32 +39,63 @@ export function VarietyCreatableFields({
   return (
     <>
       <FormField label={genusLabel}>
-        <CreatableSelect<SelectOption, false>
-          formatCreateLabel={(value) => `"${value}" 추가`}
-          isClearable
-          noOptionsMessage={() => "검색 결과가 없습니다."}
+        <CreatableField
           options={genusOptions}
           placeholder="속을 선택하거나 입력"
-          styles={selectStyles}
-          value={toSelectedOption(genus)}
-          onChange={(option) => onGenusChange(readOptionValue(option))}
-          onCreateOption={(value) => onGenusChange(value.trim())}
+          value={genus}
+          onChange={onGenusChange}
         />
       </FormField>
       <FormField label={nameLabel}>
-        <CreatableSelect<SelectOption, false>
-          formatCreateLabel={(value) => `"${value}" 추가`}
-          isClearable
-          noOptionsMessage={() => "검색 결과가 없습니다."}
+        <CreatableField
           options={nameOptions}
           placeholder="품종명을 선택하거나 입력"
-          styles={selectStyles}
-          value={toSelectedOption(name)}
-          onChange={(option) => onNameChange(readOptionValue(option))}
-          onCreateOption={(value) => onNameChange(value.trim())}
+          value={name}
+          onChange={onNameChange}
         />
       </FormField>
     </>
+  );
+}
+
+/** Leaving the field keeps the typed text as its value, like a plain text input. */
+function CreatableField({
+  options,
+  placeholder,
+  value,
+  onChange,
+}: {
+  options: SelectOption[];
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+
+  function commitDraft() {
+    const typed = draft.trim();
+    if (!typed) return;
+    const existing = options.find(
+      (option) => option.value.toLowerCase() === typed.toLowerCase(),
+    );
+    onChange(existing?.value ?? typed);
+  }
+
+  return (
+    <CreatableSelect<SelectOption, false>
+      formatCreateLabel={(text) => `"${text}" 추가`}
+      inputValue={draft}
+      isClearable
+      noOptionsMessage={() => "검색 결과가 없습니다."}
+      options={options}
+      placeholder={placeholder}
+      styles={selectStyles}
+      value={toSelectedOption(value)}
+      onBlur={commitDraft}
+      onChange={(option) => onChange(readOptionValue(option))}
+      onCreateOption={(text) => onChange(text.trim())}
+      onInputChange={(text) => setDraft(text)}
+    />
   );
 }
 
@@ -100,16 +133,19 @@ const selectStyles = {
     ...base,
     color: "#7d887f",
     fontSize: 14,
+    ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
     fontSize: 14,
+    ...phoneFontSize,
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
     color: "#17251b",
     fontSize: 14,
     fontWeight: 600,
+    ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,

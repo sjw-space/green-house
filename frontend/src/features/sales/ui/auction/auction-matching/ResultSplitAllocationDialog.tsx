@@ -86,6 +86,7 @@ export function ResultSplitAllocationDialog({
   return (
     <Dialog
       open
+      confirmDiscard
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
@@ -94,14 +95,15 @@ export function ResultSplitAllocationDialog({
         showCloseButton={false}
         overlayClassName="z-[1010]"
         className="z-[1011] flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col rounded-lg border border-border bg-white"
+        phoneSheet={{ title: "여러 품목으로 나누기" }}
         onPointerDownOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();
         }}
       >
-        <header className="space-y-1 border-b border-border px-4 py-3">
-          <DialogTitle className="font-semibold">
+        <header className="space-y-1 border-b border-border px-4 py-3 max-lg:pt-0">
+          <DialogTitle className="font-semibold max-lg:hidden">
             여러 품목으로 나누기
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
@@ -110,7 +112,7 @@ export function ResultSplitAllocationDialog({
           </DialogDescription>
         </header>
         <form className="flex min-h-0 flex-col" onSubmit={submit}>
-          <div className="min-h-0 overflow-y-auto px-4 text-xs">
+          <div className="min-h-0 overflow-y-auto px-4 text-xs max-lg:text-sm">
             <ul className="divide-y divide-border">
               {candidates.map(
                 ({
@@ -165,7 +167,7 @@ export function ResultSplitAllocationDialog({
                             },
                           }));
                         }}
-                        className="w-16 rounded border border-input bg-white px-2 py-1.5"
+                        className="w-16 rounded border border-input bg-white px-2 py-1.5 max-lg:h-11"
                       />
                       분
                     </label>
@@ -174,7 +176,7 @@ export function ResultSplitAllocationDialog({
               )}
             </ul>
           </div>
-          <footer className="space-y-2 border-t border-border px-4 py-3">
+          <footer className="space-y-2 border-t border-border px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {(error || !confirmable) && (
               <p role="alert" className="text-sm text-destructive">
                 {error ??
@@ -185,11 +187,12 @@ export function ResultSplitAllocationDialog({
               <p className="text-sm font-semibold tabular-nums">
                 배분 {formatAmount(allocated)} / {formatAmount(quantity)}분
               </p>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-lg:w-full max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="max-lg:hidden"
                   disabled={pending}
                   onClick={onClose}
                 >

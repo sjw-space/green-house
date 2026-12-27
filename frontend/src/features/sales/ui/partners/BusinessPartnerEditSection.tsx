@@ -74,27 +74,29 @@ export function BusinessPartnerEditSection({
             </StatusBadge>
           )
         }
-        actions={
+        primaryAction={
           mode === "read" ? (
-            <>
-              <DetailActionButton
-                icon={Pencil}
-                onClick={() => onModeChange("basic")}
-              >
-                기본 정보 수정
-              </DetailActionButton>
-              <DetailActionButton
-                icon={Pencil}
-                onClick={() => onModeChange("print")}
-              >
-                인쇄 설정 수정
-              </DetailActionButton>
-            </>
+            <DetailActionButton
+              icon={Pencil}
+              onClick={() => onModeChange("basic")}
+            >
+              기본 정보 수정
+            </DetailActionButton>
           ) : (
             <DetailActionButton icon={X} onClick={() => onModeChange("read")}>
               취소
             </DetailActionButton>
           )
+        }
+        actions={
+          mode === "read" ? (
+            <DetailActionButton
+              icon={Pencil}
+              onClick={() => onModeChange("print")}
+            >
+              인쇄 설정 수정
+            </DetailActionButton>
+          ) : null
         }
       />
 
