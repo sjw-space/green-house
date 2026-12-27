@@ -15,6 +15,7 @@ export function SalesSlipPhotoViewer({
   src,
   alt,
   title = "전표 사진",
+  back,
   className,
   width = 900,
   height = 1200,
@@ -23,6 +24,8 @@ export function SalesSlipPhotoViewer({
   src: string;
   alt: string;
   title?: string;
+  /** The screen it is on, for `‹` on phones. Inside a window: that window. */
+  back?: string;
   className?: string;
   width?: number;
   height?: number;
@@ -64,6 +67,7 @@ export function SalesSlipPhotoViewer({
           src={src}
           alt={alt}
           title={title}
+          back={back}
           onClose={() => setOpen(false)}
           onReturnFocus={() => opener.current?.focus()}
         />
@@ -77,12 +81,15 @@ export function PhotoZoomDialog({
   src,
   alt,
   title,
+  back,
   onClose,
   onReturnFocus,
 }: {
   src: string;
   alt: string;
   title: string;
+  /** The screen it was opened from, for `‹` on phones. */
+  back?: string;
   onClose: () => void;
   onReturnFocus: () => void;
 }) {
@@ -130,6 +137,11 @@ export function PhotoZoomDialog({
         aria-describedby={helpId}
         overlayClassName="z-[1100] bg-black/80"
         className="z-[1101] flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-none flex-col overflow-hidden rounded-lg bg-[#17211b] text-white"
+        phoneScreen={{
+          title,
+          back,
+          className: "border-white/15 bg-[#17211b] text-white",
+        }}
         onEscapeKeyDown={(event) => event.stopPropagation()}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -137,8 +149,10 @@ export function PhotoZoomDialog({
         }}
         onInteractOutside={(event) => event.preventDefault()}
       >
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 px-3 py-2">
-          <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/15 px-3 py-2 max-lg:justify-center">
+          <DialogTitle className="text-base font-semibold max-lg:hidden">
+            {title}
+          </DialogTitle>
           <div
             role="group"
             aria-label="사진 확대·축소"
@@ -179,7 +193,7 @@ export function PhotoZoomDialog({
             </button>
             <button
               type="button"
-              className={buttonClass}
+              className={`${buttonClass} max-lg:hidden`}
               aria-label="사진 크게 보기 닫기"
               onClick={onClose}
             >

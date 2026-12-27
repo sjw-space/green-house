@@ -91,6 +91,7 @@ export function AuctionMatchingDialog({
     return (
       <Dialog
         open
+        saving={saving}
         onOpenChange={(open) => {
           if (!open && !saving) onClose();
         }}
@@ -98,31 +99,27 @@ export function AuctionMatchingDialog({
         <DialogContent
           showCloseButton={false}
           overlayClassName="bg-transparent"
-          className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col bg-background text-foreground shadow-none"
+          className="bg-background text-foreground"
+          phoneScreen={{
+            title: (
+              <>
+                경매 결과 매칭{" "}
+                <span className="text-sm font-medium text-muted-foreground">
+                  {context?.market}
+                </span>
+              </>
+            ),
+            back: entry.type === "result" ? "경매 결과" : "출하 품목",
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onRestoreFocus();
           }}
         >
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-white pr-2 pl-4">
-            <DialogTitle className="min-w-0 flex-1 truncate text-base font-bold">
-              경매 결과 매칭{" "}
-              <span className="text-sm font-medium text-muted-foreground">
-                {context?.market}
-              </span>
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              출하 품목을 고른 뒤 경매 결과를 골라 연결합니다.
-            </DialogDescription>
-            <button
-              type="button"
-              className="h-11 rounded-md border border-input bg-white px-3.5 text-sm disabled:opacity-50"
-              disabled={saving}
-              onClick={onClose}
-            >
-              닫기
-            </button>
-          </header>
+          <DialogTitle className="sr-only">경매 결과 매칭</DialogTitle>
+          <DialogDescription className="sr-only">
+            출하 품목을 고른 뒤 경매 결과를 골라 연결합니다.
+          </DialogDescription>
           {ready && context.date && context.marketId != null ? (
             <MobileMatchingWorkspace
               marketId={context.marketId}

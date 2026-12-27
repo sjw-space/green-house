@@ -15,6 +15,7 @@ import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -505,6 +506,7 @@ function ReceiptPanel({
       <Dialog
         open={cancelId != null}
         confirmDiscard
+        saving={saving}
         onOpenChange={(open) => {
           if (!open && !saving) setCancelId(null);
         }}
@@ -512,6 +514,7 @@ function ReceiptPanel({
         <DialogContent
           showCloseButton={false}
           className="max-h-[90vh] overflow-auto rounded-md border border-border p-5"
+          phoneSheet={{ title: "수납 오입력 취소" }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const target = returnFocus.current;
@@ -525,65 +528,72 @@ function ReceiptPanel({
             if (saving) e.preventDefault();
           }}
         >
-          <DialogTitle className="text-base font-bold">
-            수납 오입력 취소
-          </DialogTitle>
-          <DialogDescription className="text-sm text-neutral">
-            입력 실수를 정정합니다. 실제 돈을 돌려준 기록은 별도입니다.
-          </DialogDescription>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (cancelId && reason.trim())
-                void execute(
-                  requests.prepare(partnerId, {
-                    operation: "CANCEL",
-                    receiptId: cancelId,
-                    payload: { correctionDate, reason: reason.trim() },
-                  }),
-                );
-            }}
-          >
-            <fieldset disabled={saving || !!pending} className="space-y-3">
-              <label className="block">
-                정정일
-                <Input
-                  className="mt-1"
-                  type="date"
-                  required
-                  value={correctionDate}
-                  onChange={(e) => setCorrectionDate(e.target.value)}
-                />
-              </label>
-              <label className="block">
-                정정 사유
-                <Input
-                  className="mt-1"
-                  required
-                  maxLength={1000}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </label>
-              <Button variant="outline" type="submit">
-                오입력 취소 확정
-              </Button>
-            </fieldset>
-            {error ? (
-              <p role="alert" className="text-red-700">
-                {error}
-              </p>
-            ) : null}
-            <Button
-              variant="outline"
-              className="mt-3"
-              disabled={saving}
-              type="button"
-              onClick={() => setCancelId(null)}
+          <DialogBody>
+            <DialogTitle className="text-base font-bold max-lg:hidden">
+              수납 오입력 취소
+            </DialogTitle>
+            <DialogDescription className="text-sm text-neutral">
+              입력 실수를 정정합니다. 실제 돈을 돌려준 기록은 별도입니다.
+            </DialogDescription>
+            <form
+              className="max-lg:mt-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (cancelId && reason.trim())
+                  void execute(
+                    requests.prepare(partnerId, {
+                      operation: "CANCEL",
+                      receiptId: cancelId,
+                      payload: { correctionDate, reason: reason.trim() },
+                    }),
+                  );
+              }}
             >
-              닫기
-            </Button>
-          </form>
+              <fieldset disabled={saving || !!pending} className="space-y-3">
+                <label className="block">
+                  정정일
+                  <Input
+                    className="mt-1"
+                    type="date"
+                    required
+                    value={correctionDate}
+                    onChange={(e) => setCorrectionDate(e.target.value)}
+                  />
+                </label>
+                <label className="block">
+                  정정 사유
+                  <Input
+                    className="mt-1"
+                    required
+                    maxLength={1000}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
+                <Button
+                  variant="outline"
+                  className="max-lg:h-12 max-lg:w-full max-lg:text-base"
+                  type="submit"
+                >
+                  오입력 취소 확정
+                </Button>
+              </fieldset>
+              {error ? (
+                <p role="alert" className="text-red-700">
+                  {error}
+                </p>
+              ) : null}
+              <Button
+                variant="outline"
+                className="mt-3 max-lg:hidden"
+                disabled={saving}
+                type="button"
+                onClick={() => setCancelId(null)}
+              >
+                닫기
+              </Button>
+            </form>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>

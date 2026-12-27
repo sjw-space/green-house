@@ -73,9 +73,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 </DialogDescription>
               ) : null}
             </DialogHeader>
-            <DialogFooter className="mt-5">
+            <DialogFooter className="mt-5 max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
               <Button variant="outline" onClick={() => settle(false)}>
-                {pending.cancelLabel ?? "취소"}
+                {pending.phoneCancelLabel ? (
+                  <>
+                    <span className="lg:hidden">
+                      {pending.phoneCancelLabel}
+                    </span>
+                    <span className="max-lg:hidden">
+                      {pending.cancelLabel ?? "취소"}
+                    </span>
+                  </>
+                ) : (
+                  (pending.cancelLabel ?? "취소")
+                )}
               </Button>
               <Button
                 variant={

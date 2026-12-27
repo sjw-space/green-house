@@ -413,14 +413,14 @@ export function AuctionLotDetail({
       >
         {failure && mobileLayout ? (
           // Phones: the two choices as large buttons, each saying what it does.
-          <SheetContent onCloseAutoFocus={restoreFailureFocus}>
-            <div>
-              <DialogTitle className="text-lg font-bold">유찰 확인</DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-foreground-subtle">
-                {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
-                {failure.quantity.toLocaleString()}분을 확인해 주세요.
-              </DialogDescription>
-            </div>
+          <SheetContent
+            title="유찰 확인"
+            onCloseAutoFocus={restoreFailureFocus}
+          >
+            <DialogDescription className="text-sm text-foreground-subtle">
+              {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
+              {failure.quantity.toLocaleString()}분을 확인해 주세요.
+            </DialogDescription>
             {failure.confirmAllowed && (
               <button
                 type="button"
@@ -467,16 +467,6 @@ export function AuctionLotDetail({
                 {confirmation.error.message}
               </p>
             )}
-            <DialogClose asChild>
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                disabled={confirmation.isPending}
-              >
-                닫기
-              </Button>
-            </DialogClose>
           </SheetContent>
         ) : failure ? (
           <DialogContent

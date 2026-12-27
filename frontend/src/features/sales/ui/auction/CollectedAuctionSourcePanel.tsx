@@ -160,6 +160,7 @@ export function CollectedAuctionSourcePanel({
               key={`${currentDocument}/${page}`}
               alt={`팩스 원본 ${page}쪽`}
               title="팩스 원본"
+              back="경매 결과"
               src={`data:image/png;base64,${image.data.contentBase64}`}
               width={image.data.width}
               height={image.data.height}

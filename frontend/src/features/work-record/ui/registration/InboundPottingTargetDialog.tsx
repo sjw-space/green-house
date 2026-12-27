@@ -42,17 +42,25 @@ export function InboundPottingTargetDialog({
         aria-describedby={undefined}
         className="z-[1201] flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl"
         overlayClassName="z-[1200] bg-black/45"
+        phoneScreen={{ title: "포트 작업 대상 선택", back: "작업 등록" }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">포트 작업 대상 선택</DialogTitle>
-        <header className="flex items-center justify-between border-b p-4">
+        <header className="flex items-center justify-between border-b p-4 max-lg:border-b-0 max-lg:pb-0">
           <div>
-            <h3 className="font-bold text-foreground">포트 작업 대상 선택</h3>
+            <h3 className="font-bold text-foreground max-lg:hidden">
+              포트 작업 대상 선택
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               포트 작업 대기 중인 유리병 모종입니다.
             </p>
           </div>
-          <button type="button" aria-label="닫기" onClick={onClose}>
+          <button
+            type="button"
+            aria-label="닫기"
+            className="max-lg:hidden"
+            onClick={onClose}
+          >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </header>

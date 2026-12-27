@@ -1,15 +1,10 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
-import { SheetContent } from "@/shared/ui/primitives/sheet";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
+import { SheetActions, SheetContent } from "@/shared/ui/primitives/sheet";
 import { FilterSelect } from "@/shared/ui/FilterControls";
 import { AppliedFilterBadges } from "@/shared/ui/ListFilterToolbar";
 import { TabError } from "@/shared/ui/TabLayout";
@@ -144,7 +139,7 @@ export function MobileSalesPerformance({
         </>
       ) : null}
       <Dialog open={conditionsOpen} onOpenChange={setConditionsOpen}>
-        <SheetContent className="max-h-[90dvh]">
+        <SheetContent title="조회 조건">
           <ConditionsForm
             state={state}
             appliedFrom={appliedFrom}
@@ -208,16 +203,7 @@ function ConditionsForm({
   }
 
   return (
-    <form className="flex min-h-0 flex-col gap-4" onSubmit={submit}>
-      <div className="flex items-center">
-        <DialogTitle className="text-lg font-bold">조회 조건</DialogTitle>
-        <DialogClose
-          aria-label="닫기"
-          className="ml-auto flex size-11 items-center justify-center text-foreground-subtle"
-        >
-          <X size={20} aria-hidden="true" />
-        </DialogClose>
-      </div>
+    <form className="flex flex-col gap-4" onSubmit={submit}>
       <DialogDescription className="sr-only">
         기간과 필터, 경매 기준을 고른 뒤 조회합니다.
       </DialogDescription>
@@ -343,7 +329,7 @@ function ConditionsForm({
           </span>
         </div>
       </fieldset>
-      <div className="grid grid-cols-[1fr_2fr] gap-2 border-t border-border-subtle pt-3">
+      <SheetActions className="grid grid-cols-[1fr_2fr] gap-2">
         <button
           type="button"
           className="h-12 rounded-md border border-input bg-white text-base"
@@ -358,7 +344,7 @@ function ConditionsForm({
         >
           조회
         </button>
-      </div>
+      </SheetActions>
     </form>
   );
 }

@@ -17,6 +17,7 @@ import { InventoryDialogShell } from "../common/InventoryDialogShell";
 import { FormField } from "@/shared/ui/FormField";
 import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
+import { DialogActions } from "@/shared/ui/primitives/dialog";
 
 type InventoryDialogProps =
   | {
@@ -38,7 +39,11 @@ export function InventoryDialog(props: InventoryDialogProps) {
 
   if (props.kind === "variety") {
     return (
-      <InventoryDialogShell title="새 품종 등록" onClose={props.onClose}>
+      <InventoryDialogShell
+        title="새 품종 등록"
+        phoneBack="품종 목록"
+        onClose={props.onClose}
+      >
         <VarietyDialogForm
           varieties={props.varieties}
           onClose={props.onClose}
@@ -49,7 +54,11 @@ export function InventoryDialog(props: InventoryDialogProps) {
   }
 
   return (
-    <InventoryDialogShell title="새 자재 등록" onClose={props.onClose}>
+    <InventoryDialogShell
+      title="새 자재 등록"
+      phoneBack="자재 목록"
+      onClose={props.onClose}
+    >
       <MaterialDialogForm onClose={props.onClose} onSubmit={props.onSubmit} />
     </InventoryDialogShell>
   );
@@ -77,7 +86,7 @@ function VarietyDialogForm({
 
   return (
     <form
-      className="mt-5 grid gap-3 md:grid-cols-2"
+      className="mt-5 grid gap-3 max-lg:mt-0 max-lg:flex max-lg:flex-1 max-lg:flex-col md:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         const genus = form.genus.trim();
@@ -151,7 +160,7 @@ function VarietyDialogForm({
         />
       </label>
       <InlineError className="md:col-span-2">{formError}</InlineError>
-      <DialogActions onCancel={onClose} submitLabel="등록" />
+      <FormActions onCancel={onClose} submitLabel="등록" />
     </form>
   );
 }
@@ -175,7 +184,7 @@ function MaterialDialogForm({
 
   return (
     <form
-      className="mt-5 grid gap-3 md:grid-cols-2"
+      className="mt-5 grid gap-3 max-lg:mt-0 max-lg:flex max-lg:flex-1 max-lg:flex-col md:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(form);
@@ -271,12 +280,12 @@ function MaterialDialogForm({
           }
         />
       </label>
-      <DialogActions onCancel={onClose} submitLabel="등록" />
+      <FormActions onCancel={onClose} submitLabel="등록" />
     </form>
   );
 }
 
-function DialogActions({
+function FormActions({
   onCancel,
   submitLabel,
 }: {
@@ -284,11 +293,16 @@ function DialogActions({
   submitLabel: string;
 }) {
   return (
-    <div className="flex justify-end gap-2 pt-2 md:col-span-2">
-      <Button variant="outline" type="button" onClick={onCancel}>
+    <DialogActions className="flex justify-end gap-2 pt-2 md:col-span-2">
+      <Button
+        variant="outline"
+        className="max-lg:hidden"
+        type="button"
+        onClick={onCancel}
+      >
         취소
       </Button>
       <Button type="submit">{submitLabel}</Button>
-    </div>
+    </DialogActions>
   );
 }

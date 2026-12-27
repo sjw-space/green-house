@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -12,6 +13,8 @@ import {
 export function InventoryDialogShell({
   children,
   className,
+  phoneBack,
+  phoneShape = "screen",
   saving = false,
   title,
   onClose,
@@ -19,6 +22,9 @@ export function InventoryDialogShell({
 }: {
   children: ReactNode;
   className?: string;
+  /** What `‹` returns to on phones. */
+  phoneBack?: string;
+  phoneShape?: "screen" | "sheet";
   saving?: boolean;
   title: string;
   onClose: () => void;
@@ -38,15 +44,16 @@ export function InventoryDialogShell({
         aria-describedby={undefined}
         className={cn(
           "max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-md p-5",
-          // Phones: a larger close button beside the title, clear of what follows.
-          "max-lg:[&>[data-slot=dialog-close]]:top-3 max-lg:[&>[data-slot=dialog-close]]:right-3 max-lg:[&>[data-slot=dialog-close]]:size-10",
           className,
         )}
+        {...(phoneShape === "sheet"
+          ? { phoneSheet: { title } }
+          : { phoneScreen: { title, back: phoneBack } })}
       >
-        <DialogHeader className="max-lg:mb-2 max-lg:min-h-9 max-lg:justify-center">
+        <DialogHeader className="max-lg:hidden">
           <DialogTitle className="text-base font-bold">{title}</DialogTitle>
         </DialogHeader>
-        {children}
+        <DialogBody>{children}</DialogBody>
       </DialogContent>
     </Dialog>
   );

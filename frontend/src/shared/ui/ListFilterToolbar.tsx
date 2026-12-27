@@ -4,6 +4,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Funnel, X } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { Dialog } from "@/shared/ui/primitives/dialog";
+import { SheetActions, SheetContent } from "@/shared/ui/primitives/sheet";
 import {
   FilterInput,
   FilterResetButton,
@@ -60,10 +63,13 @@ export function ListFilterToolbar({
   const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const hasAppliedSearch = Boolean(appliedKeyword.trim());
-  useBackLayer(open, close);
+  // Phones: a bottom sheet, which has its own focus, outside tap and back press.
+  const sheet = useMobileLayout() === true;
+  const panelOpen = open && !sheet;
+  useBackLayer(panelOpen, close);
 
   useEffect(() => {
-    if (!open) return;
+    if (!panelOpen) return;
     panelRef.current
       ?.querySelector<HTMLElement>("button, input, select")
       ?.focus();
@@ -76,7 +82,7 @@ export function ListFilterToolbar({
     }
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [open]);
+  }, [panelOpen]);
 
   function close() {
     setOpen(false);
@@ -141,13 +147,14 @@ export function ListFilterToolbar({
           className="shrink-0"
           onBlur={(event) => {
             if (
+              panelOpen &&
               event.relatedTarget instanceof Node &&
               !event.currentTarget.contains(event.relatedTarget)
             )
               setOpen(false);
           }}
           onKeyDown={(event) => {
-            if (open && event.key === "Escape") {
+            if (panelOpen && event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
               close();
@@ -156,7 +163,7 @@ export function ListFilterToolbar({
         >
           <button
             ref={triggerRef}
-            aria-controls={open ? `${filterId}-panel` : undefined}
+            aria-controls={panelOpen ? `${filterId}-panel` : undefined}
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`필터 선택${activeCount > 0 ? `, ${activeCount}개 적용` : ""}`}
@@ -171,7 +178,7 @@ export function ListFilterToolbar({
               </span>
             ) : null}
           </button>
-          {open ? (
+          {panelOpen ? (
             <div
               ref={panelRef}
               aria-labelledby={`${filterId}-title`}
@@ -179,10 +186,10 @@ export function ListFilterToolbar({
               role="dialog"
               tabIndex={-1}
               className={cn(
-                "absolute top-10 right-0 z-30 flex max-h-[calc(100dvh-16rem)] w-[32rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-white shadow-xl sm:max-h-[calc(100dvh-8rem)]",
+                "absolute top-10 right-0 z-30 flex max-h-[calc(100dvh-8rem)] w-[32rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-white shadow-xl",
                 settingsControl
-                  ? "sm:right-10 sm:max-w-[min(calc(100%-2.5rem),calc(100vw-2rem))]"
-                  : "sm:max-w-[min(100%,calc(100vw-2rem))]",
+                  ? "right-10 max-w-[min(calc(100%-2.5rem),calc(100vw-2rem))]"
+                  : "max-w-[min(100%,calc(100vw-2rem))]",
               )}
             >
               <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
@@ -228,6 +235,50 @@ export function ListFilterToolbar({
         </div>
         {settingsControl}
       </div>
+      {sheet ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <SheetContent
+            aria-describedby={undefined}
+            title="필터"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus();
+            }}
+          >
+            <form
+              className="flex flex-col gap-4 *:shrink-0"
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSearch();
+                setOpen(false);
+              }}
+            >
+              {children}
+              {checkboxFilters ? (
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {checkboxFilters}
+                </div>
+              ) : null}
+              <SheetActions className="grid grid-cols-[1fr_2fr] gap-2">
+                <button
+                  className="h-12 rounded-md border border-input bg-white text-base"
+                  type="button"
+                  onClick={onResetFilters}
+                >
+                  초기화
+                </button>
+                <button
+                  className="h-12 rounded-md bg-primary text-base font-semibold text-white disabled:opacity-60"
+                  disabled={loading}
+                  type="submit"
+                >
+                  필터 적용
+                </button>
+              </SheetActions>
+            </form>
+          </SheetContent>
+        </Dialog>
+      ) : null}
       <AppliedFilterBadges badges={appliedBadges} onReset={onReset} />
     </div>
   );

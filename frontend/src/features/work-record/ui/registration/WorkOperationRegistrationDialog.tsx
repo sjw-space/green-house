@@ -126,6 +126,7 @@ function WorkOperationRegistrationContent({
       <DialogContent
         aria-describedby={undefined}
         className="z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5] shadow-xl"
+        phoneScreen={{ title: "작업 등록" }}
         overlayClassName="z-[1000] bg-black/35"
         showCloseButton={false}
         onInteractOutside={(event) => {
@@ -133,15 +134,15 @@ function WorkOperationRegistrationContent({
         }}
       >
         <DialogTitle className="sr-only">작업 등록</DialogTitle>
-        <header className="flex shrink-0 items-start justify-between border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:items-center max-lg:py-2 max-lg:pr-2">
-          <div className="flex min-w-0 items-end gap-3 max-lg:flex-col max-lg:items-start max-lg:gap-0.5">
+        <header className="flex shrink-0 items-start justify-between border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:hidden">
+          <div className="flex min-w-0 items-end gap-3">
             <h2 className="text-xl font-semibold text-foreground">작업 등록</h2>
             <p className="text-sm text-[#5c6a60]">
               완료된 작업을 기록하거나 기간을 정해 작업을 계획합니다.
             </p>
           </div>
           <button
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:size-11 max-lg:border-0"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted"
             type="button"
             onClick={requestClose}
             aria-label="닫기"
@@ -150,7 +151,7 @@ function WorkOperationRegistrationContent({
           </button>
         </header>
 
-        <div className="min-h-0 overflow-y-auto p-5">
+        <div className="min-h-0 overflow-y-auto p-5 max-lg:flex-1">
           {registration.errorMessage ? (
             <p className="rounded-md border border-[#c25a3c] bg-destructive-soft p-3 text-sm text-[#8f2f19]">
               {registration.errorMessage}

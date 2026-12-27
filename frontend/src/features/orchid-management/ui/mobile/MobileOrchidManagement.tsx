@@ -3,19 +3,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Layers, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, Search } from "lucide-react";
 import Link from "next/link";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 import { cn } from "@/shared/lib/cn";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { fetchHouse } from "../../api/orchidManagementApi";
 import { formatCellRange } from "../../lib/orchidManagementUtils";
@@ -264,16 +259,7 @@ function BedMap({
         />
       </div>
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <SheetContent>
-          <div className="flex items-center">
-            <DialogTitle className="text-lg font-bold">배치도 보기</DialogTitle>
-            <DialogClose
-              aria-label="닫기"
-              className="ml-auto flex size-11 items-center justify-center text-foreground-subtle"
-            >
-              <X size={20} aria-hidden="true" />
-            </DialogClose>
-          </div>
+        <SheetContent title="배치도 보기">
           <DialogDescription className="sr-only">
             배치도의 색상과 눈금을 고릅니다.
           </DialogDescription>
@@ -575,22 +561,19 @@ function OrchidGroupSheet({
       }}
     >
       {orchidGroup ? (
-        <SheetContent>
-          <div className="flex items-center gap-2">
-            <DialogTitle className="line-clamp-2 min-w-0 text-lg font-bold">
-              {orchidGroup.varietyName}
-            </DialogTitle>
-            <OrchidStatusBadge
-              category={orchidGroup.statusCategory}
-              value={orchidGroup.status}
-            />
-            <DialogClose
-              aria-label="닫기"
-              className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-subtle"
-            >
-              <X size={22} aria-hidden="true" />
-            </DialogClose>
-          </div>
+        <SheetContent
+          title={
+            <span className="flex items-center gap-2">
+              <span className="line-clamp-2 min-w-0">
+                {orchidGroup.varietyName}
+              </span>
+              <OrchidStatusBadge
+                category={orchidGroup.statusCategory}
+                value={orchidGroup.status}
+              />
+            </span>
+          }
+        >
           <DialogDescription className="-mt-2 text-sm text-muted-foreground">
             #{orchidGroup.id} · {orchidGroup.houseNumber}동{" "}
             {placeLabel(orchidGroup)}

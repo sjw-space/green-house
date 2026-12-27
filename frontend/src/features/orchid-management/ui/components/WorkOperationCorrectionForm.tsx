@@ -14,6 +14,7 @@ import {
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/primitives/input";
 import { Button } from "@/shared/ui/primitives/button";
+import { DialogActions } from "@/shared/ui/primitives/dialog";
 
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 export default function WorkOperationCorrectionForm({
@@ -170,7 +171,7 @@ export default function WorkOperationCorrectionForm({
   }
 
   return (
-    <section className="min-h-0 overflow-y-auto rounded-md border border-[#d5ad63] bg-white p-3 shadow-sm">
+    <section className="min-h-0 overflow-y-auto rounded-md border border-[#d5ad63] bg-white p-3 shadow-sm max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:overflow-visible max-lg:border-0 max-lg:p-0 max-lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-[#8a5a12]">작업 기록 정정</p>
@@ -183,7 +184,7 @@ export default function WorkOperationCorrectionForm({
         <Button
           variant="outline"
           size="sm"
-          className="h-7 px-2"
+          className="h-7 px-2 max-lg:hidden"
           type="button"
           disabled={saving}
           onClick={onClose}
@@ -201,8 +202,14 @@ export default function WorkOperationCorrectionForm({
         </p>
       </div>
 
-      <form className="mt-3" onSubmit={submit}>
-        <fieldset className="space-y-3" disabled={saving || loading}>
+      <form
+        className="mt-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
+        onSubmit={submit}
+      >
+        <fieldset
+          className="space-y-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
+          disabled={saving || loading}
+        >
           <label className="flex items-start gap-2 rounded-md border border-[#d9b8ae] bg-[#fff6f2] p-3 text-xs text-[#713321]">
             <input
               checked={cancelResultCreation}
@@ -345,17 +352,19 @@ export default function WorkOperationCorrectionForm({
                   : "보정 내역을 불러오지 못했습니다.")}
             </p>
           ) : null}
-          <button
-            className="w-full rounded-md bg-[#8a5a12] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
-            disabled={saving || loading}
-            type="submit"
-          >
-            {saving
-              ? "저장 중"
-              : cancelResultCreation
-                ? "오생성 보정"
-                : "보정 내역 저장"}
-          </button>
+          <DialogActions>
+            <button
+              className="w-full rounded-md bg-[#8a5a12] px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
+              disabled={saving || loading}
+              type="submit"
+            >
+              {saving
+                ? "저장 중"
+                : cancelResultCreation
+                  ? "오생성 보정"
+                  : "보정 내역 저장"}
+            </button>
+          </DialogActions>
         </fieldset>
       </form>
 

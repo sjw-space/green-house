@@ -73,6 +73,22 @@ export function SalesSlipPrintDialog({
     };
   }, [salesSlip.partner.id, salesSlip.salesType]);
 
+  const previewTitle =
+    salesSlip.salesType === "AUCTION"
+      ? "경매 출하 전표 미리보기"
+      : "판매 전표 미리보기";
+  const printButton = (className?: string) => (
+    <Button
+      type="button"
+      className={className}
+      disabled={settingsLoading || commercialLoading || !!commercialError}
+      onClick={() => window.print()}
+    >
+      <Printer className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+      {settingsLoading ? "불러오는 중" : "인쇄"}
+    </Button>
+  );
+
   return (
     <Dialog
       open={true}
@@ -83,37 +99,25 @@ export function SalesSlipPrintDialog({
       <DialogContent
         aria-describedby={undefined}
         // Dialogs are centred with translate, which the print rules in globals.css do not undo.
-        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:translate-none"
+        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:h-auto print:translate-none"
         overlayClassName="z-[1000] bg-black/35"
+        phoneScreen={{
+          title: previewTitle,
+          back: "전표 상세",
+          action: printButton("mr-1.5 h-8 max-lg:h-8"),
+        }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">판매 전표 인쇄 미리보기</DialogTitle>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d7ddd4] bg-white p-4 max-lg:px-3 max-lg:py-2">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d7ddd4] bg-white p-4 max-lg:hidden">
           <div>
             <p className="text-sm font-semibold text-[#3d6f91]">A5 출력</p>
-            <h2 className="mt-1 text-xl font-semibold max-lg:mt-0 max-lg:text-base">
-              {salesSlip.salesType === "AUCTION"
-                ? "경매 출하 전표 미리보기"
-                : "판매 전표 미리보기"}
-            </h2>
+            <h2 className="mt-1 text-xl font-semibold">{previewTitle}</h2>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              disabled={
-                settingsLoading || commercialLoading || !!commercialError
-              }
-              onClick={() => window.print()}
-            >
-              <Printer
-                className="h-4 w-4"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-              {settingsLoading ? "불러오는 중" : "인쇄"}
-            </Button>
+            {printButton()}
             <button
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:size-11"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] hover:bg-muted"
               type="button"
               onClick={onClose}
               aria-label="닫기"

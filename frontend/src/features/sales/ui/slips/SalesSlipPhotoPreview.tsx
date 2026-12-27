@@ -79,6 +79,7 @@ export function useSalesSlipItemView(salesSlipId: number) {
             height={1200}
             alt="전표에 첨부된 사진"
             title={`전표 #${salesSlipId} 사진`}
+            back="전표 상세"
             className="h-full w-full object-contain"
           />
         ) : null}

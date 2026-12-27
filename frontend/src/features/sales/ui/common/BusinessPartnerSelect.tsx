@@ -97,7 +97,7 @@ export function BusinessPartnerSelect({
       data-select-field=""
       className={
         layout === "row"
-          ? "grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border-subtle py-4 sm:grid-cols-[7rem_minmax(0,1fr)]"
+          ? "max-lg:space-y-1 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
           : "min-w-0 space-y-1"
       }
     >

@@ -39,6 +39,7 @@ export function WorkTargetSelectionDialog({
       houses={houses}
       initialSelectedIds={initialSelectedIds}
       title="작업 대상 선택"
+      phoneBack="작업 등록"
       description="위치, 자동 그룹, 사용자 그룹을 함께 사용해 대상을 선택할 수 있습니다."
       onClose={onClose}
       onManualSelection={() => setChoice(null)}

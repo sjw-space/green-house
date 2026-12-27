@@ -97,15 +97,18 @@ export function PottingWorkRecordDialog({
         aria-describedby={undefined}
         className="z-[1301] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl"
         overlayClassName="z-[1300] bg-black/45"
+        phoneScreen={{ title: "포트 작업 결과 입력", back: "작업 등록" }}
         showCloseButton={false}
         onInteractOutside={(event) => {
           if (isDirty) event.preventDefault();
         }}
       >
         <DialogTitle className="sr-only">포트 작업 결과 입력</DialogTitle>
-        <header className="flex items-end justify-between border-b p-2 max-lg:items-center max-lg:py-1 max-lg:pr-1 max-lg:pl-4">
-          <div className="flex min-w-0 gap-2 max-lg:flex-col max-lg:gap-0">
-            <h3 className="font-bold text-foreground">포트 작업 결과 입력</h3>
+        <header className="flex items-end justify-between border-b p-2 max-lg:px-4">
+          <div className="flex min-w-0 gap-2">
+            <h3 className="font-bold text-foreground max-lg:hidden">
+              포트 작업 결과 입력
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               모든 결과 입력을 완료한 뒤 작업 기록을 저장합니다.
             </p>
@@ -113,7 +116,7 @@ export function PottingWorkRecordDialog({
           <button
             type="button"
             aria-label="닫기"
-            className="max-lg:flex max-lg:size-11 max-lg:shrink-0 max-lg:items-center max-lg:justify-center"
+            className="max-lg:hidden"
             onClick={requestClose}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -210,7 +213,7 @@ export function PottingWorkRecordDialog({
             ))}
             <Button
               variant="outline"
-              className="ml-2"
+              className="ml-2 max-lg:hidden"
               disabled={saving}
               type="button"
               onClick={requestClose}

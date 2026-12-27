@@ -40,6 +40,7 @@ export function FarmGroupSelectionDialog({
   onClose,
   onConfirm,
   title,
+  phoneBack,
   description,
   searchPlaceholder = "위치, 품종 또는 그룹 이름 검색",
   renderQuickSelection,
@@ -58,6 +59,8 @@ export function FarmGroupSelectionDialog({
   onClose: () => void;
   onConfirm: (selectedIds: Set<number>) => void;
   title: string;
+  /** The screen it was opened from, for `‹` on phones. Inside another window: that window. */
+  phoneBack?: string;
   description: string;
   searchPlaceholder?: string;
   renderQuickSelection?: (context: FarmSelectionContext) => ReactNode;
@@ -159,24 +162,25 @@ export function FarmGroupSelectionDialog({
           onEscapeKeyDown={(event) => event.stopPropagation()}
           showCloseButton={false}
           overlayClassName="z-[1200]"
-          className="z-[1201] flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:rounded-none max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+          className="z-[1201] flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+          phoneScreen={{ title, back: phoneBack }}
           onMouseDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (returnFocus?.isConnected) returnFocus.focus();
           }}
         >
-          <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border bg-white px-5 py-1.5 max-lg:items-center max-lg:pr-1.5 max-lg:pl-4">
+          <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border bg-white px-5 py-1.5 max-lg:border-b-0 max-lg:px-3 max-lg:pt-2 max-lg:pb-0">
             <div className="flex min-w-0 flex-col gap-0 sm:flex-row sm:gap-2">
-              <DialogTitle className="text-lg font-bold text-foreground">
+              <DialogTitle className="text-lg font-bold text-foreground max-lg:hidden">
                 {title}
               </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-neutral max-sm:mt-0 max-sm:text-xs">
+              <DialogDescription className="mt-1 text-sm text-neutral max-lg:mt-0">
                 {description}
               </DialogDescription>
             </div>
             <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:size-11 max-lg:border-0"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:hidden"
               type="button"
               aria-label="닫기"
               onClick={onClose}

@@ -1,17 +1,11 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { backLayers } from "@/shared/lib/backLayers";
 import { cn } from "@/shared/lib/cn";
 import { DetailHeader } from "@/shared/ui/DetailCard";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { CollectedAuctionReview } from "../auction/CollectedAuctionReview";
@@ -100,7 +94,22 @@ export function MobileCollectedAuctionDetail({
         }}
       >
         {sheetRow && (
-          <SheetContent className="max-h-[90dvh]">
+          <SheetContent
+            title={
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 truncate">
+                  {label(sheetRow.auctionNumber)} · {label(sheetRow.itemName)}
+                </span>
+                {sheetRow.status ? (
+                  <span
+                    className={`shrink-0 text-xs font-semibold ${statusStyles[sheetRow.status]}`}
+                  >
+                    {statusLabels[sheetRow.status]}
+                  </span>
+                ) : null}
+              </span>
+            }
+          >
             <RowSheet
               row={sheetRow}
               onOpenMatching={(trigger, preferredLotId) =>
@@ -425,38 +434,18 @@ function RowSheet({
   const memo = memoLabel(row);
   return (
     <>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 pt-1.5">
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-            <span className="min-w-0 truncate">
-              {label(row.auctionNumber)} · {label(row.itemName)}
-            </span>
-            {row.status ? (
-              <span
-                className={`shrink-0 text-xs font-semibold ${statusStyles[row.status]}`}
-              >
-                {statusLabels[row.status]}
-              </span>
-            ) : null}
-          </DialogTitle>
-          <DialogDescription className="mt-0.5 text-sm text-foreground-subtle tabular-nums">
-            {[row.variety, gradeLabel(row)].filter(Boolean).join(" · ")} ·{" "}
-            {numberLabel(row.quantity, "분")} ×{" "}
-            {numberLabel(row.unitPrice, "원")} ={" "}
-            <span className="font-bold text-foreground">
-              {numberLabel(row.saleAmount, "원")}
-            </span>
-          </DialogDescription>
-          {memo !== "빈칸" && (
-            <p className="mt-0.5 text-sm text-muted-foreground">메모 {memo}</p>
-          )}
-        </div>
-        <DialogClose
-          aria-label="닫기"
-          className="-mr-2 flex size-11 shrink-0 items-center justify-center text-foreground-subtle"
-        >
-          <X size={20} aria-hidden="true" />
-        </DialogClose>
+      <div>
+        <DialogDescription className="text-sm text-foreground-subtle tabular-nums">
+          {[row.variety, gradeLabel(row)].filter(Boolean).join(" · ")} ·{" "}
+          {numberLabel(row.quantity, "분")} × {numberLabel(row.unitPrice, "원")}{" "}
+          ={" "}
+          <span className="font-bold text-foreground">
+            {numberLabel(row.saleAmount, "원")}
+          </span>
+        </DialogDescription>
+        {memo !== "빈칸" && (
+          <p className="mt-0.5 text-sm text-muted-foreground">메모 {memo}</p>
+        )}
       </div>
       <CollectedAuctionReview
         key={rowKey(row)}

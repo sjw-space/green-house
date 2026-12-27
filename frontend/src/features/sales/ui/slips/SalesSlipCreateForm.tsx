@@ -175,12 +175,12 @@ export function SalesSlipCreateForm({
   const content = (
     <>
       {!embedded ? (
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:items-center max-lg:py-1.5 max-lg:pr-1.5 max-lg:pl-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:hidden">
           <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-            <DialogTitle className="text-xl font-semibold text-foreground max-lg:text-lg">
+            <DialogTitle className="text-xl font-semibold text-foreground">
               {mode === "edit" ? "전표 수정" : "전표 작성"}
             </DialogTitle>
-            <p className="text-sm text-[#5c6a60] max-lg:hidden">
+            <p className="text-sm text-[#5c6a60]">
               판매 품목을 입력하거나 완료된 판매·출하를 기록합니다.
             </p>
           </div>
@@ -188,7 +188,7 @@ export function SalesSlipCreateForm({
             type="button"
             disabled={busy}
             aria-label="닫기"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted disabled:opacity-60 max-lg:size-11 max-lg:border-0"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted disabled:opacity-60"
             onClick={onCancel}
           >
             <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
@@ -200,7 +200,11 @@ export function SalesSlipCreateForm({
           this scroll area instead of stretching and scrolling the dialog.
           Phones: 16px inputs and selects keep iOS from zooming in on focus. */}
       <form
-        className="relative min-h-0 overflow-y-auto max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+        className={cn(
+          "relative min-h-0 overflow-y-auto max-lg:[&_input]:text-base max-lg:[&_select]:text-base",
+          !embedded &&
+            "max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:overscroll-contain",
+        )}
         aria-busy={busy}
         onSubmit={(event) => {
           if (busy) {
@@ -210,7 +214,13 @@ export function SalesSlipCreateForm({
           onSubmit(event);
         }}
       >
-        <div className="space-y-4 p-5 max-lg:space-y-3 max-lg:p-3">
+        <div
+          className={cn(
+            "space-y-4 p-5 max-lg:space-y-3 max-lg:p-3",
+            !embedded &&
+              "max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:pb-0",
+          )}
+        >
           {onConfirmReview && reviewCount > 0 ? (
             <p
               role="status"
@@ -588,7 +598,7 @@ export function SalesSlipCreateForm({
               // Phones, in the dialog: a save bar pinned to the bottom of the
               // scrolling form. Embedded forms grow with the page instead.
               !embedded &&
-                "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-3 max-lg:-mb-3 max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:pt-2.5 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_16px_rgba(31,42,36,0.08)]",
+                "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-3 max-lg:mt-auto max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:pt-2.5 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_16px_rgba(31,42,36,0.08)]",
             )}
           >
             {allocationIssue || errorMessage ? (
@@ -628,7 +638,7 @@ export function SalesSlipCreateForm({
               <div className="ml-auto flex items-center gap-2 max-lg:w-full">
                 <Button
                   variant="outline"
-                  className="h-10 max-lg:h-11"
+                  className="h-10 max-lg:hidden"
                   disabled={busy}
                   onClick={onCancel}
                   type="button"
@@ -636,7 +646,7 @@ export function SalesSlipCreateForm({
                   취소
                 </Button>
                 <Button
-                  className="h-10 px-5 max-lg:h-11 max-lg:flex-1"
+                  className="h-10 px-5 max-lg:h-12 max-lg:flex-1 max-lg:text-base"
                   disabled={
                     busy ||
                     !form.partnerId ||
@@ -673,12 +683,13 @@ export function SalesSlipCreateForm({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className={cn(
-          // Wider screens: centred 1rem from the edges, as tall as its content.
-          "inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] max-w-6xl translate-x-0 translate-y-0 flex-col overflow-hidden rounded-md bg-[#f5fbf5]",
-          // Phones: the whole screen.
-          "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none max-lg:rounded-none",
-        )}
+        // Centred 1rem from the edges, as tall as its content.
+        className="inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] max-w-6xl translate-x-0 translate-y-0 flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
+        phoneScreen={
+          mode === "edit"
+            ? { title: "전표 수정", back: "전표 상세" }
+            : { title: "전표 작성", back: "전표 목록" }
+        }
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
         }}

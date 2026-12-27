@@ -9,6 +9,8 @@ export type ConfirmOptions = {
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** On phones, in place of `cancelLabel`. */
+  phoneCancelLabel?: string;
   tone?: "default" | "destructive";
 };
 
@@ -28,6 +30,7 @@ export const DISCARD_DRAFT_CONFIRM: ConfirmOptions = {
   title: "작성 중인 내용을 버리고 닫을까요?",
   description: "입력한 내용은 저장되지 않습니다.",
   confirmLabel: "닫기",
+  phoneCancelLabel: "계속 작성",
   tone: "destructive",
 };
 

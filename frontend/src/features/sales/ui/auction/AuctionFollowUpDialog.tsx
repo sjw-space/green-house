@@ -5,6 +5,8 @@ import type { AuctionLot } from "@/entities/farm/types";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
   Dialog,
+  DialogActions,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -99,134 +101,145 @@ export function AuctionFollowUpDialog({
     >
       <DialogContent
         className="max-h-[90dvh] max-w-2xl overflow-y-auto rounded-lg p-5"
+        // Recording an arrival has many fields; the others are a choice and a reason.
+        {...(mode === "arrival"
+          ? { phoneScreen: { title, back: "농장 반환" } }
+          : { phoneSheet: { title } })}
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onReturnFocus();
         }}
       >
-        <DialogTitle className="pr-10 text-lg font-bold">{title}</DialogTitle>
-        <DialogDescription className="mt-2 text-sm text-muted-foreground">
-          출하 품목 #{lot.id} · {lot.varietyName}
-        </DialogDescription>
-        {mode === "arrival" ? (
-          <SalesReturnArrivalForm
-            pendingQuantity={summary.pendingQuantity}
-            saving={saving}
-            blocked={blocked}
-            onClose={onClose}
-            onSubmit={(payload) => onSubmit({ operation: "ARRIVAL", payload })}
-          />
-        ) : (
-          <form className="mt-4 space-y-4" onSubmit={submit}>
-            <fieldset
-              disabled={disabled}
-              className="space-y-4 disabled:opacity-60"
-            >
-              {mode === "decision" ? (
-                <>
-                  <p className="text-sm">
-                    유찰 잔량 전체에 한 가지 방법을 선택합니다.
-                  </p>
-                  <div className="space-y-2">
-                    {summary.availableMethods.map((choice) => (
-                      <label
-                        key={choice}
-                        className="flex cursor-pointer gap-3 rounded border bg-white p-3 text-sm font-semibold"
-                      >
-                        <input
-                          type="radio"
-                          name="followUpMethod"
-                          required
-                          value={choice}
-                          checked={method === choice}
-                          onChange={() => setMethod(choice)}
-                        />
-                        {followUpLabels[choice]}
-                      </label>
-                    ))}
-                  </div>
-                  {method === "FARM_RETURN" ? (
+        <DialogBody>
+          <DialogTitle className="pr-10 text-lg font-bold max-lg:hidden">
+            {title}
+          </DialogTitle>
+          <DialogDescription className="mt-2 text-sm text-muted-foreground max-lg:mt-0">
+            출하 품목 #{lot.id} · {lot.varietyName}
+          </DialogDescription>
+          {mode === "arrival" ? (
+            <SalesReturnArrivalForm
+              pendingQuantity={summary.pendingQuantity}
+              saving={saving}
+              blocked={blocked}
+              onClose={onClose}
+              onSubmit={(payload) =>
+                onSubmit({ operation: "ARRIVAL", payload })
+              }
+            />
+          ) : (
+            <form className="mt-4 space-y-4" onSubmit={submit}>
+              <fieldset
+                disabled={disabled}
+                className="space-y-4 disabled:opacity-60"
+              >
+                {mode === "decision" ? (
+                  <>
                     <p className="text-sm">
-                      이 결정은 농장 재고를 만들지 않습니다. 도착한 뒤 수량과
-                      배치를 기록하세요.
+                      유찰 잔량 전체에 한 가지 방법을 선택합니다.
                     </p>
-                  ) : null}
-                  {method === "AUCTION_DISPOSAL" ? (
+                    <div className="space-y-2">
+                      {summary.availableMethods.map((choice) => (
+                        <label
+                          key={choice}
+                          className="flex cursor-pointer gap-3 rounded border bg-white p-3 text-sm font-semibold"
+                        >
+                          <input
+                            type="radio"
+                            name="followUpMethod"
+                            required
+                            value={choice}
+                            checked={method === choice}
+                            onChange={() => setMethod(choice)}
+                          />
+                          {followUpLabels[choice]}
+                        </label>
+                      ))}
+                    </div>
+                    {method === "FARM_RETURN" ? (
+                      <p className="text-sm">
+                        이 결정은 농장 재고를 만들지 않습니다. 도착한 뒤 수량과
+                        배치를 기록하세요.
+                      </p>
+                    ) : null}
+                    {method === "AUCTION_DISPOSAL" ? (
+                      <p className="text-sm">
+                        저장하면 잔량 전체의 경매장 처리가 완료됩니다. 농장
+                        재고는 바뀌지 않습니다.
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
+                {cancellation ? (
+                  <>
                     <p className="text-sm">
-                      저장하면 잔량 전체의 경매장 처리가 완료됩니다. 농장 재고는
-                      바뀌지 않습니다.
+                      도착 기록 #{cancellation.id} ·{" "}
+                      {cancellation.quantity.toLocaleString()}분을 취소합니다.{" "}
+                      {cancellation.recordOnly
+                        ? "도착 기록만 취소하며 농장 재고는 변경하지 않습니다."
+                        : `생성 난 묶음 #${cancellation.orchidGroupId}의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다.`}
                     </p>
-                  ) : null}
-                </>
-              ) : null}
-              {cancellation ? (
-                <>
-                  <p className="text-sm">
-                    도착 기록 #{cancellation.id} ·{" "}
-                    {cancellation.quantity.toLocaleString()}분을 취소합니다.{" "}
-                    {cancellation.recordOnly
-                      ? "도착 기록만 취소하며 농장 재고는 변경하지 않습니다."
-                      : `생성 난 묶음 #${cancellation.orchidGroupId}의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다.`}
-                  </p>
-                  <FormField label="정정일">
-                    <Input
-                      type="date"
+                    <FormField label="정정일">
+                      <Input
+                        type="date"
+                        required
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                      />
+                    </FormField>
+                  </>
+                ) : null}
+                {
+                  <FormField
+                    label={mode === "decision" ? "결정 사유" : "도착 취소 사유"}
+                  >
+                    <Textarea
+                      className="h-20 py-2"
                       required
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
+                      maxLength={1000}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
                     />
                   </FormField>
-                </>
-              ) : null}
-              {
-                <FormField
-                  label={mode === "decision" ? "결정 사유" : "도착 취소 사유"}
-                >
-                  <Textarea
-                    className="h-20 py-2"
-                    required
-                    maxLength={1000}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                }
+                <FormField label="담당자 (선택)">
+                  <Input
+                    maxLength={100}
+                    value={worker}
+                    onChange={(e) => setWorker(e.target.value)}
                   />
                 </FormField>
-              }
-              <FormField label="담당자 (선택)">
-                <Input
-                  maxLength={100}
-                  value={worker}
-                  onChange={(e) => setWorker(e.target.value)}
-                />
-              </FormField>
-            </fieldset>
-            {error ? (
-              <p
-                role="alert"
-                className="text-sm whitespace-pre-line text-red-700"
-              >
-                {error}
-              </p>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                disabled={saving}
-                variant="outline"
-                onClick={onClose}
-              >
-                닫기
-              </Button>
-              <Button type="submit" disabled={disabled} className="font-bold">
-                {saving
-                  ? "저장 중…"
-                  : mode === "decision"
-                    ? "처리 방법 저장"
-                    : "도착 취소 저장"}
-              </Button>
-            </div>
-          </form>
-        )}
+              </fieldset>
+              {error ? (
+                <p
+                  role="alert"
+                  className="text-sm whitespace-pre-line text-red-700"
+                >
+                  {error}
+                </p>
+              ) : null}
+              <DialogActions className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  className="max-lg:hidden"
+                  disabled={saving}
+                  variant="outline"
+                  onClick={onClose}
+                >
+                  닫기
+                </Button>
+                <Button type="submit" disabled={disabled} className="font-bold">
+                  {saving
+                    ? "저장 중…"
+                    : mode === "decision"
+                      ? "처리 방법 저장"
+                      : "도착 취소 저장"}
+                </Button>
+              </DialogActions>
+            </form>
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

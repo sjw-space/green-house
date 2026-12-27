@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -48,32 +49,35 @@ export function SalesSlipRegionEditor({
         showCloseButton={false}
         overlayClassName="z-[1050]"
         className="z-[1051] flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden bg-white"
+        phoneScreen={{
+          title: regions.length ? "전표 영역 수정" : "직접 영역 선택",
+        }}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => {
           e.stopPropagation();
           if (busy) e.preventDefault();
         }}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-[#dbe8dc] p-4">
+        <header className="flex items-start justify-between gap-4 border-b border-[#dbe8dc] p-4 max-lg:border-b-0 max-lg:pt-3 max-lg:pb-0">
           <div>
-            <DialogTitle className="text-lg font-bold">
+            <DialogTitle className="text-lg font-bold max-lg:hidden">
               {regions.length ? "전표 영역 수정" : "직접 영역 선택"}
             </DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-[#526158]">
+            <DialogDescription className="mt-1 text-sm text-[#526158] max-lg:mt-0">
               전표 전체가 들어오도록 사각형을 그리세요. 사각형 안쪽은 이동,
               모서리는 크기 조절입니다.
             </DialogDescription>
           </div>
           <button
             type="button"
-            className={buttonClass}
+            className={`${buttonClass} max-lg:hidden`}
             disabled={busy}
             onClick={onClose}
           >
             닫기
           </button>
         </header>
-        <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+        <div className="min-h-0 space-y-3 overflow-y-auto p-4 max-lg:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -190,11 +194,14 @@ export function SalesSlipRegionEditor({
             </p>
           ) : null}
         </div>
-        <footer className="flex justify-end gap-2 border-t border-[#dbe8dc] p-4">
+        <DialogActions
+          flush
+          className="flex justify-end gap-2 border-t border-[#dbe8dc] p-4"
+        >
           <button
             type="button"
             disabled={busy}
-            className={buttonClass}
+            className={`${buttonClass} max-lg:hidden`}
             onClick={onClose}
           >
             취소
@@ -217,7 +224,7 @@ export function SalesSlipRegionEditor({
                 ? "수정 적용"
                 : "선택한 영역 적용"}
           </button>
-        </footer>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

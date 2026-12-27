@@ -235,14 +235,15 @@ export function FarmPlacementPickerDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="z-[1301] flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-md bg-white shadow-xl max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:rounded-none"
+        className="z-[1301] flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-md bg-white shadow-xl"
+        phoneScreen={{ title: dialogTitle }}
         overlayClassName="z-[1300] bg-black/35"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>
-        <header className="flex items-center justify-between border-b border-border px-4 py-2 max-lg:py-1 max-lg:pr-1">
-          <div className="flex min-w-0 items-center gap-2 max-lg:flex-col max-lg:items-start max-lg:gap-0">
-            <h2 className="text-base font-bold text-foreground">
+        <header className="flex items-center justify-between border-b border-border px-4 py-2 max-lg:border-b-0 max-lg:px-3 max-lg:pb-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="text-base font-bold text-foreground max-lg:hidden">
               {dialogTitle}
             </h2>
             <p className="text-xs text-muted-foreground">{dialogDescription}</p>
@@ -250,7 +251,7 @@ export function FarmPlacementPickerDialog({
           <Button
             variant="outline"
             size="icon-sm"
-            className="max-lg:size-11 max-lg:border-0"
+            className="max-lg:hidden"
             type="button"
             onClick={onClose}
             aria-label="닫기"
@@ -331,8 +332,13 @@ export function FarmPlacementPickerDialog({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <footer className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1">
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             취소
           </Button>
           <Button

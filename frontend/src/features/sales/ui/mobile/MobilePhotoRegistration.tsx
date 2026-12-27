@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import {
   Camera,
-  ChevronLeft,
   ChevronRight,
   ImageIcon,
   ImagePlus,
@@ -67,6 +66,7 @@ export function MobilePhotoRegistration({
   return (
     <Dialog
       open
+      saving={screen.blocking}
       onOpenChange={(open) => {
         if (!open) void screen.requestClose();
       }}
@@ -74,7 +74,28 @@ export function MobilePhotoRegistration({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-transparent"
-        className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col bg-background text-foreground shadow-none"
+        className="bg-background text-foreground"
+        phoneScreen={
+          detail
+            ? {
+                title: entryTitle(detail),
+                back: "사진 목록",
+                onBack: () => setView("list"),
+                // The photo scrolls away while the fields below it are filled in.
+                action: (
+                  <button
+                    ref={photoButtonRef}
+                    type="button"
+                    className="flex h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary-strong"
+                    onClick={() => setPhotoOpen(true)}
+                  >
+                    <ImageIcon size={18} aria-hidden="true" />
+                    사진 보기
+                  </button>
+                ),
+              }
+            : { title: "사진으로 등록", back: "전표 목록" }
+        }
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           if (detail) setView("list");
@@ -83,50 +104,12 @@ export function MobilePhotoRegistration({
         onInteractOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-white px-1.5">
-          {detail ? (
-            <button
-              type="button"
-              className="flex h-11 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1 text-sm"
-              onClick={() => setView("list")}
-            >
-              <ChevronLeft size={22} aria-hidden="true" />
-              사진 목록
-            </button>
-          ) : null}
-          <DialogTitle
-            className={cn(
-              "min-w-0 flex-1 truncate text-base font-bold",
-              detail ? "text-center" : "pl-2.5",
-            )}
-          >
-            {detail ? entryTitle(detail) : "사진으로 등록"}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            전표 사진을 추가하고 자동 입력한 뒤 확인해 저장합니다.
-          </DialogDescription>
-          {detail ? (
-            // The photo scrolls away while the fields below it are filled in.
-            <button
-              ref={photoButtonRef}
-              type="button"
-              className="flex h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary-strong"
-              onClick={() => setPhotoOpen(true)}
-            >
-              <ImageIcon size={18} aria-hidden="true" />
-              사진 보기
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="h-11 shrink-0 rounded-md border border-input bg-white px-3.5 text-sm disabled:opacity-50"
-              disabled={screen.blocking}
-              onClick={() => void screen.requestClose()}
-            >
-              닫기
-            </button>
-          )}
-        </header>
+        <DialogTitle className="sr-only">
+          {detail ? entryTitle(detail) : "사진으로 등록"}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          전표 사진을 추가하고 자동 입력한 뒤 확인해 저장합니다.
+        </DialogDescription>
         <PhotoRegistrationProgress screen={screen} />
         {detail ? (
           <PhotoDetail
@@ -276,7 +259,7 @@ export function MobilePhotoRegistration({
             key={detail.id}
             src={photoDataUrl(detail)}
             alt="등록할 전표 사진"
-            title={entryTitle(detail)}
+            title="전표 사진"
             onClose={() => setPhotoOpen(false)}
             onReturnFocus={() => photoButtonRef.current?.focus()}
           />

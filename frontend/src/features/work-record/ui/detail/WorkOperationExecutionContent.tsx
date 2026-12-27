@@ -7,6 +7,7 @@ import { WorkOperationCorrectionForm } from "@/features/orchid-management";
 import { fetchApi } from "@/shared/api/client";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -224,6 +225,7 @@ function ExecutionResultCard({
         <Dialog
           open
           confirmDiscard
+          saving={saving}
           onOpenChange={(open) => {
             if (!open && !saving) closeEditor();
           }}
@@ -232,6 +234,7 @@ function ExecutionResultCard({
             className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-md"
             showCloseButton={false}
             aria-describedby={undefined}
+            phoneScreen={{ title: "작업 보정", back: "작업 상세" }}
             onCloseAutoFocus={(event) => {
               if (returnFocus?.isConnected) {
                 event.preventDefault();
@@ -245,29 +248,31 @@ function ExecutionResultCard({
               if (saving) event.preventDefault();
             }}
           >
-            <DialogTitle className="sr-only">
-              난 묶음 #{result.orchidGroupId} 보정
-            </DialogTitle>
-            {group.isError ? (
-              <div role="alert">
-                <p>{group.error.message}</p>
-                <button type="button" onClick={() => void group.refetch()}>
-                  다시 시도
-                </button>
-              </div>
-            ) : group.isPending ? (
-              <p role="status">현재 난 묶음 확인 중</p>
-            ) : (
-              <WorkOperationCorrectionForm
-                key={group.data.id}
-                originalWorkOperationId={operation.id}
-                orchidGroup={group.data}
-                showHistory={false}
-                onClose={closeEditor}
-                onSaved={closeEditor}
-                onPendingChange={setSaving}
-              />
-            )}
+            <DialogBody>
+              <DialogTitle className="sr-only">
+                난 묶음 #{result.orchidGroupId} 보정
+              </DialogTitle>
+              {group.isError ? (
+                <div role="alert">
+                  <p>{group.error.message}</p>
+                  <button type="button" onClick={() => void group.refetch()}>
+                    다시 시도
+                  </button>
+                </div>
+              ) : group.isPending ? (
+                <p role="status">현재 난 묶음 확인 중</p>
+              ) : (
+                <WorkOperationCorrectionForm
+                  key={group.data.id}
+                  originalWorkOperationId={operation.id}
+                  orchidGroup={group.data}
+                  showHistory={false}
+                  onClose={closeEditor}
+                  onSaved={closeEditor}
+                  onPendingChange={setSaving}
+                />
+              )}
+            </DialogBody>
           </DialogContent>
         </Dialog>
       ) : null}

@@ -10,6 +10,7 @@ import { transitionWorkOperationTarget } from "../../../api/workRecordApi";
 import type { WorkExecutionDialogProps } from "../../../model/operation/workExecution";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
@@ -57,35 +58,40 @@ export function PottingExecutionDialog({
         aria-describedby={undefined}
         className="z-[1301] max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-lg bg-white p-5 shadow-2xl"
         overlayClassName="z-[1300] bg-black/45"
+        phoneScreen={{ title: "포트 작업 실행 입력", back: "작업 상세" }}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">포트 작업 실행 입력</DialogTitle>
-        <header className="flex items-start justify-between gap-3 border-b pb-4 max-lg:border-border">
-          <div>
-            <h3 className="font-bold text-foreground">포트 작업 실행 입력</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {target.varietyName} · 계획 #{operation.id}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="닫기"
-            className="max-lg:-mt-3 max-lg:-mr-3 max-lg:flex max-lg:size-11 max-lg:shrink-0 max-lg:items-center max-lg:justify-center"
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </header>
-        <PottingExecutionForm
-          houses={houses}
-          initialActualQuantity={Math.max(1, target.quantitySnapshot)}
-          initialAgeYear={target.ageYearSnapshot}
-          initialPotSize={target.potSizeSnapshot}
-          initialWorker={operation.worker}
-          subject={target.varietyName}
-          onCancel={onClose}
-          onSubmit={complete}
-        />
+        <DialogBody>
+          <header className="flex items-start justify-between gap-3 border-b pb-4 max-lg:border-0 max-lg:pb-0">
+            <div>
+              <h3 className="font-bold text-foreground max-lg:hidden">
+                포트 작업 실행 입력
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground max-lg:mt-0 max-lg:text-sm">
+                {target.varietyName} · 계획 #{operation.id}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="닫기"
+              className="max-lg:hidden"
+              onClick={onClose}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </header>
+          <PottingExecutionForm
+            houses={houses}
+            initialActualQuantity={Math.max(1, target.quantitySnapshot)}
+            initialAgeYear={target.ageYearSnapshot}
+            initialPotSize={target.potSizeSnapshot}
+            initialWorker={operation.worker}
+            subject={target.varietyName}
+            onCancel={onClose}
+            onSubmit={complete}
+          />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

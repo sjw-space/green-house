@@ -6,6 +6,8 @@ import type { Route } from "next";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
   Dialog,
+  DialogActions,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -134,6 +136,14 @@ export function useDirectSaleChangeActions(documentId: number | null) {
           confirmDiscard={
             action.type !== "HISTORY" && action.type !== "ARRIVALS"
           }
+          saving={changes.saving}
+          onStepBack={
+            action.type === "CANCEL"
+              ? () => setAction({ type: "HISTORY" })
+              : action.type === "ARRIVAL" || action.type === "ARRIVAL_CANCEL"
+                ? () => setAction({ type: "ARRIVALS" })
+                : undefined
+          }
           onOpenChange={(opened) => {
             if (!opened && !changes.saving) setAction(null);
           }}
@@ -142,12 +152,22 @@ export function useDirectSaleChangeActions(documentId: number | null) {
             className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col rounded-md"
             showCloseButton={false}
             onCloseAutoFocus={restoreFocus}
+            phoneScreen={{
+              title: "가격 조정 및 반품",
+              back:
+                action.type === "CANCEL"
+                  ? "변경 이력"
+                  : action.type === "ARRIVAL" ||
+                      action.type === "ARRIVAL_CANCEL"
+                    ? "농장 도착"
+                    : "전표 상세",
+            }}
           >
-            <div className="shrink-0 border-b border-border-subtle p-5">
-              <DialogTitle className="text-xl font-semibold">
+            <div className="shrink-0 border-b border-border-subtle p-5 max-lg:border-b-0 max-lg:px-4 max-lg:pt-3 max-lg:pb-0">
+              <DialogTitle className="text-xl font-semibold max-lg:hidden">
                 가격 조정 및 반품
               </DialogTitle>
-              <DialogDescription className="mt-2 text-sm text-muted-foreground">
+              <DialogDescription className="mt-2 text-sm text-muted-foreground max-lg:mt-0">
                 {action.type === "ARRIVALS" ||
                 action.type === "ARRIVAL" ||
                 action.type === "ARRIVAL_CANCEL"
@@ -162,7 +182,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
               </DialogDescription>
             </div>
             <div
-              className="flex shrink-0 flex-wrap gap-2 border-b border-border-subtle px-5 py-3"
+              className="flex shrink-0 flex-wrap gap-2 border-b border-border-subtle px-5 py-3 max-lg:px-4"
               role="group"
               aria-label="가격 조정 및 반품 메뉴"
             >
@@ -210,7 +230,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
               </button>
             </div>
             {action.type === "ARRIVAL" ? (
-              <div className="min-h-0 overflow-y-auto p-5">
+              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto lg:p-5">
                 <SalesReturnArrivalForm
                   pendingQuantity={action.returned.pendingQuantity}
                   saving={changes.saving}
@@ -225,9 +245,9 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                     setAction({ type: "ARRIVALS" });
                   }}
                 />
-              </div>
+              </DialogBody>
             ) : action.type === "ARRIVAL_CANCEL" ? (
-              <div className="min-h-0 overflow-y-auto">
+              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto">
                 <DirectArrivalCancelForm
                   arrival={action.arrival}
                   saving={changes.saving}
@@ -243,9 +263,9 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                     setAction({ type: "ARRIVALS" });
                   }}
                 />
-              </div>
+              </DialogBody>
             ) : action.type === "ARRIVALS" ? (
-              <div className="min-h-0 space-y-3 overflow-y-auto p-5">
+              <div className="min-h-0 space-y-3 overflow-y-auto p-5 max-lg:flex-1 max-lg:p-4">
                 {changes.pending ? (
                   <div role="status">
                     <p>완료 여부를 확인하지 못한 요청이 있습니다.</p>
@@ -279,7 +299,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                     setAction({ type: "ARRIVAL_CANCEL", arrival })
                   }
                 />
-                <div className="flex justify-end">
+                <div className="flex justify-end max-lg:hidden">
                   <button
                     className={buttonClass}
                     disabled={changes.saving}
@@ -291,7 +311,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
               </div>
             ) : action.type === "HISTORY" ? (
               <>
-                <div className="min-h-0 space-y-3 overflow-y-auto p-5 text-sm">
+                <div className="min-h-0 space-y-3 overflow-y-auto p-5 text-sm max-lg:flex-1 max-lg:p-4">
                   {changes.query.isPending ? (
                     <p>가격 조정·반품을 불러오는 중입니다.</p>
                   ) : null}
@@ -489,7 +509,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                     </>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 justify-end border-t border-border-subtle p-4">
+                <div className="flex shrink-0 justify-end border-t border-border-subtle p-4 max-lg:hidden">
                   <button
                     className={buttonClass}
                     disabled={changes.saving}
@@ -501,7 +521,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                 </div>
               </>
             ) : data ? (
-              <div className="min-h-0 overflow-y-auto">
+              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto">
                 <DirectSaleChangeForm
                   key={
                     action.type === "CANCEL"
@@ -519,7 +539,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
                     setAction({ type: "HISTORY" });
                   }}
                 />
-              </div>
+              </DialogBody>
             ) : null}
           </DialogContent>
         </Dialog>
@@ -589,7 +609,10 @@ function DirectSaleChangeForm({
     }
   }
   return (
-    <form className="space-y-3 p-5" onSubmit={(event) => void submit(event)}>
+    <form
+      className="space-y-3 p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:p-0"
+      onSubmit={(event) => void submit(event)}
+    >
       {action.type === "CANCEL" ? (
         <h3 className="font-semibold">처리 취소</h3>
       ) : null}
@@ -686,9 +709,9 @@ function DirectSaleChangeForm({
           변경 이력에서 이전 요청의 결과를 확인하세요.
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      <DialogActions className="flex justify-end gap-2">
         <button
-          className={buttonClass}
+          className={`${buttonClass} max-lg:hidden`}
           type="button"
           disabled={saving}
           onClick={onClose}
@@ -698,7 +721,7 @@ function DirectSaleChangeForm({
         <Button type="submit" disabled={saving || blocked}>
           {saving ? "저장 중" : "기록"}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

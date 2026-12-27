@@ -323,7 +323,12 @@ export function WorkOperationPlanForm({
             {recordMode ? "작업 기록으로 저장" : "작업 계획으로 저장"}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" type="button" onClick={onCancel}>
+            <Button
+              variant="outline"
+              className="max-lg:hidden"
+              type="button"
+              onClick={onCancel}
+            >
               취소
             </Button>
             <Button

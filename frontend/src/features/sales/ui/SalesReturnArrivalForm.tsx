@@ -18,6 +18,7 @@ import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
+import { DialogActions } from "@/shared/ui/primitives/dialog";
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 export function SalesReturnArrivalForm({
   pendingQuantity,
@@ -98,7 +99,10 @@ export function SalesReturnArrivalForm({
     }
   }
   return (
-    <form className="mt-4 space-y-4" onSubmit={(event) => void submit(event)}>
+    <form
+      className="mt-4 space-y-4 max-lg:flex max-lg:flex-1 max-lg:flex-col"
+      onSubmit={(event) => void submit(event)}
+    >
       <fieldset disabled={saving || blocked} className="space-y-3">
         <legend className="text-sm font-semibold">재고 반영 방법</legend>
         <label className="flex items-center gap-2 text-sm">
@@ -248,9 +252,10 @@ export function SalesReturnArrivalForm({
           {error}
         </p>
       ) : null}
-      <div className="flex justify-end gap-2">
+      <DialogActions className="flex justify-end gap-2">
         <Button
           type="button"
+          className="max-lg:hidden"
           disabled={saving}
           variant="outline"
           onClick={onClose}
@@ -260,7 +265,7 @@ export function SalesReturnArrivalForm({
         <Button type="submit" disabled={disabled} className="font-bold">
           {saving ? "저장 중…" : "실제 도착 저장"}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

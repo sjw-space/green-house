@@ -10,6 +10,7 @@ import type {
 import { createUuid } from "@/shared/lib/id";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -73,9 +74,12 @@ export function WorkOperationVoidDialog({
       confirmDiscard
       onOpenChange={(open) => !open && onClose()}
     >
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col overflow-hidden rounded-lg">
-        <header className="shrink-0 border-b border-[#e4e9e3] p-5 pr-14">
-          <DialogTitle className="text-lg font-bold text-foreground">
+      <DialogContent
+        className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col overflow-hidden rounded-lg"
+        phoneSheet={{ title: "작업 취소" }}
+      >
+        <header className="shrink-0 border-b border-[#e4e9e3] p-5 pr-14 max-lg:border-0 max-lg:px-4 max-lg:py-0">
+          <DialogTitle className="text-lg font-bold text-foreground max-lg:hidden">
             작업 취소
           </DialogTitle>
           <DialogDescription className="mt-1 text-sm text-neutral">
@@ -83,7 +87,7 @@ export function WorkOperationVoidDialog({
           </DialogDescription>
         </header>
 
-        <div className="min-h-0 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-5 max-lg:px-4 max-lg:py-3">
           {eligibility.isPending ? (
             <p className="rounded-md bg-muted p-4 text-sm text-neutral">
               되돌릴 수 있는지 확인하는 중입니다.
@@ -210,8 +214,16 @@ export function WorkOperationVoidDialog({
           ) : null}
         </div>
 
-        <footer className="flex shrink-0 justify-end gap-2 border-t border-[#e4e9e3] p-4">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <DialogActions
+          flush
+          className="flex shrink-0 justify-end gap-2 border-t border-[#e4e9e3] p-4"
+        >
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             닫기
           </Button>
           <button
@@ -224,7 +236,7 @@ export function WorkOperationVoidDialog({
           >
             {voidMutation.isPending ? "취소 중…" : "작업 취소"}
           </button>
-        </footer>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

@@ -4,12 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Layers, Maximize, Search, X } from "lucide-react";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { cn } from "@/shared/lib/cn";
-import {
-  Dialog,
-  DialogClose,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import type { FarmStatusTarget } from "../../lib/farmStatusUrl";
 import { getColorLegendItems } from "../../lib/farmStatusView";
@@ -552,16 +547,7 @@ function MapSettingsSheet({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <SheetContent>
-        <div className="flex items-center">
-          <DialogTitle className="text-lg font-bold">지도 보기</DialogTitle>
-          <DialogClose
-            aria-label="닫기"
-            className="ml-auto flex size-11 items-center justify-center text-foreground-subtle"
-          >
-            <X size={20} aria-hidden="true" />
-          </DialogClose>
-        </div>
+      <SheetContent title="지도 보기">
         <DialogDescription className="sr-only">
           동 배치 방식과 난 묶음 색상 기준을 고릅니다.
         </DialogDescription>

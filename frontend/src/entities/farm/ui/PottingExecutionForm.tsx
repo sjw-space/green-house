@@ -158,7 +158,11 @@ export function PottingExecutionForm({
   return (
     <form
       id={formId}
-      className="mt-4 grid gap-3 md:grid-cols-2"
+      className={cn(
+        "mt-4 grid gap-3 md:grid-cols-2",
+        // Phones: a column, so that the buttons can stay at the bottom edge.
+        !recordItemMode && "max-lg:flex max-lg:flex-1 max-lg:flex-col",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -344,7 +348,7 @@ export function PottingExecutionForm({
         className={cn(
           "space-y-3 md:col-span-2",
           !recordItemMode &&
-            "max-lg:sticky max-lg:-bottom-5 max-lg:z-10 max-lg:-mx-5 max-lg:-mb-5 max-lg:space-y-2 max-lg:border-t max-lg:border-border max-lg:bg-white max-lg:px-5 max-lg:py-3",
+            "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:mt-auto max-lg:space-y-2 max-lg:border-t max-lg:border-border-subtle max-lg:bg-white max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
         )}
       >
         {error ? (
@@ -359,6 +363,7 @@ export function PottingExecutionForm({
           {!recordItemMode ? (
             <Button
               variant="outline"
+              className="max-lg:hidden"
               disabled={saving}
               type="button"
               onClick={onCancel}
@@ -367,7 +372,13 @@ export function PottingExecutionForm({
             </Button>
           ) : null}
           {!recordItemMode || showRecordSubmitButton ? (
-            <Button disabled={saving} type="submit">
+            <Button
+              className={cn(
+                !recordItemMode && "max-lg:h-12 max-lg:flex-1 max-lg:text-base",
+              )}
+              disabled={saving}
+              type="submit"
+            >
               {saving
                 ? "처리 중"
                 : recordItemMode

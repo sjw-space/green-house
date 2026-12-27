@@ -27,6 +27,7 @@ import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
 import { InventoryDialogShell } from "../common/InventoryDialogShell";
+import { DialogActions } from "@/shared/ui/primitives/dialog";
 import { InlineError } from "@/shared/ui/InlineError";
 import { FormField } from "@/shared/ui/FormField";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
@@ -86,11 +87,12 @@ export function InboundCreateDialog({
       saving={saving}
       className="max-w-3xl"
       title="새 입고 등록"
+      phoneBack="입고 목록"
       onClose={onClose}
       onDiscard={onDiscard}
     >
       <form
-        className="mt-4 grid gap-3 md:grid-cols-2"
+        className="mt-4 grid gap-3 max-lg:mt-0 max-lg:flex max-lg:flex-1 max-lg:flex-col md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           setFormError(null);
@@ -284,12 +286,17 @@ export function InboundCreateDialog({
           />
         </label>
         <InlineError className="md:col-span-2">{formError}</InlineError>
-        <div className="flex justify-end gap-2 md:col-span-2">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <DialogActions className="flex justify-end gap-2 md:col-span-2">
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             취소
           </Button>
           <Button type="submit">저장</Button>
-        </div>
+        </DialogActions>
       </form>
     </InventoryDialogShell>
   );
@@ -425,6 +432,7 @@ export function InboundPottingDialog({
       saving={saving}
       className="max-w-3xl"
       title="포트 작업 즉시 실행"
+      phoneBack="입고 상세"
       onClose={onClose}
       onDiscard={onDiscard}
     >
@@ -478,14 +486,15 @@ export function CancelDialog({
       saving={saving}
       className="max-w-3xl"
       title={title}
+      phoneShape="sheet"
       onClose={onClose}
       onDiscard={onDiscard}
     >
       {description ? (
-        <p className="mt-3 text-sm text-neutral">{description}</p>
+        <p className="mt-3 text-sm text-neutral max-lg:mt-0">{description}</p>
       ) : null}
       <form
-        className="mt-4 space-y-3"
+        className="mt-4 space-y-3 max-lg:mt-3"
         onSubmit={(event) => {
           event.preventDefault();
           void onSubmit(memo);
@@ -500,8 +509,13 @@ export function CancelDialog({
             onChange={(event) => setMemo(event.target.value)}
           />
         </label>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" type="button" onClick={onClose}>
+        <DialogActions className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            className="max-lg:hidden"
+            type="button"
+            onClick={onClose}
+          >
             닫기
           </Button>
           <button
@@ -510,7 +524,7 @@ export function CancelDialog({
           >
             취소 확정
           </button>
-        </div>
+        </DialogActions>
       </form>
     </InventoryDialogShell>
   );
