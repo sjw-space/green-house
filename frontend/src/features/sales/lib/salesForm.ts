@@ -17,6 +17,7 @@ import type {
 export function createEmptyBusinessPartnerForm(): BusinessPartnerForm {
   return {
     name: "",
+    alias: "",
     partnerType: "WHOLESALE",
     ownerName: "",
     phone: "",
@@ -30,6 +31,7 @@ export function toBusinessPartnerForm(
 ): BusinessPartnerForm {
   return {
     name: partner.name,
+    alias: partner.alias ?? "",
     partnerType: partner.partnerType,
     ownerName: partner.ownerName ?? "",
     phone: partner.phone ?? "",
@@ -417,6 +419,7 @@ export function toCreateBusinessPartnerPayload(
 ): CreateBusinessPartnerPayload {
   return {
     name: form.name,
+    alias: nullableText(form.alias),
     partnerType: form.partnerType,
     ownerName: nullableText(form.ownerName),
     phone: nullableText(form.phone),

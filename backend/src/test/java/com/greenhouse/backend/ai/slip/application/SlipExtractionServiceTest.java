@@ -349,7 +349,7 @@ class SlipExtractionServiceTest {
     when(partners.getInfo(3L))
         .thenReturn(
             new BusinessPartnerInfo(
-                3L, "이름을 변경한 경매장", PartnerType.AUCTION_HOUSE, true, null, null, null, null));
+                3L, "이름을 변경한 경매장", PartnerType.AUCTION_HOUSE, true, null, null, null, null, null));
     var tools =
         new AgentToolGateway(RegisteredNames.varieties(), partners, Clock.systemUTC(), 5, 120);
     try (var factory = Validation.buildDefaultValidatorFactory();
@@ -457,6 +457,7 @@ class SlipExtractionServiceTest {
                     "양재",
                     scenario == 2 ? PartnerType.AUCTION_HOUSE : PartnerType.WHOLESALE,
                     scenario != 2,
+                    null,
                     null,
                     null,
                     null,

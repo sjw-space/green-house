@@ -282,6 +282,11 @@ components:
           type: string
           maxLength: 1000
           minLength: 0
+        alias:
+          type: string
+          description: 거래처의 다른 이름. 여러 개는 쉼표로 구분한다.
+          maxLength: 150
+          minLength: 0
         memo:
           type: string
           maxLength: 1000
@@ -324,6 +329,8 @@ components:
           type: boolean
         address:
           type: string
+        alias:
+          type: string
         id:
           type: integer
           format: int64
@@ -347,6 +354,11 @@ components:
         address:
           type: string
           maxLength: 1000
+          minLength: 0
+        alias:
+          type: string
+          description: 거래처의 다른 이름. 여러 개는 쉼표로 구분한다.
+          maxLength: 150
           minLength: 0
         memo:
           type: string

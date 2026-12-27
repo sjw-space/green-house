@@ -157,6 +157,7 @@ public class BusinessPartnerRepositoryImpl implements BusinessPartnerRepositoryC
     String normalized = keyword.trim().toLowerCase(Locale.ROOT);
     return new BooleanBuilder()
         .or(businessPartner.name.lower().contains(normalized))
+        .or(businessPartner.alias.lower().contains(normalized))
         .or(businessPartner.ownerName.lower().contains(normalized))
         .or(businessPartner.phone.lower().contains(normalized))
         .or(businessPartner.address.lower().contains(normalized))

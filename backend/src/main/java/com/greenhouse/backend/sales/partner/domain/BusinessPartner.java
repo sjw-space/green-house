@@ -32,6 +32,10 @@ public class BusinessPartner extends BaseEntity {
   @Column(nullable = false)
   private String name;
 
+  /** Other names the partner is written under, separated by commas. */
+  @Column(length = 150)
+  private String alias;
+
   @Enumerated(EnumType.STRING)
   @Column(name = "partner_type", nullable = false)
   private PartnerType partnerType;
@@ -57,7 +61,19 @@ public class BusinessPartner extends BaseEntity {
       String phone,
       String address,
       String memo) {
+    this(name, null, partnerType, ownerName, phone, address, memo);
+  }
+
+  public BusinessPartner(
+      String name,
+      String alias,
+      PartnerType partnerType,
+      String ownerName,
+      String phone,
+      String address,
+      String memo) {
     this.name = name;
+    this.alias = alias;
     this.partnerType = partnerType;
     this.ownerName = ownerName;
     this.phone = phone;
@@ -68,12 +84,14 @@ public class BusinessPartner extends BaseEntity {
 
   public void update(
       String name,
+      String alias,
       PartnerType partnerType,
       String ownerName,
       String phone,
       String address,
       String memo) {
     this.name = name;
+    this.alias = alias;
     this.partnerType = partnerType;
     this.ownerName = ownerName;
     this.phone = phone;

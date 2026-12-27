@@ -184,6 +184,7 @@ const server = http.createServer(async (req, res) => {
   };
   const partnerDetails = {
     ...partner,
+    alias: null,
     ownerName: null,
     phone: null,
     address: null,

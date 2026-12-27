@@ -14,6 +14,7 @@ export type SalesCreationRequestKey = NonNullable<
 
 export type BusinessPartnerPayload = {
   name: string;
+  alias: string | null;
   partnerType: PartnerType;
   ownerName: string | null;
   phone: string | null;

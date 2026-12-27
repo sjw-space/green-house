@@ -8,6 +8,7 @@
     "partner" : {
       "id" : 99,
       "name" : "Alpha%_ Market",
+      "alias" : null,
       "partnerType" : "AUCTION_HOUSE",
       "ownerName" : "Owner Needle",
       "phone" : "010-5555",
@@ -52,6 +53,7 @@
       "partner" : {
         "id" : 99,
         "name" : "Alpha%_ Market",
+        "alias" : null,
         "partnerType" : "AUCTION_HOUSE",
         "ownerName" : "Owner Needle",
         "phone" : "010-5555",

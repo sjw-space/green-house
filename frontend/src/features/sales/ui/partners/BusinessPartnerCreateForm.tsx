@@ -2,6 +2,7 @@
 import { X } from "lucide-react";
 import type { BusinessPartnerForm } from "../../model/types";
 import { TextField } from "../common/FormFields";
+import { PartnerAliasField } from "./PartnerAliasField";
 import {
   Dialog,
   DialogActions,
@@ -87,6 +88,10 @@ export function BusinessPartnerCreateForm({
             required
             value={form.name}
             onChange={(value) => onChange("name", value)}
+          />
+          <PartnerAliasField
+            value={form.alias}
+            onChange={(value) => onChange("alias", value)}
           />
           <div className="grid grid-cols-2 gap-3">
             <TextField

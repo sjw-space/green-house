@@ -20,6 +20,7 @@ export type SalesSharedQuantity = { id: number; quantity: number };
 
 export type BusinessPartnerForm = {
   name: string;
+  alias: string;
   partnerType: PartnerType;
   ownerName: string;
   phone: string;

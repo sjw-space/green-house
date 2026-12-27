@@ -3080,6 +3080,7 @@ export interface components {
         BusinessPartnerResponse: {
             active?: boolean;
             address?: string;
+            alias?: string;
             /** Format: int64 */
             id?: number;
             memo?: string;
@@ -3248,6 +3249,8 @@ export interface components {
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;
@@ -4461,6 +4464,8 @@ export interface components {
         };
         BusinessPartnerCreateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;

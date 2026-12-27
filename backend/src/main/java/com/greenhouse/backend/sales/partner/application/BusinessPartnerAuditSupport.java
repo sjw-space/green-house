@@ -26,6 +26,7 @@ public class BusinessPartnerAuditSupport {
   public Snapshot snapshot(BusinessPartner partner) {
     return new Snapshot(
         partner.getName(),
+        partner.getAlias(),
         partner.getPartnerType(),
         partner.getOwnerName(),
         partner.getPhone(),
@@ -62,6 +63,7 @@ public class BusinessPartnerAuditSupport {
   private List<String> changedFields(Snapshot before, Snapshot after) {
     var changed = new ArrayList<String>();
     if (before == null || !Objects.equals(before.name(), after.name())) changed.add("name");
+    if (before == null || !Objects.equals(before.alias(), after.alias())) changed.add("alias");
     if (before == null || before.partnerType() != after.partnerType()) changed.add("partnerType");
     if (before == null || !Objects.equals(before.ownerName(), after.ownerName()))
       changed.add("ownerName");
@@ -76,6 +78,7 @@ public class BusinessPartnerAuditSupport {
   private Map<String, Object> safeData(Snapshot snapshot) {
     var data = new LinkedHashMap<String, Object>();
     data.put("name", snapshot.name());
+    data.put("alias", snapshot.alias());
     data.put("partnerType", snapshot.partnerType());
     data.put("active", snapshot.active());
     return data;
@@ -83,6 +86,7 @@ public class BusinessPartnerAuditSupport {
 
   public record Snapshot(
       String name,
+      String alias,
       PartnerType partnerType,
       String ownerName,
       String phone,

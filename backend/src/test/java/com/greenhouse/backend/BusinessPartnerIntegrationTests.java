@@ -1,6 +1,7 @@
 package com.greenhouse.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -98,6 +99,33 @@ class BusinessPartnerIntegrationTests extends AbstractBackendIntegrationTest {
     assertThat(searchOptions("대구상상", false, 10))
         .extracting(BusinessPartnerQueryApi.Option::id)
         .containsExactly(wholesale.getId());
+  }
+
+  @Test
+  void linksPartnersByRegisteredNameThenByOneUnsharedAlias() {
+    var farm = aliasPartner("별칭검증 농원", "별칭검증, 별 검증", true);
+    var named = aliasPartner("이름검증", null, true);
+    aliasPartner("이름검증 상회", "이름검증, 공용별칭", true);
+    aliasPartner("다른 상회", "공용별칭", true);
+    aliasPartner("중지 상회", "중지별칭", false);
+    var names = partnerQueryApi.openNameIndex();
+
+    assertThat(names.match("별칭검증").exact().id()).isEqualTo(farm.getId());
+    assertThat(names.match("별검증").exact().id()).isEqualTo(farm.getId());
+    assertThat(names.match("이름검증").exact().id()).isEqualTo(named.getId());
+    assertThat(names.match("별칭검").exact()).isNull();
+    assertThat(names.match("공용별칭").exact()).isNull();
+    assertThat(names.match("공용별칭").candidates()).hasSize(2);
+    assertThat(names.match("중지별칭").exact()).isNull();
+    assertThat(partnerService.getOptions("별 검증", null, true, 0, 10).content())
+        .extracting(row -> row.id())
+        .containsExactly(farm.getId());
+  }
+
+  private BusinessPartner aliasPartner(String name, String alias, boolean active) {
+    var partner = new BusinessPartner(name, alias, PartnerType.WHOLESALE, null, null, null, null);
+    ReflectionTestUtils.setField(partner, "active", active);
+    return partnerRepository.save(partner);
   }
 
   @ParameterizedTest
@@ -298,6 +326,7 @@ class BusinessPartnerIntegrationTests extends AbstractBackendIntegrationTest {
                         """
 					{
 					  "name": "테스트 도매처",
+					  "alias": "  ",
 					  "partnerType": "WHOLESALE",
 					  "ownerName": "김대표",
 					  "phone": "010-0000-0000",
@@ -306,6 +335,7 @@ class BusinessPartnerIntegrationTests extends AbstractBackendIntegrationTest {
 					}
 					"""))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.alias").value(nullValue()))
             .andReturn();
     var partnerId =
         Long.valueOf(
@@ -322,6 +352,7 @@ class BusinessPartnerIntegrationTests extends AbstractBackendIntegrationTest {
                     """
 						{
 						  "name": "수정 거래처",
+						  "alias": " 수정처, 수정 상회 ",
 						  "partnerType": "RETAIL",
 						  "ownerName": "박대표",
 						  "phone": "010-1111-2222",
@@ -332,6 +363,7 @@ class BusinessPartnerIntegrationTests extends AbstractBackendIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.id").value(partnerId))
         .andExpect(jsonPath("$.data.name").value("수정 거래처"))
+        .andExpect(jsonPath("$.data.alias").value("수정처, 수정 상회"))
         .andExpect(jsonPath("$.data.partnerType").value("RETAIL"))
         .andExpect(jsonPath("$.data.ownerName").value("박대표"))
         .andExpect(jsonPath("$.data.phone").value("010-1111-2222"))

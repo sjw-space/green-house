@@ -42,7 +42,7 @@ public class BusinessPartnerReader implements BusinessPartnerQueryApi {
                     new NameIndex.Entry<>(
                         new Option(p.getId(), p.getName(), p.getPartnerType(), p.isActive()),
                         p.getName(),
-                        List.of()))
+                        p.getAlias() == null ? List.of() : List.of(p.getAlias().split(","))))
             .toList());
   }
 

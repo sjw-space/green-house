@@ -135,6 +135,6 @@ class AtAuctionCollectionJobTest {
 
   private static BusinessPartnerInfo partner(long id, boolean active) {
     return new BusinessPartnerInfo(
-        id, "경매장", PartnerType.AUCTION_HOUSE, active, null, null, null, null);
+        id, "경매장", PartnerType.AUCTION_HOUSE, active, null, null, null, null, null);
   }
 }

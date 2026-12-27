@@ -353,7 +353,7 @@ class SlipConversationServiceTest {
     when(partners.getInfo(3L))
         .thenReturn(
             new BusinessPartnerInfo(
-                3L, "양재", PartnerType.AUCTION_HOUSE, true, null, null, null, null));
+                3L, "양재", PartnerType.AUCTION_HOUSE, true, null, null, null, null, null));
     var raw =
         new SlipModelResult(
             "AUCTION",

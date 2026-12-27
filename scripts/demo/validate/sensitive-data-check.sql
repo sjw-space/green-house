@@ -100,6 +100,10 @@ BEGIN
     RAISE EXCEPTION 'Unsanitized business partner name remains';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM business_partners WHERE alias IS NOT NULL) THEN
+    RAISE EXCEPTION 'Unsanitized business partner alias remains';
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM business_partners
     WHERE coalesce(phone, '010-0000-0000') <> '010-0000-0000'
