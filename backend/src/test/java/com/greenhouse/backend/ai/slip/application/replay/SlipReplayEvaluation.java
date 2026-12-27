@@ -100,11 +100,15 @@ public record SlipReplayEvaluation(
     var partnerNames = new HashMap<Long, String>();
     var partners =
         catalog.partners().stream()
-            .filter(BusinessPartnerQueryApi.Option::active)
+            .filter(SlipReplayData.Partner::active)
             .map(
                 p -> {
                   partnerNames.put(p.id(), p.name());
-                  return new NameIndex.Entry<>(p, p.name(), List.<String>of());
+                  return new NameIndex.Entry<>(
+                      new BusinessPartnerQueryApi.Option(
+                          p.id(), p.name(), p.partnerType(), p.active()),
+                      p.name(),
+                      p.alias() == null ? List.<String>of() : List.of(p.alias().split(",")));
                 })
             .toList();
     return new SlipReplayExecutor(

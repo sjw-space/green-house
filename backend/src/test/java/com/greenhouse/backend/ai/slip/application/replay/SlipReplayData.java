@@ -3,7 +3,7 @@ package com.greenhouse.backend.ai.slip.application.replay;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.greenhouse.backend.ai.slip.application.SlipModelResult;
-import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
+import com.greenhouse.backend.sales.api.partner.PartnerType;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -87,7 +87,10 @@ public record SlipReplayData(Truth truth, Readings readings, Catalog catalog) {
 
   public record ExcludedRow(int row, String reason) {}
 
-  public record Catalog(List<Variety> varieties, List<BusinessPartnerQueryApi.Option> partners) {}
+  public record Catalog(List<Variety> varieties, List<Partner> partners) {}
+
+  public record Partner(
+      Long id, String name, String alias, PartnerType partnerType, boolean active) {}
 
   public record Variety(Long id, String name, String alias, String genus, boolean active) {}
 
