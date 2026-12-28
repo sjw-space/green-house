@@ -129,6 +129,17 @@ public class AuctionLotReviewItem extends BaseEntity {
     this.resolvedAt = at;
   }
 
+  /** Undoes a closure by an auction result that was later released. */
+  void reopenAfterResultReleased() {
+    if (status != AuctionLotReviewStatus.RESOLVED
+        || resolution != AuctionLotReviewResolution.RESULT) return;
+    status = AuctionLotReviewStatus.OPEN;
+    resolution = null;
+    resolvedBy = null;
+    resolutionNote = null;
+    resolvedAt = null;
+  }
+
   void dismiss(String actor, String note, LocalDateTime at) {
     this.status = AuctionLotReviewStatus.DISMISSED;
     this.resolvedBy = actor;

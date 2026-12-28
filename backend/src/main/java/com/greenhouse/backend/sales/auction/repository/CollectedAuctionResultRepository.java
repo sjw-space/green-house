@@ -29,7 +29,7 @@ public class CollectedAuctionResultRepository {
       """
       WITH current_rows AS (
         SELECT r.id, r.auction_date, r.market, r.auction_number, r.confirmed_observation_id,
-               r.auction_house_id,
+               r.auction_house_id, r.link_revision, r.auto_match_excluded,
                source.id AS observation_id, source.document_id, source.source_version,
                source.page_number, source.row_number, source.original_path, source.raw,
                (r.auction_date IS DISTINCT FROM CAST(source.raw ->> 'auctionDate' AS date)
@@ -125,9 +125,11 @@ public class CollectedAuctionResultRepository {
       boolean identityChanged,
       List<AutomaticReviewReason> automaticReviewReasons,
       String printedVariety,
-      Long auctionHouseId) {}
+      Long auctionHouseId,
+      long linkRevision,
+      boolean autoMatchExcluded) {}
 
-  public record Allocation(long lotId, int quantity) {}
+  public record Allocation(long lotId, long lineId, int quantity) {}
 
   public record WorkspaceRow(Current current, Long correctionId, CollectedAuctionRow values) {}
 
@@ -673,9 +675,9 @@ public class CollectedAuctionResultRepository {
 
   public List<Allocation> allocations(long id) {
     return jdbc.sql(
-            "SELECT lot_id, quantity FROM auction_collected_allocations WHERE result_id = :id ORDER BY lot_id")
+            "SELECT lot_id, line_id, quantity FROM auction_collected_allocations WHERE result_id = :id ORDER BY lot_id")
         .param("id", id)
-        .query((rs, index) -> new Allocation(rs.getLong(1), rs.getInt(2)))
+        .query((rs, index) -> new Allocation(rs.getLong(1), rs.getLong(2), rs.getInt(3)))
         .list();
   }
 
@@ -723,6 +725,67 @@ public class CollectedAuctionResultRepository {
         .update();
   }
 
+  /** Frees the result lines of a link, so they can be taken off their lots. */
+  public void deleteAllocations(long resultId) {
+    jdbc.sql("DELETE FROM auction_collected_allocations WHERE result_id = :result")
+        .param("result", resultId)
+        .update();
+  }
+
+  /**
+   * Returns a linked result to the unlinked rows and keeps the link it had. {@code released} is
+   * what was taken off the lots.
+   */
+  public void unlink(
+      Current current,
+      LocalDateTime at,
+      String actor,
+      String reason,
+      boolean forCorrection,
+      Object released) {
+    jdbc.sql(
+            """
+        INSERT INTO auction_collected_unlinks(result_id, unlinked_at, unlinked_by, reason, for_correction,
+            observation_id, correction_id, confirmed_at, confirmed_by, confirmation, released)
+        SELECT r.id, :at, :actor, :reason, :correction, r.confirmed_observation_id,
+               -- A linked observation takes no correction, so its latest one is the one it was linked with.
+               (SELECT max(c.id) FROM auction_collected_corrections c
+                 WHERE c.observation_id = r.confirmed_observation_id),
+               r.confirmed_at, r.confirmed_by, r.confirmation, CAST(:released AS jsonb)
+        FROM auction_collected_results r WHERE r.id = :id
+        """)
+        .param("id", current.id())
+        .param("at", at)
+        .param("actor", actor)
+        .param("reason", reason)
+        .param("correction", forCorrection)
+        .param("released", encode(released))
+        .update();
+    jdbc.sql(
+            """
+        UPDATE auction_collected_results SET confirmed_observation_id = NULL, confirmed_at = NULL,
+            confirmed_by = NULL, confirmation = NULL, automatic_match_review = NULL,
+            link_revision = link_revision + 1, auto_match_excluded = true WHERE id = :id
+        """)
+        .param("id", current.id())
+        .update();
+  }
+
+  public record Unlink(LocalDateTime at, String actor, String reason) {}
+
+  public Optional<Unlink> latestUnlink(long resultId) {
+    return jdbc.sql(
+            """
+        SELECT unlinked_at, unlinked_by, reason FROM auction_collected_unlinks
+        WHERE result_id = :id ORDER BY id DESC LIMIT 1
+        """)
+        .param("id", resultId)
+        .query(
+            (rs, index) ->
+                new Unlink(rs.getObject(1, LocalDateTime.class), rs.getString(2), rs.getString(3)))
+        .optional();
+  }
+
   private record MatchReview(
       long observationId,
       Long correctionId,
@@ -749,7 +812,8 @@ public class CollectedAuctionResultRepository {
             """
         UPDATE auction_collected_results SET confirmed_observation_id = :observation, confirmed_at = :at,
             confirmed_by = :actor, confirmation = CAST(:confirmation AS jsonb),
-            automatic_match_review = NULL WHERE id = :id
+            automatic_match_review = NULL, link_revision = link_revision + 1,
+            auto_match_excluded = false WHERE id = :id
         """)
         .param("observation", current.observationId())
         .param("at", at)
@@ -778,7 +842,9 @@ public class CollectedAuctionResultRepository {
         rs.getBoolean("identity_changed"),
         List.copyOf(reasons),
         rs.getString("printed_variety"),
-        rs.getObject("auction_house_id", Long.class));
+        rs.getObject("auction_house_id", Long.class),
+        rs.getLong("link_revision"),
+        rs.getBoolean("auto_match_excluded"));
   }
 
   private String encode(Object value) {

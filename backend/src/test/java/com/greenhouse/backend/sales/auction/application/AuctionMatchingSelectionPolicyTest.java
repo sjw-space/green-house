@@ -133,6 +133,8 @@ class AuctionMatchingSelectionPolicyTest {
         false,
         List.of(),
         null,
-        EUMSEONG);
+        EUMSEONG,
+        0,
+        false);
   }
 }

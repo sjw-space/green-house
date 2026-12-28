@@ -2154,6 +2154,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
+  /api/auction-results/{id}/unlink:
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: unlink
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlinkCollectedAuctionResult'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
   /api/auction-results/{id}/corrections:
     post:
       tags:
@@ -2179,6 +2204,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/{id}/corrections/preview:
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: previewCorrection
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewCollectedAuctionCorrection'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseConnectionChangePreview'
   /api/auction-results/{id}/confirm:
     post:
       tags:
@@ -4812,6 +4862,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/{id}/unlink/preview:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: previewUnlink
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseConnectionChangePreview'
   /api/auction-results/{id}/source-image:
     get:
       tags:
@@ -9137,45 +9206,19 @@ components:
       required:
       - password
       - username
-    CorrectCollectedAuctionResult:
+    UnlinkCollectedAuctionResult:
       type: object
       properties:
-        grade:
-          type: string
-          maxLength: 100
-          minLength: 0
-        itemName:
-          type: string
-          maxLength: 150
-          minLength: 0
-        memo:
-          type: string
-          maxLength: 1000
-          minLength: 0
-        observationId:
+        linkRevision:
           type: integer
           format: int64
-        quantity:
-          type: integer
-          format: int32
-          minimum: 1
+          description: 화면이 보고 있던 connection.revision
         reason:
           type: string
           maxLength: 500
           minLength: 0
-        saleAmount:
-          type: integer
-          format: int32
-          minimum: 0
-        shipmentDate:
-          type: string
-          format: date
-        unitPrice:
-          type: integer
-          format: int32
-          minimum: 0
       required:
-      - itemName
+      - linkRevision
       - reason
     ApiResponseCollectedAuctionResultDetail:
       type: object
@@ -9197,6 +9240,18 @@ components:
           format: int32
         table:
           type: string
+    AutoMatchExclusion:
+      type: object
+      properties:
+        reason:
+          type: string
+        unlinkedAt:
+          type: string
+          format: date-time
+        unlinkedBy:
+          type:
+          - string
+          - 'null'
     CollectedAuctionAllocation:
       type: object
       properties:
@@ -9233,6 +9288,27 @@ components:
           format: date
         varietyName:
           type: string
+    CollectedAuctionConnection:
+      type: object
+      properties:
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionBlocker'
+        correctable:
+          type: boolean
+          description: 값 정정 대상인지. blockers가 있으면 먼저 풀어야 저장할 수 있다
+        lots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectedLot'
+        releasable:
+          type: boolean
+          description: 연결을 취소할 수 있는지. false면 blockers에 이유가 있다
+        revision:
+          type: integer
+          format: int64
+          description: 연결 판본. 연결 취소와 연결된 줄의 정정 요청에 그대로 보낸다
     CollectedAuctionResultDetail:
       type: object
       properties:
@@ -9242,6 +9318,9 @@ components:
             $ref: '#/components/schemas/CollectedAuctionAllocation'
         appliedMemoSource:
           $ref: '#/components/schemas/AppliedMemoSource'
+        autoMatchExclusion:
+          $ref: '#/components/schemas/AutoMatchExclusion'
+          description: 연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록
         automaticReviewReasons:
           type: array
           items:
@@ -9261,6 +9340,9 @@ components:
           $ref: '#/components/schemas/Comparison'
         confirmable:
           type: boolean
+        connection:
+          $ref: '#/components/schemas/CollectedAuctionConnection'
+          description: 출하 품목과의 현재 연결. 연결되지 않은 줄은 null
         correctable:
           type: boolean
         correctionId:
@@ -9355,6 +9437,53 @@ components:
           type: string
         stems:
           $ref: '#/components/schemas/Grade'
+    ConnectedLot:
+      type: object
+      properties:
+        documentId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 출하 품목의 경매 전표
+        grade:
+          type: string
+        lotId:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int32
+        shipmentDate:
+          type: string
+          format: date
+        varietyName:
+          type: string
+    ConnectionBlocker:
+      type: object
+      properties:
+        arrivalDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 가장 최근 농장 도착일. RETURN_ARRIVAL에서만 있다
+        lotId:
+          type: integer
+          format: int64
+        proceedsId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 결과가 포함된 경매 대금. PROCEEDS_LINKED에서만 있다
+        reason:
+          type: string
+          enum:
+          - RETURN_ARRIVAL
+          - FARM_RETURN_DECIDED
+          - DISPOSAL_DECIDED
+          - PROCEEDS_LINKED
     Grade:
       type: object
       properties:
@@ -9365,6 +9494,167 @@ components:
           type: boolean
         unit:
           type: string
+    CorrectCollectedAuctionResult:
+      type: object
+      properties:
+        grade:
+          type: string
+          maxLength: 100
+          minLength: 0
+        itemName:
+          type: string
+          maxLength: 150
+          minLength: 0
+        linkRevision:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 연결된 줄을 고칠 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+        memo:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        observationId:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        relink:
+          type:
+          - boolean
+          - 'null'
+          description: 연결된 줄을 고친 뒤 같은 출하 품목에 다시 연결한다. 연결할 수 없으면 전체를 저장하지 않는다
+        saleAmount:
+          type: integer
+          format: int32
+          minimum: 0
+        shipmentDate:
+          type: string
+          format: date
+        unitPrice:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - itemName
+      - reason
+    PreviewCollectedAuctionCorrection:
+      type: object
+      properties:
+        grade:
+          type: string
+          maxLength: 100
+          minLength: 0
+        itemName:
+          type: string
+          maxLength: 150
+          minLength: 0
+        linkRevision:
+          type: integer
+          format: int64
+        memo:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        observationId:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        relink:
+          type: boolean
+        saleAmount:
+          type: integer
+          format: int32
+          minimum: 0
+        shipmentDate:
+          type: string
+          format: date
+        unitPrice:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - itemName
+      - linkRevision
+    ApiResponseConnectionChangePreview:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ConnectionChangePreview'
+        message:
+          type: string
+    ConnectionChangePreview:
+      type: object
+      properties:
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionBlocker'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentAmountChange'
+        lots:
+          type: array
+          items:
+            $ref: '#/components/schemas/LotQuantityChange'
+        relinkIssue:
+          type:
+          - string
+          - 'null'
+          description: 같은 출하 품목에 다시 연결할 수 없는 이유
+          enum:
+          - QUANTITY_EXCEEDED
+          - SPLIT_QUANTITY_CHANGED
+          - SHIPMENT_DATE_BEFORE_LOT
+          - GRADE_CONFLICT
+        revision:
+          type: integer
+          format: int64
+    DocumentAmountChange:
+      type: object
+      properties:
+        after:
+          type: integer
+          format: int64
+        before:
+          type: integer
+          format: int64
+        documentId:
+          type: integer
+          format: int64
+    LotQuantityChange:
+      type: object
+      properties:
+        grade:
+          type: string
+        lotId:
+          type: integer
+          format: int64
+        soldAfter:
+          type: integer
+          format: int32
+        soldBefore:
+          type: integer
+          format: int32
+        varietyName:
+          type: string
+        waitingAfter:
+          type: integer
+          format: int32
+        waitingBefore:
+          type: integer
+          format: int32
     ConfirmCollectedAuctionResult:
       type: object
       properties:

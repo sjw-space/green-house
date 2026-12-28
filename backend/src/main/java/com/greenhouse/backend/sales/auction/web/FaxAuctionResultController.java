@@ -6,6 +6,7 @@ import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchPreview;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionConnectionService.ConnectionChangePreview;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupLocation;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupPage;
@@ -17,6 +18,8 @@ import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewSe
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.CollectedAuctionResultDetail;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.ConfirmCollectedAuctionResult;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.CorrectCollectedAuctionResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.PreviewCollectedAuctionCorrection;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.UnlinkCollectedAuctionResult;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -134,6 +137,31 @@ public class FaxAuctionResultController {
     source.requireReviewEnabled();
     return ApiResponse.ok(
         review.correct(id, request, principal == null ? null : principal.getName()));
+  }
+
+  /** What saving a correction of a linked row would change. */
+  @PostMapping("/{id}/corrections/preview")
+  public ApiResponse<ConnectionChangePreview> previewCorrection(
+      @PathVariable long id, @Valid @RequestBody PreviewCollectedAuctionCorrection request) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(review.previewCorrection(id, request));
+  }
+
+  /** What releasing the link of a row would change, or why it cannot be released. */
+  @GetMapping("/{id}/unlink/preview")
+  public ApiResponse<ConnectionChangePreview> previewUnlink(@PathVariable long id) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(review.previewUnlink(id));
+  }
+
+  @PostMapping("/{id}/unlink")
+  public ApiResponse<CollectedAuctionResultDetail> unlink(
+      @PathVariable long id,
+      @Valid @RequestBody UnlinkCollectedAuctionResult request,
+      Principal principal) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(
+        review.unlink(id, request, principal == null ? null : principal.getName()));
   }
 
   @PostMapping("/{id}/confirm")

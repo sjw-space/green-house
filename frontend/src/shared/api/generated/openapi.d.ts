@@ -1101,6 +1101,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-results/{id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-results/{id}/corrections": {
         parameters: {
             query?: never;
@@ -1111,6 +1127,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/{id}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewCorrection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2639,6 +2671,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/{id}/unlink/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewUnlink"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4554,21 +4602,13 @@ export interface components {
             password: string;
             username: string;
         };
-        CorrectCollectedAuctionResult: {
-            grade?: string;
-            itemName: string;
-            memo?: string;
-            /** Format: int64 */
-            observationId?: number;
-            /** Format: int32 */
-            quantity?: number;
+        UnlinkCollectedAuctionResult: {
+            /**
+             * Format: int64
+             * @description 화면이 보고 있던 connection.revision
+             */
+            linkRevision: number;
             reason: string;
-            /** Format: int32 */
-            saleAmount?: number;
-            /** Format: date */
-            shipmentDate?: string;
-            /** Format: int32 */
-            unitPrice?: number;
         };
         ApiResponseCollectedAuctionResultDetail: {
             data?: components["schemas"]["CollectedAuctionResultDetail"];
@@ -4581,6 +4621,12 @@ export interface components {
             /** Format: int32 */
             row?: number;
             table?: string;
+        };
+        AutoMatchExclusion: {
+            reason?: string;
+            /** Format: date-time */
+            unlinkedAt?: string;
+            unlinkedBy?: string | null;
         };
         CollectedAuctionAllocation: {
             /** Format: int64 */
@@ -4604,13 +4650,30 @@ export interface components {
             shipmentDate?: string;
             varietyName?: string;
         };
+        CollectedAuctionConnection: {
+            blockers?: components["schemas"]["ConnectionBlocker"][];
+            /** @description 값 정정 대상인지. blockers가 있으면 먼저 풀어야 저장할 수 있다 */
+            correctable?: boolean;
+            lots?: components["schemas"]["ConnectedLot"][];
+            /** @description 연결을 취소할 수 있는지. false면 blockers에 이유가 있다 */
+            releasable?: boolean;
+            /**
+             * Format: int64
+             * @description 연결 판본. 연결 취소와 연결된 줄의 정정 요청에 그대로 보낸다
+             */
+            revision?: number;
+        };
         CollectedAuctionResultDetail: {
             allocations?: components["schemas"]["CollectedAuctionAllocation"][];
             appliedMemoSource?: components["schemas"]["AppliedMemoSource"];
+            /** @description 연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록 */
+            autoMatchExclusion?: components["schemas"]["AutoMatchExclusion"];
             automaticReviewReasons?: ("WEAK_VARIETY_AND_GRADE" | "MEMO_CONFLICTS_WITH_PRINTED_VARIETY" | "INHERITED_MEMO" | "MULTIPLE_LOTS" | "HISTORICAL_ALLOCATION" | "EARLIER_RESULT_REQUIRES_REVIEW")[];
             candidates?: components["schemas"]["CollectedAuctionCandidate"][];
             comparison?: components["schemas"]["Comparison"];
             confirmable?: boolean;
+            /** @description 출하 품목과의 현재 연결. 연결되지 않은 줄은 null */
+            connection?: components["schemas"]["CollectedAuctionConnection"];
             correctable?: boolean;
             /** Format: int64 */
             correctionId?: number;
@@ -4658,11 +4721,121 @@ export interface components {
             normalizedGrade?: string;
             stems?: components["schemas"]["Grade"];
         };
+        ConnectedLot: {
+            /**
+             * Format: int64
+             * @description 출하 품목의 경매 전표
+             */
+            documentId?: number | null;
+            grade?: string;
+            /** Format: int64 */
+            lotId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            varietyName?: string;
+        };
+        ConnectionBlocker: {
+            /**
+             * Format: date
+             * @description 가장 최근 농장 도착일. RETURN_ARRIVAL에서만 있다
+             */
+            arrivalDate?: string | null;
+            /** Format: int64 */
+            lotId?: number;
+            /**
+             * Format: int64
+             * @description 결과가 포함된 경매 대금. PROCEEDS_LINKED에서만 있다
+             */
+            proceedsId?: number | null;
+            /** @enum {string} */
+            reason?: "RETURN_ARRIVAL" | "FARM_RETURN_DECIDED" | "DISPOSAL_DECIDED" | "PROCEEDS_LINKED";
+        };
         Grade: {
             /** Format: int32 */
             count?: number;
             minimum?: boolean;
             unit?: string;
+        };
+        CorrectCollectedAuctionResult: {
+            grade?: string;
+            itemName: string;
+            /**
+             * Format: int64
+             * @description 연결된 줄을 고칠 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+             */
+            linkRevision?: number | null;
+            memo?: string;
+            /** Format: int64 */
+            observationId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            reason: string;
+            /** @description 연결된 줄을 고친 뒤 같은 출하 품목에 다시 연결한다. 연결할 수 없으면 전체를 저장하지 않는다 */
+            relink?: boolean | null;
+            /** Format: int32 */
+            saleAmount?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            /** Format: int32 */
+            unitPrice?: number;
+        };
+        PreviewCollectedAuctionCorrection: {
+            grade?: string;
+            itemName: string;
+            /** Format: int64 */
+            linkRevision: number;
+            memo?: string;
+            /** Format: int64 */
+            observationId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            relink?: boolean;
+            /** Format: int32 */
+            saleAmount?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            /** Format: int32 */
+            unitPrice?: number;
+        };
+        ApiResponseConnectionChangePreview: {
+            data?: components["schemas"]["ConnectionChangePreview"];
+            message?: string;
+        };
+        ConnectionChangePreview: {
+            blockers?: components["schemas"]["ConnectionBlocker"][];
+            documents?: components["schemas"]["DocumentAmountChange"][];
+            lots?: components["schemas"]["LotQuantityChange"][];
+            /**
+             * @description 같은 출하 품목에 다시 연결할 수 없는 이유
+             * @enum {string|null}
+             */
+            relinkIssue?: "QUANTITY_EXCEEDED" | "SPLIT_QUANTITY_CHANGED" | "SHIPMENT_DATE_BEFORE_LOT" | "GRADE_CONFLICT" | null;
+            /** Format: int64 */
+            revision?: number;
+        };
+        DocumentAmountChange: {
+            /** Format: int64 */
+            after?: number;
+            /** Format: int64 */
+            before?: number;
+            /** Format: int64 */
+            documentId?: number;
+        };
+        LotQuantityChange: {
+            grade?: string;
+            /** Format: int64 */
+            lotId?: number;
+            /** Format: int32 */
+            soldAfter?: number;
+            /** Format: int32 */
+            soldBefore?: number;
+            varietyName?: string;
+            /** Format: int32 */
+            waitingAfter?: number;
+            /** Format: int32 */
+            waitingBefore?: number;
         };
         ConfirmCollectedAuctionResult: {
             allocations: components["schemas"]["CollectedAuctionAllocation"][];
@@ -9574,6 +9747,32 @@ export interface operations {
             };
         };
     };
+    unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlinkCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
     correct: {
         parameters: {
             query?: never;
@@ -9596,6 +9795,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    previewCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCollectedAuctionCorrection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseConnectionChangePreview"];
                 };
             };
         };
@@ -12076,6 +12301,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    previewUnlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseConnectionChangePreview"];
                 };
             };
         };
