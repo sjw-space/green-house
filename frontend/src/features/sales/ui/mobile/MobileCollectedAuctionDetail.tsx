@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
+import type { OpenConnectionTask } from "../auction/CollectedAuctionConnectionDialog";
 import { CollectedAuctionReview } from "../auction/CollectedAuctionReview";
 import { CollectedAuctionSourcePanel } from "../auction/CollectedAuctionSourcePanel";
 import type { CollectedAuctionDetailView } from "../auction/collectedAuctionDetailView";
@@ -115,6 +116,7 @@ export function MobileCollectedAuctionDetail({
               onOpenMatching={(trigger, preferredLotId) =>
                 detail.onOpenMatching(trigger, sheetRow, preferredLotId)
               }
+              onChangeConnection={detail.onChangeConnection}
             />
           </SheetContent>
         )}
@@ -427,9 +429,11 @@ function ResultCard({
 function RowSheet({
   row,
   onOpenMatching,
+  onChangeConnection,
 }: {
   row: Result;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
+  onChangeConnection: OpenConnectionTask;
 }) {
   const memo = memoLabel(row);
   return (
@@ -451,6 +455,7 @@ function RowSheet({
         key={rowKey(row)}
         row={row}
         onOpenMatching={onOpenMatching}
+        onChangeConnection={onChangeConnection}
       />
     </>
   );

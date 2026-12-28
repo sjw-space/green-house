@@ -48,3 +48,86 @@ export function confirmCollectedAuctionResult(
     },
   );
 }
+
+export type ConnectionChangePreview =
+  components["schemas"]["ConnectionChangePreview"];
+export type CollectedAuctionCorrection =
+  components["schemas"]["CorrectCollectedAuctionResult"];
+type CorrectionPreviewRequest =
+  components["schemas"]["PreviewCollectedAuctionCorrection"];
+
+/** 연결을 취소하면 바뀔 수량·금액, 또는 취소할 수 없는 이유. */
+export function unlinkPreviewOptions(resultId: number, revision: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.collectedResults.unlinkPreview(resultId, revision),
+    queryFn: ({ signal }) =>
+      requestApi<ConnectionChangePreview>(
+        `/auction-results/${resultId}/unlink/preview`,
+        { signal },
+      ),
+    // 저장 직전의 값을 보여주므로 지난 계산을 다시 쓰지 않는다.
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+const TYPING_PAUSE_MS = 250;
+
+/** 정정을 저장하면 바뀔 수량·금액. 입력하는 동안에는 마지막 값만 조회한다. */
+export function correctionPreviewOptions(
+  resultId: number,
+  request: CorrectionPreviewRequest | undefined,
+) {
+  return queryOptions({
+    queryKey: salesQueryKeys.collectedResults.correctionPreview(
+      resultId,
+      request,
+    ),
+    queryFn: async ({ signal }) => {
+      await new Promise((resolve) => setTimeout(resolve, TYPING_PAUSE_MS));
+      signal.throwIfAborted();
+      return requestApi<ConnectionChangePreview>(
+        `/auction-results/${resultId}/corrections/preview`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+          signal,
+        },
+      );
+    },
+    enabled: request !== undefined,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export function correctCollectedAuctionResult(
+  resultId: number,
+  correction: CollectedAuctionCorrection,
+) {
+  return requestApi<CollectedAuctionReviewDetail>(
+    `/auction-results/${resultId}/corrections`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(correction),
+    },
+  );
+}
+
+export function unlinkCollectedAuctionResult(
+  resultId: number,
+  request: components["schemas"]["UnlinkCollectedAuctionResult"],
+) {
+  return requestApi<CollectedAuctionReviewDetail>(
+    `/auction-results/${resultId}/unlink`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    },
+  );
+}

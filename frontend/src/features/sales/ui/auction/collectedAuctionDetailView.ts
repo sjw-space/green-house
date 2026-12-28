@@ -1,3 +1,4 @@
+import type { OpenConnectionTask } from "./CollectedAuctionConnectionDialog";
 import type { Group, Result, ResultFilter } from "./collectedAuctionDisplay";
 
 export type ResultView = "rows" | "source";
@@ -34,6 +35,7 @@ export type CollectedAuctionDetailView = {
     row: Result,
     preferredLotId?: number,
   ) => void;
+  onChangeConnection: OpenConnectionTask;
 };
 
 /** 같은 결과지의 행을 모은다. 앞에 온 행의 결과지가 먼저 나온다. */

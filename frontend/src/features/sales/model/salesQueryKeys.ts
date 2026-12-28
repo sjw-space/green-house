@@ -174,6 +174,22 @@ export const salesQueryKeys = {
     review: (resultId?: number | null) =>
       ["sales", "collected-auction-review", resultId] as const,
     matchPreview: ["sales", "collected-auction-match-preview"] as const,
+    unlinkPreview: (resultId: number, revision: number) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "unlink",
+        revision,
+      ] as const,
+    correctionPreview: (resultId: number, request: unknown) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "correction",
+        request,
+      ] as const,
     sourcePage: (resultId: number | null | undefined, page: number) =>
       ["sales", "fax-original-page", resultId, page] as const,
   },

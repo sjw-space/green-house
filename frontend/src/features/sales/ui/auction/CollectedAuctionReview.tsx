@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -17,13 +17,13 @@ import {
   statusStyles,
   type Result,
 } from "./collectedAuctionDisplay";
-import { salesQueryKeys } from "../../model/salesQueryKeys";
-
 import {
   collectedAuctionReviewOptions,
   primaryReviewLotId,
   type CollectedAuctionReviewDetail as Review,
 } from "./collectedAuctionReviewQueries";
+import type { OpenConnectionTask } from "./CollectedAuctionConnectionDialog";
+import { useCollectedReviewSync } from "./useCollectedReviewSync";
 
 type Correction = components["schemas"]["CorrectCollectedAuctionResult"];
 
@@ -60,27 +60,16 @@ const link =
 export function CollectedAuctionReview({
   row,
   onOpenMatching,
+  onChangeConnection,
 }: {
   row: Result;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
+  onChangeConnection: OpenConnectionTask;
 }) {
   const resultId = row.resultId;
-  const client = useQueryClient();
+  const sync = useCollectedReviewSync();
   const path = `/auction-results/${resultId}`;
-  const reviewOptions = collectedAuctionReviewOptions(resultId);
-  const review = useQuery(reviewOptions);
-
-  function changed(value: Review) {
-    client.setQueryData(reviewOptions.queryKey, value);
-    void client.invalidateQueries({
-      queryKey: salesQueryKeys.collectedResults.groups,
-    });
-    void client.invalidateQueries({
-      queryKey: salesQueryKeys.collectedResults.rows,
-    });
-    void client.invalidateQueries({ queryKey: salesQueryKeys.auction.all });
-    void client.invalidateQueries({ queryKey: salesQueryKeys.slips.all });
-  }
+  const review = useQuery(collectedAuctionReviewOptions(resultId));
 
   const correction = useMutation({
     mutationFn: (data: Correction) =>
@@ -89,7 +78,7 @@ export function CollectedAuctionReview({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       }),
-    onSuccess: changed,
+    onSuccess: (value) => sync(resultId, value),
   });
   return (
     <ReviewForm
@@ -101,6 +90,7 @@ export function CollectedAuctionReview({
       pending={correction.isPending}
       onCorrect={correction.mutate}
       onOpenMatching={onOpenMatching}
+      onChangeConnection={onChangeConnection}
     />
   );
 }
@@ -176,6 +166,12 @@ function readingNotes(row: Result, review: Review): ReadingNote[] {
       value: [review.correctionReason, original].filter(Boolean).join(" · "),
     });
   }
+  if (review.autoMatchExclusion)
+    notes.push({
+      name: "자동 매칭 제외",
+      value: `연결 취소 · ${label(review.autoMatchExclusion.reason)}`,
+      warning: true,
+    });
   if (values?.shipmentDate)
     notes.push({ name: "결과지 출하일", value: values.shipmentDate });
   return notes;
@@ -189,6 +185,7 @@ function ReviewForm({
   pending,
   onCorrect,
   onOpenMatching,
+  onChangeConnection,
 }: {
   row: Result;
   review?: Review;
@@ -197,6 +194,7 @@ function ReviewForm({
   pending: boolean;
   onCorrect: (value: Correction) => void;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
+  onChangeConnection: OpenConnectionTask;
 }) {
   const formId = useId();
   const [correcting, setCorrecting] = useState(false);
@@ -214,7 +212,11 @@ function ReviewForm({
   const primaryLotId = primaryReviewLotId(review);
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
   const notes = readingNotes(row, review);
-  const candidates = new Map(lotRows.map((lot) => [lot.lotId, lot]));
+  const connection = review.connection;
+  const lots = new Map<
+    number | undefined,
+    Partial<components["schemas"]["CollectedAuctionCandidate"]>
+  >([...lotRows, ...(connection?.lots ?? [])].map((lot) => [lot.lotId, lot]));
   const lotTable = (():
     | { title: string; quantityLabel?: string; rows: LotRow[]; more: number }
     | undefined => {
@@ -346,6 +348,7 @@ function ReviewForm({
                   type="button"
                   size="sm"
                   className={phoneButton}
+                  variant={connection ? "outline" : "default"}
                   disabled={pending || loading}
                   onClick={(event) =>
                     onOpenMatching(event.currentTarget, primaryLotId)
@@ -354,10 +357,51 @@ function ReviewForm({
                   경매 결과 매칭
                 </Button>
               )}
+              {row.resultId != null && connection?.correctable && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className={`${phoneButton} max-md:hidden`}
+                  variant="outline"
+                  onClick={(event) =>
+                    onChangeConnection(
+                      event.currentTarget,
+                      "correct",
+                      row,
+                      review,
+                    )
+                  }
+                >
+                  값 정정
+                </Button>
+              )}
+              {row.resultId != null && connection && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className={`${phoneButton} max-md:hidden`}
+                  variant="destructive-outline"
+                  onClick={(event) =>
+                    onChangeConnection(
+                      event.currentTarget,
+                      "unlink",
+                      row,
+                      review,
+                    )
+                  }
+                >
+                  연결 취소
+                </Button>
+              )}
             </>
           )}
         </div>
       </header>
+      {connection && (
+        <p className="mb-2 text-xs text-muted-foreground md:hidden">
+          값 정정과 연결 취소는 PC·태블릿에서 할 수 있습니다.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mb-2 text-xs text-destructive">
           {error}
@@ -491,8 +535,7 @@ function ReviewForm({
                 </p>
                 <ul className="divide-y divide-border-subtle">
                   {lotTable.rows.map(({ lotId, quantity }) => {
-                    const lot = candidates.get(lotId);
-                    // A linked lot is often no longer a candidate, so only its number is known.
+                    const lot = lots.get(lotId);
                     const facts = lot
                       ? [
                           lot.shipmentDate,
@@ -539,7 +582,10 @@ function ReviewForm({
                 </ul>
               </div>
             )}
-            {lotTable && (
+            {connection?.lots?.length ? (
+              <ConnectedLots lots={connection.lots} />
+            ) : null}
+            {lotTable && !connection?.lots?.length && (
               <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
                 <thead>
                   <tr className="bg-muted text-left text-muted-foreground">
@@ -579,7 +625,7 @@ function ReviewForm({
                 </thead>
                 <tbody>
                   {lotTable.rows.map(({ lotId, quantity }) => {
-                    const lot = candidates.get(lotId);
+                    const lot = lots.get(lotId);
                     return (
                       <tr key={lotId} className="border-b border-border-subtle">
                         <th scope="row" className="h-7 px-1.5 text-left">
@@ -660,6 +706,53 @@ function ReviewForm({
   );
 }
 
+function ConnectedLots({
+  lots,
+}: {
+  lots: components["schemas"]["ConnectedLot"][];
+}) {
+  return (
+    <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
+      <thead>
+        <tr className="bg-muted text-left text-muted-foreground">
+          <th scope="col" className="h-6 px-1.5 font-semibold">
+            연결된 출하 품목
+          </th>
+          <th scope="col" className="w-[20%] px-1.5 font-semibold">
+            전표
+          </th>
+          <th scope="col" className="w-[18%] px-1.5 font-semibold">
+            출하일
+          </th>
+          <th scope="col" className="w-[15%] px-1.5 text-right font-semibold">
+            연결 수량
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lots.map((lot) => (
+          <tr key={lot.lotId} className="border-b border-border-subtle">
+            <th scope="row" className="h-7 truncate px-1.5 text-left">
+              {lot.lotId != null && (
+                <LotLink id={lot.lotId}>
+                  {[lot.varietyName, lot.grade].filter(Boolean).join(" ")}
+                </LotLink>
+              )}
+            </th>
+            <td className="px-1.5 tabular-nums">
+              {lot.documentId == null ? "–" : `#${lot.documentId}`}
+            </td>
+            <td className="px-1.5 tabular-nums">{lot.shipmentDate ?? "–"}</td>
+            <td className="px-1.5 text-right font-bold tabular-nums">
+              {numberLabel(lot.quantity, "분")}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function CorrectionField({
   name,
   wide = false,
@@ -683,13 +776,13 @@ function CorrectionField({
   );
 }
 
-function LotLink({ id }: { id: number }) {
+function LotLink({ id, children }: { id: number; children?: ReactNode }) {
   return (
     <Link
       className={link}
       href={salesHref("auction", { lotId: id, ...MOBILE_DETAIL_LINK }) as Route}
     >
-      출하 품목 #{id}
+      {children || `출하 품목 #${id}`}
     </Link>
   );
 }

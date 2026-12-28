@@ -16,7 +16,12 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useAuctionResultEntry } from "../../model/useAuctionResultEntry";
 import { MobileCollectedAuctionDetail } from "../mobile/MobileCollectedAuctionDetail";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
+import {
+  CollectedAuctionConnectionDialog,
+  type ConnectionTask,
+} from "./CollectedAuctionConnectionDialog";
 import { CollectedAuctionReview } from "./CollectedAuctionReview";
+import type { CollectedAuctionReviewDetail } from "./collectedAuctionReviewQueries";
 import { CollectedAuctionSourcePanel } from "./CollectedAuctionSourcePanel";
 import {
   gradeLabel,
@@ -35,6 +40,7 @@ import {
   type CollectedAuctionDetailView,
   type ResultView,
 } from "./collectedAuctionDetailView";
+import { useCollectedReviewSync } from "./useCollectedReviewSync";
 
 function resultColumns(
   selectedRowId: string | undefined,
@@ -194,7 +200,7 @@ type DetailPanelProps = {
 >;
 
 /**
- * 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
+ * 경매 결과 상세. 매칭 창, 연결 취소·값 정정 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
  * 휴대폰 화면이 바뀌어도 이어진다.
  */
 export function CollectedAuctionDetailPanel({
@@ -203,10 +209,16 @@ export function CollectedAuctionDetailPanel({
 }: DetailPanelProps) {
   const mobile = useMobileLayout();
   const focusFallback = useRef<HTMLDivElement>(null);
-  const matchingTrigger = useRef<HTMLButtonElement>(null);
+  const dialogTrigger = useRef<HTMLButtonElement>(null);
+  const sync = useCollectedReviewSync();
   const [matching, setMatching] = useState<{
     resultId: number;
     preferredLotId?: number;
+  } | null>(null);
+  const [connectionTask, setConnectionTask] = useState<{
+    task: ConnectionTask;
+    resultId: number;
+    review: CollectedAuctionReviewDetail;
   } | null>(null);
   const [view, setView] = useState<ResultView>("rows");
   // 직접 입력은 이번 버전에서 의도적으로 막아 두었다(AuctionMatchingDialog manualAction TODO).
@@ -220,10 +232,23 @@ export function CollectedAuctionDetailPanel({
     onViewChange: setView,
     onOpenMatching: (trigger, row, preferredLotId) => {
       if (row.resultId == null) return;
-      matchingTrigger.current = trigger;
+      dialogTrigger.current = trigger;
       setMatching({ resultId: row.resultId, preferredLotId });
     },
+    onChangeConnection: (trigger, task, row, review) => {
+      if (row.resultId == null) return;
+      dialogTrigger.current = trigger;
+      setConnectionTask({ task, resultId: row.resultId, review });
+    },
   };
+  function restoreFocus() {
+    if (dialogTrigger.current?.isConnected) dialogTrigger.current.focus();
+    else focusFallback.current?.focus();
+  }
+  function closeConnectionTask(saved?: CollectedAuctionReviewDetail) {
+    sync(connectionTask?.resultId, saved);
+    setConnectionTask(null);
+  }
 
   return (
     <>
@@ -240,13 +265,18 @@ export function CollectedAuctionDetailPanel({
           entry={{ type: "result", id: matching.resultId }}
           preferredLotId={matching.preferredLotId}
           onClose={() => setMatching(null)}
-          onRestoreFocus={() => {
-            if (matchingTrigger.current?.isConnected)
-              matchingTrigger.current.focus();
-            else focusFallback.current?.focus();
-          }}
+          onRestoreFocus={restoreFocus}
           onManualResult={resultEntry.submit}
           loading={resultEntry.pending}
+        />
+      )}
+      {connectionTask !== null && (
+        <CollectedAuctionConnectionDialog
+          {...connectionTask}
+          onSaved={closeConnectionTask}
+          onRefresh={() => closeConnectionTask()}
+          onClose={() => setConnectionTask(null)}
+          onRestoreFocus={restoreFocus}
         />
       )}
     </>
@@ -278,6 +308,7 @@ function DesktopCollectedAuctionDetail({
     onPageChange,
     onViewChange,
     onOpenMatching,
+    onChangeConnection,
   } = detail;
   const selectedRowId = selected && rowKey(selected);
   const showVariety = rows.some((row) => row.variety);
@@ -423,6 +454,7 @@ function DesktopCollectedAuctionDetail({
               onOpenMatching={(trigger, preferredLotId) =>
                 onOpenMatching(trigger, selected, preferredLotId)
               }
+              onChangeConnection={onChangeConnection}
             />
           )}
         </>
