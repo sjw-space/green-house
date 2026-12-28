@@ -325,6 +325,17 @@ final class SlipRowCorrector {
       for (var field : List.of(UNIT, BOXES, QUANTITY))
         reviews.add(field, row.index, Cause.MISMATCH, reason);
     }
+    // Without a written unit the boxes should still hold the same number of pieces each.
+    if (row.unit == null
+        && row.boxes != null
+        && row.boxes > 0
+        && row.quantity != null
+        && !row.shared
+        && (row.quantity <= row.loose() || (row.quantity - row.loose()) % row.boxes != 0)) {
+      String reason = "수량이 상자 수로 나누어떨어지지 않음";
+      for (var field : List.of(BOXES, QUANTITY))
+        reviews.add(field, row.index, Cause.MISMATCH, reason);
+    }
     if (row.quantity != null
         && row.unitPrice != null
         && row.read.amount() != null
