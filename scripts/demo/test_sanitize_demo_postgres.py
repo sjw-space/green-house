@@ -365,6 +365,9 @@ class SanitizationPostgresTest(unittest.TestCase):
                     (result_id,observation_id,corrected_at,corrected_by,reason,corrected)
                 VALUES (9401,9401,now(),'개인작업자','팩스정정사유','{"memo":"팩스원문"}');
                 INSERT INTO auction_collected_allocations(result_id,lot_id,line_id,quantity) VALUES (9401,9301,9301,6);
+                UPDATE sales_slips SET internal_memo='개인내부메모',correction_count=1 WHERE id=9101;
+                INSERT INTO sales_slip_corrections (sales_slip_id,correction_no,corrected_at,corrected_by,reason,changes)
+                VALUES (9101,1,now(),'개인작업자','개인정정사유','[{"kind":"CHANGED","field":"QUANTITY","before":"3","after":"30"}]');
                 INSERT INTO auction_collected_unlinks
                     (result_id,unlinked_at,unlinked_by,reason,for_correction,observation_id,correction_id,
                      confirmed_at,confirmed_by,confirmation,released)
@@ -470,6 +473,8 @@ class SanitizationPostgresTest(unittest.TestCase):
             cursor.execute("SELECT state_revision_after, (after_state->>'quantity')::int "
                            "FROM orchid_group_mutation_entries ORDER BY state_revision_after")
             self.assertEqual(cursor.fetchall(), [(0, 300), (1, 360), (2, 360)])
+            cursor.execute("SELECT internal_memo,correction_count FROM sales_slips WHERE id=9101")
+            self.assertEqual(cursor.fetchone(), (None, 0))
             cursor.execute("SELECT total_amount,paid_amount,remaining_amount FROM sales_slips WHERE id IN (9101,9102,9301) ORDER BY id")
             self.assertEqual(cursor.fetchall(), [(4800,7200,0),(-600,0,0),(7194,0,0)])
             cursor.execute("SELECT quantity,boxes,unit_price,amount FROM sales_slip_items WHERE id=9101")

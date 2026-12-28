@@ -27,6 +27,10 @@ BEGIN
     RAISE EXCEPTION 'Production photo references must not be exported to demo';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM sales_slip_corrections) THEN
+    RAISE EXCEPTION 'Production slip corrections must not be exported to demo';
+  END IF;
+
   IF EXISTS (SELECT 1 FROM auction_collected_results)
     OR EXISTS (SELECT 1 FROM auction_collected_observations)
     OR EXISTS (SELECT 1 FROM auction_collected_corrections)
