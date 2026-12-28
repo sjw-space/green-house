@@ -341,14 +341,21 @@ export function createInitialSalesForm(businessDate: string): SalesSlipForm {
     receiptDate: businessDate,
     receiptMethod: "CASH",
     memo: "",
+    internalMemo: "",
     items: [createEmptySalesItem()],
   };
 }
 
 /** Whether closing the form would lose something the person entered. */
 export function hasSalesFormInput(form: SalesSlipForm, opened: SalesSlipForm) {
-  const entered = ({ saleDate, partnerId, memo, items }: SalesSlipForm) =>
-    JSON.stringify([saleDate, partnerId, memo, items]);
+  const entered = ({
+    saleDate,
+    partnerId,
+    memo,
+    internalMemo,
+    items,
+  }: SalesSlipForm) =>
+    JSON.stringify([saleDate, partnerId, memo, internalMemo, items]);
   return entered(form) !== entered(opened);
 }
 
@@ -443,6 +450,7 @@ export function toCreateSalesSlipPayload(
     salesStatus: form.salesStatus,
     paymentMethod: nullableText(form.paymentMethod),
     memo: nullableText(form.memo),
+    internalMemo: nullableText(form.internalMemo),
     items: form.items.map((item) => ({
       varietyId: item.varietyId ? Number(item.varietyId) : null,
       itemName: item.itemName,
@@ -477,6 +485,7 @@ export function resetSalesSlipFormAfterSave(
     receiptAmount: "",
     receiptMethod: "CASH",
     memo: "",
+    internalMemo: "",
     items: [createEmptySalesItem()],
   };
 }
@@ -495,6 +504,7 @@ export function toSalesSlipForm(salesSlip: SalesSlip): SalesSlipForm {
     receiptDate: salesSlip.saleDate,
     receiptMethod: "CASH",
     memo: salesSlip.memo ?? "",
+    internalMemo: salesSlip.internalMemo ?? "",
     items: normalizeEditedSalesItemCapacities(
       salesSlip.items.map((item) => ({
         varietyId: item.varietyId == null ? "" : String(item.varietyId),

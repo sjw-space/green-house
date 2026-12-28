@@ -398,13 +398,29 @@ export function SalesSlipCreateForm({
                 않습니다. 이미 등록된 전표·경매 출하는 다시 등록하지 마세요.
               </p>
             ) : null}
-            <div className="mt-3">
-              <TextField
-                label="메모"
-                review={reviewFor("SLIP_MEMO")}
-                value={form.memo}
-                onChange={(value) => onChange("memo", value)}
-              />
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div>
+                <TextField
+                  label="메모"
+                  review={reviewFor("SLIP_MEMO")}
+                  value={form.memo}
+                  onChange={(value) => onChange("memo", value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  인쇄물에 함께 나옵니다
+                </p>
+              </div>
+              <div className="rounded-md bg-warning-soft/50 p-3">
+                <TextField
+                  label="내부 메모"
+                  maxLength={1000}
+                  value={form.internalMemo}
+                  onChange={(value) => onChange("internalMemo", value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  인쇄되지 않습니다. 사진과 다르게 입력한 이유 등을 적어두세요
+                </p>
+              </div>
             </div>
           </fieldset>
           <fieldset

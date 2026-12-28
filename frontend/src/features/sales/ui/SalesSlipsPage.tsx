@@ -145,6 +145,9 @@ export function SalesSlipsPage({
             onCancelSalesSlip={sales.handleCancelSalesSlip}
             onEditSalesSlip={sales.startEditSalesSlip}
             onCompleteSalesSlip={sales.handleCompleteSalesSlip}
+            onInternalMemoSaved={sales.updateSalesSlip}
+            onCorrected={(slip) => void sales.onSalesSlipCorrected(slip)}
+            onRefresh={() => void sales.refreshSalesSlips()}
           />
         </TabSplit>
       </TabLayout>

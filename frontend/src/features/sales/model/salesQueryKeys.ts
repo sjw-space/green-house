@@ -19,6 +19,12 @@ export const salesQueryKeys = {
       ["sales", "slips", "detail", salesSlipId] as const,
     returnArrivals: (id: number, page: number) =>
       ["sales", "slips", "returnArrivals", id, page, 10] as const,
+    correctionState: (salesSlipId: number) =>
+      ["sales", "slips", "correctionState", salesSlipId] as const,
+    correctionPreview: (salesSlipId: number, input: unknown) =>
+      ["sales", "slips", "correctionPreview", salesSlipId, input] as const,
+    corrections: (salesSlipId: number, page: number) =>
+      ["sales", "slips", "corrections", salesSlipId, page, 10] as const,
     photoInfo: (salesSlipId: number) =>
       ["sales", "slipPhotoInfo", salesSlipId] as const,
     photo: (salesSlipId: number) =>

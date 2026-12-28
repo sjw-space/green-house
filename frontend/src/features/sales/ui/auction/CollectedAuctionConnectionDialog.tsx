@@ -1,22 +1,10 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import type { Route } from "next";
-import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { salesHref } from "@/shared/config/routes";
-import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { FormField } from "@/shared/ui/FormField";
 import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
 import {
   blockerCards,
   correctionDraft,
@@ -24,9 +12,16 @@ import {
   isStaleConnection,
   relinkIssueMessage,
   STALE_CONNECTION_CARD,
-  type BlockerCard,
   type CorrectionDraft,
 } from "../../lib/collectedConnection";
+import {
+  BlockerCards,
+  Change,
+  ChangesSection,
+  correctionInput as input,
+  DialogFrame,
+  ReasonField,
+} from "../common/CorrectionDialogParts";
 import { label, numberLabel, type Result } from "./collectedAuctionDisplay";
 import {
   correctCollectedAuctionResult,
@@ -180,9 +175,6 @@ const correctionFields: {
   { key: "saleAmount", name: "판매금액", required: true, numeric: true },
 ];
 
-const input =
-  "h-10 w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm font-normal text-foreground max-lg:text-base";
-
 function CorrectionDialog({
   resultId,
   review,
@@ -255,7 +247,7 @@ function CorrectionDialog({
       eyebrow={`경매 결과 ${label(review.values?.auctionNumber)}`}
       title="판독값 정정"
       form
-      wide
+      width="max-w-2xl"
       saving={save.isPending}
       onClose={onClose}
       onRestoreFocus={onRestoreFocus}
@@ -382,141 +374,6 @@ function blockedBy(
   return blockerCards(preview?.blockers ?? connection?.blockers ?? []);
 }
 
-/**
- * The one window of a task. The form and the reasons it is blocked share it, so a form that turns
- * out to be blocked does not close and open another window.
- */
-function DialogFrame({
-  eyebrow,
-  title,
-  form = false,
-  wide = false,
-  saving = false,
-  onClose,
-  onRestoreFocus,
-  actions,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  /** Ask before dropping what was entered. */
-  form?: boolean;
-  wide?: boolean;
-  saving?: boolean;
-  onClose: () => void;
-  onRestoreFocus: () => void;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog
-      open
-      saving={saving}
-      confirmDiscard={form}
-      onOpenChange={(open) => !open && !saving && onClose()}
-    >
-      <DialogContent
-        className={`flex max-h-[calc(100dvh-2rem)] flex-col rounded-md ${wide ? "max-w-2xl" : "max-w-xl"}`}
-        phoneSheet={{ title }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onRestoreFocus();
-        }}
-      >
-        <header className="shrink-0 border-b border-border-subtle px-5 py-4 pr-14 max-lg:hidden">
-          <DialogDescription className="text-sm font-semibold text-muted-foreground">
-            {eyebrow}
-          </DialogDescription>
-          <DialogTitle className="mt-0.5 text-xl font-bold">
-            {title}
-          </DialogTitle>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-lg:px-4">
-          {children}
-        </div>
-        <DialogActions
-          flush
-          className="flex shrink-0 justify-end gap-2 border-t border-border-subtle px-5 py-3"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            className={actions ? "max-lg:hidden" : undefined}
-            disabled={saving}
-            onClick={onClose}
-          >
-            {actions ? "돌아가기" : "닫기"}
-          </Button>
-          {actions}
-        </DialogActions>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function BlockerCards({
-  cards,
-  onRefresh,
-}: {
-  cards: BlockerCard[];
-  onRefresh: () => void;
-}) {
-  return (
-    <ul className="space-y-3">
-      {cards.map(({ key, label: name, text, target }) => (
-        <li
-          key={key}
-          className="space-y-2 rounded-md border border-border px-4 py-3.5"
-        >
-          <StatusBadge tone="red">{name}</StatusBadge>
-          <p className="text-sm">{text}</p>
-          {target?.kind === "refresh" && (
-            <Button type="button" variant="outline" onClick={onRefresh}>
-              {target.label}
-            </Button>
-          )}
-          {target?.kind === "lot" && (
-            <Button asChild variant="outline">
-              <Link
-                href={
-                  salesHref("auction", {
-                    lotId: target.lotId,
-                    ...MOBILE_DETAIL_LINK,
-                  }) as Route
-                }
-              >
-                {target.label}
-              </Link>
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ReasonField({
-  label: name,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <FormField label={name} required>
-      <input
-        className={input}
-        required
-        maxLength={500}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </FormField>
-  );
-}
-
 function lotName(lot: { varietyName?: string; grade?: string }) {
   return [lot.varietyName, lot.grade].filter(Boolean).join(" ");
 }
@@ -537,15 +394,9 @@ function Changes({
   extra?: ReactNode;
 }) {
   return (
-    <section
-      aria-label={title}
-      aria-live="polite"
-      aria-busy={loading}
-      className={`rounded-md border border-border px-4 py-3 text-sm ${loading ? "opacity-60" : ""}`}
-    >
-      <h3 className="font-bold">{title}</h3>
-      {preview ? (
-        <dl className="mt-2 space-y-1.5">
+    <ChangesSection title={title} loading={loading}>
+      {preview && (
+        <>
           {preview.lots?.map((lot) => (
             <div key={lot.lotId} className="space-y-1.5">
               <Change
@@ -571,38 +422,8 @@ function Changes({
             />
           ))}
           {extra}
-        </dl>
-      ) : (
-        <p className="mt-2 text-muted-foreground">
-          {loading ? "바뀌는 내용을 계산하고 있습니다." : "–"}
-        </p>
+        </>
       )}
-    </section>
-  );
-}
-
-function Change({
-  name,
-  before,
-  after,
-}: {
-  name: string;
-  before: string;
-  after: string;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="min-w-0 text-foreground-subtle">{name}</dt>
-      <dd className="shrink-0 tabular-nums">
-        <del className="mr-1.5 text-muted-foreground">
-          <span className="sr-only">변경 전 </span>
-          {before}
-        </del>
-        <ins className="font-bold text-amber-800 no-underline">
-          <span className="sr-only">변경 후 </span>
-          {after}
-        </ins>
-      </dd>
-    </div>
+    </ChangesSection>
   );
 }

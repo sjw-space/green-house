@@ -68,6 +68,7 @@ export function hasOwnSalesInput(form: SalesSlipForm, base: SalesSlipForm) {
     form.saleDate !== base.saleDate ||
     form.partnerId !== base.partnerId ||
     form.memo !== base.memo ||
+    form.internalMemo !== base.internalMemo ||
     itemValues(form.items) !== itemValues(base.items)
   );
 }
@@ -88,7 +89,7 @@ export function mergeRereadSalesSlip(
 ): SalesSlipForm {
   const reviews = { ...read.fieldReviews };
   const reread: Partial<SalesSlipForm> = {};
-  let form: SalesSlipForm = { ...read };
+  let form: SalesSlipForm = { ...read, internalMemo: current.internalMemo };
   const ownType = current.salesType !== base.salesType;
   if (ownType && current.salesType !== read.salesType) {
     reread.salesType = read.salesType;
