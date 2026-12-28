@@ -84,7 +84,8 @@ class SalesCreationFingerprintCompatibilityTest {
                     .toList()
                 : schema.getKey().equals(SalesSlipCommand.class.getName())
                     ? Stream.concat(
-                            schema.getValue().stream(), Stream.of("recordOnly", "sourcePhoto"))
+                            schema.getValue().stream(),
+                            Stream.of("recordOnly", "sourcePhoto", "internalMemo"))
                         .toList()
                     : schema.getValue();
         assertThat(Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList())
@@ -125,6 +126,17 @@ class SalesCreationFingerprintCompatibilityTest {
         .isNotEqualTo(hash(SalesCreationRequestPayload.from(legacy)));
     assertThat(hash(SalesCreationRequestPayload.from(photo)))
         .isNotEqualTo(hash(SalesCreationRequestPayload.from(changed)));
+  }
+
+  @Test
+  void internalMemoIsOptInAndParticipatesInTheFingerprint() throws Exception {
+    var legacy = mapper.readValue("{\"items\":[]}", SalesSlipCommand.class);
+    var empty = mapper.readValue("{\"items\":[],\"internalMemo\":null}", SalesSlipCommand.class);
+    var noted = mapper.readValue("{\"items\":[],\"internalMemo\":\"참고\"}", SalesSlipCommand.class);
+    assertThat(hash(SalesCreationRequestPayload.from(empty)))
+        .isEqualTo(hash(SalesCreationRequestPayload.from(legacy)));
+    assertThat(hash(SalesCreationRequestPayload.from(noted)))
+        .isNotEqualTo(hash(SalesCreationRequestPayload.from(legacy)));
   }
 
   private String hash(Object request) throws Exception {

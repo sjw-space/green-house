@@ -63,6 +63,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/sales-slips/{salesSlipId}/internal-memo:
+    put:
+      tags:
+      - sales-slip-correction-controller
+      description: 농장 내부용 메모를 바꿉니다. 전표 상태와 관계없이 고칠 수 있고 정정 이력에 넣지 않으며 인쇄하지 않습니다.
+      operationId: updateInternalMemo
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesSlipInternalMemoRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
   /api/push/subscriptions:
     put:
       tags:
@@ -1166,6 +1192,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
+  /api/sales-slips/{salesSlipId}/corrections:
+    get:
+      tags:
+      - sales-slip-correction-controller
+      description: 정정 이력을 최근 정정부터 조회합니다.
+      operationId: getSalesSlipCorrections
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePageResponseSalesSlipCorrectionRecordResponse'
+    post:
+      tags:
+      - sales-slip-correction-controller
+      description: 잘못 입력한 완료 전표를 사유와 함께 고칩니다. 실제로 값을 깎거나 돌려받은 것은 가격 조정·반품으로 기록합니다.
+      operationId: correctSalesSlip
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesSlipCorrectionRequest'
+        required: true
+      responses:
+        '200':
+          description: 정정 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
+        '409':
+          description: 'SALES_SLIP_CORRECTION_STALE: 그 사이 다른 정정이 저장됨. SALES_SLIP_CORRECTION_BLOCKED: 경매 결과·입금·가격 조정·난 묶음 때문에
+            고칠 수 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/sales-slips/{salesSlipId}/corrections/preview:
+    post:
+      tags:
+      - sales-slip-correction-controller
+      description: 정정을 저장하면 바뀔 값·수량·금액을 계산합니다. 아무것도 저장하지 않습니다.
+      operationId: previewSalesSlipCorrection
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesSlipCorrectionInput'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSalesSlipCorrectionPreviewResponse'
   /api/sales-slips/{salesSlipId}/confirm-payment:
     post:
       tags:
@@ -3517,6 +3635,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
+  /api/sales-slips/{salesSlipId}/correction:
+    get:
+      tags:
+      - sales-slip-correction-controller
+      description: 완료된 전표에서 지금 고칠 수 있는 값과 막힌 이유입니다.
+      operationId: getSalesSlipCorrectionState
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSalesSlipCorrectionStateResponse'
   /api/sales-slips/{id}/source-photo:
     get:
       tags:
@@ -5639,6 +5777,11 @@ components:
           format: int64
         initialReceipt:
           $ref: '#/components/schemas/SalesInitialReceiptRequest'
+        internalMemo:
+          type: string
+          description: 농장 내부용 메모. 인쇄물에 넣지 않는다.
+          maxLength: 1000
+          minLength: 0
         items:
           type: array
           items:
@@ -5964,7 +6107,14 @@ components:
             - EDIT
             - COMPLETE
             - CANCEL
+            - CORRECT
             - CONFIRM_PAYMENT
+        correctionCount:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: 완료 뒤 정정한 횟수. 정정 요청에 그대로 보낸다. 과거 생성 응답에는 없을 수 있다.
         expectedPaymentDate:
           type: string
           format: date
@@ -5976,6 +6126,11 @@ components:
         id:
           type: integer
           format: int64
+        internalMemo:
+          type:
+          - string
+          - 'null'
+          description: 농장 내부용 메모. 인쇄물에 넣지 않는다.
         items:
           type: array
           items:
@@ -6008,6 +6163,16 @@ components:
           type: integer
           format: int32
           description: 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
+    SalesSlipInternalMemoRequest:
+      type: object
+      properties:
+        internalMemo:
+          type:
+          - string
+          - 'null'
+          description: 비우면 메모를 지운다
+          maxLength: 1000
+          minLength: 0
     PushSubscriptionKeys:
       type: object
       properties:
@@ -8015,6 +8180,273 @@ components:
         updatedAt:
           type: string
           format: date-time
+    SalesSlipCorrectionInput:
+      type: object
+      description: 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다.
+      properties:
+        correctionCount:
+          type: integer
+          format: int32
+          description: 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionItemInput'
+          maxItems: 200
+          minItems: 1
+        saleDate:
+          type: string
+          format: date
+      required:
+      - correctionCount
+      - items
+      - saleDate
+    SalesSlipCorrectionItemInput:
+      type: object
+      properties:
+        boxes:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          minimum: 1
+        itemId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 기존 품목 ID. 없으면 새 품목
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        spec:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+          minLength: 0
+        unit:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          minimum: 1
+        unitPrice:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: 일반 판매 단가. 생략하면 바꾸지 않는다. 경매 전표에서는 쓰지 않는다
+          minimum: 0
+        varietyId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 품종 ID. 기존 품목에서 생략하면 품종을 바꾸지 않는다
+          minimum: 1
+      required:
+      - quantity
+    SalesSlipCorrectionRequest:
+      type: object
+      properties:
+        correction:
+          $ref: '#/components/schemas/SalesSlipCorrectionInput'
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - correction
+      - reason
+    ApiResponseSalesSlipCorrectionPreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SalesSlipCorrectionPreviewResponse'
+        message:
+          type: string
+    SalesSlipCorrectionChange:
+      type: object
+      properties:
+        after:
+          type:
+          - string
+          - 'null'
+        before:
+          type:
+          - string
+          - 'null'
+        field:
+          type: string
+          enum:
+          - SALE_DATE
+          - VARIETY
+          - SPEC
+          - UNIT
+          - BOXES
+          - QUANTITY
+          - UNIT_PRICE
+        itemId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 전표 자체의 값(판매일)이면 null
+        itemName:
+          type:
+          - string
+          - 'null'
+          description: 정정 전 품종명. 추가한 품목은 추가한 이름
+        kind:
+          type: string
+          enum:
+          - CHANGED
+          - ADDED
+          - REMOVED
+        spec:
+          type:
+          - string
+          - 'null'
+    SalesSlipCorrectionEffect:
+      type: object
+      properties:
+        amounts:
+          type: array
+          description: 일반 판매 품목의 금액. 요청 품목 순서
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionItemAmount'
+        expectedPaymentDateAfter:
+          type:
+          - string
+          - 'null'
+          format: date
+        expectedPaymentDateBefore:
+          type:
+          - string
+          - 'null'
+          format: date
+        quantityAfter:
+          type: integer
+          format: int64
+        quantityBefore:
+          type: integer
+          format: int64
+        receivableChange:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 거래처 미수 잔액의 변화. 일반 판매만 있다
+        totalAmountAfter:
+          type: integer
+          format: int64
+        totalAmountBefore:
+          type: integer
+          format: int64
+        waiting:
+          type: array
+          description: 수량을 고친 경매 품목의 대기 수량
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionWaitingChange'
+    SalesSlipCorrectionIssue:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - DATE_LOCKED
+          - ADD_LOCKED
+          - REMOVE_LOCKED
+          - VARIETY_LOCKED
+          - SPEC_LOCKED
+          - QUANTITY_LOCKED
+          - QUANTITY_BELOW_LINKED
+        itemId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        itemIndex:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: 요청 품목의 순서(0부터). 날짜와 뺀 품목이면 null
+        lock:
+          type:
+          - string
+          - 'null'
+          description: 고칠 수 없는 이유. QUANTITY_BELOW_LINKED이면 null
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        minimumQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: QUANTITY_BELOW_LINKED에서 고칠 수 있는 가장 적은 수량
+    SalesSlipCorrectionItemAmount:
+      type: object
+      properties:
+        after:
+          type: integer
+          format: int64
+        before:
+          type: integer
+          format: int64
+        itemId:
+          type: integer
+          format: int64
+    SalesSlipCorrectionPreviewResponse:
+      type: object
+      properties:
+        blockers:
+          type: array
+          description: 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다
+          items:
+            type: string
+            enum:
+            - NOT_COMPLETED
+            - PAYMENT_ALLOCATED
+            - COMMERCIAL_CHANGE_ACTIVE
+            - AMOUNT_REVIEW_REQUIRED
+            - SHIPMENT_MISSING
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionChange'
+        effect:
+          type: 'null'
+          $ref: '#/components/schemas/SalesSlipCorrectionEffect'
+        issues:
+          type: array
+          description: 이대로는 저장할 수 없는 이유
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionIssue'
+    SalesSlipCorrectionWaitingChange:
+      type: object
+      properties:
+        after:
+          type: integer
+          format: int32
+        before:
+          type: integer
+          format: int32
+        itemId:
+          type: integer
+          format: int64
+        itemName:
+          type: string
+        spec:
+          type:
+          - string
+          - 'null'
     ManualPaymentRequest:
       type: object
       properties:
@@ -11841,6 +12273,153 @@ components:
             $ref: '#/components/schemas/SalesSlipResponse'
         message:
           type: string
+    ApiResponsePageResponseSalesSlipCorrectionRecordResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PageResponseSalesSlipCorrectionRecordResponse'
+        message:
+          type: string
+    PageResponseSalesSlipCorrectionRecordResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionRecordResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesSlipCorrectionRecordResponse:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionChange'
+        correctedAt:
+          type: string
+          format: date-time
+          description: 정정한 시각(농장 시간)
+        correctedBy:
+          type:
+          - string
+          - 'null'
+        correctionNo:
+          type: integer
+          format: int32
+        reason:
+          type: string
+    ApiResponseSalesSlipCorrectionStateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SalesSlipCorrectionStateResponse'
+        message:
+          type: string
+    SalesSlipCorrectionItemState:
+      type: object
+      properties:
+        itemId:
+          type: integer
+          format: int64
+        linkedQuantity:
+          type: integer
+          format: int32
+          description: 경매 결과에 연결된 수량. 수량은 이보다 적게 고칠 수 없다
+        quantityLock:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        removeLock:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        specLock:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        varietyLock:
+          type:
+          - string
+          - 'null'
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+    SalesSlipCorrectionStateResponse:
+      type: object
+      properties:
+        addLock:
+          type:
+          - string
+          - 'null'
+          description: 품목을 추가할 수 없는 이유
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        blockers:
+          type: array
+          description: 비어 있지 않으면 전표 전체를 정정할 수 없다
+          items:
+            type: string
+            enum:
+            - NOT_COMPLETED
+            - PAYMENT_ALLOCATED
+            - COMMERCIAL_CHANGE_ACTIVE
+            - AMOUNT_REVIEW_REQUIRED
+            - SHIPMENT_MISSING
+        correctionCount:
+          type: integer
+          format: int32
+          description: 정정 횟수. 정정 요청에 그대로 보낸다
+        dateLock:
+          type:
+          - string
+          - 'null'
+          description: 판매일을 고칠 수 없는 이유
+          enum:
+          - RESULT_LINKED
+          - FOLLOW_UP_SETTLED
+          - HISTORY_RECORDED
+          - STOCK_ALLOCATED
+          - DIRECT_SALE
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSlipCorrectionItemState'
     ApiResponsePhotoContent:
       type: object
       properties:

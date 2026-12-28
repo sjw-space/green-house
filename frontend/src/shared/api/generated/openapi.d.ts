@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-slips/{salesSlipId}/internal-memo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 농장 내부용 메모를 바꿉니다. 전표 상태와 관계없이 고칠 수 있고 정정 이력에 넣지 않으며 인쇄하지 않습니다. */
+        put: operations["updateInternalMemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push/subscriptions": {
         parameters: {
             query?: never;
@@ -617,6 +634,41 @@ export interface paths {
         put?: never;
         /** @description recordOnly=true는 이미 완료된 판매·출하를 빈 allocation과 완료 상태로 기록하며 재고·예약·Farm snapshot을 만들지 않습니다. 경매는 새 출하·lot를 생성하므로 기존 출하를 중복 등록하지 않아야 합니다. 기록 등록의 생성 키는 필수입니다. 출고·출하와 수납은 독립적입니다. 일반 판매의 최초 수납은 전표 생성과 같은 트랜잭션으로 기록하며 생성 키가 필수입니다. 받은 전액을 기록하고 전표 총액까지 배분하며 초과분은 거래처 미배분 잔액으로 남깁니다. 수납 상태만으로 완납을 지정할 수 없습니다. */
         post: operations["createSalesSlip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-slips/{salesSlipId}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 정정 이력을 최근 정정부터 조회합니다. */
+        get: operations["getSalesSlipCorrections"];
+        put?: never;
+        /** @description 잘못 입력한 완료 전표를 사유와 함께 고칩니다. 실제로 값을 깎거나 돌려받은 것은 가격 조정·반품으로 기록합니다. */
+        post: operations["correctSalesSlip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-slips/{salesSlipId}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 정정을 저장하면 바뀔 값·수량·금액을 계산합니다. 아무것도 저장하지 않습니다. */
+        post: operations["previewSalesSlipCorrection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1862,6 +1914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-slips/{salesSlipId}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 완료된 전표에서 지금 고칠 수 있는 값과 막힌 이유입니다. */
+        get: operations["getSalesSlipCorrectionState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-slips/{id}/source-photo": {
         parameters: {
             query?: never;
@@ -3075,6 +3144,8 @@ export interface components {
             /** Format: int64 */
             auctionShipmentId?: number;
             initialReceipt?: components["schemas"]["SalesInitialReceiptRequest"];
+            /** @description 농장 내부용 메모. 인쇄물에 넣지 않는다. */
+            internalMemo?: string;
             items: components["schemas"]["SalesSlipItemRequest"][];
             memo?: string;
             /** Format: int64 */
@@ -3236,13 +3307,20 @@ export interface components {
             auctionMarket?: string;
             /** Format: int64 */
             auctionShipmentId?: number;
-            availableActions?: ("EDIT" | "COMPLETE" | "CANCEL" | "CONFIRM_PAYMENT")[];
+            availableActions?: ("EDIT" | "COMPLETE" | "CANCEL" | "CORRECT" | "CONFIRM_PAYMENT")[];
+            /**
+             * Format: int32
+             * @description 완료 뒤 정정한 횟수. 정정 요청에 그대로 보낸다. 과거 생성 응답에는 없을 수 있다.
+             */
+            correctionCount?: number | null;
             /** Format: date */
             expectedPaymentDate?: string;
             /** @description 현재 거래금액·수납 배분의 확인 필요 여부. 수납 기록이 없다는 이유만으로 확인 대상으로 보지 않습니다. 과거 생성 응답에는 미상일 수 있습니다. */
             financialReviewRequired?: boolean | null;
             /** Format: int64 */
             id?: number;
+            /** @description 농장 내부용 메모. 인쇄물에 넣지 않는다. */
+            internalMemo?: string | null;
             items?: components["schemas"]["SalesSlipItemResponse"][];
             memo?: string;
             /** Format: int64 */
@@ -3262,6 +3340,10 @@ export interface components {
              * @description 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
              */
             totalAmount?: number;
+        };
+        SalesSlipInternalMemoRequest: {
+            /** @description 비우면 메모를 지운다 */
+            internalMemo?: string | null;
         };
         PushSubscriptionKeys: {
             auth: string;
@@ -4081,6 +4163,135 @@ export interface components {
             totalQuantity?: number;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        /** @description 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다. */
+        SalesSlipCorrectionInput: {
+            /**
+             * Format: int32
+             * @description 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
+             */
+            correctionCount: number;
+            items: components["schemas"]["SalesSlipCorrectionItemInput"][];
+            /** Format: date */
+            saleDate: string;
+        };
+        SalesSlipCorrectionItemInput: {
+            /** Format: int32 */
+            boxes?: number | null;
+            /**
+             * Format: int64
+             * @description 기존 품목 ID. 없으면 새 품목
+             */
+            itemId?: number | null;
+            /** Format: int32 */
+            quantity: number;
+            spec?: string | null;
+            /** Format: int32 */
+            unit?: number | null;
+            /**
+             * Format: int32
+             * @description 일반 판매 단가. 생략하면 바꾸지 않는다. 경매 전표에서는 쓰지 않는다
+             */
+            unitPrice?: number | null;
+            /**
+             * Format: int64
+             * @description 품종 ID. 기존 품목에서 생략하면 품종을 바꾸지 않는다
+             */
+            varietyId?: number | null;
+        };
+        SalesSlipCorrectionRequest: {
+            correction: components["schemas"]["SalesSlipCorrectionInput"];
+            reason: string;
+        };
+        ApiResponseSalesSlipCorrectionPreviewResponse: {
+            data?: components["schemas"]["SalesSlipCorrectionPreviewResponse"];
+            message?: string;
+        };
+        SalesSlipCorrectionChange: {
+            after?: string | null;
+            before?: string | null;
+            /** @enum {string} */
+            field?: "SALE_DATE" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE";
+            /**
+             * Format: int64
+             * @description 전표 자체의 값(판매일)이면 null
+             */
+            itemId?: number | null;
+            /** @description 정정 전 품종명. 추가한 품목은 추가한 이름 */
+            itemName?: string | null;
+            /** @enum {string} */
+            kind?: "CHANGED" | "ADDED" | "REMOVED";
+            spec?: string | null;
+        };
+        SalesSlipCorrectionEffect: {
+            /** @description 일반 판매 품목의 금액. 요청 품목 순서 */
+            amounts?: components["schemas"]["SalesSlipCorrectionItemAmount"][];
+            /** Format: date */
+            expectedPaymentDateAfter?: string | null;
+            /** Format: date */
+            expectedPaymentDateBefore?: string | null;
+            /** Format: int64 */
+            quantityAfter?: number;
+            /** Format: int64 */
+            quantityBefore?: number;
+            /**
+             * Format: int64
+             * @description 거래처 미수 잔액의 변화. 일반 판매만 있다
+             */
+            receivableChange?: number | null;
+            /** Format: int64 */
+            totalAmountAfter?: number;
+            /** Format: int64 */
+            totalAmountBefore?: number;
+            /** @description 수량을 고친 경매 품목의 대기 수량 */
+            waiting?: components["schemas"]["SalesSlipCorrectionWaitingChange"][];
+        };
+        SalesSlipCorrectionIssue: {
+            /** @enum {string} */
+            code?: "DATE_LOCKED" | "ADD_LOCKED" | "REMOVE_LOCKED" | "VARIETY_LOCKED" | "SPEC_LOCKED" | "QUANTITY_LOCKED" | "QUANTITY_BELOW_LINKED";
+            /** Format: int64 */
+            itemId?: number | null;
+            /**
+             * Format: int32
+             * @description 요청 품목의 순서(0부터). 날짜와 뺀 품목이면 null
+             */
+            itemIndex?: number | null;
+            /**
+             * @description 고칠 수 없는 이유. QUANTITY_BELOW_LINKED이면 null
+             * @enum {string|null}
+             */
+            lock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /**
+             * Format: int32
+             * @description QUANTITY_BELOW_LINKED에서 고칠 수 있는 가장 적은 수량
+             */
+            minimumQuantity?: number | null;
+        };
+        SalesSlipCorrectionItemAmount: {
+            /** Format: int64 */
+            after?: number;
+            /** Format: int64 */
+            before?: number;
+            /** Format: int64 */
+            itemId?: number;
+        };
+        SalesSlipCorrectionPreviewResponse: {
+            /** @description 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다 */
+            blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
+            changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            effect?: components["schemas"]["SalesSlipCorrectionEffect"];
+            /** @description 이대로는 저장할 수 없는 이유 */
+            issues?: components["schemas"]["SalesSlipCorrectionIssue"][];
+        };
+        SalesSlipCorrectionWaitingChange: {
+            /** Format: int32 */
+            after?: number;
+            /** Format: int32 */
+            before?: number;
+            /** Format: int64 */
+            itemId?: number;
+            itemName?: string;
+            spec?: string | null;
         };
         ManualPaymentRequest: {
             /** Format: int64 */
@@ -5845,6 +6056,74 @@ export interface components {
         ApiResponseListSalesSlipResponse: {
             data?: components["schemas"]["SalesSlipResponse"][];
             message?: string;
+        };
+        ApiResponsePageResponseSalesSlipCorrectionRecordResponse: {
+            data?: components["schemas"]["PageResponseSalesSlipCorrectionRecordResponse"];
+            message?: string;
+        };
+        PageResponseSalesSlipCorrectionRecordResponse: {
+            content?: components["schemas"]["SalesSlipCorrectionRecordResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesSlipCorrectionRecordResponse: {
+            changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            /**
+             * Format: date-time
+             * @description 정정한 시각(농장 시간)
+             */
+            correctedAt?: string;
+            correctedBy?: string | null;
+            /** Format: int32 */
+            correctionNo?: number;
+            reason?: string;
+        };
+        ApiResponseSalesSlipCorrectionStateResponse: {
+            data?: components["schemas"]["SalesSlipCorrectionStateResponse"];
+            message?: string;
+        };
+        SalesSlipCorrectionItemState: {
+            /** Format: int64 */
+            itemId?: number;
+            /**
+             * Format: int32
+             * @description 경매 결과에 연결된 수량. 수량은 이보다 적게 고칠 수 없다
+             */
+            linkedQuantity?: number;
+            /** @enum {string|null} */
+            quantityLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            removeLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            specLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            varietyLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+        };
+        SalesSlipCorrectionStateResponse: {
+            /**
+             * @description 품목을 추가할 수 없는 이유
+             * @enum {string|null}
+             */
+            addLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @description 비어 있지 않으면 전표 전체를 정정할 수 없다 */
+            blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
+            /**
+             * Format: int32
+             * @description 정정 횟수. 정정 요청에 그대로 보낸다
+             */
+            correctionCount?: number;
+            /**
+             * @description 판매일을 고칠 수 없는 이유
+             * @enum {string|null}
+             */
+            dateLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            items?: components["schemas"]["SalesSlipCorrectionItemState"][];
         };
         ApiResponsePhotoContent: {
             data?: components["schemas"]["PhotoContent"];
@@ -7661,6 +7940,32 @@ export interface operations {
             };
         };
     };
+    updateInternalMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipInternalMemoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
+                };
+            };
+        };
+    };
     subscribe: {
         parameters: {
             query?: never;
@@ -8809,6 +9114,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSalesSlipCorrections: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePageResponseSalesSlipCorrectionRecordResponse"];
+                };
+            };
+        };
+    };
+    correctSalesSlip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description 정정 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
+                };
+            };
+            /** @description SALES_SLIP_CORRECTION_STALE: 그 사이 다른 정정이 저장됨. SALES_SLIP_CORRECTION_BLOCKED: 경매 결과·입금·가격 조정·난 묶음 때문에 고칠 수 없음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewSalesSlipCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipCorrectionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipCorrectionPreviewResponse"];
                 };
             };
         };
@@ -11138,6 +11529,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
+                };
+            };
+        };
+    };
+    getSalesSlipCorrectionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipCorrectionStateResponse"];
                 };
             };
         };

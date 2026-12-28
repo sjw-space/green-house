@@ -23,6 +23,10 @@ CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$Create
 CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$Lot.<init>(java.lang.Long, java.lang.String, java.lang.String, java.lang.String, java.lang.Integer)
 CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotResult.<init>(java.lang.Long, java.time.LocalDate, long, long)
 CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$Shipment.<init>(java.lang.Long, java.time.LocalDate, java.lang.Long, java.lang.String, java.util.List)
+CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$CorrectedShipment.<init>(java.util.Map, java.util.List)
+CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotCorrectionState.<init>(java.lang.Long, int, int, boolean, boolean, boolean)
+CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotHistory.<init>(java.time.LocalDateTime, java.lang.String, java.lang.String, java.lang.String)
+CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$RemovedLot.<init>(java.lang.Long, java.lang.String, java.lang.String, java.lang.Integer, java.util.List)
 CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort$PriceSnapshot.<init>(java.lang.Integer, java.lang.Integer, java.lang.Integer)
 CONSTRUCTOR	com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort$QuotedPrices.<init>(java.lang.Integer, java.util.List)
 CONSTRUCTOR	com.greenhouse.backend.sales.payment.api.PaymentAllocationTargetOption.<init>(java.lang.Long, com.greenhouse.backend.sales.payment.api.PaymentTargetType, java.lang.String, java.lang.Long, java.math.BigDecimal, java.math.BigDecimal, boolean, boolean, boolean)
@@ -148,6 +152,16 @@ METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.qu
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.shipmentGrade()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.sourceItemId()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.varietyName()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.lotId()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.renamed()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.values()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.actor()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.additions()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.at()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.changes()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.reason()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.removedLotIds()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.shipmentDate()
 METHOD	com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort$FinancialSnapshot.allocatedAmount()
 METHOD	com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort$FinancialSnapshot.partnerId()
 METHOD	com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort$FinancialSnapshot.reviewRequired()
@@ -594,6 +608,12 @@ TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact
 TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query
 TYPE	com.greenhouse.backend.sales.api.document.SalesSpecGrade
 TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotResult
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$CorrectedShipment
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotCorrectionState
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotHistory
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$RemovedLot
+TYPE	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection
 TYPE	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board
 
 # Auction jobs declare their notification types and target readers, and publish drafts in their own transactions through the notification API.

@@ -450,6 +450,94 @@ public class AuctionShipmentLot extends BaseEntity {
       reviewItems.forEach(AuctionLotReviewItem::reopenAfterResultReleased);
   }
 
+  /** A linked result or a confirmed failure; an inferred failure is only a guess. */
+  public boolean hasRecordedResult() {
+    return soldQuantity > 0 || hasResult(attempts);
+  }
+
+  void requireNoRecordedResult() {
+    if (hasRecordedResult())
+      throw new ConflictException(
+          "AUCTION_LOT_RESULT_RECORDED", "경매 결과가 있는 출하 품목은 결과 연결을 먼저 취소해야 합니다.");
+  }
+
+  /** The smallest shipped quantity every recorded sale and failure still fits in. */
+  public int minimumShippedQuantity() {
+    int minimum = shippedQuantity - waitingQuantity;
+    long soldUntil = 0;
+    var linesByDate =
+        attempts.stream()
+            .flatMap(attempt -> attempt.getResultLines().stream())
+            .filter(line -> !line.isUnconfirmedInferredFailure())
+            .collect(
+                Collectors.groupingBy(
+                    AuctionResultLine::getAuctionDate, TreeMap::new, Collectors.toList()));
+    for (var day : linesByDate.values()) {
+      long failed = 0;
+      for (var line : day) {
+        if (line.getAmount() > 0) soldUntil += line.getQuantity();
+        else failed += line.getQuantity();
+      }
+      minimum = Math.max(minimum, Math.toIntExact(soldUntil + failed));
+    }
+    return minimum;
+  }
+
+  /**
+   * Corrects how much was shipped. The difference goes to the remainder, so the recorded results
+   * keep their quantities.
+   */
+  public void correctShippedQuantity(
+      int quantity, boolean hasValidArrivals, String actor, String note, LocalDateTime at) {
+    if (quantity == shippedQuantity) return;
+    if (resultReleaseBlocker(hasValidArrivals).isPresent())
+      throw new ConflictException(
+          "AUCTION_SHIPPED_QUANTITY_LOCKED", "후속 처리가 진행된 출하 품목의 출하 수량은 고칠 수 없습니다.");
+    if (quantity < 1 || quantity < minimumShippedQuantity())
+      throw new ConflictException(
+          "AUCTION_SHIPPED_QUANTITY_BELOW_RESULTS", "출하 수량은 연결된 경매 결과 수량보다 적을 수 없습니다.");
+    int previousWaiting = waitingQuantity;
+    waitingQuantity += quantity - shippedQuantity;
+    shippedQuantity = quantity;
+    attempts.stream()
+        .map(AuctionAttempt::getAuctionDate)
+        .min(LocalDate::compareTo)
+        .ifPresent(this::reconcileInferredFailures);
+    recordChange("출하 수량 정정", actor, note, at, soldQuantity, previousWaiting, returnedQuantity);
+    if (previousWaiting == 0) {
+      reviewItems.forEach(AuctionLotReviewItem::reopenAfterQuantityRaised);
+    } else if (waitingQuantity == 0) {
+      resolveReviews(
+          Set.of(AuctionLotReviewType.WINDOW_EXPIRED, AuctionLotReviewType.INFERRED_RETURN),
+          AuctionLotReviewResolution.QUANTITY_ADJUSTMENT,
+          actor,
+          note,
+          at);
+    }
+  }
+
+  /** Corrects what was shipped. Results are matched by these values, so they go first. */
+  public void correctDescription(String itemName, String varietyName, String shipmentGrade) {
+    requireNoRecordedResult();
+    this.itemName = itemName;
+    this.varietyName = varietyName;
+    this.shipmentGrade = shipmentGrade;
+  }
+
+  public void correctBoxes(Integer boxes) {
+    if (boxes != null && boxes < 1) throw new IllegalArgumentException("상자 수는 1 이상이어야 합니다.");
+    this.boxes = boxes;
+  }
+
+  /** An auction held on or before the shipment day cannot have left this lot unsold. */
+  void followShipmentDate(LocalDate date) {
+    requireNoRecordedResult();
+    attempts.stream()
+        .filter(attempt -> !attempt.getAuctionDate().isAfter(date))
+        .toList()
+        .forEach(this::removeCollectedAttempt);
+  }
+
   /** Quantity whose result on an auction day held after shipment is still unknown. */
   public int unknownRoundQuantity(LocalDate date) {
     if (!shipment.getShipmentDate().isBefore(date)
