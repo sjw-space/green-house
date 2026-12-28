@@ -632,3 +632,14 @@ TYPE	com.greenhouse.backend.notification.api.NotificationTargetState
 # Push delivery checks that a subscriber still signs in (account or profile) through the auth implementation.
 METHOD	com.greenhouse.backend.common.application.SignInDirectory.holds(java.lang.String, java.lang.String)
 TYPE	com.greenhouse.backend.common.application.SignInDirectory
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.count()
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.highest()
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.lowest()
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.merge(com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange)
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.spec()
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.varietyId()
+METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi.rangesInYearUntil(java.util.Collection, java.time.LocalDate)
+METHOD	com.greenhouse.backend.sales.api.document.SalesSpecGrade.equals(java.lang.Object)
+METHOD	com.greenhouse.backend.sales.api.document.SalesSpecGrade.of(java.lang.String, java.lang.String)
+TYPE	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi
+TYPE	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange

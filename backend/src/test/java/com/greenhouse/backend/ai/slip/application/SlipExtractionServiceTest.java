@@ -70,7 +70,12 @@ class SlipExtractionServiceTest {
               1,
               List.of(partnerReview, varietyReview));
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var result = service.validate("short-fragment", model, scope);
       assertThat(result.partnerId()).isEqualTo(3L);
       assertThat(result.partnerName()).isEqualTo("대구 싱싱");
@@ -101,7 +106,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var items =
           Stream.of("가람핑크(실생)", "나래(중투)", "다솜(7)", "가람", "전혀 다름")
               .map(
@@ -160,7 +170,12 @@ class SlipExtractionServiceTest {
           "search_varieties",
           new AgentToolGateway.Arguments("가람", null, null));
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var item =
           new SlipModelResult.Item(
               "가람", null, 2L, null, null, null, null, 7, 100, 700L, null, null, null);
@@ -227,7 +242,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var item =
           new SlipModelResult.Item(
               "하니문", null, null, null, unit, boxes, null, quantity, unitPrice, amount, null,
@@ -298,7 +318,12 @@ class SlipExtractionServiceTest {
           "search_partners",
           new AgentToolGateway.Arguments("양재", null, true));
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var explicitReview =
           new SlipFieldReview(
               SlipFieldReview.Field.PARTNER, null, "거래처 확인 필요", SlipFieldReview.Cause.UNCLEAR);
@@ -355,7 +380,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 3);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              3);
       var raw =
           new SlipModelResult(
               "AUCTION",
@@ -398,7 +428,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 3);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              3);
       for (DocumentForm form : DocumentForm.values()) {
         for (String type : Arrays.asList("DIRECT", "AUCTION", null)) {
           if (form == DocumentForm.CONSIGNMENT_RECEIPT && "AUCTION".equals(type)) continue;
@@ -469,7 +504,11 @@ class SlipExtractionServiceTest {
           var scope = tools.open("r", "worker")) {
         var service =
             new SlipExtractionService(
-                mock(AgentRuntimePort.class), tools, factory.getValidator(), scenario == 0 ? 0 : 3);
+                mock(AgentRuntimePort.class),
+                tools,
+                factory.getValidator(),
+                (ids, asOf) -> List.of(),
+                scenario == 0 ? 0 : 3);
         var raw =
             new SlipModelResult(
                 "AUCTION",
@@ -507,7 +546,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var item =
           new SlipModelResult.Item(
               "하니문", "속", null, "중", 10, 2, null, 20, 100, 2000L, null, List.of(), null);
@@ -558,7 +602,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       for (var review :
           List.of(
               new SlipFieldReview(
@@ -602,7 +651,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("request", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       tools.execute(
           "Bearer " + scope.token(),
           "search_varieties",
@@ -658,7 +712,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "a")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var raw =
           new SlipModelResult(
               "DIRECT",
@@ -715,7 +774,9 @@ class SlipExtractionServiceTest {
     ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", png);
     try (var factory = Validation.buildDefaultValidatorFactory();
         var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var service = new SlipExtractionService(runtime, tools, factory.getValidator(), 0);
+      var service =
+          new SlipExtractionService(
+              runtime, tools, factory.getValidator(), (ids, asOf) -> List.of(), 0);
       var first = executor.submit(() -> service.extract("worker", "image/png", png.toByteArray()));
       try {
         assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
@@ -738,7 +799,12 @@ class SlipExtractionServiceTest {
     try (var factory = Validation.buildDefaultValidatorFactory();
         var scope = tools.open("r", "worker")) {
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var valid =
           new SlipModelResult(
               null, null, null, null, null, List.of(), List.of(), List.of(), 65, 2048, 2,
@@ -794,7 +860,12 @@ class SlipExtractionServiceTest {
           "search_partners",
           new AgentToolGateway.Arguments("거래처", null, null));
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       var raw =
           new SlipModelResult(
               modelType, null, "사진 원문", 3L, null, List.of(), List.of(), List.of(), 90, 1024, 1,
@@ -829,7 +900,12 @@ class SlipExtractionServiceTest {
           "search_partners",
           new AgentToolGateway.Arguments("거래처", null, null));
       var service =
-          new SlipExtractionService(mock(AgentRuntimePort.class), tools, factory.getValidator(), 0);
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
       for (Long id : Arrays.asList(3L, 99L, null)) {
         var result =
             service.validate(

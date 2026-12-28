@@ -7,7 +7,10 @@ import com.greenhouse.backend.ai.slip.application.SlipReplayExecutor;
 import com.greenhouse.backend.ai.slip.application.replay.SlipReplayData.*;
 import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
+import com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi.PriceRange;
+import com.greenhouse.backend.sales.api.document.SalesSpecGrade;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -112,7 +115,30 @@ public record SlipReplayEvaluation(
                 })
             .toList();
     return new SlipReplayExecutor(
-        new NameIndex<>(varieties), new NameIndex<>(partners), varietyNames, partnerNames);
+        new NameIndex<>(varieties),
+        new NameIndex<>(partners),
+        varietyNames,
+        partnerNames,
+        (varietyIds, asOf) -> priceRanges(catalog.prices(), varietyIds, asOf));
+  }
+
+  private static List<PriceRange> priceRanges(
+      List<SlipReplayData.Price> prices, Collection<Long> varietyIds, LocalDate asOf) {
+    // Without a date there is no telling which rows came before the slip.
+    if (prices == null || asOf == null) return List.of();
+    var ranges = new LinkedHashMap<List<Object>, PriceRange>();
+    for (var price : prices) {
+      var date = LocalDate.parse(price.date());
+      if (!varietyIds.contains(price.varietyId())
+          || !date.isBefore(asOf)
+          || !date.isAfter(asOf.minusYears(1))) continue;
+      var spec = SalesSpecGrade.of(price.genus(), price.spec());
+      ranges.merge(
+          List.of(price.varietyId(), spec),
+          new PriceRange(price.varietyId(), spec, price.unitPrice(), price.unitPrice(), 1),
+          PriceRange::merge);
+    }
+    return List.copyOf(ranges.values());
   }
 
   private static void compare(

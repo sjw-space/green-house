@@ -10270,6 +10270,7 @@ components:
           - MISSING
           - CALCULATED
           - DITTO
+          - UNUSUAL
           - MISMATCH
           - SHARED
           - INCLUSION

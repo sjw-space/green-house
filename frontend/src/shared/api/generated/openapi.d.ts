@@ -5073,7 +5073,7 @@ export interface components {
              * @description 확인이 필요한 원인. 같은 행에서 원인이 같은 표시는 한 번에 확인할 수 있다.
              * @enum {string}
              */
-            cause?: "UNCLEAR" | "MISSING" | "CALCULATED" | "DITTO" | "MISMATCH" | "SHARED" | "INCLUSION" | "OVERWRITTEN";
+            cause?: "UNCLEAR" | "MISSING" | "CALCULATED" | "DITTO" | "UNUSUAL" | "MISMATCH" | "SHARED" | "INCLUSION" | "OVERWRITTEN";
             /** @enum {string} */
             field: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
             /**
