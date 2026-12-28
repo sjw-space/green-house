@@ -127,6 +127,7 @@ EXCLUDED_DEMO_TABLES = (
     "auction_at_orchid_observations",
     # Deleted first: it refers to the observations and corrections below.
     "auction_collected_unlinks",
+    "auction_collected_exclusions",
     "auction_collected_allocations",
     "auction_collected_corrections",
     "auction_collected_observations",

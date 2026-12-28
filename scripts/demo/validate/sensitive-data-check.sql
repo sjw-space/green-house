@@ -35,6 +35,7 @@ BEGIN
     OR EXISTS (SELECT 1 FROM auction_collected_observations)
     OR EXISTS (SELECT 1 FROM auction_collected_corrections)
     OR EXISTS (SELECT 1 FROM auction_collected_allocations)
+    OR EXISTS (SELECT 1 FROM auction_collected_exclusions)
     OR EXISTS (SELECT 1 FROM auction_collected_unlinks) THEN
     RAISE EXCEPTION 'Production fax result data must not be exported to demo';
   END IF;

@@ -373,6 +373,11 @@ class SanitizationPostgresTest(unittest.TestCase):
                      confirmed_at,confirmed_by,confirmation,released)
                 SELECT 9401,now(),'개인작업자','팩스취소사유',false,9401,id,now(),'개인작업자',
                        '{"memo":"팩스원문"}','{"lines":[]}' FROM auction_collected_corrections WHERE result_id=9401;
+                INSERT INTO auction_collected_results
+                    (id,identity_key,auction_date,auction_number,auction_house_id,added_at,added_by,added_reason,excluded)
+                VALUES (9402,'added-private-identity','2026-09-03','233-20',9002,now(),'개인작업자','개인추가사유',true);
+                INSERT INTO auction_collected_exclusions (result_id,excluded_at,excluded_by,reason)
+                VALUES (9402,now(),'개인작업자','개인제외사유');
                 INSERT INTO auction_house_fax_senders (sender_number,auction_house_id) VALUES ('0000009002',9002);
                 INSERT INTO sales_slips (id,created_at,updated_at,sale_date,sales_type,sales_status,payment_status,total_amount,paid_amount,remaining_amount,partner_id,auction_shipment_id)
                 VALUES (9301,now(),now(),'2026-09-02','AUCTION','출하 완료','정산 대기',1199,0,0,9002,9301);
