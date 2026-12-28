@@ -8,6 +8,7 @@ type Reason = NonNullable<
 const reasonLabels: Record<Reason, string> = {
   LOT_NOT_SELECTABLE: "결과를 연결할 수 없는 출하 품목입니다",
   RESULT_LINKED: "이미 연결된 결과입니다",
+  RESULT_EXCLUDED: "제외한 결과입니다",
   RESULT_IDENTITY_CHANGED: "원본의 경매일·경매장·경매번호가 바뀌었습니다",
   RESULT_IDENTITY_MISSING: "경매일·경매번호·품종 판독 확인",
   RESULT_VALUES_UNREADABLE: "수량·금액 판독 확인",

@@ -188,6 +188,16 @@ export const salesQueryKeys = {
         "unlink",
         revision,
       ] as const,
+    excludePreview: (resultId: number, revision: number | undefined) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "exclude",
+        revision,
+      ] as const,
+    addedRowPreview: (request: unknown) =>
+      ["sales", "collected-auction-added-row-preview", request] as const,
     correctionPreview: (resultId: number, request: unknown) =>
       [
         "sales",

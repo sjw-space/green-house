@@ -293,7 +293,7 @@ test("phones point to a wider screen instead", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openLinkedRow(page, context, () => linked);
   await expect(
-    page.getByText("값 정정과 연결 취소는 PC·태블릿에서 할 수 있습니다."),
+    page.getByText("값 정정, 연결 취소와 제외는 PC·태블릿에서 할 수 있습니다."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "값 정정" })).toBeHidden();
 });

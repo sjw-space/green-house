@@ -26,13 +26,15 @@ import { label, numberLabel, type Result } from "./collectedAuctionDisplay";
 import {
   correctCollectedAuctionResult,
   correctionPreviewOptions,
+  excludeCollectedAuctionResult,
+  excludePreviewOptions,
   unlinkCollectedAuctionResult,
   unlinkPreviewOptions,
   type CollectedAuctionReviewDetail as Review,
   type ConnectionChangePreview as Preview,
 } from "./collectedAuctionReviewQueries";
 
-export type ConnectionTask = "unlink" | "correct";
+export type ConnectionTask = "unlink" | "correct" | "exclude";
 
 export type OpenConnectionTask = (
   trigger: HTMLButtonElement,
@@ -51,16 +53,14 @@ type TaskProps = {
   onRestoreFocus: () => void;
 };
 
-/** 연결된 결과 줄의 연결 취소와 값 정정. 막힌 줄이면 이유와 먼저 할 일을 보여준다. */
+/** 결과 줄의 연결 취소·값 정정·제외. 막힌 줄이면 이유와 먼저 할 일을 보여준다. */
 export function CollectedAuctionConnectionDialog({
   task,
   ...props
 }: TaskProps & { task: ConnectionTask }) {
-  return task === "unlink" ? (
-    <UnlinkDialog {...props} />
-  ) : (
-    <CorrectionDialog {...props} />
-  );
+  if (task === "unlink") return <UnlinkDialog {...props} />;
+  if (task === "exclude") return <ExcludeDialog {...props} />;
+  return <CorrectionDialog {...props} />;
 }
 
 function UnlinkDialog({
@@ -124,12 +124,7 @@ function UnlinkDialog({
     >
       <form id={formId} className="space-y-4" onSubmit={submit}>
         <div className="rounded-md bg-muted px-3.5 py-3 text-sm">
-          <p className="font-bold">
-            {label(values?.auctionNumber)} · {label(values?.itemName)}{" "}
-            {values?.grade ?? ""} · {numberLabel(values?.quantity, "분")} ×{" "}
-            {numberLabel(values?.unitPrice, "원")} ={" "}
-            {numberLabel(values?.saleAmount, "원")}
-          </p>
+          <RowSummary values={values} />
           {review.connection?.lots?.map((lot) => (
             <p key={lot.lotId} className="mt-0.5">
               {lot.documentId == null ? "" : `전표 #${lot.documentId} `}(
@@ -144,7 +139,9 @@ function UnlinkDialog({
           loading={preview.isPending}
           waiting
           extra={
-            <Change name="이 결과 줄" before="연결 완료" after="매칭 대기" />
+            preview.data && (
+              <Change name="이 결과 줄" before="연결 완료" after="매칭 대기" />
+            )
           }
         />
         <ReasonField label="취소 사유" value={reason} onChange={setReason} />
@@ -157,6 +154,128 @@ function UnlinkDialog({
         </InlineError>
       </form>
     </DialogFrame>
+  );
+}
+
+function ExcludeDialog({
+  resultId,
+  review,
+  onSaved,
+  onRefresh,
+  onClose,
+  onRestoreFocus,
+}: TaskProps) {
+  const formId = useId();
+  const [reason, setReason] = useState("");
+  const revision = review.connection?.revision;
+  const preview = useQuery(excludePreviewOptions(resultId, revision));
+  const save = useMutation({
+    mutationFn: () =>
+      excludeCollectedAuctionResult(resultId, {
+        linkRevision: revision,
+        reason: reason.trim(),
+      }),
+    onSuccess: onSaved,
+    onError: () => void preview.refetch(),
+  });
+  const linked = preview.data?.connection ?? undefined;
+  const cards = blockedBy(
+    review,
+    // 연결이 생기거나 없어졌으면 판본이 달라 새로고침을 안내한다.
+    preview.data && (linked ?? { revision: undefined }),
+    save.error,
+    preview.error,
+  );
+  if (cards.length)
+    return (
+      <DialogFrame
+        eyebrow="막힌 이유와 먼저 할 일을 알려줍니다"
+        title="지금은 제외할 수 없습니다"
+        onClose={onClose}
+        onRestoreFocus={onRestoreFocus}
+      >
+        <BlockerCards cards={cards} onRefresh={onRefresh} />
+      </DialogFrame>
+    );
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (reason.trim() && preview.data) save.mutate();
+  }
+
+  const values = review.values;
+  return (
+    <DialogFrame
+      eyebrow={`경매 결과 ${label(values?.auctionNumber)}`}
+      title="이 줄을 제외할까요?"
+      form
+      saving={save.isPending}
+      onClose={onClose}
+      onRestoreFocus={onRestoreFocus}
+      actions={
+        <Button
+          type="submit"
+          form={formId}
+          variant="destructive"
+          disabled={!reason.trim() || !preview.data || save.isPending}
+        >
+          제외
+        </Button>
+      }
+    >
+      <form id={formId} className="space-y-4" onSubmit={submit}>
+        <div className="rounded-md bg-muted px-3.5 py-3 text-sm">
+          <RowSummary values={values} />
+          <p className="mt-0.5">
+            {review.connection
+              ? "연결된 줄입니다. 연결 취소까지 함께 처리합니다."
+              : "연결되지 않은 줄입니다."}
+          </p>
+        </div>
+        <ReasonField label="제외 사유" value={reason} onChange={setReason} />
+        <Changes
+          title="제외하면 이렇게 바뀝니다"
+          preview={linked}
+          loading={preview.isPending}
+          waiting
+          extra={
+            preview.data && (
+              <>
+                <Change
+                  name="묶음 합계"
+                  before={numberLabel(preview.data.groupTotalBefore)}
+                  after={numberLabel(preview.data.groupTotalAfter, "원")}
+                />
+                <Change
+                  name="매칭"
+                  before={linked ? "연결 완료" : "대상"}
+                  after="대상에서 빠짐"
+                />
+              </>
+            )
+          }
+        />
+        <p className="text-sm text-muted-foreground">
+          지우지 않고 남겨두며, 언제든 되돌릴 수 있습니다.
+          {review.connection && " 되돌려도 취소한 연결은 다시 직접 고릅니다."}
+        </p>
+        <InlineError>
+          {save.error?.message ?? preview.error?.message}
+        </InlineError>
+      </form>
+    </DialogFrame>
+  );
+}
+
+/** 경매번호 · 품종 등급 · 수량 × 단가 = 금액. */
+function RowSummary({ values }: { values: Review["values"] }) {
+  return (
+    <p className="font-bold">
+      {label(values?.auctionNumber)} · {label(values?.itemName)}{" "}
+      {values?.grade ?? ""} · {numberLabel(values?.quantity, "분")} ×{" "}
+      {numberLabel(values?.unitPrice, "원")} ={" "}
+      {numberLabel(values?.saleAmount, "원")}
+    </p>
   );
 }
 
@@ -362,7 +481,7 @@ function readText(value: string, numeric: boolean | undefined) {
 
 function blockedBy(
   review: Review,
-  preview: Preview | undefined,
+  preview: Pick<Preview, "revision" | "blockers"> | undefined,
   ...errors: (Error | null)[]
 ) {
   const connection = review.connection;
@@ -395,9 +514,9 @@ function Changes({
 }) {
   return (
     <ChangesSection title={title} loading={loading}>
-      {preview && (
+      {(preview || extra) && (
         <>
-          {preview.lots?.map((lot) => (
+          {preview?.lots?.map((lot) => (
             <div key={lot.lotId} className="space-y-1.5">
               <Change
                 name={`${lotName(lot)} 판매 수량`}
@@ -413,7 +532,7 @@ function Changes({
               )}
             </div>
           ))}
-          {preview.documents?.map((document) => (
+          {preview?.documents?.map((document) => (
             <Change
               key={document.documentId}
               name={`전표 #${document.documentId} 금액`}

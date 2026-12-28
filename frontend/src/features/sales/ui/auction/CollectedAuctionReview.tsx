@@ -10,6 +10,7 @@ import { salesHref } from "@/shared/config/routes";
 import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { Button } from "@/shared/ui/primitives/button";
 import { useEditBack } from "@/shared/ui/useEditBack";
+import { rowChangeText } from "../../lib/collectedRows";
 import {
   label,
   numberLabel,
@@ -20,6 +21,7 @@ import {
 import {
   collectedAuctionReviewOptions,
   primaryReviewLotId,
+  restoreCollectedAuctionResult,
   type CollectedAuctionReviewDetail as Review,
 } from "./collectedAuctionReviewQueries";
 import type { OpenConnectionTask } from "./CollectedAuctionConnectionDialog";
@@ -70,6 +72,12 @@ export function CollectedAuctionReview({
   const sync = useCollectedReviewSync();
   const path = `/auction-results/${resultId}`;
   const review = useQuery(collectedAuctionReviewOptions(resultId));
+  const restoring = useMutation({
+    mutationFn: restoreCollectedAuctionResult,
+    onSuccess: (value) => sync(resultId, value),
+    // 다른 사람이 먼저 되돌렸으면 지금 상태를 다시 읽는다.
+    onError: () => sync(resultId),
+  });
 
   const correction = useMutation({
     mutationFn: (data: Correction) =>
@@ -86,8 +94,13 @@ export function CollectedAuctionReview({
       row={row}
       review={review.data}
       loading={resultId != null && review.isPending}
-      error={review.error?.message ?? correction.error?.message}
-      pending={correction.isPending}
+      error={
+        review.error?.message ??
+        correction.error?.message ??
+        restoring.error?.message
+      }
+      pending={correction.isPending || restoring.isPending}
+      onRestore={() => resultId != null && restoring.mutate(resultId)}
       onCorrect={correction.mutate}
       onOpenMatching={onOpenMatching}
       onChangeConnection={onChangeConnection}
@@ -166,6 +179,8 @@ function readingNotes(row: Result, review: Review): ReadingNote[] {
       value: [review.correctionReason, original].filter(Boolean).join(" · "),
     });
   }
+  if (review.addition)
+    notes.push({ name: "직접 추가", value: rowChangeText(review.addition) });
   if (review.autoMatchExclusion)
     notes.push({
       name: "자동 매칭 제외",
@@ -184,6 +199,7 @@ function ReviewForm({
   error,
   pending,
   onCorrect,
+  onRestore,
   onOpenMatching,
   onChangeConnection,
 }: {
@@ -193,6 +209,7 @@ function ReviewForm({
   error?: string;
   pending: boolean;
   onCorrect: (value: Correction) => void;
+  onRestore: () => void;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
   onChangeConnection: OpenConnectionTask;
 }) {
@@ -211,6 +228,7 @@ function ReviewForm({
   const recommended = review.suggested ?? [];
   const primaryLotId = primaryReviewLotId(review);
   const status = review.status === "CONFIRMED" ? "CONFIRMED" : row.status;
+  const excluded = review.exclusion != null || row.status === "EXCLUDED";
   const notes = readingNotes(row, review);
   const connection = review.connection;
   const lots = new Map<
@@ -301,7 +319,11 @@ function ReviewForm({
         <span className="text-xs text-muted-foreground">
           {correcting && source
             ? `원래 판독: ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
-            : `원본 ${row.pageNumber}쪽`}
+            : excluded
+              ? `제외 사유: ${rowChangeText(review.exclusion) || "–"}`
+              : row.pageNumber == null
+                ? "직접 추가"
+                : `원본 ${row.pageNumber}쪽`}
         </span>
         <div className="ml-auto flex gap-1.5 max-lg:w-full max-lg:gap-2">
           {correcting ? (
@@ -326,6 +348,19 @@ function ReviewForm({
                 정정 저장
               </Button>
             </>
+          ) : excluded ? (
+            review.exclusion && (
+              <Button
+                type="button"
+                size="sm"
+                className={`${phoneButton} max-md:hidden`}
+                variant="outline"
+                disabled={pending}
+                onClick={onRestore}
+              >
+                제외 취소
+              </Button>
+            )
           ) : (
             <>
               {review.correctable && (
@@ -393,13 +428,37 @@ function ReviewForm({
                   연결 취소
                 </Button>
               )}
+              {row.resultId != null && review.excludable && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className={`${phoneButton} max-md:hidden`}
+                  variant="destructive-outline"
+                  disabled={pending}
+                  onClick={(event) =>
+                    onChangeConnection(
+                      event.currentTarget,
+                      "exclude",
+                      row,
+                      review,
+                    )
+                  }
+                >
+                  제외
+                </Button>
+              )}
             </>
           )}
         </div>
       </header>
-      {connection && (
+      {(connection || excluded || review.excludable) && !correcting && (
         <p className="mb-2 text-xs text-muted-foreground md:hidden">
-          값 정정과 연결 취소는 PC·태블릿에서 할 수 있습니다.
+          {excluded
+            ? "제외 취소는"
+            : connection
+              ? "값 정정, 연결 취소와 제외는"
+              : "제외는"}{" "}
+          PC·태블릿에서 할 수 있습니다.
         </p>
       )}
       {error && (
@@ -504,202 +563,207 @@ function ReviewForm({
             </dl>
           )}
 
-          <section
-            className={`${card} flex flex-col gap-1.5`}
-            aria-label="출하 품목 연결 정보"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className={cardTitle}>출하 품목 연결</h4>
-              <span
-                className={`text-xs font-semibold ${
-                  status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
-                    ? statusStyles[status]
-                    : "text-amber-800"
-                }`}
-              >
-                {status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
-                  ? statusLabels[status]
-                  : "미연결"}
-                {" · "}
-                {numberLabel(values?.quantity ?? row.quantity, "분")}
-              </span>
-            </div>
-            {lotTable && (
-              // Phones: one line per lot; the seven columns would not fit.
-              <div className="text-sm lg:hidden">
-                <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-xs font-semibold text-muted-foreground">
-                  <span>{lotTable.title}</span>
-                  {lotTable.quantityLabel ? (
-                    <span>{lotTable.quantityLabel}</span>
-                  ) : null}
-                </p>
-                <ul className="divide-y divide-border-subtle">
-                  {lotTable.rows.map(({ lotId, quantity }) => {
-                    const lot = lots.get(lotId);
-                    const facts = lot
-                      ? [
-                          lot.shipmentDate,
-                          lot.auctionRound == null
-                            ? null
-                            : `${lot.auctionRound}회`,
-                          lot.availableQuantity == null
-                            ? null
-                            : `연결 가능 ${numberLabel(lot.availableQuantity, "분")}`,
-                        ].filter(Boolean)
-                      : [];
-                    return (
-                      <li key={lotId} className="py-2">
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span className="min-w-0">
-                            <LotLink id={lotId} />
-                          </span>
-                          {lotTable.quantityLabel && quantity != null ? (
-                            <span className="shrink-0 font-bold tabular-nums">
-                              {numberLabel(quantity, "분")}
+          {!excluded && (
+            <section
+              className={`${card} flex flex-col gap-1.5`}
+              aria-label="출하 품목 연결 정보"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h4 className={cardTitle}>출하 품목 연결</h4>
+                <span
+                  className={`text-xs font-semibold ${
+                    status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
+                      ? statusStyles[status]
+                      : "text-amber-800"
+                  }`}
+                >
+                  {status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
+                    ? statusLabels[status]
+                    : "미연결"}
+                  {" · "}
+                  {numberLabel(values?.quantity ?? row.quantity, "분")}
+                </span>
+              </div>
+              {lotTable && (
+                // Phones: one line per lot; the seven columns would not fit.
+                <div className="text-sm lg:hidden">
+                  <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-xs font-semibold text-muted-foreground">
+                    <span>{lotTable.title}</span>
+                    {lotTable.quantityLabel ? (
+                      <span>{lotTable.quantityLabel}</span>
+                    ) : null}
+                  </p>
+                  <ul className="divide-y divide-border-subtle">
+                    {lotTable.rows.map(({ lotId, quantity }) => {
+                      const lot = lots.get(lotId);
+                      const facts = lot
+                        ? [
+                            lot.shipmentDate,
+                            lot.auctionRound == null
+                              ? null
+                              : `${lot.auctionRound}회`,
+                            lot.availableQuantity == null
+                              ? null
+                              : `연결 가능 ${numberLabel(lot.availableQuantity, "분")}`,
+                          ].filter(Boolean)
+                        : [];
+                      return (
+                        <li key={lotId} className="py-2">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className="min-w-0">
+                              <LotLink id={lotId} />
                             </span>
-                          ) : null}
-                        </span>
-                        {lot?.varietyName || lot?.grade ? (
-                          <span className="mt-0.5 block break-keep text-foreground-subtle">
-                            {[lot.varietyName, lot.grade]
-                              .filter(Boolean)
-                              .join(" · ")}
-                            {lot.gradeMatches ? (
-                              <span className="ml-1 whitespace-nowrap text-accent-foreground">
-                                ✓ 등급 일치
+                            {lotTable.quantityLabel && quantity != null ? (
+                              <span className="shrink-0 font-bold tabular-nums">
+                                {numberLabel(quantity, "분")}
                               </span>
                             ) : null}
                           </span>
-                        ) : null}
-                        {facts.length ? (
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {facts.join(" · ")}
-                          </span>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            {connection?.lots?.length ? (
-              <ConnectedLots lots={connection.lots} />
-            ) : null}
-            {lotTable && !connection?.lots?.length && (
-              <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
-                <thead>
-                  <tr className="bg-muted text-left text-muted-foreground">
-                    <th
-                      scope="col"
-                      className="h-6 w-[20%] px-1.5 font-semibold"
-                    >
-                      {lotTable.title}
-                    </th>
-                    <th scope="col" className="w-[22%] px-1.5 font-semibold">
-                      품종
-                    </th>
-                    <th scope="col" className="w-[10%] px-1.5 font-semibold">
-                      등급
-                    </th>
-                    <th scope="col" className="w-[15%] px-1.5 font-semibold">
-                      출하일
-                    </th>
-                    <th scope="col" className="w-[9%] px-1.5 font-semibold">
-                      회차
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-[12%] px-1.5 text-right font-semibold"
-                    >
-                      연결 가능
-                    </th>
-                    {lotTable.quantityLabel && (
+                          {lot?.varietyName || lot?.grade ? (
+                            <span className="mt-0.5 block break-keep text-foreground-subtle">
+                              {[lot.varietyName, lot.grade]
+                                .filter(Boolean)
+                                .join(" · ")}
+                              {lot.gradeMatches ? (
+                                <span className="ml-1 whitespace-nowrap text-accent-foreground">
+                                  ✓ 등급 일치
+                                </span>
+                              ) : null}
+                            </span>
+                          ) : null}
+                          {facts.length ? (
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {facts.join(" · ")}
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              {connection?.lots?.length ? (
+                <ConnectedLots lots={connection.lots} />
+              ) : null}
+              {lotTable && !connection?.lots?.length && (
+                <table className="w-full table-fixed border-collapse text-xs max-lg:hidden">
+                  <thead>
+                    <tr className="bg-muted text-left text-muted-foreground">
+                      <th
+                        scope="col"
+                        className="h-6 w-[20%] px-1.5 font-semibold"
+                      >
+                        {lotTable.title}
+                      </th>
+                      <th scope="col" className="w-[22%] px-1.5 font-semibold">
+                        품종
+                      </th>
+                      <th scope="col" className="w-[10%] px-1.5 font-semibold">
+                        등급
+                      </th>
+                      <th scope="col" className="w-[15%] px-1.5 font-semibold">
+                        출하일
+                      </th>
+                      <th scope="col" className="w-[9%] px-1.5 font-semibold">
+                        회차
+                      </th>
                       <th
                         scope="col"
                         className="w-[12%] px-1.5 text-right font-semibold"
                       >
-                        {lotTable.quantityLabel}
+                        연결 가능
                       </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {lotTable.rows.map(({ lotId, quantity }) => {
-                    const lot = lots.get(lotId);
-                    return (
-                      <tr key={lotId} className="border-b border-border-subtle">
-                        <th scope="row" className="h-7 px-1.5 text-left">
-                          <LotLink id={lotId} />
+                      {lotTable.quantityLabel && (
+                        <th
+                          scope="col"
+                          className="w-[12%] px-1.5 text-right font-semibold"
+                        >
+                          {lotTable.quantityLabel}
                         </th>
-                        <td className="truncate px-1.5">
-                          {lot?.varietyName ?? "–"}
-                        </td>
-                        <td className="truncate px-1.5">
-                          {lot?.grade ?? "–"}
-                          {lot?.gradeMatches && (
-                            <span
-                              className="ml-1 text-accent-foreground"
-                              aria-label="등급 일치"
-                            >
-                              ✓
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-1.5 tabular-nums">
-                          {lot?.shipmentDate ?? "–"}
-                        </td>
-                        <td className="px-1.5 tabular-nums">
-                          {lot?.auctionRound == null
-                            ? "–"
-                            : `${lot.auctionRound}회`}
-                        </td>
-                        <td className="px-1.5 text-right tabular-nums">
-                          {lot?.availableQuantity == null
-                            ? "–"
-                            : numberLabel(lot.availableQuantity, "분")}
-                        </td>
-                        {lotTable.quantityLabel && (
-                          <td className="px-1.5 text-right font-bold tabular-nums">
-                            {quantity == null
-                              ? "–"
-                              : numberLabel(quantity, "분")}
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lotTable.rows.map(({ lotId, quantity }) => {
+                      const lot = lots.get(lotId);
+                      return (
+                        <tr
+                          key={lotId}
+                          className="border-b border-border-subtle"
+                        >
+                          <th scope="row" className="h-7 px-1.5 text-left">
+                            <LotLink id={lotId} />
+                          </th>
+                          <td className="truncate px-1.5">
+                            {lot?.varietyName ?? "–"}
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            {lotTable && lotTable.more > 0 && (
-              <p className="text-xs text-muted-foreground">
-                후보 {lotTable.more.toLocaleString("ko-KR")}건 더 있음 · 매칭
-                화면에서 확인
-              </p>
-            )}
-            {review.matchingReason && (
-              <p className="rounded bg-muted px-2 py-1 text-xs text-[#344138]">
-                {matchingReasonLabels[review.matchingReason]}
-                {review.historicalLotId != null &&
-                  review.historicalLotId !== primaryLotId && (
-                    <>
-                      {" "}
-                      <LotLink id={review.historicalLotId} />
-                    </>
-                  )}
-              </p>
-            )}
-            {loading && (
-              <p role="status" className="text-xs text-muted-foreground">
-                출하 품목 연결 정보를 불러오는 중입니다.
-              </p>
-            )}
-            {review.correctable && !loading && !lotRows.length && (
-              <p className="text-xs text-muted-foreground">
-                연결할 출하 품목 후보가 없습니다.
-              </p>
-            )}
-          </section>
+                          <td className="truncate px-1.5">
+                            {lot?.grade ?? "–"}
+                            {lot?.gradeMatches && (
+                              <span
+                                className="ml-1 text-accent-foreground"
+                                aria-label="등급 일치"
+                              >
+                                ✓
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-1.5 tabular-nums">
+                            {lot?.shipmentDate ?? "–"}
+                          </td>
+                          <td className="px-1.5 tabular-nums">
+                            {lot?.auctionRound == null
+                              ? "–"
+                              : `${lot.auctionRound}회`}
+                          </td>
+                          <td className="px-1.5 text-right tabular-nums">
+                            {lot?.availableQuantity == null
+                              ? "–"
+                              : numberLabel(lot.availableQuantity, "분")}
+                          </td>
+                          {lotTable.quantityLabel && (
+                            <td className="px-1.5 text-right font-bold tabular-nums">
+                              {quantity == null
+                                ? "–"
+                                : numberLabel(quantity, "분")}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {lotTable && lotTable.more > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  후보 {lotTable.more.toLocaleString("ko-KR")}건 더 있음 · 매칭
+                  화면에서 확인
+                </p>
+              )}
+              {review.matchingReason && (
+                <p className="rounded bg-muted px-2 py-1 text-xs text-[#344138]">
+                  {matchingReasonLabels[review.matchingReason]}
+                  {review.historicalLotId != null &&
+                    review.historicalLotId !== primaryLotId && (
+                      <>
+                        {" "}
+                        <LotLink id={review.historicalLotId} />
+                      </>
+                    )}
+                </p>
+              )}
+              {loading && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  출하 품목 연결 정보를 불러오는 중입니다.
+                </p>
+              )}
+              {review.correctable && !loading && !lotRows.length && (
+                <p className="text-xs text-muted-foreground">
+                  연결할 출하 품목 후보가 없습니다.
+                </p>
+              )}
+            </section>
+          )}
         </div>
       )}
     </section>
