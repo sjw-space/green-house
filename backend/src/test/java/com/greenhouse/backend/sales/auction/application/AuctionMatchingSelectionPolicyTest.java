@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.auction.application;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.AUCTION_DATE_OUTSIDE_WINDOW;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.MARKET_MISMATCH;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.PRINTED_SHIPMENT_DATE_BEFORE_LOT;
+import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.RESULT_EXCLUDED;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.RESULT_FAILED;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.RESULT_LINKED;
 import static com.greenhouse.backend.sales.auction.application.MatchingSelectionReason.RESULT_READING_REVIEW;
@@ -95,6 +96,15 @@ class AuctionMatchingSelectionPolicyTest {
         .containsExactly(RESULT_LINKED);
   }
 
+  @Test
+  void anExcludedResultIsNotLinkedEvenAfterACorrection() {
+    var row = row(AUCTION, null, 10, 1000L, 10_000L, List.of());
+    assertThat(
+            AuctionMatchingSelectionPolicy.resultIssues(
+                current("EXCLUDED", null, row), row, 7L, EUMSEONG, SHIPMENT, false))
+        .containsExactly(RESULT_EXCLUDED);
+  }
+
   private static CollectedAuctionRow row(
       LocalDate auctionDate,
       LocalDate shipmentDate,
@@ -135,6 +145,8 @@ class AuctionMatchingSelectionPolicyTest {
         null,
         EUMSEONG,
         0,
+        false,
+        false,
         false);
   }
 }

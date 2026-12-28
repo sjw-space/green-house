@@ -2297,6 +2297,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/{id}/restore:
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: restore
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/{id}/exclude:
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: exclude
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExcludeCollectedAuctionResult'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
   /api/auction-results/{id}/corrections:
     post:
       tags:
@@ -2372,6 +2416,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/rows:
+    get:
+      tags:
+      - fax-auction-result-controller
+      operationId: rows
+      parameters:
+      - name: auctionDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionHouseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: auctionNumber
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MATCH_PENDING
+          - REVIEW_REQUIRED
+          - CONFIRMED
+          - CORRECTION_REQUIRED
+          - EXCLUDED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseFaxResultPageFaxAuctionResultRow'
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: addRow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCollectedAuctionResult'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCollectedAuctionResultDetail'
+  /api/auction-results/rows/preview:
+    post:
+      tags:
+      - fax-auction-result-controller
+      operationId: previewAddRow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewAddedAuctionResult'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAddedAuctionResultPreview'
   /api/auction-results/auto-match:
     post:
       tags:
@@ -5050,60 +5184,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/auction-results/rows:
+  /api/auction-results/{id}/exclude/preview:
     get:
       tags:
       - fax-auction-result-controller
-      operationId: rows
+      operationId: previewExclude
       parameters:
-      - name: auctionDate
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-      - name: auctionHouseId
-        in: query
-        required: false
+      - name: id
+        in: path
+        required: true
         schema:
           type: integer
           format: int64
-      - name: auctionNumber
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: status
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - MATCH_PENDING
-          - REVIEW_REQUIRED
-          - CONFIRMED
-          - CORRECTION_REQUIRED
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 30
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponseFaxResultPageFaxAuctionResultRow'
+                $ref: '#/components/schemas/ApiResponseCollectedAuctionExclusionPreview'
   /api/auction-results/groups:
     get:
       tags:
@@ -9744,6 +9843,10 @@ components:
     CollectedAuctionResultDetail:
       type: object
       properties:
+        addition:
+          type: 'null'
+          $ref: '#/components/schemas/CollectedRowChange'
+          description: 직접 추가한 줄의 추가 기록
         allocations:
           type: array
           items:
@@ -9782,6 +9885,13 @@ components:
           format: int64
         correctionReason:
           type: string
+        excludable:
+          type: boolean
+          description: 제외 대상인지. 연결된 줄은 연결 취소가 막히면 함께 막힌다
+        exclusion:
+          type: 'null'
+          $ref: '#/components/schemas/CollectedRowChange'
+          description: 제외한 줄의 제외 기록. 있으면 되돌릴 수 있다
         historicalLotId:
           type: integer
           format: int64
@@ -9854,6 +9964,18 @@ components:
         unitPrice:
           type: integer
           format: int64
+    CollectedRowChange:
+      type: object
+      properties:
+        changedAt:
+          type: string
+          format: date-time
+        changedBy:
+          type:
+          - string
+          - 'null'
+        reason:
+          type: string
     Comparison:
       type: object
       properties:
@@ -9926,6 +10048,21 @@ components:
           type: boolean
         unit:
           type: string
+    ExcludeCollectedAuctionResult:
+      type: object
+      properties:
+        linkRevision:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 연결된 줄을 제외할 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - reason
     CorrectCollectedAuctionResult:
       type: object
       properties:
@@ -10104,6 +10241,103 @@ components:
           format: int64
       required:
       - allocations
+    AddCollectedAuctionResult:
+      type: object
+      properties:
+        auctionDate:
+          type: string
+          format: date
+        auctionHouseId:
+          type: integer
+          format: int64
+        auctionNumber:
+          type: string
+          maxLength: 50
+          minLength: 0
+        grade:
+          type: string
+          maxLength: 100
+          minLength: 0
+        itemName:
+          type: string
+          maxLength: 150
+          minLength: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        unitPrice:
+          type: integer
+          format: int32
+          description: 유찰은 0
+          minimum: 0
+      required:
+      - auctionDate
+      - auctionNumber
+      - itemName
+      - reason
+      - unitPrice
+    PreviewAddedAuctionResult:
+      type: object
+      properties:
+        auctionDate:
+          type: string
+          format: date
+        auctionHouseId:
+          type: integer
+          format: int64
+        auctionNumber:
+          type: string
+          maxLength: 50
+          minLength: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - auctionDate
+      - auctionNumber
+      - unitPrice
+    AddedAuctionResultPreview:
+      type: object
+      properties:
+        existing:
+          type: 'null'
+          $ref: '#/components/schemas/ExistingAuctionResult'
+          description: 같은 경매번호의 줄. 있으면 추가할 수 없다
+        groupTotalAfter:
+          type: integer
+          format: int64
+        groupTotalBefore:
+          type: integer
+          format: int64
+        saleAmount:
+          type: integer
+          format: int64
+    ApiResponseAddedAuctionResultPreview:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AddedAuctionResultPreview'
+        message:
+          type: string
+    ExistingAuctionResult:
+      type: object
+      properties:
+        excluded:
+          type: boolean
+          description: 제외한 줄. 추가하는 대신 제외를 취소한다
+        resultId:
+          type: integer
+          format: int64
     ApiResponseAutoMatchResult:
       type: object
       properties:
@@ -14662,6 +14896,26 @@ components:
         width:
           type: integer
           format: int32
+    ApiResponseCollectedAuctionExclusionPreview:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/CollectedAuctionExclusionPreview'
+        message:
+          type: string
+    CollectedAuctionExclusionPreview:
+      type: object
+      properties:
+        connection:
+          type: 'null'
+          $ref: '#/components/schemas/ConnectionChangePreview'
+          description: 연결된 줄이면 함께 취소할 연결이 바꾸는 내용. 연결되지 않은 줄은 null
+        groupTotalAfter:
+          type: integer
+          format: int64
+        groupTotalBefore:
+          type: integer
+          format: int64
     ApiResponseFaxResultPageFaxAuctionResultRow:
       type: object
       properties:
@@ -14672,6 +14926,9 @@ components:
     FaxAuctionResultRow:
       type: object
       properties:
+        added:
+          type: boolean
+          description: 사람이 직접 추가한 줄인지. 나중에 결과지에서 같은 번호를 읽어도 유지한다
         auctionNumber:
           type: string
         checks:
@@ -14679,7 +14936,10 @@ components:
           items:
             type: string
         documentId:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: 결과지 문서. 직접 추가한 줄은 결과지 위치(문서·쪽·행)가 없다
         effectiveItemName:
           type: string
         effectiveMemo:
@@ -14723,6 +14983,7 @@ components:
           - REVIEW_REQUIRED
           - CONFIRMED
           - CORRECTION_REQUIRED
+          - EXCLUDED
         unitPrice:
           type: integer
           format: int64
@@ -14769,21 +15030,29 @@ components:
         confirmedCount:
           type: integer
           format: int64
+        excludedCount:
+          type: integer
+          format: int64
+          description: 제외한 줄 수. 다른 수와 합계에는 들어가지 않는다
         pendingCount:
           type: integer
           format: int64
         resultCount:
           type: integer
           format: int64
+          description: 제외한 줄을 뺀 결과 수
         reviewCount:
           type: integer
           format: int64
+        rowAddable:
+          type: boolean
+          description: 이 묶음에 결과 줄을 직접 추가할 수 있는지
         totalSaleAmount:
           type:
           - integer
           - 'null'
           format: int64
-          description: 묶음의 최신 수집 결과에서 판독된 판매금액 합계
+          description: 묶음의 최신 수집 결과에서 판독된 판매금액 합계. 제외한 줄은 뺀다
     FaxAuctionResultGroupPage:
       type: object
       properties:
@@ -15115,6 +15384,7 @@ components:
           enum:
           - LOT_NOT_SELECTABLE
           - RESULT_LINKED
+          - RESULT_EXCLUDED
           - RESULT_IDENTITY_CHANGED
           - RESULT_IDENTITY_MISSING
           - RESULT_VALUES_UNREADABLE

@@ -1169,6 +1169,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-results/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/{id}/exclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exclude"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-results/{id}/corrections": {
         parameters: {
             query?: never;
@@ -1211,6 +1243,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rows"];
+        put?: never;
+        post: operations["addRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/rows/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewAddRow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2780,14 +2844,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auction-results/rows": {
+    "/api/auction-results/{id}/exclude/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["rows"];
+        get: operations["previewExclude"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4875,6 +4939,8 @@ export interface components {
             revision?: number;
         };
         CollectedAuctionResultDetail: {
+            /** @description 직접 추가한 줄의 추가 기록 */
+            addition?: components["schemas"]["CollectedRowChange"];
             allocations?: components["schemas"]["CollectedAuctionAllocation"][];
             appliedMemoSource?: components["schemas"]["AppliedMemoSource"];
             /** @description 연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록 */
@@ -4889,6 +4955,10 @@ export interface components {
             /** Format: int64 */
             correctionId?: number;
             correctionReason?: string;
+            /** @description 제외 대상인지. 연결된 줄은 연결 취소가 막히면 함께 막힌다 */
+            excludable?: boolean;
+            /** @description 제외한 줄의 제외 기록. 있으면 되돌릴 수 있다 */
+            exclusion?: components["schemas"]["CollectedRowChange"];
             /** Format: int64 */
             historicalLotId?: number;
             /** Format: int64 */
@@ -4923,6 +4993,12 @@ export interface components {
             shipmentDate?: string;
             /** Format: int64 */
             unitPrice?: number;
+        };
+        CollectedRowChange: {
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: string | null;
+            reason?: string;
         };
         Comparison: {
             conflictingGrade?: boolean;
@@ -4968,6 +5044,14 @@ export interface components {
             count?: number;
             minimum?: boolean;
             unit?: string;
+        };
+        ExcludeCollectedAuctionResult: {
+            /**
+             * Format: int64
+             * @description 연결된 줄을 제외할 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+             */
+            linkRevision?: number | null;
+            reason: string;
         };
         CorrectCollectedAuctionResult: {
             grade?: string;
@@ -5054,6 +5138,54 @@ export interface components {
             correctionId?: number;
             /** Format: int64 */
             observationId?: number;
+        };
+        AddCollectedAuctionResult: {
+            /** Format: date */
+            auctionDate: string;
+            /** Format: int64 */
+            auctionHouseId?: number;
+            auctionNumber: string;
+            grade?: string;
+            itemName: string;
+            /** Format: int32 */
+            quantity?: number;
+            reason: string;
+            /**
+             * Format: int32
+             * @description 유찰은 0
+             */
+            unitPrice: number;
+        };
+        PreviewAddedAuctionResult: {
+            /** Format: date */
+            auctionDate: string;
+            /** Format: int64 */
+            auctionHouseId?: number;
+            auctionNumber: string;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: int32 */
+            unitPrice: number;
+        };
+        AddedAuctionResultPreview: {
+            /** @description 같은 경매번호의 줄. 있으면 추가할 수 없다 */
+            existing?: components["schemas"]["ExistingAuctionResult"];
+            /** Format: int64 */
+            groupTotalAfter?: number;
+            /** Format: int64 */
+            groupTotalBefore?: number;
+            /** Format: int64 */
+            saleAmount?: number;
+        };
+        ApiResponseAddedAuctionResultPreview: {
+            data?: components["schemas"]["AddedAuctionResultPreview"];
+            message?: string;
+        };
+        ExistingAuctionResult: {
+            /** @description 제외한 줄. 추가하는 대신 제외를 취소한다 */
+            excluded?: boolean;
+            /** Format: int64 */
+            resultId?: number;
         };
         ApiResponseAutoMatchResult: {
             data?: components["schemas"]["AutoMatchResult"];
@@ -7302,14 +7434,29 @@ export interface components {
             /** Format: int32 */
             width?: number;
         };
+        ApiResponseCollectedAuctionExclusionPreview: {
+            data?: components["schemas"]["CollectedAuctionExclusionPreview"];
+            message?: string;
+        };
+        CollectedAuctionExclusionPreview: {
+            /** @description 연결된 줄이면 함께 취소할 연결이 바꾸는 내용. 연결되지 않은 줄은 null */
+            connection?: components["schemas"]["ConnectionChangePreview"];
+            /** Format: int64 */
+            groupTotalAfter?: number;
+            /** Format: int64 */
+            groupTotalBefore?: number;
+        };
         ApiResponseFaxResultPageFaxAuctionResultRow: {
             data?: components["schemas"]["FaxResultPageFaxAuctionResultRow"];
             message?: string;
         };
         FaxAuctionResultRow: {
+            /** @description 사람이 직접 추가한 줄인지. 나중에 결과지에서 같은 번호를 읽어도 유지한다 */
+            added?: boolean;
             auctionNumber?: string;
             checks?: string[];
-            documentId?: string;
+            /** @description 결과지 문서. 직접 추가한 줄은 결과지 위치(문서·쪽·행)가 없다 */
+            documentId?: string | null;
             effectiveItemName?: string;
             effectiveMemo?: string;
             grade?: string;
@@ -7331,7 +7478,7 @@ export interface components {
             /** Format: date */
             shipmentDate?: string;
             /** @enum {string} */
-            status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
+            status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED" | "EXCLUDED";
             /** Format: int64 */
             unitPrice?: number;
             variety?: string;
@@ -7359,15 +7506,25 @@ export interface components {
             auctionHouseName?: string | null;
             /** Format: int64 */
             confirmedCount?: number;
+            /**
+             * Format: int64
+             * @description 제외한 줄 수. 다른 수와 합계에는 들어가지 않는다
+             */
+            excludedCount?: number;
             /** Format: int64 */
             pendingCount?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 제외한 줄을 뺀 결과 수
+             */
             resultCount?: number;
             /** Format: int64 */
             reviewCount?: number;
+            /** @description 이 묶음에 결과 줄을 직접 추가할 수 있는지 */
+            rowAddable?: boolean;
             /**
              * Format: int64
-             * @description 묶음의 최신 수집 결과에서 판독된 판매금액 합계
+             * @description 묶음의 최신 수집 결과에서 판독된 판매금액 합계. 제외한 줄은 뺀다
              */
             totalSaleAmount?: number | null;
         };
@@ -7556,7 +7713,7 @@ export interface components {
             auctionNumber?: string;
             readingChecks?: string[];
             /** @enum {string} */
-            reason?: "LOT_NOT_SELECTABLE" | "RESULT_LINKED" | "RESULT_IDENTITY_CHANGED" | "RESULT_IDENTITY_MISSING" | "RESULT_VALUES_UNREADABLE" | "RESULT_READING_REVIEW" | "RESULT_GRADE_CONFLICT" | "RESULT_FAILED" | "MARKET_MISMATCH" | "AUCTION_DATE_OUTSIDE_WINDOW" | "PRINTED_SHIPMENT_DATE_BEFORE_LOT" | "QUANTITY_EXCEEDED";
+            reason?: "LOT_NOT_SELECTABLE" | "RESULT_LINKED" | "RESULT_EXCLUDED" | "RESULT_IDENTITY_CHANGED" | "RESULT_IDENTITY_MISSING" | "RESULT_VALUES_UNREADABLE" | "RESULT_READING_REVIEW" | "RESULT_GRADE_CONFLICT" | "RESULT_FAILED" | "MARKET_MISMATCH" | "AUCTION_DATE_OUTSIDE_WINDOW" | "PRINTED_SHIPMENT_DATE_BEFORE_LOT" | "QUANTITY_EXCEEDED";
             /** Format: int64 */
             resultId?: number;
         };
@@ -10164,6 +10321,54 @@ export interface operations {
             };
         };
     };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    exclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcludeCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
     correct: {
         parameters: {
             query?: never;
@@ -10238,6 +10443,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    rows: {
+        parameters: {
+            query?: {
+                auctionDate?: string;
+                auctionHouseId?: number;
+                auctionNumber?: string;
+                status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED" | "EXCLUDED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseFaxResultPageFaxAuctionResultRow"];
+                };
+            };
+        };
+    };
+    addRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    previewAddRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAddedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAddedAuctionResultPreview"];
                 };
             };
         };
@@ -12773,18 +13053,13 @@ export interface operations {
             };
         };
     };
-    rows: {
+    previewExclude: {
         parameters: {
-            query?: {
-                auctionDate?: string;
-                auctionHouseId?: number;
-                auctionNumber?: string;
-                status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
-                page?: number;
-                size?: number;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -12795,7 +13070,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseFaxResultPageFaxAuctionResultRow"];
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionExclusionPreview"];
                 };
             };
         };

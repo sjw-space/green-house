@@ -24,6 +24,7 @@ import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotReposit
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Allocation;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Current;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.RowChange;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -43,6 +44,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -145,6 +147,9 @@ public class CollectedAuctionReviewService {
       @Schema(description = "화면이 보고 있던 connection.revision") @NotNull Long linkRevision,
       @NotBlank @Size(max = 500) String reason) {}
 
+  public record CollectedRowChange(
+      LocalDateTime changedAt, @Schema(nullable = true) String changedBy, String reason) {}
+
   public record AutoMatchExclusion(
       LocalDateTime unlinkedAt, @Schema(nullable = true) String unlinkedBy, String reason) {}
 
@@ -169,7 +174,11 @@ public class CollectedAuctionReviewService {
       List<AutomaticReviewReason> automaticReviewReasons,
       @Schema(description = "출하 품목과의 현재 연결. 연결되지 않은 줄은 null") CollectedAuctionConnection connection,
       @Schema(description = "연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록")
-          AutoMatchExclusion autoMatchExclusion) {}
+          AutoMatchExclusion autoMatchExclusion,
+      @Schema(nullable = true, description = "직접 추가한 줄의 추가 기록") CollectedRowChange addition,
+      @Schema(nullable = true, description = "제외한 줄의 제외 기록. 있으면 되돌릴 수 있다")
+          CollectedRowChange exclusion,
+      @Schema(description = "제외 대상인지. 연결된 줄은 연결 취소가 막히면 함께 막힌다") boolean excludable) {}
 
   public CollectedAuctionResultDetail detail(long id) {
     return detail(collected.get(id));
@@ -189,7 +198,8 @@ public class CollectedAuctionReviewService {
             .toList();
     var market = result.auctionHouseId();
     boolean identified = identified(result, values);
-    boolean correctable = identified && result.confirmedObservationId() == null;
+    boolean correctable =
+        identified && result.confirmedObservationId() == null && !result.excluded();
     boolean v4 = correctable && configuration.supports(market);
     var ranked =
         v4 ? matching.recommend(result, correction == null ? null : correction.id(), market) : null;
@@ -266,9 +276,24 @@ public class CollectedAuctionReviewService {
         result.autoMatchExcluded()
             ? collected
                 .latestUnlink(result.id())
-                .map(unlink -> new AutoMatchExclusion(unlink.at(), unlink.actor(), unlink.reason()))
+                .map(
+                    unlink ->
+                        new AutoMatchExclusion(
+                            TimeConfig.toFarmTime(unlink.at()), unlink.actor(), unlink.reason()))
                 .orElse(null)
-            : null);
+            : null,
+        result.added() ? rowChange(collected.addition(result.id())) : null,
+        result.excluded() ? rowChange(collected.openExclusion(result.id())) : null,
+        !result.excluded());
+  }
+
+  private static CollectedRowChange rowChange(Optional<RowChange> change) {
+    return change
+        .map(
+            saved ->
+                new CollectedRowChange(
+                    TimeConfig.toFarmTime(saved.at()), saved.actor(), saved.reason()))
+        .orElse(null);
   }
 
   private static boolean identified(Current result, CollectedAuctionRow values) {
@@ -314,7 +339,7 @@ public class CollectedAuctionReviewService {
         rules.current().readsVarietySuffix(current.auctionHouseId()));
   }
 
-  private static void requireLink(Current current, Long linkRevision) {
+  static void requireLink(Current current, Long linkRevision) {
     if (current.confirmedObservationId() == null
         || linkRevision == null
         || linkRevision != current.linkRevision()) throw stale();
@@ -328,7 +353,7 @@ public class CollectedAuctionReviewService {
   public CollectedAuctionResultDetail correct(
       long id, CorrectCollectedAuctionResult request, String actor) {
     var current = lock(id);
-    if (request.observationId() != current.observationId()) throw stale();
+    if (current.excluded() || request.observationId() != current.observationId()) throw stale();
     boolean linked = current.confirmedObservationId() != null;
     if (linked) requireLink(current, request.linkRevision());
     else if (request.linkRevision() != null) throw stale();
@@ -840,7 +865,7 @@ public class CollectedAuctionReviewService {
         varietySuffix);
   }
 
-  private Current lock(long id) {
+  Current lock(long id) {
     if (!collected.lock(id)) throw new NotFoundException("수집 경매 결과를 찾을 수 없습니다.");
     return collected.get(id);
   }
@@ -908,7 +933,7 @@ public class CollectedAuctionReviewService {
             || configuration.aliasesVariety(name, lot.getVarietyName(), lot.getItemName()));
   }
 
-  private static ConflictException stale() {
+  static ConflictException stale() {
     return new ConflictException("COLLECTED_RESULT_CHANGED", "수집 결과 또는 매칭 후보를 다시 확인해주세요.");
   }
 

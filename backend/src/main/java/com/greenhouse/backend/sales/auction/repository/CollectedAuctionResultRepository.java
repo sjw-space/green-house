@@ -30,22 +30,29 @@ public class CollectedAuctionResultRepository {
       WITH current_rows AS (
         SELECT r.id, r.auction_date, r.market, r.auction_number, r.confirmed_observation_id,
                r.auction_house_id, r.link_revision, r.auto_match_excluded,
+               r.added_at IS NOT NULL AS added, source.origin = 'ENTERED' AS entered,
                source.id AS observation_id, source.document_id, source.source_version,
                source.page_number, source.row_number, source.original_path, source.raw,
                (r.auction_date IS DISTINCT FROM CAST(source.raw ->> 'auctionDate' AS date)
-                OR r.market IS DISTINCT FROM source.raw ->> 'market'
-                OR r.auction_number IS DISTINCT FROM source.raw ->> 'auctionNumber') AS identity_changed,
+                -- An added row has no printed market, and its number was typed without spaces.
+                OR (r.added_at IS NULL AND r.market IS DISTINCT FROM source.raw ->> 'market')
+                OR r.auction_number IS DISTINCT FROM CASE WHEN r.added_at IS NULL
+                     THEN source.raw ->> 'auctionNumber'
+                     ELSE regexp_replace(source.raw ->> 'auctionNumber', '[[:space:]]+', '', 'g')
+                   END) AS identity_changed,
                CASE
+                 WHEN r.excluded THEN 'EXCLUDED'
                  WHEN r.confirmed_observation_id IS NOT NULL AND source.fingerprint <> confirmed.fingerprint
                    THEN 'CORRECTION_REQUIRED'
                  WHEN r.confirmed_observation_id IS NOT NULL THEN 'CONFIRMED'
                  WHEN (source.raw ->> 'needsReview')::boolean OR EXISTS (
                    SELECT 1 FROM auction_collected_observations history
                    WHERE history.result_id = r.id AND history.fingerprint <> source.fingerprint
+                     AND history.origin <> 'SUPPORTING'
                  ) THEN 'REVIEW_REQUIRED'
                  ELSE 'MATCH_PENDING'
                END AS status,
-               CASE WHEN r.confirmed_observation_id IS NULL
+               CASE WHEN r.confirmed_observation_id IS NULL AND NOT r.excluded
                       AND (r.automatic_match_review ->> 'observationId')::bigint = source.id
                       AND (r.automatic_match_review ->> 'rulesVersion')::bigint =
                           (SELECT max(version) FROM auction_matching_rules)
@@ -72,8 +79,10 @@ public class CollectedAuctionResultRepository {
                     ELSE NULLIF(source.original_row ->> 'variety', '') END AS printed_variety
           FROM auction_collected_results r
           CROSS JOIN LATERAL (
-            SELECT * FROM auction_collected_observations o WHERE o.result_id = r.id
-            ORDER BY o.observed_at DESC, o.id DESC LIMIT 1
+            -- A reading that differs from an added row replaces what was typed, whenever it was read.
+            SELECT * FROM auction_collected_observations o
+            WHERE o.result_id = r.id AND o.origin <> 'SUPPORTING'
+            ORDER BY o.origin = 'ENTERED', o.observed_at DESC, o.id DESC LIMIT 1
           ) source
           LEFT JOIN auction_collected_observations confirmed ON confirmed.id = r.confirmed_observation_id
       )
@@ -109,6 +118,7 @@ public class CollectedAuctionResultRepository {
       long pendingCount,
       long reviewCount,
       long confirmedCount,
+      long excludedCount,
       Long totalSaleAmount) {}
 
   public record Current(
@@ -127,7 +137,15 @@ public class CollectedAuctionResultRepository {
       String printedVariety,
       Long auctionHouseId,
       long linkRevision,
-      boolean autoMatchExcluded) {}
+      boolean autoMatchExcluded,
+      boolean added,
+      boolean entered) {
+
+    /** Left out of the totals and the matching by a person. */
+    public boolean excluded() {
+      return status.equals("EXCLUDED");
+    }
+  }
 
   public record Allocation(long lotId, long lineId, int quantity) {}
 
@@ -190,7 +208,7 @@ public class CollectedAuctionResultRepository {
           """
             : """
           SELECT DISTINCT %s AS key FROM auction_collected_results
-          WHERE auction_house_id = :marketId AND auction_date IS NOT NULL
+          WHERE auction_house_id = :marketId AND auction_date IS NOT NULL AND NOT excluded
           """
                 .formatted(RESULT_GROUP_KEY);
     String comparison = previous ? "<" : inclusive ? ">=" : ">";
@@ -210,7 +228,7 @@ public class CollectedAuctionResultRepository {
       long auctionHouseId, List<String> groups, int limit) {
     if (groups.isEmpty()) return List.of();
     return workspaceRowsQuery(
-            "c.auction_house_id = :house AND ("
+            "NOT r.excluded AND c.auction_house_id = :house AND ("
                 + RESULT_GROUP_KEY.replace("auction_date", "c.auction_date")
                 + ") IN (:groups)")
         .param("house", auctionHouseId)
@@ -223,7 +241,7 @@ public class CollectedAuctionResultRepository {
   public List<WorkspaceRow> workspaceRows(
       long auctionHouseId, LocalDate from, LocalDate to, int limit) {
     return workspaceRowsQuery(
-            "c.auction_house_id = :house AND c.auction_date BETWEEN :from AND :to")
+            "NOT r.excluded AND c.auction_house_id = :house AND c.auction_date BETWEEN :from AND :to")
         .param("house", auctionHouseId)
         .param("from", from)
         .param("to", to)
@@ -298,9 +316,16 @@ public class CollectedAuctionResultRepository {
    * Stores one observed row and reports whether it created a new result. Rows already observed at
    * this document version, later versions of a known row and rows merged into an existing result
    * are not new.
+   *
+   * @param printedVariety the variety cell, for sheets that print it apart from the item
    */
   public boolean importRow(
-      String key, Source source, long auctionHouseId, CollectedAuctionRow row, JsonNode original) {
+      String key,
+      Source source,
+      long auctionHouseId,
+      CollectedAuctionRow row,
+      String printedVariety,
+      JsonNode original) {
     if (jdbc.sql(
             """
         SELECT 1 FROM auction_collected_observations WHERE document_id = :document
@@ -327,6 +352,11 @@ public class CollectedAuctionResultRepository {
             .param("row", source.row())
             .query(String.class)
             .optional();
+    if (row.hasBusinessIdentity()
+        && (samePosition.isEmpty() || samePosition.get().startsWith("source:"))) {
+      lockDay(auctionHouseId, row.auctionDate());
+      key = addedKey(auctionHouseId, row).orElse(key);
+    }
     if (samePosition.isPresent() && !samePosition.get().equals(key)) {
       if (samePosition.get().startsWith("source:") && row.hasBusinessIdentity()) {
         jdbc.sql(
@@ -373,14 +403,24 @@ public class CollectedAuctionResultRepository {
         .param("key", key)
         .param("house", auctionHouseId)
         .update();
-    String json = encode(row);
-    var raw = mapper.valueToTree(row);
-    ((ObjectNode) raw).put("needsReview", row.needsReview());
+    boolean supporting =
+        !created
+            && addedValues(key)
+                .filter(values -> !values.contradictedBy(row, printedVariety))
+                .isPresent();
+    observe(key, source, row, original, supporting ? "SUPPORTING" : "READ");
+    return created;
+  }
+
+  private void observe(
+      String key, Source source, CollectedAuctionRow row, JsonNode original, String origin) {
+    var raw = (ObjectNode) mapper.valueToTree(row);
+    raw.put("needsReview", row.needsReview());
     jdbc.sql(
             """
         INSERT INTO auction_collected_observations
-           (result_id, document_id, source_version, page_number, row_number, original_path, observed_at, raw, original_row, fingerprint)
-        SELECT r.id, :document, :version, :page, :row, :path, :at, CAST(:raw AS jsonb), CAST(:original AS jsonb), :fingerprint
+           (result_id, document_id, source_version, page_number, row_number, original_path, observed_at, raw, original_row, fingerprint, origin)
+        SELECT r.id, :document, :version, :page, :row, :path, :at, CAST(:raw AS jsonb), CAST(:original AS jsonb), :fingerprint, :origin
         FROM auction_collected_results r WHERE r.identity_key = :key
         ON CONFLICT (document_id, source_version, page_number, row_number) DO NOTHING
         """)
@@ -393,20 +433,186 @@ public class CollectedAuctionResultRepository {
         .param("at", OffsetDateTime.ofInstant(source.observedAt(), ZoneOffset.UTC))
         .param("raw", raw.toString())
         .param("original", original.toString())
-        .param("fingerprint", json)
+        .param("fingerprint", encode(row))
+        .param("origin", origin)
         .update();
-    return created;
+  }
+
+  /**
+   * Holds back other rows of one auction day until the transaction ends, so a row is not added
+   * while the same number is being read.
+   */
+  public void lockDay(long auctionHouseId, LocalDate auctionDate) {
+    jdbc.sql("SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:day, 0))")
+        .param("day", "auction-results:" + auctionHouseId + ":" + auctionDate)
+        .query(Integer.class)
+        .single();
+  }
+
+  /** The added row that a reading of the same house, date and number belongs to. */
+  private Optional<String> addedKey(long auctionHouseId, CollectedAuctionRow row) {
+    return jdbc.sql(
+            """
+        SELECT identity_key FROM auction_collected_results
+        WHERE added_at IS NOT NULL AND auction_house_id = :house AND auction_date = :date
+          AND auction_number = regexp_replace(:number, '[[:space:]]+', '', 'g')
+        """)
+        .param("house", auctionHouseId)
+        .param("date", row.auctionDate())
+        .param("number", row.auctionNumber())
+        .query(String.class)
+        .optional();
+  }
+
+  /** What an added row says now: its linked, corrected or current values. Empty for other rows. */
+  private Optional<CollectedAuctionRow> addedValues(String key) {
+    return jdbc.sql(
+            CURRENT
+                + """
+        SELECT COALESCE(r.confirmation -> 'values', (
+                 SELECT corrected FROM auction_collected_corrections
+                 WHERE observation_id = c.observation_id ORDER BY id DESC LIMIT 1), c.raw)::text
+        FROM current_rows c JOIN auction_collected_results r ON r.id = c.id
+        WHERE r.identity_key = :key AND r.added_at IS NOT NULL
+        """)
+        .param("key", key)
+        .query(String.class)
+        .optional()
+        .map(this::decode);
+  }
+
+  public record NumberedRow(long id, boolean excluded) {}
+
+  /** The row of an auction day that already has a number, excluded or not. */
+  public Optional<NumberedRow> numbered(
+      long auctionHouseId, LocalDate auctionDate, String auctionNumber) {
+    return jdbc.sql(
+            """
+        SELECT id, excluded FROM auction_collected_results
+        WHERE auction_house_id = :house AND auction_date = :date
+          AND regexp_replace(auction_number, '[[:space:]]+', '', 'g') = :number
+        ORDER BY excluded, id LIMIT 1
+        """)
+        .param("house", auctionHouseId)
+        .param("date", auctionDate)
+        .param("number", auctionNumber)
+        .query((rs, index) -> new NumberedRow(rs.getLong(1), rs.getBoolean(2)))
+        .optional();
+  }
+
+  /** Stores a row typed by a person as a result of its own, with what was typed as its reading. */
+  public long add(
+      long auctionHouseId, CollectedAuctionRow row, Instant at, String actor, String reason) {
+    String key = "added:h" + auctionHouseId + ":" + row.auctionDate() + ":" + row.auctionNumber();
+    long id =
+        jdbc.sql(
+                """
+        INSERT INTO auction_collected_results(identity_key, auction_date, auction_number,
+            auction_house_id, added_at, added_by, added_reason)
+        VALUES (:key, :date, :number, :house, :at, :actor, :reason) RETURNING id
+        """)
+            .param("key", key)
+            .param("date", row.auctionDate())
+            .param("number", row.auctionNumber())
+            .param("house", auctionHouseId)
+            .param("at", LocalDateTime.ofInstant(at, ZoneOffset.UTC))
+            .param("actor", actor)
+            .param("reason", reason)
+            .query(Long.class)
+            .single();
+    observe(
+        key, new Source("added:" + id, "", 1, 1, 1, at), row, mapper.createObjectNode(), "ENTERED");
+    return id;
+  }
+
+  /** Takes an unlinked, locked row out of the totals and the matching. */
+  public void exclude(long resultId, LocalDateTime at, String actor, String reason) {
+    jdbc.sql(
+            """
+        INSERT INTO auction_collected_exclusions(result_id, excluded_at, excluded_by, reason)
+        VALUES (:id, :at, :actor, :reason)
+        """)
+        .param("id", resultId)
+        .param("at", at)
+        .param("actor", actor)
+        .param("reason", reason)
+        .update();
+    jdbc.sql(
+            """
+        UPDATE auction_collected_results SET excluded = true, automatic_match_review = NULL
+        WHERE id = :id
+        """)
+        .param("id", resultId)
+        .update();
+  }
+
+  public void restore(long resultId, LocalDateTime at, String actor) {
+    jdbc.sql(
+            """
+        UPDATE auction_collected_exclusions SET restored_at = :at, restored_by = :actor
+        WHERE result_id = :id AND restored_at IS NULL
+        """)
+        .param("id", resultId)
+        .param("at", at)
+        .param("actor", actor)
+        .update();
+    jdbc.sql("UPDATE auction_collected_results SET excluded = false WHERE id = :id")
+        .param("id", resultId)
+        .update();
+  }
+
+  /** Who changed a row by hand, when (UTC) and why. */
+  public record RowChange(LocalDateTime at, String actor, String reason) {}
+
+  public Optional<RowChange> addition(long resultId) {
+    return rowChange(
+        """
+        SELECT added_at, added_by, added_reason FROM auction_collected_results
+        WHERE id = :id AND added_at IS NOT NULL
+        """,
+        resultId);
+  }
+
+  public Optional<RowChange> openExclusion(long resultId) {
+    return rowChange(
+        """
+        SELECT excluded_at, excluded_by, reason FROM auction_collected_exclusions
+        WHERE result_id = :id AND restored_at IS NULL
+        """,
+        resultId);
+  }
+
+  public Optional<RowChange> latestUnlink(long resultId) {
+    return rowChange(
+        """
+        SELECT unlinked_at, unlinked_by, reason FROM auction_collected_unlinks
+        WHERE result_id = :id ORDER BY id DESC LIMIT 1
+        """,
+        resultId);
+  }
+
+  private Optional<RowChange> rowChange(String sql, long resultId) {
+    return jdbc.sql(sql)
+        .param("id", resultId)
+        .query(
+            (rs, index) ->
+                new RowChange(
+                    rs.getObject(1, LocalDateTime.class), rs.getString(2), rs.getString(3)))
+        .optional();
   }
 
   public record GroupPage(List<Group> items, long totalElements) {}
 
   private static final String GROUP_COLUMNS =
       """
-      auction_date, auction_house_id, count(*) AS total,
+      auction_date, auction_house_id,
+          count(*) FILTER (WHERE listed_status <> 'EXCLUDED') AS total,
           count(*) FILTER (WHERE listed_status = 'MATCH_PENDING') AS pending,
           count(*) FILTER (WHERE listed_status IN ('REVIEW_REQUIRED','CORRECTION_REQUIRED')) AS review,
           count(*) FILTER (WHERE listed_status = 'CONFIRMED') AS confirmed,
-          CAST(sum(CAST(raw ->> 'saleAmount' AS bigint)) AS bigint) AS total_sale_amount
+          count(*) FILTER (WHERE listed_status = 'EXCLUDED') AS excluded,
+          CAST(sum(CAST(raw ->> 'saleAmount' AS bigint))
+               FILTER (WHERE listed_status <> 'EXCLUDED') AS bigint) AS total_sale_amount
       """;
 
   private static Group group(ResultSet rs) throws SQLException {
@@ -417,6 +623,7 @@ public class CollectedAuctionResultRepository {
         rs.getLong("pending"),
         rs.getLong("review"),
         rs.getLong("confirmed"),
+        rs.getLong("excluded"),
         rs.getObject("total_sale_amount", Long.class));
   }
 
@@ -448,6 +655,20 @@ public class CollectedAuctionResultRepository {
         .param("house", auctionHouseId)
         .query((rs, row) -> new LocatedGroup(group(rs), rs.getLong("position")))
         .optional();
+  }
+
+  /** The group a result is listed in. */
+  public Group groupOf(long resultId) {
+    record Key(LocalDate date, Long house) {}
+    var key =
+        jdbc.sql(
+                "SELECT auction_date, auction_house_id FROM auction_collected_results WHERE id = :id")
+            .param("id", resultId)
+            .query(
+                (rs, index) ->
+                    new Key(rs.getObject(1, LocalDate.class), rs.getObject(2, Long.class)))
+            .single();
+    return group(key.date(), key.house()).orElseThrow().group();
   }
 
   public record LocatedGroup(Group group, long position) {}
@@ -515,7 +736,7 @@ public class CollectedAuctionResultRepository {
           AND (CAST(:number AS text) IS NULL OR auction_number = :number)
           AND (CAST(:status AS text) IS NULL OR listed_status = :status
             OR (:status = 'REVIEW_REQUIRED' AND listed_status = 'CORRECTION_REQUIRED'))
-        ORDER BY document_id, page_number, row_number, id LIMIT :limit OFFSET :offset
+        ORDER BY entered, document_id, page_number, row_number, id LIMIT :limit OFFSET :offset
         """)
         .param("date", date)
         .param("house", auctionHouseId)
@@ -537,7 +758,10 @@ public class CollectedAuctionResultRepository {
 
   public long countUnconfirmed() {
     return jdbc.sql(
-            "SELECT count(*) FROM auction_collected_results WHERE confirmed_observation_id IS NULL")
+            """
+            SELECT count(*) FROM auction_collected_results
+            WHERE confirmed_observation_id IS NULL AND NOT excluded
+            """)
         .query(Long.class)
         .single();
   }
@@ -559,6 +783,7 @@ public class CollectedAuctionResultRepository {
             """
         SELECT DISTINCT auction_house_id, auction_date FROM auction_collected_results
         WHERE auction_house_id IN (:houses) AND auction_date BETWEEN :from AND :through
+          AND NOT excluded
         ORDER BY auction_house_id, auction_date
         """)
         .param("houses", List.copyOf(houses))
@@ -602,7 +827,7 @@ public class CollectedAuctionResultRepository {
           WHERE observation_id = o.id ORDER BY id DESC LIMIT 1
         ) revision ON true
         WHERE c.auction_house_id = :house AND c.auction_date IS NOT NULL
-          AND c.confirmed_observation_id IS NULL
+          AND c.confirmed_observation_id IS NULL AND c.status <> 'EXCLUDED'
         ORDER BY c.auction_date, c.id LIMIT :limit
         """)
         .param("house", auctionHouseId)
@@ -771,21 +996,6 @@ public class CollectedAuctionResultRepository {
         .update();
   }
 
-  public record Unlink(LocalDateTime at, String actor, String reason) {}
-
-  public Optional<Unlink> latestUnlink(long resultId) {
-    return jdbc.sql(
-            """
-        SELECT unlinked_at, unlinked_by, reason FROM auction_collected_unlinks
-        WHERE result_id = :id ORDER BY id DESC LIMIT 1
-        """)
-        .param("id", resultId)
-        .query(
-            (rs, index) ->
-                new Unlink(rs.getObject(1, LocalDateTime.class), rs.getString(2), rs.getString(3)))
-        .optional();
-  }
-
   private record MatchReview(
       long observationId,
       Long correctionId,
@@ -844,7 +1054,9 @@ public class CollectedAuctionResultRepository {
         rs.getString("printed_variety"),
         rs.getObject("auction_house_id", Long.class),
         rs.getLong("link_revision"),
-        rs.getBoolean("auto_match_excluded"));
+        rs.getBoolean("auto_match_excluded"),
+        rs.getBoolean("added"),
+        rs.getBoolean("entered"));
   }
 
   private String encode(Object value) {
