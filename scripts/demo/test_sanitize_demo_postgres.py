@@ -365,6 +365,11 @@ class SanitizationPostgresTest(unittest.TestCase):
                     (result_id,observation_id,corrected_at,corrected_by,reason,corrected)
                 VALUES (9401,9401,now(),'개인작업자','팩스정정사유','{"memo":"팩스원문"}');
                 INSERT INTO auction_collected_allocations(result_id,lot_id,line_id,quantity) VALUES (9401,9301,9301,6);
+                INSERT INTO auction_collected_unlinks
+                    (result_id,unlinked_at,unlinked_by,reason,for_correction,observation_id,correction_id,
+                     confirmed_at,confirmed_by,confirmation,released)
+                SELECT 9401,now(),'개인작업자','팩스취소사유',false,9401,id,now(),'개인작업자',
+                       '{"memo":"팩스원문"}','{"lines":[]}' FROM auction_collected_corrections WHERE result_id=9401;
                 INSERT INTO auction_house_fax_senders (sender_number,auction_house_id) VALUES ('0000009002',9002);
                 INSERT INTO sales_slips (id,created_at,updated_at,sale_date,sales_type,sales_status,payment_status,total_amount,paid_amount,remaining_amount,partner_id,auction_shipment_id)
                 VALUES (9301,now(),now(),'2026-09-02','AUCTION','출하 완료','정산 대기',1199,0,0,9002,9301);
