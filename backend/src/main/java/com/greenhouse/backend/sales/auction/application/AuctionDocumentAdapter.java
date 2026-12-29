@@ -19,12 +19,25 @@ public class AuctionDocumentAdapter implements AuctionDocumentPort {
   private static final int IN_CHUNK = 500;
   private final AuctionShipmentCreator creator;
   private final AuctionShipmentLifecycleService lifecycle;
+  private final AuctionShipmentCorrectionService corrections;
   private final AuctionDataReader reader;
   private final AuctionProceedsReader proceeds;
   private final AuctionResultLineRepository resultLines;
 
   public CreatedShipment create(LocalDate date, Long partnerId, List<LotDraft> drafts) {
     return creator.create(date, partnerId, drafts);
+  }
+
+  public List<LotCorrectionState> findCorrectionStates(Long shipmentId) {
+    return corrections.findStates(shipmentId);
+  }
+
+  public List<LotCorrectionState> lockForCorrection(Long shipmentId) {
+    return corrections.lock(shipmentId);
+  }
+
+  public CorrectedShipment correctShipment(Long shipmentId, ShipmentCorrection correction) {
+    return corrections.correct(shipmentId, correction);
   }
 
   public boolean existsByAuctionShipmentId(Long id) {

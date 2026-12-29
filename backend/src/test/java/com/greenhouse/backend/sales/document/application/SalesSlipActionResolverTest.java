@@ -64,7 +64,16 @@ class SalesSlipActionResolverTest {
     when(auctionCancellationPolicy.findNonCancelableShipmentIds(List.of(20L)))
         .thenReturn(Set.of(20L));
 
-    assertThat(resolver.resolve(salesSlip)).isEmpty();
+    assertThat(resolver.resolve(salesSlip)).containsExactly(SalesSlipAction.CORRECT);
+  }
+
+  @Test
+  void offersCorrectionOnlyWhileTheSlipIsCompleted() {
+    var salesSlip = salesSlip(3L, SalesType.AUCTION, SalesSlip.STATUS_DRAFT);
+    for (var status : List.of(SalesSlip.STATUS_DRAFT, SalesSlip.STATUS_CANCELED)) {
+      ReflectionTestUtils.setField(salesSlip, "salesStatus", status);
+      assertThat(resolver.resolve(salesSlip)).doesNotContain(SalesSlipAction.CORRECT);
+    }
   }
 
   private SalesSlip directSalesSlip(Long id, String status, Long remainingAmount) {

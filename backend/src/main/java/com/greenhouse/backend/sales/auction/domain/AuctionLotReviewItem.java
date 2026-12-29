@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -127,6 +128,26 @@ public class AuctionLotReviewItem extends BaseEntity {
     this.resolvedBy = actor;
     this.resolutionNote = note;
     this.resolvedAt = at;
+  }
+
+  /** Undoes a closure by an auction result that was later released. */
+  void reopenAfterResultReleased() {
+    reopenIfResolvedBy(Set.of(AuctionLotReviewResolution.RESULT));
+  }
+
+  /** Undoes a closure that only held while nothing of the lot was left unsold. */
+  void reopenAfterQuantityRaised() {
+    reopenIfResolvedBy(
+        Set.of(AuctionLotReviewResolution.RESULT, AuctionLotReviewResolution.QUANTITY_ADJUSTMENT));
+  }
+
+  private void reopenIfResolvedBy(Set<AuctionLotReviewResolution> resolutions) {
+    if (status != AuctionLotReviewStatus.RESOLVED || !resolutions.contains(resolution)) return;
+    status = AuctionLotReviewStatus.OPEN;
+    resolution = null;
+    resolvedBy = null;
+    resolutionNote = null;
+    resolvedAt = null;
   }
 
   void dismiss(String actor, String note, LocalDateTime at) {

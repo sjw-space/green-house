@@ -64,6 +64,8 @@ final class SalesSlipDocumentFactory {
                             : lotSummaries.get(item.getAuctionShipmentLotId())))
             .toList(),
         availableActions,
-        financialReviewRequired);
+        financialReviewRequired,
+        salesSlip.getInternalMemo(),
+        salesSlip.getCorrectionCount());
   }
 }

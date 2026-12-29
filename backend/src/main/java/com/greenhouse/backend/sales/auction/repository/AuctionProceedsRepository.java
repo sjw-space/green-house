@@ -40,6 +40,10 @@ public interface AuctionProceedsRepository extends JpaRepository<AuctionProceeds
       "select distinct lot.shipment.id from AuctionProceedsResult reference, AuctionResultLine line join line.auctionAttempt attempt join attempt.shipmentLot lot where reference.resultLineId = line.id and lot.shipment.id in :shipmentIds")
   List<Long> findReferencedShipmentIds(Collection<Long> shipmentIds);
 
+  @Query(
+      "select r.proceeds.id as proceedsId, r.resultLineId as resultLineId from AuctionProceedsResult r where r.resultLineId in :lineIds order by r.resultLineId")
+  List<ResultReference> findReferencesByResultLineIds(Collection<Long> lineIds);
+
   interface ResultReference {
     Long getProceedsId();
 

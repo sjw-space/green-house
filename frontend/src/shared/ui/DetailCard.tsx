@@ -262,9 +262,17 @@ export function DetailField({
 export function DetailNote({
   label,
   value,
+  hint,
+  action,
+  className = "",
 }: {
   label: string;
   value?: string | null;
+  /** 이름 옆에 붙는 짧은 설명. 예: "인쇄됨" */
+  hint?: string;
+  /** 오른쪽 끝의 작업 버튼. 있으면 내용이 비어도 줄을 표시한다. */
+  action?: ReactNode;
+  className?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -282,12 +290,16 @@ export function DetailNote({
     return () => observer.disconnect();
   }, [text, expanded]);
 
-  if (!text) return null;
-  const expandable = expanded || overflowing || text.includes("\n");
+  if (!text && !action) return null;
+  const expandable =
+    text !== "" && (expanded || overflowing || text.includes("\n"));
   return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-3 py-2 text-sm leading-5">
+    <div
+      className={`flex items-start gap-3 border-b border-border-subtle px-3 py-2 text-sm leading-5 ${className}`}
+    >
       <span className="shrink-0 text-[11px] leading-5 font-semibold text-muted-foreground">
         {label}
+        {hint ? <span className="ml-1 font-normal">{hint}</span> : null}
       </span>
       <p
         ref={textRef}
@@ -295,7 +307,7 @@ export function DetailNote({
           expanded ? "whitespace-pre-wrap" : "truncate"
         }`}
       >
-        {text}
+        {text || <span className="text-muted-foreground">없음</span>}
       </p>
       {expandable ? (
         <button
@@ -307,6 +319,7 @@ export function DetailNote({
           {expanded ? "접기" : "더보기"}
         </button>
       ) : null}
+      {action}
     </div>
   );
 }
@@ -334,6 +347,7 @@ type DetailActionTone = "default" | "primary" | "danger";
 type DetailActionButtonProps = {
   "aria-expanded"?: boolean;
   children: ReactNode;
+  className?: string;
   disabled?: boolean;
   href?: string;
   icon?: ComponentType<LucideProps>;
@@ -344,6 +358,7 @@ type DetailActionButtonProps = {
 export function DetailActionButton({
   "aria-expanded": ariaExpanded,
   children,
+  className: extraClassName = "",
   disabled = false,
   href,
   icon: Icon,
@@ -353,6 +368,7 @@ export function DetailActionButton({
   const className = [
     "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold disabled:opacity-60",
     actionToneClass(tone),
+    extraClassName,
   ].join(" ");
   const content = (
     <>

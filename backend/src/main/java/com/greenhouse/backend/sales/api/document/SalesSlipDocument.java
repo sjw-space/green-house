@@ -31,4 +31,7 @@ public record SalesSlipDocument(
             nullable = true,
             description =
                 "현재 거래금액·수납 배분의 확인 필요 여부. 수납 기록이 없다는 이유만으로 확인 대상으로 보지 않습니다. 과거 생성 응답에는 미상일 수 있습니다.")
-        Boolean financialReviewRequired) {}
+        Boolean financialReviewRequired,
+    @Schema(nullable = true, description = "농장 내부용 메모. 인쇄물에 넣지 않는다.") String internalMemo,
+    @Schema(nullable = true, description = "완료 뒤 정정한 횟수. 정정 요청에 그대로 보낸다. 과거 생성 응답에는 없을 수 있다.")
+        Integer correctionCount) {}

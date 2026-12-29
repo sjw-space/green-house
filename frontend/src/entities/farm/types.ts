@@ -581,9 +581,16 @@ export type SalesSlip = {
   items: SalesSlipItem[];
   availableActions: SalesSlipAction[];
   financialReviewRequired?: ApiSchemas["SalesSlipResponse"]["financialReviewRequired"];
+  /** 농장 내부용 메모. 인쇄하지 않는다. */
+  internalMemo: string | null;
+  /** 완료 뒤 정정한 횟수. */
+  correctionCount: number;
 };
 
-export type SalesSlipListItem = Omit<SalesSlip, "items" | "availableActions">;
+export type SalesSlipListItem = Omit<
+  SalesSlip,
+  "items" | "availableActions" | "internalMemo" | "correctionCount"
+>;
 
 export type SalesSlipPage = Page<SalesSlipListItem>;
 

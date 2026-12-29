@@ -101,6 +101,9 @@ public class SalesSlipActionResolver {
     if (salesSlip.canComplete()) {
       actions.add(SalesSlipAction.COMPLETE);
     }
+    if (salesSlip.isCorrectable()) {
+      actions.add(SalesSlipAction.CORRECT);
+    }
     if ((financial == null || !financial.hasActiveChanges())
         && canCancel(salesSlip, hasPaymentEvent, nonCancelableShipmentIds)) {
       actions.add(SalesSlipAction.CANCEL);

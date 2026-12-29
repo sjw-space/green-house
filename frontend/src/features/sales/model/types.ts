@@ -75,6 +75,8 @@ export type SalesSlipForm = {
     components["schemas"]["SalesInitialReceiptRequest"]["method"]
   >;
   memo: string;
+  /** Kept on the farm: never printed and never filled in by a photo reading. */
+  internalMemo: string;
   items: SalesItemForm[];
   partnerCandidates?: SalesNameCandidate[];
   sharedQuantities?: SalesSharedQuantity[];

@@ -1,7 +1,7 @@
 import { useSalesSlipItemView } from "./SalesSlipPhotoPreview";
 import type { DirectPricePortion } from "../../api/directChangeTypes";
 import { useDirectSaleChangeActions } from "./DirectSaleChangeActions";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import {
@@ -9,10 +9,12 @@ import {
   SalesSlipStatusBadge,
 } from "../common/SalesStatusBadge";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, Pencil, Printer, Truck } from "lucide-react";
+import { Ban, FilePenLine, Pencil, Printer, Truck } from "lucide-react";
 import type { SalesSlip, SalesSlipItem } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable } from "@/shared/ui/DataTable";
+import { SalesSlipCorrectionDialog } from "./SalesSlipCorrectionDialog";
+import { SalesSlipInternalMemo } from "./SalesSlipInternalMemo";
 import { SalesSlipPrintDialog } from "./SalesSlipPrintDialog";
 import {
   DetailCard,
@@ -321,6 +323,10 @@ type SalesSlipDetailProps = {
   onCancelSalesSlip: (salesSlipId: number) => Promise<void>;
   onEditSalesSlip: (salesSlipId: number) => void;
   onCompleteSalesSlip: (salesSlipId: number) => Promise<void>;
+  onInternalMemoSaved: (salesSlip: SalesSlip) => void;
+  onCorrected: (salesSlip: SalesSlip) => void;
+  /** 다른 사람이 바꾼 전표를 다시 읽는다. */
+  onRefresh: () => void;
 };
 
 export function SalesSlipDetail(props: SalesSlipDetailProps) {
@@ -343,9 +349,14 @@ function SalesSlipLoadedDetail({
   onCancelSalesSlip,
   onEditSalesSlip,
   onCompleteSalesSlip,
+  onInternalMemoSaved,
+  onCorrected,
+  onRefresh,
 }: Omit<SalesSlipDetailProps, "salesSlip"> & { salesSlip: SalesSlip }) {
   const confirm = useConfirm();
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const correctionOpener = useRef<HTMLButtonElement>(null);
   const changes = useDirectSaleChangeActions(
     salesSlip.salesType === "DIRECT" ? salesSlip.id : null,
   );
@@ -362,7 +373,8 @@ function SalesSlipLoadedDetail({
   const canComplete = salesSlip.availableActions.includes("COMPLETE");
   const canEdit = salesSlip.availableActions.includes("EDIT");
   const canCancel = salesSlip.availableActions.includes("CANCEL");
-  const itemView = useSalesSlipItemView(salesSlip.id);
+  const canCorrect = salesSlip.availableActions.includes("CORRECT");
+  const itemView = useSalesSlipItemView(salesSlip);
   const completeButton = (
     <DetailActionButton
       disabled={updatingSalesStatus}
@@ -437,6 +449,19 @@ function SalesSlipLoadedDetail({
                   전표 수정
                 </DetailActionButton>
               ) : null}
+              {canCorrect ? (
+                <DetailActionButton
+                  // 정정은 PC·태블릿에서만 한다. 휴대폰에는 아래 안내를 보여준다.
+                  className="max-md:hidden"
+                  icon={FilePenLine}
+                  onClick={(event) => {
+                    correctionOpener.current = event.currentTarget;
+                    setCorrecting(true);
+                  }}
+                >
+                  전표 정정
+                </DetailActionButton>
+              ) : null}
               {changes.actions}
               {canCancel ? (
                 <DetailActionButton
@@ -465,13 +490,22 @@ function SalesSlipLoadedDetail({
         />
 
         {itemView.infoError}
-        <DetailNote label="메모" value={salesSlip.memo} />
+        <DetailNote label="메모" hint="인쇄됨" value={salesSlip.memo} />
+        <SalesSlipInternalMemo
+          salesSlip={salesSlip}
+          onSaved={onInternalMemoSaved}
+        />
+        {canCorrect ? (
+          <p className="border-b border-border-subtle px-3 py-2 text-xs text-muted-foreground md:hidden">
+            전표 정정은 PC·태블릿에서 할 수 있습니다.
+          </p>
+        ) : null}
         {/* 품목 영역은 패널의 남은 높이를 모두 차지하고, 표·사진은 그 안에서 스크롤한다. */}
         <div className="flex min-h-[22rem] flex-1 flex-col px-3 py-2">
-          {itemView.photoPanel}
+          {itemView.panel}
           <div
             className={
-              itemView.showingPhoto ? "hidden" : "flex min-h-0 flex-1 flex-col"
+              itemView.panel ? "hidden" : "flex min-h-0 flex-1 flex-col"
             }
           >
             {salesSlip.salesType === "DIRECT" &&
@@ -526,6 +560,22 @@ function SalesSlipLoadedDetail({
       </DetailCard>
 
       {changes.dialogs}
+
+      {correcting ? (
+        <SalesSlipCorrectionDialog
+          salesSlip={salesSlip}
+          onSaved={(saved) => {
+            onCorrected(saved);
+            setCorrecting(false);
+          }}
+          onRefresh={() => {
+            onRefresh();
+            setCorrecting(false);
+          }}
+          onClose={() => setCorrecting(false)}
+          onRestoreFocus={() => correctionOpener.current?.focus()}
+        />
+      ) : null}
 
       {printPreviewOpen ? (
         <SalesSlipPrintDialog

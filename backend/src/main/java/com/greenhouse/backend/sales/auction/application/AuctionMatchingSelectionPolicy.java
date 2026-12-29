@@ -19,6 +19,7 @@ final class AuctionMatchingSelectionPolicy {
   static final Set<MatchingSelectionReason> STALE =
       EnumSet.of(
           MatchingSelectionReason.RESULT_LINKED,
+          MatchingSelectionReason.RESULT_EXCLUDED,
           MatchingSelectionReason.RESULT_IDENTITY_CHANGED,
           MatchingSelectionReason.RESULT_IDENTITY_MISSING,
           MatchingSelectionReason.RESULT_VALUES_UNREADABLE,
@@ -87,6 +88,7 @@ final class AuctionMatchingSelectionPolicy {
       reasons.add(MatchingSelectionReason.RESULT_LINKED);
       return List.copyOf(reasons);
     }
+    if (current.excluded()) return List.of(MatchingSelectionReason.RESULT_EXCLUDED);
     reasons.addAll(reviewReasons(current, values, correctionId, varietySuffix));
     if (reasons.isEmpty() && Objects.equals(values.saleAmount(), 0L))
       reasons.add(MatchingSelectionReason.RESULT_FAILED);

@@ -3,7 +3,11 @@ package com.greenhouse.backend.sales.direct.domain;
 import com.greenhouse.backend.common.exception.ConflictException;
 import java.util.*;
 
-/** Rebuilds price portions from original prices and immutable, ordered commercial changes. */
+/**
+ * Rebuilds price portions from original prices and immutable, ordered commercial changes. A
+ * canceled change and its cancellation leave the portions as they were, so they are checked against
+ * each other but not replayed: the original quantity or price may have been corrected since.
+ */
 public final class DirectSaleChangeLedger {
   public record Portion(Long itemId, Long sourceChangeId, int quantity, int unitPrice) {}
 
@@ -23,30 +27,27 @@ public final class DirectSaleChangeLedger {
           new Portion(
               price.getDocumentItemId(), null, price.getPricedQuantity(), price.getUnitPrice()));
     }
+    var laterCanceled = canceledIds(changes);
     for (var change : changes) {
       allocationCeiling = Math.max(allocationCeiling, change.getAllocatedBefore());
       if (change.getType() == DirectSaleChangeType.CANCEL) {
         var original = applied.get(change.getCanceledChangeId());
         if (original == null
-            || !canCancel(original.getId())
+            || original.getType() == DirectSaleChangeType.CANCEL
+            || canceled.contains(original.getId())
+            || hasActiveFollower(original.getId())
             || change.getAmountDelta() != -original.getAmountDelta()
             || !original.getItemId().equals(change.getItemId())) fail();
-        if (original.getType() == DirectSaleChangeType.PRICE_ADJUSTMENT)
-          portions.remove(new Key(original.getItemId(), original.getId()));
-        add(original.getItemId(), original.getSourceChangeId(), original.getQuantity());
         canceled.add(original.getId());
+      } else if (laterCanceled.contains(change.getId())) {
+        if (change.getQuantity() < 1 || deltaOf(change) != change.getAmountDelta()) fail();
       } else {
         var source = portion(change.getItemId(), change.getSourceChangeId());
         if (change.getQuantity() < 1
             || change.getQuantity() > source.quantity()
             || source.unitPrice() != change.getPreviousUnitPrice()
             || change.getNextUnitPrice() < 0) fail();
-        long expected =
-            change.getType() == DirectSaleChangeType.RETURN
-                ? -(long) change.getQuantity() * source.unitPrice()
-                : (long) change.getQuantity()
-                    * (change.getNextUnitPrice() - (long) source.unitPrice());
-        if (expected != change.getAmountDelta()) fail();
+        if (deltaOf(change) != change.getAmountDelta()) fail();
         add(source.itemId(), source.sourceChangeId(), -change.getQuantity());
         if (change.getType() == DirectSaleChangeType.PRICE_ADJUSTMENT)
           portions.put(
@@ -57,11 +58,38 @@ public final class DirectSaleChangeLedger {
                   change.getQuantity(),
                   change.getNextUnitPrice()));
       }
-      total = Math.addExact(total, change.getAmountDelta());
-      if (total < 0 || total > Integer.MAX_VALUE) fail();
+      if (change.getType() != DirectSaleChangeType.CANCEL
+          && !laterCanceled.contains(change.getId())) {
+        total = Math.addExact(total, change.getAmountDelta());
+        if (total < 0 || total > Integer.MAX_VALUE) fail();
+      }
       applied.put(change.getId(), change);
     }
     allocationCeiling = Math.max(total, allocationCeiling);
+  }
+
+  private static long deltaOf(DirectSaleChange change) {
+    return change.getType() == DirectSaleChangeType.RETURN
+        ? -(long) change.getQuantity() * change.getPreviousUnitPrice()
+        : (long) change.getQuantity()
+            * (change.getNextUnitPrice() - (long) change.getPreviousUnitPrice());
+  }
+
+  private boolean hasActiveFollower(Long id) {
+    return applied.values().stream()
+        .anyMatch(
+            change ->
+                id.equals(change.getSourceChangeId())
+                    && change.getType() != DirectSaleChangeType.CANCEL
+                    && !canceled.contains(change.getId()));
+  }
+
+  private static Set<Long> canceledIds(List<DirectSaleChange> changes) {
+    var ids = new HashSet<Long>();
+    for (var change : changes) {
+      if (change.getType() == DirectSaleChangeType.CANCEL) ids.add(change.getCanceledChangeId());
+    }
+    return ids;
   }
 
   public record Plan(int previousUnitPrice, int nextUnitPrice, long delta, long totalAfter) {}
@@ -140,11 +168,7 @@ public final class DirectSaleChangeLedger {
 
   /** A canceled original change remains in history but no longer blocks document cancellation. */
   public static boolean hasActiveChanges(List<DirectSaleChange> changes) {
-    var canceledIds = new HashSet<Long>();
-    for (var change : changes) {
-      if (change.getType() == DirectSaleChangeType.CANCEL)
-        canceledIds.add(change.getCanceledChangeId());
-    }
+    var canceledIds = canceledIds(changes);
     return changes.stream()
         .anyMatch(
             change ->

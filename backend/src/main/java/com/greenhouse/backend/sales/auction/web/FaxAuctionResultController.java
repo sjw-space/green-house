@@ -6,6 +6,7 @@ import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchPreview;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionAutoMatchService.AutoMatchResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionConnectionService.ConnectionChangePreview;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupLocation;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReadService.FaxAuctionResultGroupPage;
@@ -17,6 +18,14 @@ import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewSe
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.CollectedAuctionResultDetail;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.ConfirmCollectedAuctionResult;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.CorrectCollectedAuctionResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.PreviewCollectedAuctionCorrection;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionReviewService.UnlinkCollectedAuctionResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService.AddCollectedAuctionResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService.AddedAuctionResultPreview;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService.CollectedAuctionExclusionPreview;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService.ExcludeCollectedAuctionResult;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionRowService.PreviewAddedAuctionResult;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -41,6 +50,7 @@ public class FaxAuctionResultController {
   private final CollectedAuctionReadService source;
   private final CollectedAuctionReviewService review;
   private final CollectedAuctionAutoMatchService autoMatch;
+  private final CollectedAuctionRowService rows;
 
   @GetMapping("/groups")
   public ApiResponse<FaxAuctionResultGroupPage> groups(
@@ -91,6 +101,22 @@ public class FaxAuctionResultController {
         source.rows(auctionDate, auctionHouseId, clean(auctionNumber), status, page, size));
   }
 
+  /** Adds a row the reading missed to an auction day. */
+  @PostMapping("/rows")
+  public ApiResponse<CollectedAuctionResultDetail> addRow(
+      @Valid @RequestBody AddCollectedAuctionResult request, Principal principal) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(rows.add(request, principal == null ? null : principal.getName()));
+  }
+
+  /** What adding a row would change, and the row that already has its number. */
+  @PostMapping("/rows/preview")
+  public ApiResponse<AddedAuctionResultPreview> previewAddRow(
+      @Valid @RequestBody PreviewAddedAuctionResult request) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(rows.previewAddition(request));
+  }
+
   @GetMapping("/{id}")
   public ApiResponse<CollectedAuctionResultDetail> detail(@PathVariable long id) {
     source.requireReviewEnabled();
@@ -134,6 +160,56 @@ public class FaxAuctionResultController {
     source.requireReviewEnabled();
     return ApiResponse.ok(
         review.correct(id, request, principal == null ? null : principal.getName()));
+  }
+
+  /** What saving a correction of a linked row would change. */
+  @PostMapping("/{id}/corrections/preview")
+  public ApiResponse<ConnectionChangePreview> previewCorrection(
+      @PathVariable long id, @Valid @RequestBody PreviewCollectedAuctionCorrection request) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(review.previewCorrection(id, request));
+  }
+
+  /** What releasing the link of a row would change, or why it cannot be released. */
+  @GetMapping("/{id}/unlink/preview")
+  public ApiResponse<ConnectionChangePreview> previewUnlink(@PathVariable long id) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(review.previewUnlink(id));
+  }
+
+  @PostMapping("/{id}/unlink")
+  public ApiResponse<CollectedAuctionResultDetail> unlink(
+      @PathVariable long id,
+      @Valid @RequestBody UnlinkCollectedAuctionResult request,
+      Principal principal) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(
+        review.unlink(id, request, principal == null ? null : principal.getName()));
+  }
+
+  /** What excluding a row would change, or why its link cannot be released. */
+  @GetMapping("/{id}/exclude/preview")
+  public ApiResponse<CollectedAuctionExclusionPreview> previewExclude(@PathVariable long id) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(rows.previewExclusion(id));
+  }
+
+  /** Leaves a row out of the totals and the matching without deleting it. */
+  @PostMapping("/{id}/exclude")
+  public ApiResponse<CollectedAuctionResultDetail> exclude(
+      @PathVariable long id,
+      @Valid @RequestBody ExcludeCollectedAuctionResult request,
+      Principal principal) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(
+        rows.exclude(id, request, principal == null ? null : principal.getName()));
+  }
+
+  @PostMapping("/{id}/restore")
+  public ApiResponse<CollectedAuctionResultDetail> restore(
+      @PathVariable long id, Principal principal) {
+    source.requireReviewEnabled();
+    return ApiResponse.ok(rows.restore(id, principal == null ? null : principal.getName()));
   }
 
   @PostMapping("/{id}/confirm")

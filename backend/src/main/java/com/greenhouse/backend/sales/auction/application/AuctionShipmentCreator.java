@@ -29,14 +29,7 @@ public class AuctionShipmentCreator {
     var shipment = new AuctionShipment(shipmentDate, partner.id(), partner.partnerType());
     var lotsBySourceId = new LinkedHashMap<Long, AuctionShipmentLot>();
     for (var draft : drafts) {
-      var lot =
-          new AuctionShipmentLot(
-              draft.itemName(),
-              draft.varietyName(),
-              draft.shipmentGrade(),
-              draft.boxes(),
-              draft.quantity(),
-              draft.memo());
+      var lot = lot(draft);
       if (draft.sourceItemId() == null
           || lotsBySourceId.putIfAbsent(draft.sourceItemId(), lot) != null) {
         throw new IllegalArgumentException("출하 원본 품목 식별자는 필수이며 중복될 수 없습니다.");
@@ -47,5 +40,15 @@ public class AuctionShipmentCreator {
     var lotIds = new LinkedHashMap<Long, Long>();
     lotsBySourceId.forEach((sourceId, lot) -> lotIds.put(sourceId, lot.getId()));
     return new CreatedShipment(shipment.getId(), lotIds);
+  }
+
+  static AuctionShipmentLot lot(LotDraft draft) {
+    return new AuctionShipmentLot(
+        draft.itemName(),
+        draft.varietyName(),
+        draft.shipmentGrade(),
+        draft.boxes(),
+        draft.quantity(),
+        draft.memo());
   }
 }
