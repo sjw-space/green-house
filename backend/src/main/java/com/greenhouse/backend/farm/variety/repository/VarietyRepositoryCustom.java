@@ -9,7 +9,8 @@ public interface VarietyRepositoryCustom {
 
   Page<Variety> search(String keyword, String genus, Boolean active, Pageable pageable);
 
-  List<Variety> searchCandidates(String keyword, String genusHint, int limit);
+  /** Every variety with its alias, active ones first, then by name. */
+  List<VarietySearchNameProjection> findSearchNames();
 
   List<String> findDistinctGenera();
 

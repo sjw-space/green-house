@@ -205,7 +205,7 @@ components:
           type: integer
           format: int32
         latestLookup:
-          $ref: '#/components/schemas/Lookup'
+          $ref: '#/components/schemas/AiSlipLookup'
         searching:
           type: boolean
         summary:
@@ -239,12 +239,59 @@ components:
           - READING
           - VALIDATING
           - DONE
+        steps:
+          type: array
+          description: 실제로 일어난 최근 단계. 오래된 순서
+          items:
+            $ref: '#/components/schemas/AiSlipProgressStep'
+    AiSlipCorrection:
+      type: object
+      description: 서버가 판독 원문과 다르게 제안한 값의 근거
+      properties:
+        basis:
+          type: string
+          description: 계산식이나 참조한 행
+        field:
+          type: string
+          enum:
+          - SALE_DATE
+          - PARTNER
+          - SALES_TYPE
+          - SLIP_MEMO
+          - ITEM
+          - ITEM_NAME
+          - GENUS
+          - GRADE
+          - UNIT
+          - BOXES
+          - QUANTITY
+          - UNIT_PRICE
+          - AMOUNT
+          - ITEM_MEMO
+        itemIndex:
+          type: integer
+          format: int32
+        rawValue:
+          type:
+          - string
+          - 'null'
+          description: 사진에서 읽은 값. 비어 있던 칸이면 null
+        rule:
+          type: string
+          enum:
+          - CALCULATED
+          - DITTO
+          - NOTATION
+          - SHARED
     AiSlipExtractionItem:
       type: object
       properties:
         amount:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
+          description: 사진에 적힌 금액
         boxes:
           type: integer
           format: int32
@@ -255,6 +302,20 @@ components:
           type: string
         itemName:
           type: string
+        looseQuantity:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: 상자 외에 따로 적힌 낱개 수량
+        mark:
+          type:
+          - string
+          - 'null'
+          description: 취소선·서비스 표기
+          enum:
+          - CANCELLED
+          - SERVICE
         memo:
           type: string
         quantity:
@@ -272,12 +333,30 @@ components:
         unitPrice:
           type: integer
           format: int32
+        varietyCandidates:
+          type: array
+          description: 연결하지 못한 품종의 선택 후보
+          items:
+            $ref: '#/components/schemas/AiSlipNameCandidate'
         varietyId:
           type: integer
           format: int64
     AiSlipFieldReview:
       type: object
       properties:
+        cause:
+          type: string
+          description: 확인이 필요한 원인. 같은 행에서 원인이 같은 표시는 한 번에 확인할 수 있다.
+          enum:
+          - UNCLEAR
+          - MISSING
+          - CALCULATED
+          - DITTO
+          - UNUSUAL
+          - MISMATCH
+          - SHARED
+          - INCLUSION
+          - OVERWRITTEN
         field:
           type: string
           enum:
@@ -285,6 +364,7 @@ components:
           - PARTNER
           - SALES_TYPE
           - SLIP_MEMO
+          - ITEM
           - ITEM_NAME
           - GENUS
           - GRADE
@@ -309,6 +389,40 @@ components:
       required:
       - field
       - reason
+    AiSlipLookup:
+      type: object
+      properties:
+        query:
+          type: string
+        results:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: 찾은 후보 수. 검색 중이면 null
+        tool:
+          type: string
+    AiSlipNameCandidate:
+      type: object
+      properties:
+        genus:
+          type:
+          - string
+          - 'null'
+        id:
+          type: integer
+          format: int64
+        match:
+          type: string
+          description: 등록 이름과 일치한 방식
+          enum:
+          - NAME
+          - ALIAS
+          - NUMBER
+          - PARTIAL
+          - SIMILAR
+        name:
+          type: string
     AiSlipPhotoMetadata:
       type: object
       properties:
@@ -333,11 +447,50 @@ components:
           type: string
         result:
           $ref: '#/components/schemas/SlipExtractionResult'
+    AiSlipProgressStep:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+          - READING_STARTED
+          - LOOKUP_DONE
+          - FIRST_READ_DONE
+          - REREAD_STARTED
+          - REREAD_DONE
+          - REREAD_FAILED
+          - CHECKING_STARTED
+        lookup:
+          type: 'null'
+          $ref: '#/components/schemas/AiSlipLookup'
+        photoIds:
+          type: array
+          items:
+            type: string
+        sequence:
+          type: integer
+          format: int32
+          description: 요청 안에서 1부터 증가하는 순번
     AiSlipSession:
       type: object
       properties:
         sessionId:
           type: string
+    AiSlipSharedQuantity:
+      type: object
+      description: 여러 품목에 함께 적힌 수량. 품목별 수량 합이 같아야 한다.
+      properties:
+        itemIndexes:
+          type: array
+          items:
+            type: integer
+            format: int32
+        quantity:
+          type: integer
+          format: int32
     ApiResponseAiSlipConversationProgress:
       type: object
       properties:
@@ -372,13 +525,6 @@ components:
         data: {}
         message:
           type: string
-    Lookup:
-      type: object
-      properties:
-        query:
-          type: string
-        tool:
-          type: string
     SlipConversationResult:
       type: object
       properties:
@@ -400,6 +546,11 @@ components:
           type: integer
           format: int32
           description: AI 자체 평가 신뢰도(0~100). 실제 정답률이 아닙니다.
+        corrections:
+          type: array
+          description: 사진의 값과 다르게 제안한 항목의 원문과 근거
+          items:
+            $ref: '#/components/schemas/AiSlipCorrection'
         imageLongEdge:
           type: integer
           format: int32
@@ -409,6 +560,11 @@ components:
             $ref: '#/components/schemas/AiSlipExtractionItem'
         memo:
           type: string
+        partnerCandidates:
+          type: array
+          description: 연결하지 못한 거래처의 선택 후보
+          items:
+            $ref: '#/components/schemas/AiSlipNameCandidate'
         partnerId:
           type: integer
           format: int64
@@ -429,6 +585,10 @@ components:
           enum:
           - DIRECT
           - AUCTION
+        sharedQuantities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiSlipSharedQuantity'
         warnings:
           type: array
           items:

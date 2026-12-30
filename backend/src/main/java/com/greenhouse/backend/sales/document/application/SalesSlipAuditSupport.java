@@ -29,6 +29,7 @@ class SalesSlipAuditSupport {
     data.put("salesStatus", slip.getSalesStatus());
     data.put("paymentMethod", slip.getPaymentMethod());
     data.put("memo", slip.getMemo());
+    data.put("internalMemo", slip.getInternalMemo());
     data.put(
         "items",
         slip.getItems().stream()

@@ -1195,7 +1195,17 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             weak.id(),
             new CorrectCollectedAuctionResult(
-                weak.observationId(), "원본 대조 완료", null, "미니퍼플", "2송이", null, 15, 5000, 75000),
+                weak.observationId(),
+                "원본 대조 완료",
+                null,
+                "미니퍼플",
+                "2송이",
+                null,
+                15,
+                5000,
+                75000,
+                null,
+                null),
             "reviewer");
     assertThat(corrected.automaticReviewReasons()).isEmpty();
     assertThat(results.rows(AUCTION, auctionHouse("음성"), "244-10", "REVIEW_REQUIRED", 0, 1))
@@ -1436,7 +1446,17 @@ class CollectedAuctionResultPostgresE2ETest extends WorkE2ETestBase {
         review.correct(
             id,
             new CorrectCollectedAuctionResult(
-                before.observationId(), "결과지 확인", SHIPMENT, "퍼플/02", null, null, 30, 5000, 150000),
+                before.observationId(),
+                "결과지 확인",
+                SHIPMENT,
+                "퍼플/02",
+                null,
+                null,
+                30,
+                5000,
+                150000,
+                null,
+                null),
             "reviewer");
     assertThat(corrected.source().saleAmount()).isEqualTo(151000);
     assertThat(corrected.values().saleAmount()).isEqualTo(150000);

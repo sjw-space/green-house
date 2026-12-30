@@ -28,7 +28,7 @@ class SlipExtractionControllerTest {
         .thenReturn(
             new SlipExtractionResult(
                 "r", null, null, null, null, null, null, List.of(), List.of(), 90, 1024, 1,
-                List.of()));
+                List.of(), List.of(), List.of(), List.of()));
     var mvc =
         MockMvcBuilders.standaloneSetup(new SlipExtractionController(service))
             .setControllerAdvice(new AgentExceptionHandler())
@@ -71,7 +71,8 @@ class SlipExtractionControllerTest {
                 SlipConversationProgress.Stage.READING,
                 List.of("p1", "p2"),
                 new AgentToolGateway.Activity(
-                    new AgentToolGateway.Lookup("search_varieties", "하니문"), false, 2, null)));
+                    new AgentToolGateway.Lookup("search_varieties", "하니문", 1), false, 2, null),
+                List.of()));
     var mvc =
         MockMvcBuilders.standaloneSetup(
                 new SlipConversationController(service, mock(SlipProgressSse.class)))

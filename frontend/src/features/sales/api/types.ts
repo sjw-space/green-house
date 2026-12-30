@@ -14,6 +14,7 @@ export type SalesCreationRequestKey = NonNullable<
 
 export type BusinessPartnerPayload = {
   name: string;
+  alias: string | null;
   partnerType: PartnerType;
   ownerName: string | null;
   phone: string | null;
@@ -38,6 +39,7 @@ export type CreateSalesSlipPayload = {
   salesStatus: string;
   paymentMethod: string | null;
   memo: string | null;
+  internalMemo: string | null;
   items: Array<{
     varietyId?:
       | components["schemas"]["SalesSlipItemRequest"]["varietyId"]

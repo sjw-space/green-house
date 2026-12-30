@@ -10,6 +10,7 @@ export const statusLabels: Record<Status, string> = {
   REVIEW_REQUIRED: "검토 필요",
   CONFIRMED: "연결 완료",
   CORRECTION_REQUIRED: "정정 검토",
+  EXCLUDED: "제외됨",
 };
 
 export const statusStyles: Record<Status, string> = {
@@ -17,10 +18,41 @@ export const statusStyles: Record<Status, string> = {
   REVIEW_REQUIRED: "text-amber-800",
   CONFIRMED: "text-accent-foreground",
   CORRECTION_REQUIRED: "text-amber-800",
+  EXCLUDED: "text-muted-foreground",
 };
 
+const addedStatusLabels: Record<Status, string> = {
+  ...statusLabels,
+  MATCH_PENDING: "직접 추가 · 대기",
+  REVIEW_REQUIRED: "직접 추가 · 검토",
+  CONFIRMED: "직접 추가 · 연결",
+  CORRECTION_REQUIRED: "직접 추가 · 정정",
+};
+
+/** 결과 행 목록의 상태. 직접 추가한 줄은 그 사실도 함께 보여준다. */
+export function rowStatus(row: Result) {
+  if (!row.status) return undefined;
+  return row.added && row.status !== "EXCLUDED"
+    ? { text: addedStatusLabels[row.status], className: "text-info" }
+    : { text: statusLabels[row.status], className: statusStyles[row.status] };
+}
+
+/** 제외한 줄은 목록에 흐리게, 줄을 그어 남긴다. */
+export function excludedText(row: Result) {
+  return row.status === "EXCLUDED" ? "text-muted-foreground line-through" : "";
+}
+
+/** 결과지에서의 위치. 직접 추가한 줄은 위치가 없어 결과 번호로 구분한다. */
 export function rowKey(row: Result) {
-  return `${row.documentId}/${row.pageNumber}/${row.rowNumber}`;
+  return row.pageNumber == null
+    ? `added/${row.resultId}`
+    : `${row.documentId}/${row.pageNumber}/${row.rowNumber}`;
+}
+
+export function rowPlace(row: Result) {
+  return row.pageNumber == null
+    ? "직접 추가한 줄"
+    : `${row.pageNumber}쪽 ${row.rowNumber}행`;
 }
 
 export function label(value: string | null | undefined) {

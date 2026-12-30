@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-slips/{salesSlipId}/internal-memo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 농장 내부용 메모를 바꿉니다. 전표 상태와 관계없이 고칠 수 있고 정정 이력에 넣지 않으며 인쇄하지 않습니다. */
+        put: operations["updateInternalMemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push/subscriptions": {
         parameters: {
             query?: never;
@@ -623,6 +640,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-slips/{salesSlipId}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 정정 이력을 최근 정정부터 조회합니다. */
+        get: operations["getSalesSlipCorrections"];
+        put?: never;
+        /** @description 잘못 입력한 완료 전표를 사유와 함께 고칩니다. 실제로 값을 깎거나 돌려받은 것은 가격 조정·반품으로 기록합니다. */
+        post: operations["correctSalesSlip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-slips/{salesSlipId}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 정정을 저장하면 바뀔 값·수량·금액을 계산합니다. 아무것도 저장하지 않습니다. */
+        post: operations["previewSalesSlipCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-slips/{salesSlipId}/confirm-payment": {
         parameters: {
             query?: never;
@@ -1101,6 +1153,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-results/{id}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unlink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/{id}/exclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exclude"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-results/{id}/corrections": {
         parameters: {
             query?: never;
@@ -1117,6 +1217,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-results/{id}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-results/{id}/confirm": {
         parameters: {
             query?: never;
@@ -1127,6 +1243,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rows"];
+        put?: never;
+        post: operations["addRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-results/rows/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewAddRow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1822,6 +1970,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getSalesSlipPrintData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-slips/{salesSlipId}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 완료된 전표에서 지금 고칠 수 있는 값과 막힌 이유입니다. */
+        get: operations["getSalesSlipCorrectionState"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2647,6 +2812,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-results/{id}/unlink/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewUnlink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-results/{id}/source-image": {
         parameters: {
             query?: never;
@@ -2663,14 +2844,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auction-results/rows": {
+    "/api/auction-results/{id}/exclude/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["rows"];
+        get: operations["previewExclude"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3027,6 +3208,8 @@ export interface components {
             /** Format: int64 */
             auctionShipmentId?: number;
             initialReceipt?: components["schemas"]["SalesInitialReceiptRequest"];
+            /** @description 농장 내부용 메모. 인쇄물에 넣지 않는다. */
+            internalMemo?: string;
             items: components["schemas"]["SalesSlipItemRequest"][];
             memo?: string;
             /** Format: int64 */
@@ -3080,6 +3263,7 @@ export interface components {
         BusinessPartnerResponse: {
             active?: boolean;
             address?: string;
+            alias?: string;
             /** Format: int64 */
             id?: number;
             memo?: string;
@@ -3187,13 +3371,20 @@ export interface components {
             auctionMarket?: string;
             /** Format: int64 */
             auctionShipmentId?: number;
-            availableActions?: ("EDIT" | "COMPLETE" | "CANCEL" | "CONFIRM_PAYMENT")[];
+            availableActions?: ("EDIT" | "COMPLETE" | "CANCEL" | "CORRECT" | "CONFIRM_PAYMENT")[];
+            /**
+             * Format: int32
+             * @description 완료 뒤 정정한 횟수. 정정 요청에 그대로 보낸다. 과거 생성 응답에는 없을 수 있다.
+             */
+            correctionCount?: number | null;
             /** Format: date */
             expectedPaymentDate?: string;
             /** @description 현재 거래금액·수납 배분의 확인 필요 여부. 수납 기록이 없다는 이유만으로 확인 대상으로 보지 않습니다. 과거 생성 응답에는 미상일 수 있습니다. */
             financialReviewRequired?: boolean | null;
             /** Format: int64 */
             id?: number;
+            /** @description 농장 내부용 메모. 인쇄물에 넣지 않는다. */
+            internalMemo?: string | null;
             items?: components["schemas"]["SalesSlipItemResponse"][];
             memo?: string;
             /** Format: int64 */
@@ -3213,6 +3404,10 @@ export interface components {
              * @description 공통 조회용 판매금액. 일반 판매는 확정 거래금액, 경매는 연결 lot의 누적 낙찰액 합계이며 받을 금액·수납액이 아니다.
              */
             totalAmount?: number;
+        };
+        SalesSlipInternalMemoRequest: {
+            /** @description 비우면 메모를 지운다 */
+            internalMemo?: string | null;
         };
         PushSubscriptionKeys: {
             auth: string;
@@ -3248,6 +3443,8 @@ export interface components {
         };
         BusinessPartnerUpdateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;
@@ -4031,6 +4228,135 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @description 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다. */
+        SalesSlipCorrectionInput: {
+            /**
+             * Format: int32
+             * @description 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
+             */
+            correctionCount: number;
+            items: components["schemas"]["SalesSlipCorrectionItemInput"][];
+            /** Format: date */
+            saleDate: string;
+        };
+        SalesSlipCorrectionItemInput: {
+            /** Format: int32 */
+            boxes?: number | null;
+            /**
+             * Format: int64
+             * @description 기존 품목 ID. 없으면 새 품목
+             */
+            itemId?: number | null;
+            /** Format: int32 */
+            quantity: number;
+            spec?: string | null;
+            /** Format: int32 */
+            unit?: number | null;
+            /**
+             * Format: int32
+             * @description 일반 판매 단가. 생략하면 바꾸지 않는다. 경매 전표에서는 쓰지 않는다
+             */
+            unitPrice?: number | null;
+            /**
+             * Format: int64
+             * @description 품종 ID. 기존 품목에서 생략하면 품종을 바꾸지 않는다
+             */
+            varietyId?: number | null;
+        };
+        SalesSlipCorrectionRequest: {
+            correction: components["schemas"]["SalesSlipCorrectionInput"];
+            reason: string;
+        };
+        ApiResponseSalesSlipCorrectionPreviewResponse: {
+            data?: components["schemas"]["SalesSlipCorrectionPreviewResponse"];
+            message?: string;
+        };
+        SalesSlipCorrectionChange: {
+            after?: string | null;
+            before?: string | null;
+            /** @enum {string} */
+            field?: "SALE_DATE" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE";
+            /**
+             * Format: int64
+             * @description 전표 자체의 값(판매일)이면 null
+             */
+            itemId?: number | null;
+            /** @description 정정 전 품종명. 추가한 품목은 추가한 이름 */
+            itemName?: string | null;
+            /** @enum {string} */
+            kind?: "CHANGED" | "ADDED" | "REMOVED";
+            spec?: string | null;
+        };
+        SalesSlipCorrectionEffect: {
+            /** @description 일반 판매 품목의 금액. 요청 품목 순서 */
+            amounts?: components["schemas"]["SalesSlipCorrectionItemAmount"][];
+            /** Format: date */
+            expectedPaymentDateAfter?: string | null;
+            /** Format: date */
+            expectedPaymentDateBefore?: string | null;
+            /** Format: int64 */
+            quantityAfter?: number;
+            /** Format: int64 */
+            quantityBefore?: number;
+            /**
+             * Format: int64
+             * @description 거래처 미수 잔액의 변화. 일반 판매만 있다
+             */
+            receivableChange?: number | null;
+            /** Format: int64 */
+            totalAmountAfter?: number;
+            /** Format: int64 */
+            totalAmountBefore?: number;
+            /** @description 수량을 고친 경매 품목의 대기 수량 */
+            waiting?: components["schemas"]["SalesSlipCorrectionWaitingChange"][];
+        };
+        SalesSlipCorrectionIssue: {
+            /** @enum {string} */
+            code?: "DATE_LOCKED" | "ADD_LOCKED" | "REMOVE_LOCKED" | "VARIETY_LOCKED" | "SPEC_LOCKED" | "QUANTITY_LOCKED" | "QUANTITY_BELOW_LINKED";
+            /** Format: int64 */
+            itemId?: number | null;
+            /**
+             * Format: int32
+             * @description 요청 품목의 순서(0부터). 날짜와 뺀 품목이면 null
+             */
+            itemIndex?: number | null;
+            /**
+             * @description 고칠 수 없는 이유. QUANTITY_BELOW_LINKED이면 null
+             * @enum {string|null}
+             */
+            lock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /**
+             * Format: int32
+             * @description QUANTITY_BELOW_LINKED에서 고칠 수 있는 가장 적은 수량
+             */
+            minimumQuantity?: number | null;
+        };
+        SalesSlipCorrectionItemAmount: {
+            /** Format: int64 */
+            after?: number;
+            /** Format: int64 */
+            before?: number;
+            /** Format: int64 */
+            itemId?: number;
+        };
+        SalesSlipCorrectionPreviewResponse: {
+            /** @description 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다 */
+            blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
+            changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            effect?: components["schemas"]["SalesSlipCorrectionEffect"];
+            /** @description 이대로는 저장할 수 없는 이유 */
+            issues?: components["schemas"]["SalesSlipCorrectionIssue"][];
+        };
+        SalesSlipCorrectionWaitingChange: {
+            /** Format: int32 */
+            after?: number;
+            /** Format: int32 */
+            before?: number;
+            /** Format: int64 */
+            itemId?: number;
+            itemName?: string;
+            spec?: string | null;
+        };
         ManualPaymentRequest: {
             /** Format: int64 */
             amount: number;
@@ -4461,6 +4787,8 @@ export interface components {
         };
         BusinessPartnerCreateRequest: {
             address?: string;
+            /** @description 거래처의 다른 이름. 여러 개는 쉼표로 구분한다. */
+            alias?: string;
             memo?: string;
             name: string;
             ownerName?: string;
@@ -4549,21 +4877,13 @@ export interface components {
             password: string;
             username: string;
         };
-        CorrectCollectedAuctionResult: {
-            grade?: string;
-            itemName: string;
-            memo?: string;
-            /** Format: int64 */
-            observationId?: number;
-            /** Format: int32 */
-            quantity?: number;
+        UnlinkCollectedAuctionResult: {
+            /**
+             * Format: int64
+             * @description 화면이 보고 있던 connection.revision
+             */
+            linkRevision: number;
             reason: string;
-            /** Format: int32 */
-            saleAmount?: number;
-            /** Format: date */
-            shipmentDate?: string;
-            /** Format: int32 */
-            unitPrice?: number;
         };
         ApiResponseCollectedAuctionResultDetail: {
             data?: components["schemas"]["CollectedAuctionResultDetail"];
@@ -4576,6 +4896,12 @@ export interface components {
             /** Format: int32 */
             row?: number;
             table?: string;
+        };
+        AutoMatchExclusion: {
+            reason?: string;
+            /** Format: date-time */
+            unlinkedAt?: string;
+            unlinkedBy?: string | null;
         };
         CollectedAuctionAllocation: {
             /** Format: int64 */
@@ -4599,17 +4925,40 @@ export interface components {
             shipmentDate?: string;
             varietyName?: string;
         };
+        CollectedAuctionConnection: {
+            blockers?: components["schemas"]["ConnectionBlocker"][];
+            /** @description 값 정정 대상인지. blockers가 있으면 먼저 풀어야 저장할 수 있다 */
+            correctable?: boolean;
+            lots?: components["schemas"]["ConnectedLot"][];
+            /** @description 연결을 취소할 수 있는지. false면 blockers에 이유가 있다 */
+            releasable?: boolean;
+            /**
+             * Format: int64
+             * @description 연결 판본. 연결 취소와 연결된 줄의 정정 요청에 그대로 보낸다
+             */
+            revision?: number;
+        };
         CollectedAuctionResultDetail: {
+            /** @description 직접 추가한 줄의 추가 기록 */
+            addition?: components["schemas"]["CollectedRowChange"];
             allocations?: components["schemas"]["CollectedAuctionAllocation"][];
             appliedMemoSource?: components["schemas"]["AppliedMemoSource"];
+            /** @description 연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록 */
+            autoMatchExclusion?: components["schemas"]["AutoMatchExclusion"];
             automaticReviewReasons?: ("WEAK_VARIETY_AND_GRADE" | "MEMO_CONFLICTS_WITH_PRINTED_VARIETY" | "INHERITED_MEMO" | "MULTIPLE_LOTS" | "HISTORICAL_ALLOCATION" | "EARLIER_RESULT_REQUIRES_REVIEW")[];
             candidates?: components["schemas"]["CollectedAuctionCandidate"][];
             comparison?: components["schemas"]["Comparison"];
             confirmable?: boolean;
+            /** @description 출하 품목과의 현재 연결. 연결되지 않은 줄은 null */
+            connection?: components["schemas"]["CollectedAuctionConnection"];
             correctable?: boolean;
             /** Format: int64 */
             correctionId?: number;
             correctionReason?: string;
+            /** @description 제외 대상인지. 연결된 줄은 연결 취소가 막히면 함께 막힌다 */
+            excludable?: boolean;
+            /** @description 제외한 줄의 제외 기록. 있으면 되돌릴 수 있다 */
+            exclusion?: components["schemas"]["CollectedRowChange"];
             /** Format: int64 */
             historicalLotId?: number;
             /** Format: int64 */
@@ -4645,6 +4994,12 @@ export interface components {
             /** Format: int64 */
             unitPrice?: number;
         };
+        CollectedRowChange: {
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: string | null;
+            reason?: string;
+        };
         Comparison: {
             conflictingGrade?: boolean;
             flowers?: components["schemas"]["Grade"];
@@ -4653,11 +5008,129 @@ export interface components {
             normalizedGrade?: string;
             stems?: components["schemas"]["Grade"];
         };
+        ConnectedLot: {
+            /**
+             * Format: int64
+             * @description 출하 품목의 경매 전표
+             */
+            documentId?: number | null;
+            grade?: string;
+            /** Format: int64 */
+            lotId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            varietyName?: string;
+        };
+        ConnectionBlocker: {
+            /**
+             * Format: date
+             * @description 가장 최근 농장 도착일. RETURN_ARRIVAL에서만 있다
+             */
+            arrivalDate?: string | null;
+            /** Format: int64 */
+            lotId?: number;
+            /**
+             * Format: int64
+             * @description 결과가 포함된 경매 대금. PROCEEDS_LINKED에서만 있다
+             */
+            proceedsId?: number | null;
+            /** @enum {string} */
+            reason?: "RETURN_ARRIVAL" | "FARM_RETURN_DECIDED" | "DISPOSAL_DECIDED" | "PROCEEDS_LINKED";
+        };
         Grade: {
             /** Format: int32 */
             count?: number;
             minimum?: boolean;
             unit?: string;
+        };
+        ExcludeCollectedAuctionResult: {
+            /**
+             * Format: int64
+             * @description 연결된 줄을 제외할 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+             */
+            linkRevision?: number | null;
+            reason: string;
+        };
+        CorrectCollectedAuctionResult: {
+            grade?: string;
+            itemName: string;
+            /**
+             * Format: int64
+             * @description 연결된 줄을 고칠 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다
+             */
+            linkRevision?: number | null;
+            memo?: string;
+            /** Format: int64 */
+            observationId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            reason: string;
+            /** @description 연결된 줄을 고친 뒤 같은 출하 품목에 다시 연결한다. 연결할 수 없으면 전체를 저장하지 않는다 */
+            relink?: boolean | null;
+            /** Format: int32 */
+            saleAmount?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            /** Format: int32 */
+            unitPrice?: number;
+        };
+        PreviewCollectedAuctionCorrection: {
+            grade?: string;
+            itemName: string;
+            /** Format: int64 */
+            linkRevision: number;
+            memo?: string;
+            /** Format: int64 */
+            observationId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            relink?: boolean;
+            /** Format: int32 */
+            saleAmount?: number;
+            /** Format: date */
+            shipmentDate?: string;
+            /** Format: int32 */
+            unitPrice?: number;
+        };
+        ApiResponseConnectionChangePreview: {
+            data?: components["schemas"]["ConnectionChangePreview"];
+            message?: string;
+        };
+        ConnectionChangePreview: {
+            blockers?: components["schemas"]["ConnectionBlocker"][];
+            documents?: components["schemas"]["DocumentAmountChange"][];
+            lots?: components["schemas"]["LotQuantityChange"][];
+            /**
+             * @description 같은 출하 품목에 다시 연결할 수 없는 이유
+             * @enum {string|null}
+             */
+            relinkIssue?: "QUANTITY_EXCEEDED" | "SPLIT_QUANTITY_CHANGED" | "SHIPMENT_DATE_BEFORE_LOT" | "GRADE_CONFLICT" | null;
+            /** Format: int64 */
+            revision?: number;
+        };
+        DocumentAmountChange: {
+            /** Format: int64 */
+            after?: number;
+            /** Format: int64 */
+            before?: number;
+            /** Format: int64 */
+            documentId?: number;
+        };
+        LotQuantityChange: {
+            grade?: string;
+            /** Format: int64 */
+            lotId?: number;
+            /** Format: int32 */
+            soldAfter?: number;
+            /** Format: int32 */
+            soldBefore?: number;
+            varietyName?: string;
+            /** Format: int32 */
+            waitingAfter?: number;
+            /** Format: int32 */
+            waitingBefore?: number;
         };
         ConfirmCollectedAuctionResult: {
             allocations: components["schemas"]["CollectedAuctionAllocation"][];
@@ -4665,6 +5138,54 @@ export interface components {
             correctionId?: number;
             /** Format: int64 */
             observationId?: number;
+        };
+        AddCollectedAuctionResult: {
+            /** Format: date */
+            auctionDate: string;
+            /** Format: int64 */
+            auctionHouseId?: number;
+            auctionNumber: string;
+            grade?: string;
+            itemName: string;
+            /** Format: int32 */
+            quantity?: number;
+            reason: string;
+            /**
+             * Format: int32
+             * @description 유찰은 0
+             */
+            unitPrice: number;
+        };
+        PreviewAddedAuctionResult: {
+            /** Format: date */
+            auctionDate: string;
+            /** Format: int64 */
+            auctionHouseId?: number;
+            auctionNumber: string;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: int32 */
+            unitPrice: number;
+        };
+        AddedAuctionResultPreview: {
+            /** @description 같은 경매번호의 줄. 있으면 추가할 수 없다 */
+            existing?: components["schemas"]["ExistingAuctionResult"];
+            /** Format: int64 */
+            groupTotalAfter?: number;
+            /** Format: int64 */
+            groupTotalBefore?: number;
+            /** Format: int64 */
+            saleAmount?: number;
+        };
+        ApiResponseAddedAuctionResultPreview: {
+            data?: components["schemas"]["AddedAuctionResultPreview"];
+            message?: string;
+        };
+        ExistingAuctionResult: {
+            /** @description 제외한 줄. 추가하는 대신 제외를 취소한다 */
+            excluded?: boolean;
+            /** Format: int64 */
+            resultId?: number;
         };
         ApiResponseAutoMatchResult: {
             data?: components["schemas"]["AutoMatchResult"];
@@ -5013,15 +5534,41 @@ export interface components {
             documentForm?: "CONSIGNMENT_RECEIPT" | "LISTING_REQUEST" | "UNKNOWN";
             photoId: string;
         };
+        /** @description 서버가 판독 원문과 다르게 제안한 값의 근거 */
+        AiSlipCorrection: {
+            /** @description 계산식이나 참조한 행 */
+            basis?: string;
+            /** @enum {string} */
+            field?: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
+            /** Format: int32 */
+            itemIndex?: number;
+            /** @description 사진에서 읽은 값. 비어 있던 칸이면 null */
+            rawValue?: string | null;
+            /** @enum {string} */
+            rule?: "CALCULATED" | "DITTO" | "NOTATION" | "SHARED";
+        };
         AiSlipExtractionItem: {
-            /** Format: int64 */
-            amount?: number;
+            /**
+             * Format: int64
+             * @description 사진에 적힌 금액
+             */
+            amount?: number | null;
             /** Format: int32 */
             boxes?: number;
             /** Format: int64 */
             calculatedAmount?: number;
             genus?: string;
             itemName?: string;
+            /**
+             * Format: int32
+             * @description 상자 외에 따로 적힌 낱개 수량
+             */
+            looseQuantity?: number | null;
+            /**
+             * @description 취소선·서비스 표기
+             * @enum {string|null}
+             */
+            mark?: "CANCELLED" | "SERVICE" | null;
             memo?: string;
             /** Format: int32 */
             quantity?: number;
@@ -5032,12 +5579,19 @@ export interface components {
             unit?: number;
             /** Format: int32 */
             unitPrice?: number;
+            /** @description 연결하지 못한 품종의 선택 후보 */
+            varietyCandidates?: components["schemas"]["AiSlipNameCandidate"][];
             /** Format: int64 */
             varietyId?: number;
         };
         AiSlipFieldReview: {
+            /**
+             * @description 확인이 필요한 원인. 같은 행에서 원인이 같은 표시는 한 번에 확인할 수 있다.
+             * @enum {string}
+             */
+            cause?: "UNCLEAR" | "MISSING" | "CALCULATED" | "DITTO" | "UNUSUAL" | "MISMATCH" | "SHARED" | "INCLUSION" | "OVERWRITTEN";
             /** @enum {string} */
-            field: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
+            field: "SALE_DATE" | "PARTNER" | "SALES_TYPE" | "SLIP_MEMO" | "ITEM" | "ITEM_NAME" | "GENUS" | "GRADE" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "AMOUNT" | "ITEM_MEMO";
             /**
              * Format: int32
              * @description 품목은 0부터 시작하는 행 번호, 전표 기본 정보는 null
@@ -5045,10 +5599,27 @@ export interface components {
             itemIndex?: number | null;
             reason: string;
         };
+        AiSlipNameCandidate: {
+            genus?: string | null;
+            /** Format: int64 */
+            id?: number;
+            /**
+             * @description 등록 이름과 일치한 방식
+             * @enum {string}
+             */
+            match?: "NAME" | "ALIAS" | "NUMBER" | "PARTIAL" | "SIMILAR";
+            name?: string;
+        };
         AiSlipPhotoResult: {
             errorCode?: string;
             photoId?: string;
             result?: components["schemas"]["SlipExtractionResult"];
+        };
+        /** @description 여러 품목에 함께 적힌 수량. 품목별 수량 합이 같아야 한다. */
+        AiSlipSharedQuantity: {
+            itemIndexes?: number[];
+            /** Format: int32 */
+            quantity?: number;
         };
         ApiResponseSlipConversationResult: {
             data?: components["schemas"]["SlipConversationResult"];
@@ -5067,10 +5638,14 @@ export interface components {
              * @description AI 자체 평가 신뢰도(0~100). 실제 정답률이 아닙니다.
              */
             confidence?: number;
+            /** @description 사진의 값과 다르게 제안한 항목의 원문과 근거 */
+            corrections?: components["schemas"]["AiSlipCorrection"][];
             /** Format: int32 */
             imageLongEdge?: number;
             items?: components["schemas"]["AiSlipExtractionItem"][];
             memo?: string;
+            /** @description 연결하지 못한 거래처의 선택 후보 */
+            partnerCandidates?: components["schemas"]["AiSlipNameCandidate"][];
             /** Format: int64 */
             partnerId?: number;
             partnerName?: string;
@@ -5080,6 +5655,7 @@ export interface components {
             saleDate?: string;
             /** @enum {string} */
             salesType?: "DIRECT" | "AUCTION";
+            sharedQuantities?: components["schemas"]["AiSlipSharedQuantity"][];
             warnings?: string[];
         };
         ApiResponseSlipExtractionResult: {
@@ -5612,6 +6188,74 @@ export interface components {
         ApiResponseListSalesSlipResponse: {
             data?: components["schemas"]["SalesSlipResponse"][];
             message?: string;
+        };
+        ApiResponsePageResponseSalesSlipCorrectionRecordResponse: {
+            data?: components["schemas"]["PageResponseSalesSlipCorrectionRecordResponse"];
+            message?: string;
+        };
+        PageResponseSalesSlipCorrectionRecordResponse: {
+            content?: components["schemas"]["SalesSlipCorrectionRecordResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesSlipCorrectionRecordResponse: {
+            changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            /**
+             * Format: date-time
+             * @description 정정한 시각(농장 시간)
+             */
+            correctedAt?: string;
+            correctedBy?: string | null;
+            /** Format: int32 */
+            correctionNo?: number;
+            reason?: string;
+        };
+        ApiResponseSalesSlipCorrectionStateResponse: {
+            data?: components["schemas"]["SalesSlipCorrectionStateResponse"];
+            message?: string;
+        };
+        SalesSlipCorrectionItemState: {
+            /** Format: int64 */
+            itemId?: number;
+            /**
+             * Format: int32
+             * @description 경매 결과에 연결된 수량. 수량은 이보다 적게 고칠 수 없다
+             */
+            linkedQuantity?: number;
+            /** @enum {string|null} */
+            quantityLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            removeLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            specLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @enum {string|null} */
+            varietyLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+        };
+        SalesSlipCorrectionStateResponse: {
+            /**
+             * @description 품목을 추가할 수 없는 이유
+             * @enum {string|null}
+             */
+            addLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            /** @description 비어 있지 않으면 전표 전체를 정정할 수 없다 */
+            blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
+            /**
+             * Format: int32
+             * @description 정정 횟수. 정정 요청에 그대로 보낸다
+             */
+            correctionCount?: number;
+            /**
+             * @description 판매일을 고칠 수 없는 이유
+             * @enum {string|null}
+             */
+            dateLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
+            items?: components["schemas"]["SalesSlipCorrectionItemState"][];
         };
         ApiResponsePhotoContent: {
             data?: components["schemas"]["PhotoContent"];
@@ -6790,14 +7434,29 @@ export interface components {
             /** Format: int32 */
             width?: number;
         };
+        ApiResponseCollectedAuctionExclusionPreview: {
+            data?: components["schemas"]["CollectedAuctionExclusionPreview"];
+            message?: string;
+        };
+        CollectedAuctionExclusionPreview: {
+            /** @description 연결된 줄이면 함께 취소할 연결이 바꾸는 내용. 연결되지 않은 줄은 null */
+            connection?: components["schemas"]["ConnectionChangePreview"];
+            /** Format: int64 */
+            groupTotalAfter?: number;
+            /** Format: int64 */
+            groupTotalBefore?: number;
+        };
         ApiResponseFaxResultPageFaxAuctionResultRow: {
             data?: components["schemas"]["FaxResultPageFaxAuctionResultRow"];
             message?: string;
         };
         FaxAuctionResultRow: {
+            /** @description 사람이 직접 추가한 줄인지. 나중에 결과지에서 같은 번호를 읽어도 유지한다 */
+            added?: boolean;
             auctionNumber?: string;
             checks?: string[];
-            documentId?: string;
+            /** @description 결과지 문서. 직접 추가한 줄은 결과지 위치(문서·쪽·행)가 없다 */
+            documentId?: string | null;
             effectiveItemName?: string;
             effectiveMemo?: string;
             grade?: string;
@@ -6819,7 +7478,7 @@ export interface components {
             /** Format: date */
             shipmentDate?: string;
             /** @enum {string} */
-            status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
+            status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED" | "EXCLUDED";
             /** Format: int64 */
             unitPrice?: number;
             variety?: string;
@@ -6847,15 +7506,25 @@ export interface components {
             auctionHouseName?: string | null;
             /** Format: int64 */
             confirmedCount?: number;
+            /**
+             * Format: int64
+             * @description 제외한 줄 수. 다른 수와 합계에는 들어가지 않는다
+             */
+            excludedCount?: number;
             /** Format: int64 */
             pendingCount?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description 제외한 줄을 뺀 결과 수
+             */
             resultCount?: number;
             /** Format: int64 */
             reviewCount?: number;
+            /** @description 이 묶음에 결과 줄을 직접 추가할 수 있는지 */
+            rowAddable?: boolean;
             /**
              * Format: int64
-             * @description 묶음의 최신 수집 결과에서 판독된 판매금액 합계
+             * @description 묶음의 최신 수집 결과에서 판독된 판매금액 합계. 제외한 줄은 뺀다
              */
             totalSaleAmount?: number | null;
         };
@@ -7044,7 +7713,7 @@ export interface components {
             auctionNumber?: string;
             readingChecks?: string[];
             /** @enum {string} */
-            reason?: "LOT_NOT_SELECTABLE" | "RESULT_LINKED" | "RESULT_IDENTITY_CHANGED" | "RESULT_IDENTITY_MISSING" | "RESULT_VALUES_UNREADABLE" | "RESULT_READING_REVIEW" | "RESULT_GRADE_CONFLICT" | "RESULT_FAILED" | "MARKET_MISMATCH" | "AUCTION_DATE_OUTSIDE_WINDOW" | "PRINTED_SHIPMENT_DATE_BEFORE_LOT" | "QUANTITY_EXCEEDED";
+            reason?: "LOT_NOT_SELECTABLE" | "RESULT_LINKED" | "RESULT_EXCLUDED" | "RESULT_IDENTITY_CHANGED" | "RESULT_IDENTITY_MISSING" | "RESULT_VALUES_UNREADABLE" | "RESULT_READING_REVIEW" | "RESULT_GRADE_CONFLICT" | "RESULT_FAILED" | "MARKET_MISMATCH" | "AUCTION_DATE_OUTSIDE_WINDOW" | "PRINTED_SHIPMENT_DATE_BEFORE_LOT" | "QUANTITY_EXCEEDED";
             /** Format: int64 */
             resultId?: number;
         };
@@ -7184,7 +7853,7 @@ export interface components {
         Activity: {
             /** Format: int32 */
             calls?: number;
-            latestLookup?: components["schemas"]["Lookup"];
+            latestLookup?: components["schemas"]["AiSlipLookup"];
             searching?: boolean;
             summary?: string;
         };
@@ -7194,14 +7863,34 @@ export interface components {
             requestId?: string;
             /** @enum {string} */
             stage?: "WAITING" | "READING" | "VALIDATING" | "DONE";
+            /** @description 실제로 일어난 최근 단계. 오래된 순서 */
+            steps?: components["schemas"]["AiSlipProgressStep"][];
+        };
+        AiSlipLookup: {
+            query?: string;
+            /**
+             * Format: int32
+             * @description 찾은 후보 수. 검색 중이면 null
+             */
+            results?: number | null;
+            tool?: string;
+        };
+        AiSlipProgressStep: {
+            /** Format: date-time */
+            at?: string;
+            /** @enum {string} */
+            kind?: "READING_STARTED" | "LOOKUP_DONE" | "FIRST_READ_DONE" | "REREAD_STARTED" | "REREAD_DONE" | "REREAD_FAILED" | "CHECKING_STARTED";
+            lookup?: components["schemas"]["AiSlipLookup"];
+            photoIds?: string[];
+            /**
+             * Format: int32
+             * @description 요청 안에서 1부터 증가하는 순번
+             */
+            sequence?: number;
         };
         ApiResponseAiSlipConversationProgress: {
             data?: components["schemas"]["AiSlipConversationProgress"];
             message?: string;
-        };
-        Lookup: {
-            query?: string;
-            tool?: string;
         };
         /** @enum {string} */
         NotificationType: "AUCTION_RESULT_ARRIVED" | "AUCTION_ROUND_FAILURE_INFERRED" | "AUCTION_WINDOW_EXPIRED";
@@ -7404,6 +8093,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateInternalMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipInternalMemoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
                 };
             };
         };
@@ -8560,6 +9275,92 @@ export interface operations {
             };
         };
     };
+    getSalesSlipCorrections: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePageResponseSalesSlipCorrectionRecordResponse"];
+                };
+            };
+        };
+    };
+    correctSalesSlip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description 정정 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
+                };
+            };
+            /** @description SALES_SLIP_CORRECTION_STALE: 그 사이 다른 정정이 저장됨. SALES_SLIP_CORRECTION_BLOCKED: 경매 결과·입금·가격 조정·난 묶음 때문에 고칠 수 없음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewSalesSlipCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesSlipCorrectionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipCorrectionPreviewResponse"];
+                };
+            };
+        };
+    };
     confirmPayment: {
         parameters: {
             query?: never;
@@ -9494,6 +10295,80 @@ export interface operations {
             };
         };
     };
+    unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlinkCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    exclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcludeCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
     correct: {
         parameters: {
             query?: never;
@@ -9520,6 +10395,32 @@ export interface operations {
             };
         };
     };
+    previewCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCollectedAuctionCorrection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseConnectionChangePreview"];
+                };
+            };
+        };
+    };
     confirm: {
         parameters: {
             query?: never;
@@ -9542,6 +10443,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    rows: {
+        parameters: {
+            query?: {
+                auctionDate?: string;
+                auctionHouseId?: number;
+                auctionNumber?: string;
+                status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED" | "EXCLUDED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseFaxResultPageFaxAuctionResultRow"];
+                };
+            };
+        };
+    };
+    addRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCollectedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionResultDetail"];
+                };
+            };
+        };
+    };
+    previewAddRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAddedAuctionResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAddedAuctionResultPreview"];
                 };
             };
         };
@@ -10837,6 +11813,28 @@ export interface operations {
             };
         };
     };
+    getSalesSlipCorrectionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSalesSlipCorrectionStateResponse"];
+                };
+            };
+        };
+    };
     getPhoto: {
         parameters: {
             query?: never;
@@ -12000,6 +12998,28 @@ export interface operations {
             };
         };
     };
+    previewUnlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseConnectionChangePreview"];
+                };
+            };
+        };
+    };
     sourceImage: {
         parameters: {
             query?: {
@@ -12033,18 +13053,13 @@ export interface operations {
             };
         };
     };
-    rows: {
+    previewExclude: {
         parameters: {
-            query?: {
-                auctionDate?: string;
-                auctionHouseId?: number;
-                auctionNumber?: string;
-                status?: "MATCH_PENDING" | "REVIEW_REQUIRED" | "CONFIRMED" | "CORRECTION_REQUIRED";
-                page?: number;
-                size?: number;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -12055,7 +13070,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseFaxResultPageFaxAuctionResultRow"];
+                    "application/json": components["schemas"]["ApiResponseCollectedAuctionExclusionPreview"];
                 };
             };
         };

@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { SalesSlip } from "@/entities/farm/types";
 import { useConfirm } from "@/shared/ui/ConfirmDialog";
 import { pendingPhotoDocuments } from "../../lib/photoExtractionBatches";
-import { samePhotoRegion, type PhotoRegionDraft } from "../../lib/photoRegions";
+import type { PhotoRegionDraft } from "../../lib/photoRegions";
+import { salesReviewCount } from "../../lib/salesPhotoReviews";
 import { useSalesSlipPhotoRegistration } from "../../model/useSalesSlipPhotoRegistration";
 
 type Photos = ReturnType<typeof useSalesSlipPhotoRegistration>;
@@ -44,7 +45,10 @@ export function usePhotoRegistrationScreen({
   const remaining = photos.entries.filter(
     (entry) => entry.parentId && entry.save !== "saved",
   ).length;
-  const documentsPendingExtraction = pendingPhotoDocuments(photos.entries);
+  const documentsPendingExtraction = pendingPhotoDocuments(
+    photos.entries,
+    photos.isEdited,
+  );
   const originals = photos.entries.filter((entry) => !entry.parentId);
   const documents = photos.entries.filter((entry) => entry.parentId);
   const children = photos.entries.filter(
@@ -59,7 +63,10 @@ export function usePhotoRegistrationScreen({
       )
     : [];
   const cannotRemove = selectedFamily.some(
-    (entry) => entry.save !== "draft" || entry.pendingPayload,
+    (entry) =>
+      entry.save !== "draft" ||
+      entry.pendingPayload ||
+      entry.id === photos.rereadingId,
   );
   const blocking = photos.busy !== null && photos.busy !== "read";
   const regionOwner = photos.entries.find(
@@ -74,7 +81,10 @@ export function usePhotoRegistrationScreen({
           {
             id: entry.id,
             region: entry.region,
-            locked: entry.save !== "draft" || Boolean(entry.pendingPayload),
+            locked:
+              entry.save !== "draft" ||
+              Boolean(entry.pendingPayload) ||
+              entry.id === photos.rereadingId,
           },
         ]
       : [],
@@ -92,6 +102,7 @@ export function usePhotoRegistrationScreen({
   const canAddPhotos = photos.busy === null && originals.length < 10;
   const canAutomaticInput =
     photos.busy === null &&
+    photos.reading === null &&
     (photos.photosWithoutDocumentRegionsCount > 0 ||
       documentsPendingExtraction.length > 0);
 
@@ -106,21 +117,19 @@ export function usePhotoRegistrationScreen({
 
   async function applyDocumentRegions(drafts: PhotoRegionDraft[]) {
     if (!regionOwner) return;
-    const changes = regionEntries.filter(
+    // Moving or resizing a region keeps what was entered; only removing one loses it.
+    const removed = regionEntries.filter(
       (entry) =>
-        !drafts.some(
-          (draft) =>
-            draft.id === entry.id &&
-            samePhotoRegion(entry.region, draft.region),
-        ),
+        (entry.recognized || photos.isEdited(entry)) &&
+        !drafts.some((draft) => draft.id === entry.id),
     );
     if (
-      changes.length &&
+      removed.length &&
       !(await confirm({
-        title: "전표 영역을 적용할까요?",
-        description:
-          "영역을 변경하거나 제거한 전표의 입력 내용이 초기화됩니다.",
-        confirmLabel: "적용",
+        title: `전표 ${removed.length}개를 제거할까요?`,
+        description: "제거한 전표의 입력 내용이 사라집니다.",
+        confirmLabel: "제거하고 적용",
+        tone: "destructive",
       }))
     )
       return;
@@ -156,10 +165,12 @@ export function usePhotoRegistrationScreen({
 
   async function extractSelectedDocument() {
     if (
-      selected?.recognized &&
+      selected &&
+      (selected.recognized || photos.isEdited(selected)) &&
       !(await confirm({
         title: "사진을 다시 읽을까요?",
-        description: "입력한 거래처와 품목이 바뀝니다.",
+        description:
+          "직접 수정한 값은 그대로 두고 나머지를 새로 읽은 값으로 바꿉니다. 수정한 값과 다르게 읽은 항목은 읽기가 끝난 뒤 고를 수 있습니다.",
         confirmLabel: "다시 읽기",
       }))
     )
@@ -167,16 +178,7 @@ export function usePhotoRegistrationScreen({
     void photos.extractSelectedDocument();
   }
 
-  async function automaticInput() {
-    if (
-      documentsPendingExtraction.some((entry) => entry.recognized) &&
-      !(await confirm({
-        title: "다시 읽을까요?",
-        description: "이전에 확인한 입력 내용이 바뀝니다.",
-        confirmLabel: "계속",
-      }))
-    )
-      return;
+  function automaticInput() {
     void photos.automaticInput(rotations);
   }
 
@@ -216,17 +218,17 @@ export function usePhotoRegistrationScreen({
   }
 
   function reviewCountOf(entry: PhotoEntry) {
-    return (
-      Object.keys(entry.form.fieldReviews ?? {}).length +
-      entry.form.items.reduce(
-        (sum, item) => sum + Object.keys(item.fieldReviews ?? {}).length,
-        0,
-      )
-    );
+    return salesReviewCount(entry.form);
+  }
+
+  /** Bulk work locks every document; reading one document again locks only that one. */
+  function isLocked(entry: PhotoEntry) {
+    return photos.busy !== null || photos.isRereading(entry);
   }
 
   return {
     photos,
+    isLocked,
     selected,
     originals,
     documents,

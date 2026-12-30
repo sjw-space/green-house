@@ -11,6 +11,7 @@ import type {
   SalesItemForm,
   SalesSlipForm,
   SalesSlipFormMode,
+  SalesNameCandidate,
   SalesReviewField,
 } from "../../model/types";
 import { BusinessPartnerSelect } from "../common/BusinessPartnerSelect";
@@ -23,6 +24,16 @@ import {
 import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
+import {
+  SalesFormReviewNotes,
+  SalesItemReviewNotes,
+  SalesNameCandidates,
+  type SalesReviewActions,
+} from "./SalesSlipReviewNotes";
+import {
+  needsExplicitConfirm,
+  salesReviewCount,
+} from "../../lib/salesPhotoReviews";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 
@@ -52,7 +63,7 @@ export function SalesSlipCreateForm({
   onSalesTypeChange,
   onRecordingModeChange,
   onUpdateItem,
-  onConfirmReview,
+  reviewActions,
 }: {
   embedded?: boolean;
   readOnly?: boolean;
@@ -96,20 +107,30 @@ export function SalesSlipCreateForm({
     field: keyof SalesItemForm,
     value: string,
   ) => void;
-  onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
+  reviewActions?: SalesReviewActions;
 }) {
+  const onConfirmReview = reviewActions?.confirm;
   const reviewId = useId();
   function reviewFor(
     field: SalesReviewField,
     indices?: number[],
   ): InputReview | undefined {
-    const reasons =
+    const reviews = (
       indices === undefined
         ? [form.fieldReviews?.[field]]
-        : indices.map((index) => form.items[index]?.fieldReviews?.[field]);
-    const reason = [...new Set(reasons.filter(Boolean))].join(" · ");
+        : indices.map((index) => form.items[index]?.fieldReviews?.[field])
+    ).filter((review) => review != null);
+    const reason = [...new Set(reviews.map((review) => review.reason))].join(
+      " · ",
+    );
     return reason && onConfirmReview
-      ? { reason, onConfirm: () => onConfirmReview(field, indices) }
+      ? {
+          reason,
+          explicit: reviews.some((review) =>
+            needsExplicitConfirm(review.cause),
+          ),
+          onConfirm: () => onConfirmReview(field, indices),
+        }
       : undefined;
   }
   function varietyReview(indices: number[]): InputReview | undefined {
@@ -121,6 +142,7 @@ export function SalesSlipCreateForm({
     return reason
       ? {
           reason,
+          explicit: name?.explicit || genus?.explicit,
           onConfirm: () => {
             name?.onConfirm();
             genus?.onConfirm();
@@ -128,12 +150,7 @@ export function SalesSlipCreateForm({
         }
       : undefined;
   }
-  const reviewCount =
-    Object.keys(form.fieldReviews ?? {}).length +
-    form.items.reduce(
-      (sum, item) => sum + Object.keys(item.fieldReviews ?? {}).length,
-      0,
-    );
+  const reviewCount = salesReviewCount(form);
   const openerRef = useRef<HTMLElement | null>(
     typeof document !== "undefined" &&
       document.activeElement instanceof HTMLElement
@@ -167,6 +184,11 @@ export function SalesSlipCreateForm({
 
   const busy = saving;
   const inputsDisabled = saving || readOnly;
+  function selectVariety(index: number, variety: SalesNameCandidate) {
+    onUpdateItem(index, "itemName", variety.name);
+    onUpdateItem(index, "genus", variety.genus);
+    onUpdateItem(index, "varietyId", variety.id);
+  }
   const totalQuantity = form.items.reduce(
     (sum, item) => sum + (Number(item.quantity) || 0),
     0,
@@ -226,8 +248,9 @@ export function SalesSlipCreateForm({
               role="status"
               className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
             >
-              확인 필요 {reviewCount}개 · 표시된 입력을 누르면 사유를 확인하고
-              표시를 해제합니다.
+              확인 필요 {reviewCount}개 · 표시된 입력을 누르면 사유가 보이고
+              표시가 해제됩니다. 고쳐 쓴 값, 계산이 맞지 않는 값, 함께 적힌
+              수량은 확인 버튼을 눌러야 해제됩니다.
             </p>
           ) : null}
           <ReviewField
@@ -306,6 +329,24 @@ export function SalesSlipCreateForm({
               <h3 className="text-sm font-bold text-[#26352b]">기본 정보</h3>
               <span className="text-xs text-muted-foreground">* 필수 입력</span>
             </div>
+            {reviewActions ? (
+              <div className="mb-3 empty:hidden">
+                <SalesFormReviewNotes
+                  form={form}
+                  disabled={inputsDisabled}
+                  actions={reviewActions}
+                />
+              </div>
+            ) : null}
+            {!form.partnerId ? (
+              <SalesNameCandidates
+                candidates={form.partnerCandidates}
+                label="거래처 후보"
+                disabled={inputsDisabled}
+                className="mb-3"
+                onSelect={(candidate) => onChange("partnerId", candidate.id)}
+              />
+            ) : null}
             <div className="grid gap-3 md:grid-cols-3">
               <TextField
                 label={form.salesType === "AUCTION" ? "출하일" : "판매일"}
@@ -357,13 +398,29 @@ export function SalesSlipCreateForm({
                 않습니다. 이미 등록된 전표·경매 출하는 다시 등록하지 마세요.
               </p>
             ) : null}
-            <div className="mt-3">
-              <TextField
-                label="메모"
-                review={reviewFor("SLIP_MEMO")}
-                value={form.memo}
-                onChange={(value) => onChange("memo", value)}
-              />
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <div>
+                <TextField
+                  label="메모"
+                  review={reviewFor("SLIP_MEMO")}
+                  value={form.memo}
+                  onChange={(value) => onChange("memo", value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  인쇄물에 함께 나옵니다
+                </p>
+              </div>
+              <div className="rounded-md bg-warning-soft/50 p-3">
+                <TextField
+                  label="내부 메모"
+                  maxLength={1000}
+                  value={form.internalMemo}
+                  onChange={(value) => onChange("internalMemo", value)}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  인쇄되지 않습니다. 사진과 다르게 입력한 이유 등을 적어두세요
+                </p>
+              </div>
             </div>
           </fieldset>
           <fieldset
@@ -477,15 +534,13 @@ export function SalesSlipCreateForm({
                           genus={group.genus}
                           disabled={inputsDisabled}
                           onSelect={(variety) => {
-                            group.rows.forEach(({ index }) => {
-                              onUpdateItem(index, "itemName", variety.name);
-                              onUpdateItem(index, "genus", variety.genus);
-                              onUpdateItem(
-                                index,
-                                "varietyId",
-                                String(variety.id),
-                              );
-                            });
+                            group.rows.forEach(({ index }) =>
+                              selectVariety(index, {
+                                id: String(variety.id),
+                                name: variety.name,
+                                genus: variety.genus,
+                              }),
+                            );
                           }}
                         />
                       ) : (
@@ -553,6 +608,19 @@ export function SalesSlipCreateForm({
                         ) : null}
                       </div>
                     </div>
+                    {form.recordOnly && !group.varietyId ? (
+                      <SalesNameCandidates
+                        candidates={group.rows[0].item.varietyCandidates}
+                        label={`${group.itemName || "품종"} 후보`}
+                        disabled={inputsDisabled}
+                        className="mb-3"
+                        onSelect={(candidate) =>
+                          group.rows.forEach(({ index }) =>
+                            selectVariety(index, candidate),
+                          )
+                        }
+                      />
+                    ) : null}
                     <div className="space-y-4">
                       {group.rows.map(({ item, index }) => (
                         <SalesSlipItemEditor
@@ -574,6 +642,17 @@ export function SalesSlipCreateForm({
                           onChange={onUpdateItem}
                           onRemove={onRemoveItem}
                           onConfirmReview={onConfirmReview}
+                          notes={
+                            reviewActions ? (
+                              <SalesItemReviewNotes
+                                form={form}
+                                item={item}
+                                index={index}
+                                disabled={inputsDisabled}
+                                actions={reviewActions}
+                              />
+                            ) : null
+                          }
                         />
                       ))}
                     </div>

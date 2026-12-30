@@ -15,8 +15,14 @@ import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useAuctionResultEntry } from "../../model/useAuctionResultEntry";
 import { MobileCollectedAuctionDetail } from "../mobile/MobileCollectedAuctionDetail";
+import { CollectedAuctionAddRowDialog } from "./CollectedAuctionAddRowDialog";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
+import {
+  CollectedAuctionConnectionDialog,
+  type ConnectionTask,
+} from "./CollectedAuctionConnectionDialog";
 import { CollectedAuctionReview } from "./CollectedAuctionReview";
+import type { CollectedAuctionReviewDetail } from "./collectedAuctionReviewQueries";
 import { CollectedAuctionSourcePanel } from "./CollectedAuctionSourcePanel";
 import {
   gradeLabel,
@@ -24,8 +30,10 @@ import {
   memoLabel,
   numberLabel,
   rowKey,
+  rowPlace,
+  rowStatus,
   statusLabels,
-  statusStyles,
+  excludedText,
   type Group,
   type Result,
 } from "./collectedAuctionDisplay";
@@ -35,6 +43,15 @@ import {
   type CollectedAuctionDetailView,
   type ResultView,
 } from "./collectedAuctionDetailView";
+import { useCollectedReviewSync } from "./useCollectedReviewSync";
+
+function RowText({ row, children }: { row: Result; children: string }) {
+  return (
+    <span title={children} className={excludedText(row)}>
+      {children}
+    </span>
+  );
+}
 
 function resultColumns(
   selectedRowId: string | undefined,
@@ -48,7 +65,7 @@ function resultColumns(
           size: 100,
           cell: ({ row }) => {
             const variety = label(row.original.variety);
-            return <span title={variety}>{variety}</span>;
+            return <RowText row={row.original}>{variety}</RowText>;
           },
         },
       ]
@@ -62,9 +79,9 @@ function resultColumns(
       cell: ({ row: { original: row } }) => (
         <button
           type="button"
-          aria-label={`${label(row.auctionNumber)} · ${row.pageNumber}쪽 ${row.rowNumber}행 상세 보기`}
+          aria-label={`${label(row.auctionNumber)} · ${rowPlace(row)} 상세 보기`}
           aria-pressed={rowKey(row) === selectedRowId}
-          className="rounded-sm text-left font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className={`rounded-sm text-left font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2 focus-visible:outline-ring ${excludedText(row)}`}
         >
           {label(row.auctionNumber)}
         </button>
@@ -76,7 +93,7 @@ function resultColumns(
       size: 100,
       cell: ({ row }) => {
         const itemName = label(row.original.itemName);
-        return <span title={itemName}>{itemName}</span>;
+        return <RowText row={row.original}>{itemName}</RowText>;
       },
     },
     ...variety,
@@ -86,7 +103,7 @@ function resultColumns(
       size: 56,
       cell: ({ row }) => {
         const grade = gradeLabel(row.original);
-        return <span title={grade}>{grade}</span>;
+        return <RowText row={row.original}>{grade}</RowText>;
       },
     },
     {
@@ -94,21 +111,33 @@ function resultColumns(
       header: "수량",
       size: 56,
       meta: { align: "right", cellClassName: "tabular-nums" },
-      cell: ({ row }) => numberLabel(row.original.quantity, "분"),
+      cell: ({ row }) => (
+        <RowText row={row.original}>
+          {numberLabel(row.original.quantity, "분")}
+        </RowText>
+      ),
     },
     {
       accessorKey: "unitPrice",
       header: "단가",
       size: 76,
       meta: { align: "right", cellClassName: "tabular-nums" },
-      cell: ({ row }) => numberLabel(row.original.unitPrice),
+      cell: ({ row }) => (
+        <RowText row={row.original}>
+          {numberLabel(row.original.unitPrice)}
+        </RowText>
+      ),
     },
     {
       accessorKey: "saleAmount",
       header: "금액",
       size: 96,
       meta: { align: "right", cellClassName: "tabular-nums" },
-      cell: ({ row }) => numberLabel(row.original.saleAmount),
+      cell: ({ row }) => (
+        <RowText row={row.original}>
+          {numberLabel(row.original.saleAmount)}
+        </RowText>
+      ),
     },
     {
       accessorKey: "memo",
@@ -116,18 +145,18 @@ function resultColumns(
       size: 106,
       cell: ({ row }) => {
         const memo = memoLabel(row.original);
-        return <span title={memo}>{memo}</span>;
+        return <RowText row={row.original}>{memo}</RowText>;
       },
     },
     {
       accessorKey: "status",
       header: "연결 상태",
-      size: 88,
+      size: 108,
       cell: ({ row }) => {
-        const status = row.original.status;
+        const status = rowStatus(row.original);
         return status ? (
-          <span className={`font-semibold ${statusStyles[status]}`}>
-            {statusLabels[status]}
+          <span className={`font-semibold ${status.className}`}>
+            {status.text}
           </span>
         ) : (
           <span className="text-muted-foreground">–</span>
@@ -141,6 +170,7 @@ function groupStats(group: Group): DetailStatItem[] {
   const total = group.resultCount ?? 0;
   const confirmed = group.confirmedCount ?? 0;
   const review = group.reviewCount ?? 0;
+  const excluded = group.excludedCount ?? 0;
   return [
     {
       label: "연결 완료",
@@ -161,6 +191,15 @@ function groupStats(group: Group): DetailStatItem[] {
       unit: "건",
       emphasis: review > 0 ? "warning" : "default",
     },
+    ...(excluded > 0
+      ? [
+          {
+            label: "제외",
+            value: excluded.toLocaleString("ko-KR"),
+            unit: "건",
+          },
+        ]
+      : []),
     {
       label: "판매금액 합계",
       value:
@@ -175,6 +214,7 @@ function groupStats(group: Group): DetailStatItem[] {
 type DetailPanelProps = {
   /** 상태 탭과 쪽에 상관없이 묶음의 결과지를 찾을 결과 행. */
   documentRows: Result[];
+  onRowAdded: (resultId: number) => void;
 } & Pick<
   CollectedAuctionDetailView,
   | "group"
@@ -194,20 +234,28 @@ type DetailPanelProps = {
 >;
 
 /**
- * 경매 결과 상세. 매칭 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
+ * 경매 결과 상세. 매칭 창, 연결 취소·값 정정 창과 결과·원본 보기 상태는 여기 두어, 태블릿을 돌려 PC 화면과
  * 휴대폰 화면이 바뀌어도 이어진다.
  */
 export function CollectedAuctionDetailPanel({
   documentRows,
+  onRowAdded,
   ...props
 }: DetailPanelProps) {
   const mobile = useMobileLayout();
   const focusFallback = useRef<HTMLDivElement>(null);
-  const matchingTrigger = useRef<HTMLButtonElement>(null);
+  const dialogTrigger = useRef<HTMLButtonElement>(null);
+  const sync = useCollectedReviewSync();
   const [matching, setMatching] = useState<{
     resultId: number;
     preferredLotId?: number;
   } | null>(null);
+  const [connectionTask, setConnectionTask] = useState<{
+    task: ConnectionTask;
+    resultId: number;
+    review: CollectedAuctionReviewDetail;
+  } | null>(null);
+  const [adding, setAdding] = useState(false);
   const [view, setView] = useState<ResultView>("rows");
   // 직접 입력은 이번 버전에서 의도적으로 막아 두었다(AuctionMatchingDialog manualAction TODO).
   // 진입 버튼을 복구할 때 그대로 쓰도록 제출 경로는 유지한다.
@@ -216,15 +264,39 @@ export function CollectedAuctionDetailPanel({
     ...props,
     view,
     documents: resultDocuments([...documentRows, ...props.rows]),
-    filters: resultStatusFilters(props.group),
+    filters: resultStatusFilters(props.group, props.status),
     onViewChange: setView,
     onOpenMatching: (trigger, row, preferredLotId) => {
       if (row.resultId == null) return;
-      matchingTrigger.current = trigger;
+      dialogTrigger.current = trigger;
       setMatching({ resultId: row.resultId, preferredLotId });
     },
+    onChangeConnection: (trigger, task, row, review) => {
+      if (row.resultId == null) return;
+      dialogTrigger.current = trigger;
+      setConnectionTask({ task, resultId: row.resultId, review });
+    },
+    onAddRow: (trigger) => {
+      dialogTrigger.current = trigger;
+      setAdding(true);
+    },
   };
+  function restoreFocus() {
+    if (dialogTrigger.current?.isConnected) dialogTrigger.current.focus();
+    else focusFallback.current?.focus();
+  }
+  function closeConnectionTask(saved?: CollectedAuctionReviewDetail) {
+    sync(connectionTask?.resultId, saved);
+    setConnectionTask(null);
+  }
 
+  function closeAddedRow(saved: CollectedAuctionReviewDetail) {
+    sync(saved.id, saved);
+    setAdding(false);
+    if (saved.id != null) onRowAdded(saved.id);
+  }
+
+  const { auctionDate, auctionHouseId } = props.group ?? {};
   return (
     <>
       {mobile === null ? null : mobile ? (
@@ -240,13 +312,28 @@ export function CollectedAuctionDetailPanel({
           entry={{ type: "result", id: matching.resultId }}
           preferredLotId={matching.preferredLotId}
           onClose={() => setMatching(null)}
-          onRestoreFocus={() => {
-            if (matchingTrigger.current?.isConnected)
-              matchingTrigger.current.focus();
-            else focusFallback.current?.focus();
-          }}
+          onRestoreFocus={restoreFocus}
           onManualResult={resultEntry.submit}
           loading={resultEntry.pending}
+        />
+      )}
+      {connectionTask !== null && (
+        <CollectedAuctionConnectionDialog
+          {...connectionTask}
+          onSaved={closeConnectionTask}
+          onRefresh={() => closeConnectionTask()}
+          onClose={() => setConnectionTask(null)}
+          onRestoreFocus={restoreFocus}
+        />
+      )}
+      {adding && auctionDate != null && auctionHouseId != null && (
+        <CollectedAuctionAddRowDialog
+          group={{ ...props.group, auctionDate, auctionHouseId }}
+          documents={detail.documents}
+          selected={props.selected}
+          onSaved={closeAddedRow}
+          onClose={() => setAdding(false)}
+          onRestoreFocus={restoreFocus}
         />
       )}
     </>
@@ -278,6 +365,8 @@ function DesktopCollectedAuctionDetail({
     onPageChange,
     onViewChange,
     onOpenMatching,
+    onChangeConnection,
+    onAddRow,
   } = detail;
   const selectedRowId = selected && rowKey(selected);
   const showVariety = rows.some((row) => row.variety);
@@ -312,6 +401,17 @@ function DesktopCollectedAuctionDetail({
                   검토 {(group.reviewCount ?? 0).toLocaleString("ko-KR")}건
                 </StatusBadge>
               ) : null
+            }
+            primaryAction={
+              group.rowAddable && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={(event) => onAddRow(event.currentTarget)}
+                >
+                  줄 추가
+                </Button>
+              )
             }
           />
           <DetailStats items={groupStats(group)} />
@@ -349,13 +449,11 @@ function DesktopCollectedAuctionDetail({
                           <span className="min-w-0 flex-1 truncate text-base font-bold">
                             {label(row.auctionNumber)} · {label(row.itemName)}
                           </span>
-                          {row.status ? (
-                            <span
-                              className={`shrink-0 text-xs font-semibold ${statusStyles[row.status]}`}
-                            >
-                              {statusLabels[row.status]}
-                            </span>
-                          ) : null}
+                          <span
+                            className={`shrink-0 text-xs font-semibold ${rowStatus(row)?.className}`}
+                          >
+                            {rowStatus(row)?.text}
+                          </span>
                         </span>
                         <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
                           <span className="min-w-0 truncate text-muted-foreground">
@@ -387,6 +485,12 @@ function DesktopCollectedAuctionDetail({
                     }
                   />
                 </div>
+                {(group.excludedCount ?? 0) > 0 && (
+                  <p className="shrink-0 px-2 pt-1.5 text-xs text-muted-foreground">
+                    제외한 줄은 합계와 매칭에서 빠지고, 목록에는 흐리게
+                    남습니다.
+                  </p>
+                )}
                 {(page > 0 || hasNext) && (
                   <div
                     className="flex shrink-0 items-center justify-end gap-2 px-2 py-1.5 text-xs"
@@ -423,6 +527,7 @@ function DesktopCollectedAuctionDetail({
               onOpenMatching={(trigger, preferredLotId) =>
                 onOpenMatching(trigger, selected, preferredLotId)
               }
+              onChangeConnection={onChangeConnection}
             />
           )}
         </>

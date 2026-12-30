@@ -5,6 +5,7 @@ import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationDetails;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSources;
 import com.greenhouse.backend.farm.api.orchid.mutation.UpdateOrchidGroupMutationCommand;
@@ -54,10 +55,16 @@ public class VarietyService implements VarietySearchApi {
 
   @Override
   @Transactional(readOnly = true)
-  public List<Option> searchOptions(String keyword, String genus, int limit) {
-    return varietyRepository.searchCandidates(keyword, genus, limit).stream()
-        .map(v -> new Option(v.getId(), v.getName(), v.getGenus(), v.isActive()))
-        .toList();
+  public NameIndex<Option> openNameIndex() {
+    return new NameIndex<>(
+        varietyRepository.findSearchNames().stream()
+            .map(
+                v ->
+                    new NameIndex.Entry<>(
+                        new Option(v.id(), v.name(), v.genus(), v.active()),
+                        v.name(),
+                        v.alias() == null ? List.of() : List.of(v.alias().split(","))))
+            .toList());
   }
 
   @Override

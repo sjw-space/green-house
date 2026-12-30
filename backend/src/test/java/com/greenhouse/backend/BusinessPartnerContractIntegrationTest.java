@@ -36,16 +36,32 @@ class BusinessPartnerContractIntegrationTest {
     var partner = createPartner("기존 이름");
     var info = partnerReader.getActiveInfo(partner.getId());
 
-    partner.update("새 이름", PartnerType.RETAIL, "대표", "연락처", "주소", "메모");
+    partner.update("새 이름", "새 별칭", PartnerType.RETAIL, "대표", "연락처", "주소", "메모");
 
     assertThat(info)
         .isEqualTo(
             new BusinessPartnerInfo(
-                partner.getId(), "기존 이름", PartnerType.WHOLESALE, true, "대표", "연락처", "주소", "메모"));
+                partner.getId(),
+                "기존 이름",
+                PartnerType.WHOLESALE,
+                true,
+                "대표",
+                "연락처",
+                "주소",
+                "메모",
+                null));
     assertThat(partnerReader.getInfo(partner.getId()))
         .isEqualTo(
             new BusinessPartnerInfo(
-                partner.getId(), "새 이름", PartnerType.RETAIL, true, "대표", "연락처", "주소", "메모"));
+                partner.getId(),
+                "새 이름",
+                PartnerType.RETAIL,
+                true,
+                "대표",
+                "연락처",
+                "주소",
+                "메모",
+                "새 별칭"));
   }
 
   @Test

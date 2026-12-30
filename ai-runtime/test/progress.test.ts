@@ -58,3 +58,40 @@ test("summary delivery failure never rejects the model progress callback", async
   reporter.close();
   assert.doesNotThrow(() => reporter.report("종료 후 무시"));
 });
+
+test("steps are delivered in order and are not replaced by later summaries", async () => {
+  const received: unknown[] = [];
+  let done!: () => void;
+  const all = new Promise<void>((resolve) => (done = resolve));
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const part of request) body += part;
+    received.push(JSON.parse(body));
+    response.writeHead(200).end("{}");
+    if (received.length === 4) done();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const reporter = createProgressReporter(
+    `http://127.0.0.1:${(server.address() as { port: number }).port}`,
+    "scoped-token",
+  );
+  try {
+    reporter.step("FIRST_READ_DONE", ["a", "b"]);
+    reporter.report("이전 요약");
+    reporter.report("요약");
+    reporter.step("REREAD_STARTED", ["b"]);
+    reporter.step("REREAD_DONE", ["b"]);
+    await all;
+    assert.deepEqual(received, [
+      { step: "FIRST_READ_DONE", photoIds: ["a", "b"] },
+      { step: "REREAD_STARTED", photoIds: ["b"] },
+      { step: "REREAD_DONE", photoIds: ["b"] },
+      { summary: "요약" },
+    ]);
+  } finally {
+    reporter.close();
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

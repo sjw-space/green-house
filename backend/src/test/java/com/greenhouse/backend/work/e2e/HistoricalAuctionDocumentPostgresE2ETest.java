@@ -76,7 +76,7 @@ class HistoricalAuctionDocumentPostgresE2ETest extends WorkE2ETestBase {
     assertThat(detail.status()).isEqualTo(200);
     assertThat(detail.data().has("historicalAuctionImport")).isFalse();
     assertThat(detail.data().path("availableActions").toString())
-        .isEqualTo(resultRecorded ? "[]" : "[\"CANCEL\"]");
+        .isEqualTo(resultRecorded ? "[\"CORRECT\"]" : "[\"CANCEL\",\"CORRECT\"]");
     assertThat(detail.data().path("items").get(0).path("allocations")).isEmpty();
     assertThat(get("/api/sales-slips/" + slip + "/print").data()).isEqualTo(detail.data());
     var edit =

@@ -134,7 +134,18 @@ export function openAiProvider(
         const result = (await response.json()) as {
           status: string;
           output: Item[];
+          usage?: {
+            input_tokens?: number;
+            input_tokens_details?: { cached_tokens?: number };
+            output_tokens?: number;
+          };
         };
+        context.reportUsage?.({
+          inputTokens: result.usage?.input_tokens ?? 0,
+          cachedInputTokens:
+            result.usage?.input_tokens_details?.cached_tokens ?? 0,
+          outputTokens: result.usage?.output_tokens ?? 0,
+        });
         if (result.status !== "completed" || !Array.isArray(result.output))
           throw new RuntimeError(502, "AI_INCOMPLETE");
         const requested = result.output.filter(

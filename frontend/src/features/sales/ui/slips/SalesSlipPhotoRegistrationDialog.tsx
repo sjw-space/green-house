@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Camera, ImagePlus, LoaderCircle, X } from "lucide-react";
 import type { SalesSlip } from "@/entities/farm/types";
 import {
@@ -64,6 +64,8 @@ function DesktopPhotoRegistration({
     requestClose,
     openRegionEditor,
   } = screen;
+  // Kept here so the chosen size survives scrolling and switching documents.
+  const [previewWidth, setPreviewWidth] = useState<number>();
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const photoAreaRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -146,7 +148,7 @@ function DesktopPhotoRegistration({
               type="button"
               className={primaryButtonClass}
               disabled={!screen.canAutomaticInput}
-              onClick={() => void screen.automaticInput()}
+              onClick={screen.automaticInput}
             >
               {photos.busy === "prepare" || photos.busy === "read" ? (
                 <LoaderCircle
@@ -156,16 +158,6 @@ function DesktopPhotoRegistration({
               ) : null}
               자동 입력
             </button>
-            {photos.busy === "read" ? (
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={photos.cancelling}
-                onClick={() => void photos.cancelReading()}
-              >
-                {photos.cancelling ? "중지 중…" : "자동 입력 중지"}
-              </button>
-            ) : null}
           </div>
           <p className="text-xs text-[#5c6a60]" role="status">
             원본 사진 {originals.length}/10장 · 전표 {documents.length}개 · 저장
@@ -191,8 +183,8 @@ function DesktopPhotoRegistration({
             role="note"
             className="shrink-0 border-b border-[#dbe8dc] bg-white px-4 py-2 text-xs text-[#526158]"
           >
-            내용 입력 중에도 목록에서 원본과 잘라낸 전표를 확인할 수 있습니다.
-            입력값 편집은 자동 입력이 끝나면 가능합니다.
+            입력을 마친 전표는 목록에서 먼저 확인할 수 있습니다. 편집과 저장은
+            자동 입력이 끝나면 가능합니다.
           </p>
         ) : null}
         {selected ? (
@@ -295,7 +287,7 @@ function DesktopPhotoRegistration({
                         <button
                           type="button"
                           className={buttonClass}
-                          disabled={photos.busy !== null}
+                          disabled={screen.isLocked(selected)}
                           onClick={() => openRegionEditor(selected.id)}
                         >
                           전표 영역 수정
@@ -309,7 +301,11 @@ function DesktopPhotoRegistration({
                               ? buttonClass
                               : primaryButtonClass
                           }
-                          disabled={photos.busy !== null || cannotRemove}
+                          disabled={
+                            photos.busy !== null ||
+                            photos.reading !== null ||
+                            cannotRemove
+                          }
                           onClick={() => void screen.extractSelectedDocument()}
                         >
                           {selected.read === "reading" ? (
@@ -372,6 +368,8 @@ function DesktopPhotoRegistration({
                   src={photoDataUrl(selected)}
                   scrollRoot={detailScrollRef}
                   photoArea={photoAreaRef}
+                  width={previewWidth}
+                  onWidthChange={setPreviewWidth}
                 />
               ) : null}
             </div>

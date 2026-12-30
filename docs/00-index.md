@@ -42,6 +42,7 @@ docs/
     ADR-003-sales-document-information-architecture.md
     ADR-004-backend-architecture-migration.md
     ADR-005-auction-lot-state-model.md
+    ADR-006-slip-ai-accuracy-and-progress.md
 
   api/
     openapi.yaml
@@ -72,6 +73,7 @@ docs/
 | `adr/ADR-003-sales-document-information-architecture.md` | Sales 내부 업무 경계와 거래·물량·대금 소유권 |
 | `adr/ADR-004-backend-architecture-migration.md` | 완료된 공개 API·SPI·기능 우선 패키지 전환 결정·검증 기록 |
 | `adr/ADR-005-auction-lot-state-model.md` | 경매 출하 품목의 진행 단계·수량 원장·검토 항목 분리 제안 |
+| [ADR-006](adr/ADR-006-slip-ai-accuracy-and-progress.md) | 사진 전표 AI 판독 정확도·사용자 검토·진행 안내 개선 제안 |
 | `api/API_INDEX.md` | 도메인별 OpenAPI slice와 endpoint 위치 |
 | `api/DOMAIN_RULES.md` | API만으로 판단하기 어려운 도메인 규칙 |
 | `api/API_GAP_ANALYSIS.md` | 과거 초안과 현재 구현 API의 차이 |

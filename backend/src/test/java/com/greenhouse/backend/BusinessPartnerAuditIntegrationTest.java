@@ -112,6 +112,39 @@ class BusinessPartnerAuditIntegrationTest extends AbstractBackendIntegrationTest
         .hasSize(1);
   }
 
+  @Test
+  void recordsAliasChangesWithTheirValues() throws Exception {
+    var body = requestJson("별칭 감사처", "RETAIL", null, null, null, null);
+    var created =
+        mockMvc
+            .perform(
+                post("/api/business-partners")
+                    .with(user("partner-operator"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isCreated())
+            .andReturn();
+    Long partnerId =
+        Long.valueOf(
+            created.getResponse().getContentAsString().replaceAll(".*\\\"id\\\":(\\d+).*", "$1"));
+    mockMvc
+        .perform(
+            put("/api/business-partners/{partnerId}", partnerId)
+                .with(user("partner-operator"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace("\"partnerType\"", "\"alias\": \"감사처\", \"partnerType\"")))
+        .andExpect(status().isOk());
+
+    var updated =
+        auditEventRepository.findAll().stream()
+            .filter(event -> event.getSource() == AuditSource.PARTNER_MANAGEMENT)
+            .filter(event -> event.getEntityId().equals(partnerId))
+            .toList()
+            .getLast();
+    assertThat(updated.getChangedFields()).containsExactly("alias");
+    assertThat(updated.getAfterData().toString()).contains("감사처");
+  }
+
   private String requestJson(
       String name,
       String partnerType,

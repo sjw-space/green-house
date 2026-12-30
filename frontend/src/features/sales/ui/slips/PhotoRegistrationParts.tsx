@@ -159,15 +159,30 @@ export function PhotoFileInputs({
 
 export function PhotoRegistrationProgress({
   screen,
+  stoppable = true,
 }: {
   screen: PhotoRegistrationScreen;
+  /** False where the screen has its own stop button. */
+  stoppable?: boolean;
 }) {
   const { photos } = screen;
-  if (!photos.busy) return null;
+  // A document being read again stays visible here while others are edited or saved.
+  const operation = photos.cancelling
+    ? "cancel"
+    : photos.reading
+      ? "read"
+      : photos.busy;
+  if (!operation) return null;
   return (
     <SalesSlipPhotoProgress
-      key={photos.cancelling ? "cancel" : photos.busy}
-      operation={photos.cancelling ? "cancel" : photos.busy}
+      // Stopping is part of the same reading, so the elapsed time goes on.
+      key={operation === "cancel" ? "read" : operation}
+      operation={operation}
+      onCancel={
+        operation === "read" && stoppable
+          ? () => void photos.cancelReading()
+          : undefined
+      }
       regionProcessingMode={screen.regionProcessingMode}
       regionProcessingProgress={photos.regionProcessingProgress ?? undefined}
       extractionProgress={photos.extractionProgress ?? undefined}
@@ -176,9 +191,9 @@ export function PhotoRegistrationProgress({
       preparingReadingSession={photos.preparingReadingSession}
       activePhotos={photos.entries
         .filter((entry) =>
-          (photos.busy === "prepare"
+          (operation === "prepare"
             ? screen.processingPhotoIds
-            : photos.busy === "read"
+            : operation === "read"
               ? (photos.extractionProgress?.photoIds ?? [])
               : []
           ).includes(entry.id),
@@ -187,7 +202,7 @@ export function PhotoRegistrationProgress({
           id: entry.id,
           fileName: entry.photo.fileName,
         }))}
-      onSelectPhoto={photos.busy === "read" ? photos.setSelectedId : undefined}
+      onSelectPhoto={operation === "read" ? photos.setSelectedId : undefined}
     />
   );
 }
@@ -212,7 +227,10 @@ export function PhotoFigureImage({
           .map((child) => ({
             id: child.id,
             region: child.region!,
-            locked: child.save !== "draft" || Boolean(child.pendingPayload),
+            locked:
+              child.save !== "draft" ||
+              Boolean(child.pendingPayload) ||
+              photos.isRereading(child),
           }))}
         disabled={photos.busy !== null}
         onSelect={(id) => screen.openRegionEditor(id)}
@@ -257,6 +275,31 @@ export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
           ))}
         </ul>
       ) : null}
+      {entry.corrections.length ? (
+        <details className="mt-3 text-sm text-[#526158]">
+          <summary className="w-fit cursor-pointer rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:py-2">
+            서버가 채우거나 바꾼 값 {entry.corrections.length}건
+          </summary>
+          <ul className="mt-1.5 space-y-1">
+            {entry.corrections.map((line, index) => (
+              <li key={index} className="break-words">
+                <span className="font-semibold">{line.title}</span> 사진{" "}
+                {line.raw} → {line.value}
+                {line.basis ? ` · ${line.basis}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {entry.regionChanged ? (
+        <p
+          role="status"
+          className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        >
+          사진 영역이 변경되었습니다. 입력값은 이전 사진 기준입니다. 새 사진으로
+          읽으려면 다시 읽어 입력을 눌러주세요.
+        </p>
+      ) : null}
       {entry.pendingPayload ? (
         <p role="status" className="mt-3 text-sm text-[#9b4f19]">
           저장 여부를 확인하지 못했습니다. 다시 저장을 눌러 결과를 확인하세요.
@@ -292,16 +335,21 @@ export function PhotoDocumentForm({
     <SalesSlipCreateForm
       key={entry.id}
       embedded
-      readOnly={photos.busy !== null || Boolean(entry.pendingPayload)}
+      readOnly={screen.isLocked(entry) || Boolean(entry.pendingPayload)}
       errorMessage={entry.error}
       form={entry.form}
-      onConfirmReview={photos.confirmReview}
+      reviewActions={{
+        confirm: photos.confirmReview,
+        resolveReread: photos.resolveReread,
+        confirmSharedQuantity: photos.confirmSharedQuantity,
+        releaseSharedQuantity: photos.releaseSharedQuantity,
+      }}
       mode="create"
-      saving={photos.busy !== null}
+      saving={screen.isLocked(entry)}
       totalAmount={calculateSalesTotal(entry.form.items)}
       submitLabel={entry.pendingPayload ? "저장 결과 다시 확인" : "전표 저장"}
       pendingLabel={
-        photos.busy === "read"
+        photos.busy === "read" || photos.isRereading(entry)
           ? "전표 읽어 입력 중"
           : photos.busy === "prepare"
             ? screen.regionProcessingLabel

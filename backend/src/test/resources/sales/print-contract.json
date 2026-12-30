@@ -8,6 +8,7 @@
     "partner" : {
       "id" : 99,
       "name" : "Alpha%_ Market",
+      "alias" : null,
       "partnerType" : "AUCTION_HOUSE",
       "ownerName" : "Owner Needle",
       "phone" : "010-5555",
@@ -40,7 +41,9 @@
       "allocations" : [ ]
     } ],
     "availableActions" : [ "EDIT", "COMPLETE", "CANCEL", "CONFIRM_PAYMENT" ],
-    "financialReviewRequired" : false
+    "financialReviewRequired" : false,
+    "internalMemo" : null,
+    "correctionCount" : 0
   },
   "list" : {
     "content" : [ {
@@ -52,6 +55,7 @@
       "partner" : {
         "id" : 99,
         "name" : "Alpha%_ Market",
+        "alias" : null,
         "partnerType" : "AUCTION_HOUSE",
         "ownerName" : "Owner Needle",
         "phone" : "010-5555",

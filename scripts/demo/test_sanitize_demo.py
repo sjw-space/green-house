@@ -320,6 +320,20 @@ class OriginalValueValidationTest(unittest.TestCase):
         self.assertIn("개인품종", values)
         self.assertIn("혼합 개인메모", values)
 
+    def test_each_partner_alias_is_an_original_value(self) -> None:
+        class Cursor:
+            query = ""
+
+            def execute(self, query: str, params: object = ()) -> None:
+                self.query = query
+
+            def fetchall(self) -> list[tuple[str]]:
+                if "alias::text FROM business_partners" in self.query:
+                    return [("개인상회, 개인약칭",)]
+                return []
+
+        self.assertEqual(collect_original_sensitive_values(Cursor()), {"개인상회", "개인약칭"})
+
     def test_specification_vocabulary_is_not_original_value(self) -> None:
         class Cursor:
             query = ""

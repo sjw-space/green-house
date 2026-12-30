@@ -44,12 +44,15 @@ class SlipReadingRecordPostgresE2ETest extends WorkE2ETestBase {
                         null,
                         List.of(
                             new SlipExtractionResult.Item(
-                                "CA15", null, 80L, "CA15", null, "1대", null, null, 12, null, null,
-                                null, null)),
+                                "CA15", null, 80L, "CA15", null, "1대", null, null, null, 12, null,
+                                null, null, null, null, List.of())),
                         List.of(),
                         90,
                         1024,
                         1,
+                        List.of(),
+                        List.of(),
+                        List.of(),
                         List.of()),
                     null))));
 

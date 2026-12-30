@@ -17,6 +17,7 @@ import type {
 export function createEmptyBusinessPartnerForm(): BusinessPartnerForm {
   return {
     name: "",
+    alias: "",
     partnerType: "WHOLESALE",
     ownerName: "",
     phone: "",
@@ -30,6 +31,7 @@ export function toBusinessPartnerForm(
 ): BusinessPartnerForm {
   return {
     name: partner.name,
+    alias: partner.alias ?? "",
     partnerType: partner.partnerType,
     ownerName: partner.ownerName ?? "",
     phone: partner.phone ?? "",
@@ -339,15 +341,46 @@ export function createInitialSalesForm(businessDate: string): SalesSlipForm {
     receiptDate: businessDate,
     receiptMethod: "CASH",
     memo: "",
+    internalMemo: "",
     items: [createEmptySalesItem()],
   };
 }
 
 /** Whether closing the form would lose something the person entered. */
 export function hasSalesFormInput(form: SalesSlipForm, opened: SalesSlipForm) {
-  const entered = ({ saleDate, partnerId, memo, items }: SalesSlipForm) =>
-    JSON.stringify([saleDate, partnerId, memo, items]);
+  const entered = ({
+    saleDate,
+    partnerId,
+    memo,
+    internalMemo,
+    items,
+  }: SalesSlipForm) =>
+    JSON.stringify([saleDate, partnerId, memo, internalMemo, items]);
   return entered(form) !== entered(opened);
+}
+
+/** Partner and payment state belong to one sales type and start over with another. */
+export function withSalesType(
+  form: SalesSlipForm,
+  salesType: SalesSlipForm["salesType"],
+): SalesSlipForm {
+  if (form.salesType === salesType) return form;
+  return {
+    ...form,
+    salesType,
+    partnerId: "",
+    partnerCandidates: undefined,
+    paymentStatus: salesType === "AUCTION" ? "정산 대기" : "미입금",
+    salesStatus: form.recordOnly
+      ? salesType === "AUCTION"
+        ? "출하 완료"
+        : "출고 완료"
+      : "작성중",
+    paymentMethod: salesType === "AUCTION" ? "경매 정산" : "",
+    receiptEnabled: false,
+    receiptAmount: "",
+    items: form.items.length > 0 ? form.items : [createEmptySalesItem()],
+  };
 }
 
 export function withSalesRecordingMode(
@@ -393,6 +426,7 @@ export function toCreateBusinessPartnerPayload(
 ): CreateBusinessPartnerPayload {
   return {
     name: form.name,
+    alias: nullableText(form.alias),
     partnerType: form.partnerType,
     ownerName: nullableText(form.ownerName),
     phone: nullableText(form.phone),
@@ -416,6 +450,7 @@ export function toCreateSalesSlipPayload(
     salesStatus: form.salesStatus,
     paymentMethod: nullableText(form.paymentMethod),
     memo: nullableText(form.memo),
+    internalMemo: nullableText(form.internalMemo),
     items: form.items.map((item) => ({
       varietyId: item.varietyId ? Number(item.varietyId) : null,
       itemName: item.itemName,
@@ -450,6 +485,7 @@ export function resetSalesSlipFormAfterSave(
     receiptAmount: "",
     receiptMethod: "CASH",
     memo: "",
+    internalMemo: "",
     items: [createEmptySalesItem()],
   };
 }
@@ -468,6 +504,7 @@ export function toSalesSlipForm(salesSlip: SalesSlip): SalesSlipForm {
     receiptDate: salesSlip.saleDate,
     receiptMethod: "CASH",
     memo: salesSlip.memo ?? "",
+    internalMemo: salesSlip.internalMemo ?? "",
     items: normalizeEditedSalesItemCapacities(
       salesSlip.items.map((item) => ({
         varietyId: item.varietyId == null ? "" : String(item.varietyId),

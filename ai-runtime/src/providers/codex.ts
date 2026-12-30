@@ -32,8 +32,7 @@ export function codexProvider(
       const directory = await mkdtemp(join(tmpdir(), "green-house-slip-"));
       try {
         const parts: (
-          | { type: "text"; text: string }
-          | { type: "local_image"; path: string }
+          { type: "text"; text: string } | { type: "local_image"; path: string }
         )[] = [];
         if (!context.session?.threadId) {
           parts.push({ type: "text", text: instructions });
@@ -161,7 +160,22 @@ export function codexProvider(
               event.item.type === "agent_message"
             )
               finalResponse = event.item.text;
-            if (event.type === "turn.completed") completed = true;
+            if (event.type === "turn.completed") {
+              completed = true;
+              const total = {
+                inputTokens: event.usage?.input_tokens ?? 0,
+                cachedInputTokens: event.usage?.cached_input_tokens ?? 0,
+                outputTokens: event.usage?.output_tokens ?? 0,
+              };
+              const before = context.session?.threadUsage;
+              context.reportUsage?.({
+                inputTokens: total.inputTokens - (before?.inputTokens ?? 0),
+                cachedInputTokens:
+                  total.cachedInputTokens - (before?.cachedInputTokens ?? 0),
+                outputTokens: total.outputTokens - (before?.outputTokens ?? 0),
+              });
+              if (context.session) context.session.threadUsage = total;
+            }
             if (event.type === "turn.failed" || event.type === "error") {
               context.diagnostic?.("codex_failed", {
                 eventType: event.type,

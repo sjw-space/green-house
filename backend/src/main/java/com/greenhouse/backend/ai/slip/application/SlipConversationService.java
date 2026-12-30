@@ -6,6 +6,7 @@ import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
 import com.greenhouse.backend.common.image.UploadImage;
 import com.greenhouse.backend.common.observability.SlipPhotoObservations;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
+import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -24,12 +25,15 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class SlipConversationService {
+  private static final int PARTNER_NAME_LIMIT = 500;
+
   private static final Logger log = LoggerFactory.getLogger(SlipConversationService.class);
   private final AgentRuntimePort runtime;
   private final AgentToolGateway tools;
   private final SlipExtractionService extraction;
   private final Clock clock;
   private final VarietySearchApi varieties;
+  private final BusinessPartnerQueryApi partners;
   private final SlipPhotoObservations observations;
   private final SlipReadingRecorder recorder;
   private final Map<String, Conversation> sessions = new ConcurrentHashMap<>();
@@ -48,7 +52,7 @@ public class SlipConversationService {
       throw new AgentException(429, "AI_SESSION_LIMIT", "진행 중인 사진 등록이 많습니다. 잠시 후 다시 시도해주세요.");
     String id = UUID.randomUUID().toString();
     var varietyNames = varieties.findActiveNamesWithLinkedGroups();
-    runtime.openSession(id, varietyNames);
+    runtime.openSession(id, varietyNames, partners.listActiveNames(PARTNER_NAME_LIMIT));
     sessions.put(id, new Conversation(actor, clock.instant().plusSeconds(1800)));
     return new SlipConversationResult.Session(id);
   }
@@ -163,6 +167,7 @@ public class SlipConversationService {
         session.active = run;
         run.channel = channel(session, requestId);
         scope.onActivity(run::publish);
+        scope.step(AgentToolGateway.StepKind.READING_STARTED, run.photoIds);
         run.publish();
         var next = new HashMap<>(session.photos);
         for (var photo : input.photos()) {
@@ -180,6 +185,7 @@ public class SlipConversationService {
         if (session.cancelled.contains(requestId)) throw cancelled();
       }
       run.stage = SlipConversationProgress.Stage.VALIDATING;
+      scope.step(AgentToolGateway.StepKind.CHECKING_STARTED, run.photoIds);
       run.publish();
       if (result == null || result.photos() == null || result.photos().size() != ids.size())
         throw invalidResult();
@@ -238,7 +244,7 @@ public class SlipConversationService {
     session.progress =
         new SlipProgressChannel(
             new SlipConversationProgress(
-                requestId, SlipConversationProgress.Stage.WAITING, List.of(), null));
+                requestId, SlipConversationProgress.Stage.WAITING, List.of(), null, List.of()));
     return session.progress;
   }
 
@@ -248,7 +254,11 @@ public class SlipConversationService {
       var last = session.progress.latest();
       session.progress.finish(
           new SlipConversationProgress(
-              last.requestId(), SlipConversationProgress.Stage.DONE, last.photoIds(), null));
+              last.requestId(),
+              SlipConversationProgress.Stage.DONE,
+              last.photoIds(),
+              null,
+              last.steps()));
     }
   }
 
@@ -293,7 +303,8 @@ public class SlipConversationService {
           id,
           stage,
           photoIds,
-          stage == SlipConversationProgress.Stage.DONE || scope == null ? null : scope.activity());
+          stage == SlipConversationProgress.Stage.DONE || scope == null ? null : scope.activity(),
+          scope == null ? List.of() : scope.steps());
     }
 
     void publish() {

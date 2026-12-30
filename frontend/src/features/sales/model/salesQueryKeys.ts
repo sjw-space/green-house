@@ -19,6 +19,12 @@ export const salesQueryKeys = {
       ["sales", "slips", "detail", salesSlipId] as const,
     returnArrivals: (id: number, page: number) =>
       ["sales", "slips", "returnArrivals", id, page, 10] as const,
+    correctionState: (salesSlipId: number) =>
+      ["sales", "slips", "correctionState", salesSlipId] as const,
+    correctionPreview: (salesSlipId: number, input: unknown) =>
+      ["sales", "slips", "correctionPreview", salesSlipId, input] as const,
+    corrections: (salesSlipId: number, page: number) =>
+      ["sales", "slips", "corrections", salesSlipId, page, 10] as const,
     photoInfo: (salesSlipId: number) =>
       ["sales", "slipPhotoInfo", salesSlipId] as const,
     photo: (salesSlipId: number) =>
@@ -174,6 +180,32 @@ export const salesQueryKeys = {
     review: (resultId?: number | null) =>
       ["sales", "collected-auction-review", resultId] as const,
     matchPreview: ["sales", "collected-auction-match-preview"] as const,
+    unlinkPreview: (resultId: number, revision: number) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "unlink",
+        revision,
+      ] as const,
+    excludePreview: (resultId: number, revision: number | undefined) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "exclude",
+        revision,
+      ] as const,
+    addedRowPreview: (request: unknown) =>
+      ["sales", "collected-auction-added-row-preview", request] as const,
+    correctionPreview: (resultId: number, request: unknown) =>
+      [
+        "sales",
+        "collected-auction-change-preview",
+        resultId,
+        "correction",
+        request,
+      ] as const,
     sourcePage: (resultId: number | null | undefined, page: number) =>
       ["sales", "fax-original-page", resultId, page] as const,
   },

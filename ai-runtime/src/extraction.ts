@@ -127,11 +127,17 @@ export async function extractWithResolutionFallback(
       p.sourceLongEdge > p.longEdge,
   );
   const retryWarnings = new Set<string>();
+  context.reportStep?.(
+    "FIRST_READ_DONE",
+    prepared.map((p) => p.photo.photoId),
+  );
   if (retry.length) {
     const originals = new Map(
       inputPhotos(input).map((photo) => [photo.photoId, photo]),
     );
     const larger: Prepared[] = [];
+    const retryIds = retry.map((p) => p.photo.photoId);
+    context.reportStep?.("REREAD_STARTED", retryIds);
     for (const first of retry) {
       context.signal.throwIfAborted();
       // Always regenerate from the original, never upscale the first-pass image.
@@ -170,8 +176,10 @@ export async function extractWithResolutionFallback(
           attempts: 2,
         });
       }
+      context.reportStep?.("REREAD_DONE", retryIds);
     } catch (error) {
       if (context.signal.aborted) throw error;
+      context.reportStep?.("REREAD_FAILED", retryIds);
       context.diagnostic?.("resolution_retry_failed", {
         code: error instanceof RuntimeError ? error.code : "AI_PROVIDER_FAILED",
       });

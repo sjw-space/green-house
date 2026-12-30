@@ -18,11 +18,13 @@ public class AgentToolController {
   public ApiResponse<Void> progress(
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestBody Progress progress) {
-    gateway.reportSummary(authorization, progress.summary());
+    if (progress.step() == null) gateway.reportSummary(authorization, progress.summary());
+    else gateway.reportStep(authorization, progress.step(), progress.photoIds());
     return ApiResponse.ok(null);
   }
 
-  public record Progress(String summary) {}
+  /** Either a summary or a step with the photos it concerns. */
+  public record Progress(String summary, AgentToolGateway.StepKind step, List<String> photoIds) {}
 
   @PostMapping("/{name}")
   public ApiResponse<List<?>> execute(

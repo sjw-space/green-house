@@ -80,7 +80,7 @@ public class AuctionShipmentLotRepositoryImpl implements AuctionShipmentLotRepos
             .join(auctionShipmentLot.shipment, auctionShipment)
             .fetchJoin()
             .where(conditions)
-            .orderBy(auctionShipmentLot.id.desc())
+            .orderBy(auctionShipment.shipmentDate.desc(), auctionShipmentLot.id.desc())
             .offset(pageable.getOffset())
             .limit(pageable.getPageSize())
             .fetch();

@@ -166,6 +166,7 @@ public class SalesSlipCreationTransaction {
             SalesTextNormalizer.defaultText(request.salesStatus(), "작성중"),
             SalesTextNormalizer.defaultText(request.paymentMethod(), type.defaultPaymentMethod()),
             SalesTextNormalizer.normalize(request.memo()));
+    salesSlip.updateInternalMemo(SalesTextNormalizer.normalize(request.internalMemo()));
 
     var quote =
         type == SalesType.DIRECT

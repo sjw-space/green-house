@@ -61,6 +61,7 @@ public class BusinessPartnerService {
     var partner =
         new BusinessPartner(
             request.name().trim(),
+            normalize(request.alias()),
             request.partnerType(),
             normalize(request.ownerName()),
             normalize(request.phone()),
@@ -77,6 +78,7 @@ public class BusinessPartnerService {
     var before = auditSupport.snapshot(partner);
     partner.update(
         request.name().trim(),
+        normalize(request.alias()),
         request.partnerType(),
         normalize(request.ownerName()),
         normalize(request.phone()),

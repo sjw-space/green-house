@@ -32,12 +32,15 @@ import type {
   CreateSalesSlipPayload,
   SalesSlipPhotoInput,
   SalesSlipDocumentForm,
+  SalesSlipPhotoExtraction,
+  SalesSlipReadingProgress,
 } from "../api/types";
 import {
   createInitialSalesForm,
   salesAllocationIssue,
   toCreateSalesSlipPayload,
   withSalesRecordingMode,
+  withSalesType,
 } from "../lib/salesForm";
 import {
   withRecognizedSalesSlip,
@@ -45,13 +48,32 @@ import {
   clearEditedSalesReviews,
   confirmSalesReview,
 } from "../lib/salesPhotoForm";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   preparedPhotoName,
   toPreparedSalesPhoto,
 } from "../lib/preparedSalesPhoto";
 import { createSalesSlipDraftActions } from "./salesSlipDraftActions";
+import { salesQueryKeys } from "./salesQueryKeys";
 import type { SalesSlipForm, SalesReviewField } from "./types";
+import {
+  hasOwnSalesInput,
+  mergeRereadSalesSlip,
+  resolveRereadForm,
+  resolveRereadItem,
+  type RereadFormField,
+  type RereadItemField,
+} from "../lib/salesPhotoReread";
+import {
+  confirmSharedQuantity,
+  releaseSharedQuantity,
+  sharedQuantityIssue,
+} from "../lib/salesPhotoReviews";
+import type { SalesReadingBatch } from "../lib/salesReadingProgress";
+import {
+  salesCorrectionLines,
+  type SalesCorrectionLine,
+} from "../lib/salesPhotoCorrections";
 
 import {
   cropSalesPhotoRegions,
@@ -69,10 +91,16 @@ type PhotoEntry = {
   documentForm: SalesSlipDocumentForm;
   photo: SalesSlipPhotoInput;
   form: SalesSlipForm;
+  /** The form as it was before the person typed: empty, or filled in by the last reading. */
+  baseForm: SalesSlipForm;
+  /** The photo was cropped again after the values were filled in. */
+  regionChanged: boolean;
   read: "waiting" | "reading" | "ready" | "failed";
   save: "draft" | "saving" | "saved";
   slipId?: number;
   notes: string[];
+  /** What the server filled in or changed in the last reading. */
+  corrections: SalesCorrectionLine[];
   recognized: boolean;
   recognition: {
     confidence: number;
@@ -82,6 +110,13 @@ type PhotoEntry = {
   error: string | null;
   pendingPayload: CreateSalesSlipPayload | null;
   requestKey: ReturnType<typeof createPendingCreationRequestKey>;
+};
+type ReadRun = {
+  requestId: string;
+  sessionId?: string;
+  controller: AbortController;
+  cancelRequested: boolean;
+  cancellation?: Promise<void>;
 };
 const MAX_ORIGINAL_PHOTOS = 10;
 const message = (error: unknown) =>
@@ -94,9 +129,17 @@ export function useSalesSlipPhotoRegistration(
   const documentDetectionConcurrency = useImagePreparationConcurrency();
   const [entries, setEntries] = useState<PhotoEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<
-    "upload" | "prepare" | "read" | "save" | null
-  >(null);
+  const client = useQueryClient();
+  const [operation, setBusy] = useState<"upload" | "prepare" | "save" | null>(
+    null,
+  );
+  // A bulk reading locks every document. Reading one document again locks only that one.
+  const [reading, setReading] = useState<{
+    bulk: boolean;
+    ids: string[];
+  } | null>(null);
+  const busy = operation ?? (reading?.bulk ? ("read" as const) : null);
+  const rereadingId = reading && !reading.bulk ? reading.ids[0] : null;
   const [regionProcessingProgress, setRegionProcessingProgress] = useState<{
     photoIds: string[];
     completed: number;
@@ -104,10 +147,12 @@ export function useSalesSlipPhotoRegistration(
   } | null>(null);
   const [extractionProgress, setExtractionProgress] = useState<{
     completed: number;
+    failed: number;
     total: number;
     batchIndex: number;
     batchCount: number;
     photoIds: string[];
+    batches: SalesReadingBatch[];
   } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [readingRequest, setReadingRequest] = useState<{
@@ -116,15 +161,9 @@ export function useSalesSlipPhotoRegistration(
   } | null>(null);
   const readingProgressQuery = useSalesSlipReadingProgress(
     readingRequest,
-    busy === "read" && !cancelling,
+    reading !== null && !cancelling,
   );
-  const activeRead = useRef<{
-    requestId: string;
-    sessionId?: string;
-    controller: AbortController;
-    cancelRequested: boolean;
-    cancellation?: Promise<void>;
-  } | null>(null);
+  const activeRead = useRef<ReadRun | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const sessionId = useRef<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
@@ -135,6 +174,7 @@ export function useSalesSlipPhotoRegistration(
     return () => {
       mounted.current = false;
       activeRequest.current?.abort();
+      activeRead.current?.controller.abort();
       if (sessionId.current) {
         void closeSalesSlipPhotoSession(sessionId.current).catch(() => {});
         sessionId.current = null;
@@ -186,8 +226,21 @@ export function useSalesSlipPhotoRegistration(
     );
   }
   const actions = createSalesSlipDraftActions((update) => {
-    if (selected) setForm(selected.id, update);
+    if (selected && selected.id !== rereadingId) setForm(selected.id, update);
   });
+
+  function isEdited(entry: PhotoEntry) {
+    return hasOwnSalesInput(entry.form, entry.baseForm);
+  }
+  function isRereading(entry: PhotoEntry) {
+    return (
+      rereadingId !== null &&
+      (entry.id === rereadingId ||
+        entries.some(
+          (child) => child.id === rereadingId && child.parentId === entry.id,
+        ))
+    );
+  }
 
   function createEntry(
     id: string,
@@ -197,6 +250,10 @@ export function useSalesSlipPhotoRegistration(
     rotationDegrees = 0,
     documentForm: SalesSlipDocumentForm = "UNKNOWN",
   ): PhotoEntry {
+    const form = withSalesRecordingMode(
+      createInitialSalesForm(businessDate),
+      true,
+    );
     return {
       id,
       photo,
@@ -204,10 +261,13 @@ export function useSalesSlipPhotoRegistration(
       region,
       rotationDegrees,
       documentForm,
-      form: withSalesRecordingMode(createInitialSalesForm(businessDate), true),
+      form,
+      baseForm: form,
+      regionChanged: false,
       read: "waiting",
       save: "draft",
       notes: [],
+      corrections: [],
       recognized: false,
       recognition: null,
       error: null,
@@ -295,7 +355,9 @@ export function useSalesSlipPhotoRegistration(
           entries.some(
             (child) =>
               child.parentId === entry.id &&
-              (child.save !== "draft" || child.pendingPayload),
+              (child.save !== "draft" ||
+                child.pendingPayload ||
+                child.id === rereadingId),
           ),
       )
     )
@@ -437,10 +499,16 @@ export function useSalesSlipPhotoRegistration(
         ),
     );
     if (
-      changed.some((entry) => entry.save !== "draft" || entry.pendingPayload)
+      changed.some(
+        (entry) =>
+          entry.save !== "draft" ||
+          entry.pendingPayload ||
+          entry.id === rereadingId,
+      )
     ) {
       patch(ownerId, {
-        error: "저장 완료 또는 저장 결과 확인 중인 전표는 수정할 수 없습니다.",
+        error:
+          "저장했거나 저장 결과 확인 중인 전표와 읽고 있는 전표는 수정할 수 없습니다.",
       });
       return false;
     }
@@ -459,6 +527,7 @@ export function useSalesSlipPhotoRegistration(
         if (existing && samePhotoRegion(existing.region, draft.region))
           return { existing };
         return {
+          existing,
           request: {
             region: draft.region,
             rotationDegrees: existing?.rotationDegrees ?? rotationDegrees,
@@ -473,28 +542,59 @@ export function useSalesSlipPhotoRegistration(
       );
       const cropped = await cropSalesPhotoRegions(owner.photo, requests);
       let cropIndex = 0;
-      const next = plan.map(
-        (item) =>
-          item.existing ??
-          createEntry(
+      const next = plan.map((item): PhotoEntry => {
+        if (!item.request) return item.existing;
+        const photo = cropped[cropIndex++];
+        const { region, rotationDegrees } = item.request;
+        if (!item.existing)
+          return createEntry(
             createUuid(),
-            cropped[cropIndex++],
+            photo,
             ownerId,
-            item.request!.region,
-            item.request!.rotationDegrees,
-          ),
-      );
+            region,
+            rotationDegrees,
+          );
+        // Only the photo changes. Reading it again is the person's decision.
+        return {
+          ...item.existing,
+          photo,
+          region,
+          documentForm: "UNKNOWN",
+          regionChanged: item.existing.recognized || isEdited(item.existing),
+          read:
+            item.existing.read === "failed" ? "waiting" : item.existing.read,
+          error: null,
+        };
+      });
       if (!mounted.current) return false;
-      for (const entry of changed)
-        if (sessionId.current)
+      for (const entry of changed) {
+        if (!sessionId.current) break;
+        try {
           await removeSalesSlipSessionPhoto(sessionId.current, entry.id);
+        } catch (error) {
+          // The next read opens a new conversation without the old photos.
+          if (!isExpiredPhotoSession(error)) throw error;
+          sessionId.current = null;
+        }
+      }
       if (!mounted.current) return false;
       setEntries((current) => {
         const rest = current.filter((entry) => entry.parentId !== ownerId);
         const index = rest.findIndex((entry) => entry.id === ownerId);
-        return [...rest.slice(0, index + 1), ...next, ...rest.slice(index + 1)];
+        // An untouched neighbour may have been read again while this photo was being cropped.
+        const documents = next.map((entry) =>
+          previous.includes(entry)
+            ? (current.find((item) => item.id === entry.id) ?? entry)
+            : entry,
+        );
+        return [
+          ...rest.slice(0, index + 1),
+          ...documents,
+          ...rest.slice(index + 1),
+        ];
       });
-      setSelectedId(ownerId);
+      if (!next.some((entry) => entry.id === selectedId))
+        setSelectedId(ownerId);
       return true;
     } catch (error) {
       patch(ownerId, { error: message(error) });
@@ -603,27 +703,46 @@ export function useSalesSlipPhotoRegistration(
     return run.cancellation;
   }
 
-  async function extractDocumentValues(targets: PhotoEntry[]) {
+  function recognizedForm(
+    form: SalesSlipForm,
+    result: SalesSlipPhotoExtraction,
+  ) {
+    return withRecognizedSalesSlip(
+      withSalesType(form, result.salesType ?? form.salesType),
+      result,
+      result.partnerId != null ? String(result.partnerId) : "",
+    );
+  }
+
+  async function extractDocumentValues(targets: PhotoEntry[], bulk: boolean) {
     if (
       running.current ||
+      activeRead.current ||
       !targets.length ||
       targets.some((entry) => !entry.parentId)
     )
       return;
-    running.current = true;
-    setBusy("read");
+    if (bulk) running.current = true;
+    setReading({
+      bulk,
+      ids: targets.map((entry) => entry.id),
+    });
+    setUploadError(null);
     const controller = new AbortController();
-    activeRequest.current = controller;
-    const run = {
+    const run: ReadRun = {
       requestId: createUuid(),
       controller,
       cancelRequested: false,
-    } as NonNullable<typeof activeRead.current>;
+    };
     activeRead.current = run;
     let currentBatch: PhotoEntry[] = [];
     let completed = 0;
+    let failed = 0;
+    const batches: SalesReadingBatch[] = [];
     setExtractionProgress({
       completed: 0,
+      failed: 0,
+      batches,
       total: targets.length,
       batchIndex: 0,
       batchCount: Math.ceil(targets.length / PHOTO_EXTRACTION_BATCH_SIZE),
@@ -645,6 +764,8 @@ export function useSalesSlipPhotoRegistration(
           setReadingRequest({ sessionId: id, requestId: run.requestId });
           setExtractionProgress({
             completed,
+            failed,
+            batches: [...batches],
             total: targets.length,
             batchIndex,
             batchCount,
@@ -688,47 +809,67 @@ export function useSalesSlipPhotoRegistration(
             )
           )
             throw new Error("사진별 인식 결과를 확인하지 못했습니다.");
+          let unread = 0;
           for (const entry of batchEntries) {
             const result = rows.find((row) => row.photoId === entry.id)?.result;
             if (!result) {
-              patch(entry.id, {
-                read: "failed",
-                error:
-                  "사진 내용을 읽지 못했습니다. 다시 읽거나 다시 촬영해주세요.",
-              });
+              unread++;
+              failReading(
+                entry,
+                "사진 내용을 읽지 못했습니다. 다시 읽거나 다시 촬영해주세요.",
+              );
               continue;
             }
-            const salesType = result.salesType ?? entry.form.salesType;
             const notes = [...(result.warnings ?? [])];
-            const partnerId =
-              result.partnerId != null ? String(result.partnerId) : "";
-            if (!partnerId) notes.push("거래처를 직접 선택해주세요.");
-            const entryActions = createSalesSlipDraftActions((update) =>
-              setForm(entry.id, update),
-            );
-            entryActions.selectSalesType(salesType);
-            setForm(entry.id, (current) =>
-              withRecognizedSalesSlip(current, result, partnerId),
-            );
+            if (result.partnerId == null)
+              notes.push("거래처를 직접 선택해주세요.");
             if (!result.saleDate) notes.push("판매일·출하일을 확인해주세요.");
-            patch(entry.id, {
-              read: "ready",
-              recognized: true,
-              recognition:
-                result.confidence != null
-                  ? {
-                      confidence: result.confidence,
-                      imageLongEdge: result.imageLongEdge,
-                      attempts: result.attempts,
-                    }
-                  : null,
-              notes,
-              error: null,
-            });
+            if (!mounted.current) return;
+            setEntries((current) =>
+              current.map((item) => {
+                // The answer belongs to the photo that was sent, not to a later crop of it.
+                if (item.id !== entry.id || item.photo !== entry.photo)
+                  return item;
+                const read = recognizedForm(item.form, result);
+                return {
+                  ...item,
+                  form: mergeRereadSalesSlip(item.baseForm, item.form, read),
+                  baseForm: read,
+                  regionChanged: false,
+                  read: "ready",
+                  recognized: true,
+                  recognition:
+                    result.confidence != null
+                      ? {
+                          confidence: result.confidence,
+                          imageLongEdge: result.imageLongEdge,
+                          attempts: result.attempts,
+                        }
+                      : null,
+                  notes,
+                  corrections: salesCorrectionLines(result),
+                  error: null,
+                };
+              }),
+            );
           }
           completed += batchEntries.length;
+          failed += unread;
+          batches.push({
+            steps:
+              client.getQueryData<SalesSlipReadingProgress>(
+                salesQueryKeys.slips.readingProgress(id, run.requestId),
+              )?.steps ?? [],
+            finishedAt: new Date().toISOString(),
+            read: batchEntries.length - unread,
+            failed: unread,
+          });
+          // The finished request is history now; its steps must not be listed twice.
+          setReadingRequest(null);
           setExtractionProgress({
             completed,
+            failed,
+            batches: [...batches],
             total: targets.length,
             batchIndex,
             batchCount,
@@ -746,37 +887,43 @@ export function useSalesSlipPhotoRegistration(
       )
         setUploadError(message(error));
       for (const entry of currentBatch)
-        patch(entry.id, {
-          read: "failed",
-          error:
-            controller.signal.aborted ||
+        failReading(
+          entry,
+          controller.signal.aborted ||
             run.cancelRequested ||
             (error instanceof ApiError && error.code === "AI_CANCELLED")
-              ? "자동 입력을 중지했습니다."
-              : message(error),
-        });
+            ? "자동 입력을 중지했습니다."
+            : message(error),
+        );
     } finally {
       await run.cancellation;
       if (activeRead.current === run) activeRead.current = null;
-      activeRequest.current = null;
-      running.current = false;
+      if (bulk) running.current = false;
       if (mounted.current) {
         setExtractionProgress(null);
         setReadingRequest(null);
-        setBusy(null);
+        setReading(null);
       }
     }
   }
 
+  /** Whatever was filled in or typed before stays, and only then does the document count as read. */
+  function failReading(entry: PhotoEntry, error: string) {
+    patch(entry.id, { read: entry.recognized ? "ready" : "failed", error });
+  }
+
   async function automaticInput(rotations: Record<string, number>) {
-    if (running.current) return;
+    if (running.current || activeRead.current) return;
     setUploadError(null);
     const prepared = await detectDocumentRegions(
       photosWithoutDocumentRegions,
       rotations,
     );
     if (!mounted.current || !prepared) return;
-    await extractDocumentValues(pendingPhotoDocuments(prepared));
+    await extractDocumentValues(
+      pendingPhotoDocuments(prepared, isEdited),
+      true,
+    );
   }
 
   async function saveSelected() {
@@ -784,15 +931,15 @@ export function useSalesSlipPhotoRegistration(
       !selected ||
       !selected.parentId ||
       selected.save === "saved" ||
+      selected.id === rereadingId ||
       running.current
     )
       return;
     let payload: CreateSalesSlipPayload;
     try {
-      const issue = salesAllocationIssue(
-        selected.form.items,
-        selected.form.recordOnly,
-      );
+      const issue =
+        sharedQuantityIssue(selected.form) ??
+        salesAllocationIssue(selected.form.items, selected.form.recordOnly);
       if (issue) throw new Error(issue);
       payload = selected.pendingPayload ?? {
         ...toCreateSalesSlipPayload(selected.form),
@@ -847,7 +994,7 @@ export function useSalesSlipPhotoRegistration(
   }
 
   async function removeSelected() {
-    if (!selected || running.current) return;
+    if (!selected || running.current || isRereading(selected)) return;
     const targets = entries.filter(
       (entry) => entry.id === selected.id || entry.parentId === selected.id,
     );
@@ -900,7 +1047,7 @@ export function useSalesSlipPhotoRegistration(
   }
 
   function connectGroups(indices: number[], groups: SalesOrchidGroupOption[]) {
-    if (!selected || !groups.length || busy) return;
+    if (!selected || !groups.length || busy || isRereading(selected)) return;
     try {
       setForm(
         selected.id,
@@ -916,11 +1063,16 @@ export function useSalesSlipPhotoRegistration(
     selectedId: selected?.id,
     setSelectedId,
     busy,
+    reading,
+    rereadingId,
+    isEdited,
+    isRereading,
     regionProcessingProgress,
     extractionProgress,
     readingProgress: readingProgressQuery.data,
     readingProgressUnavailable: readingProgressQuery.unavailable,
-    preparingReadingSession: readingRequest === null,
+    preparingReadingSession:
+      readingRequest === null && !extractionProgress?.batches.length,
     photosWithoutDocumentRegionsCount: photosWithoutDocumentRegions.length,
     cancelling,
     uploadError,
@@ -930,6 +1082,27 @@ export function useSalesSlipPhotoRegistration(
         setForm(selected.id, (form) =>
           confirmSalesReview(form, field, indices),
         );
+    },
+    resolveReread: (
+      choice:
+        | { index: number; field: RereadItemField }
+        | { index: null; field: RereadFormField },
+      useRead: boolean,
+    ) => {
+      if (selected)
+        setForm(selected.id, (form) =>
+          choice.index === null
+            ? resolveRereadForm(form, choice.field, useRead)
+            : resolveRereadItem(form, choice.index, choice.field, useRead),
+        );
+    },
+    confirmSharedQuantity: (id: number) => {
+      if (selected)
+        setForm(selected.id, (form) => confirmSharedQuantity(form, id));
+    },
+    releaseSharedQuantity: (id: number) => {
+      if (selected)
+        setForm(selected.id, (form) => releaseSharedQuantity(form, id));
     },
     setRecordingMode,
     connectGroups,
@@ -943,7 +1116,7 @@ export function useSalesSlipPhotoRegistration(
       selected?.parentId &&
       selected.save === "draft" &&
       !selected.pendingPayload
-        ? extractDocumentValues([selected])
+        ? extractDocumentValues([selected], false)
         : Promise.resolve(),
     cancelReading,
   };

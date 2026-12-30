@@ -11,6 +11,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -84,7 +85,16 @@ public class SalesSlip extends BaseEntity {
   @Column(columnDefinition = "text")
   private String memo;
 
+  /** For the farm only; never printed. */
+  @Column(name = "internal_memo", columnDefinition = "text")
+  private String internalMemo;
+
+  @Column(name = "correction_count", nullable = false)
+  @org.hibernate.annotations.ColumnDefault("0")
+  private Integer correctionCount = 0;
+
   @OneToMany(mappedBy = "salesSlip", cascade = CascadeType.ALL, orphanRemoval = true)
+  @OrderBy("id ASC")
   private List<SalesSlipItem> items = new ArrayList<>();
 
   public SalesSlip(
@@ -143,6 +153,48 @@ public class SalesSlip extends BaseEntity {
     this.paymentStatus = paymentStatus;
     this.paymentMethod = paymentMethod;
     this.memo = memo;
+  }
+
+  public void updateInternalMemo(String internalMemo) {
+    this.internalMemo = internalMemo;
+  }
+
+  /** Only a slip that was shipped is corrected; a draft is edited and a canceled one stays. */
+  public boolean isCorrectable() {
+    return isOutboundCompleted();
+  }
+
+  public void correctSaleDate(LocalDate saleDate) {
+    if (saleDate == null) throw new IllegalArgumentException("판매일이 필요합니다.");
+    this.saleDate = saleDate;
+  }
+
+  /**
+   * Adds an item a correction found missing. The slip total stays: on an auction slip it is the sum
+   * of the auction results, which an item without a result does not change.
+   */
+  public void addCorrectedItem(SalesSlipItem item) {
+    requireAuctionItemCorrection();
+    item.setSalesSlip(this);
+    items.add(item);
+  }
+
+  public void removeCorrectedItem(SalesSlipItem item) {
+    requireAuctionItemCorrection();
+    if (items.size() == 1) throw new IllegalArgumentException("전표에는 품목이 1개 이상 있어야 합니다.");
+    items.remove(item);
+  }
+
+  private void requireAuctionItemCorrection() {
+    if (salesType != SalesType.AUCTION)
+      throw new IllegalArgumentException("일반 판매 전표의 정정에서는 품목을 추가하거나 뺄 수 없습니다.");
+  }
+
+  /** Returns the number of the correction just made. */
+  public int countCorrection() {
+    if (!isCorrectable()) throw new IllegalArgumentException("완료된 전표만 정정할 수 있습니다.");
+    correctionCount++;
+    return correctionCount;
   }
 
   public void updateExpectedPaymentDate(LocalDate expectedPaymentDate) {

@@ -13,6 +13,7 @@ import {
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { BusinessPartnerForm } from "../../model/types";
 import { TextField } from "../common/FormFields";
+import { PartnerAliasField } from "./PartnerAliasField";
 import { Button } from "@/shared/ui/primitives/button";
 
 export type BusinessPartnerDetailMode = "read" | "basic" | "print";
@@ -136,6 +137,10 @@ export function BusinessPartnerEditSection({
               value={form.name}
               onChange={(value) => change("name", value)}
             />
+            <PartnerAliasField
+              value={form.alias}
+              onChange={(value) => change("alias", value)}
+            />
             <div className="grid grid-cols-2 gap-3">
               <TextField
                 label="대표자"
@@ -175,6 +180,7 @@ export function BusinessPartnerEditSection({
           <section>
             <SectionTitle>기본 정보</SectionTitle>
             <DetailFields inset={false} className="mt-2">
+              <DetailField label="별칭" value={partner.alias} span="full" />
               <DetailField label="대표자" value={partner.ownerName} />
               <DetailField label="전화번호" value={partner.phone} />
               <DetailField label="주소" value={partner.address} span="full" />

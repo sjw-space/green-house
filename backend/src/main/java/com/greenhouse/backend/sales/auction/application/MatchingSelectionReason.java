@@ -4,6 +4,7 @@ package com.greenhouse.backend.sales.auction.application;
 public enum MatchingSelectionReason {
   LOT_NOT_SELECTABLE,
   RESULT_LINKED,
+  RESULT_EXCLUDED,
   RESULT_IDENTITY_CHANGED,
   RESULT_IDENTITY_MISSING,
   RESULT_VALUES_UNREADABLE,

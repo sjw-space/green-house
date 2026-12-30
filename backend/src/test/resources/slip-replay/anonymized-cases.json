@@ -1,0 +1,1148 @@
+{
+  "truth": {
+    "slips": [
+      {
+        "id": "blank-numbers",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": "1대",
+            "unit": 15,
+            "boxes": 2,
+            "quantity": 30,
+            "unitPrice": 1000,
+            "amount": 30000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 4,
+            "unitPrice": 2000,
+            "amount": 8000
+          },
+          {
+            "itemName": "다솜 핑크",
+            "varietyId": 3,
+            "spec": null,
+            "unit": null,
+            "boxes": 1,
+            "quantity": 10,
+            "unitPrice": 500,
+            "amount": 5000
+          }
+        ],
+        "cells": [],
+        "bundles": []
+      },
+      {
+        "id": "loose-pieces",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 12,
+            "boxes": 3,
+            "quantity": 41,
+            "unitPrice": 1000,
+            "amount": 41000
+          },
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 12,
+            "boxes": 3,
+            "quantity": 36,
+            "unitPrice": 1000,
+            "amount": 36000
+          }
+        ],
+        "cells": [
+          {
+            "item": 0,
+            "field": "unit",
+            "basis": "USER_CONFIRMED",
+            "saved": null
+          }
+        ],
+        "bundles": []
+      },
+      {
+        "id": "ditto-and-notation",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": "3송이~",
+            "unit": 15,
+            "boxes": 2,
+            "quantity": 30,
+            "unitPrice": 1000,
+            "amount": 30000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": "3송이~",
+            "unit": 15,
+            "boxes": 1,
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          },
+          {
+            "itemName": "다솜 핑크",
+            "varietyId": 3,
+            "spec": "6\"",
+            "unit": null,
+            "boxes": null,
+            "quantity": 4,
+            "unitPrice": 2000,
+            "amount": 8000
+          },
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": "6\"",
+            "unit": null,
+            "boxes": null,
+            "quantity": 4,
+            "unitPrice": 2000,
+            "amount": 8000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": 2,
+            "quantity": 20,
+            "unitPrice": 500,
+            "amount": 10000
+          }
+        ],
+        "cells": [],
+        "bundles": []
+      },
+      {
+        "id": "shared-all-written",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 7,
+            "unitPrice": 1000,
+            "amount": 7000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 8,
+            "unitPrice": 1000,
+            "amount": 8000
+          }
+        ],
+        "cells": [
+          {
+            "item": 0,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 0,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 0,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          }
+        ],
+        "bundles": [
+          {
+            "items": [
+              0,
+              1
+            ],
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          }
+        ]
+      },
+      {
+        "id": "shared-one-written",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 7,
+            "unitPrice": 1000,
+            "amount": 7000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 8,
+            "unitPrice": 1000,
+            "amount": 8000
+          },
+          {
+            "itemName": "다솜 핑크",
+            "varietyId": 3,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 2,
+            "unitPrice": 1000,
+            "amount": 2000
+          }
+        ],
+        "cells": [
+          {
+            "item": 0,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 0,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 0,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 1,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 2,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 2,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          },
+          {
+            "item": 2,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "BUNDLE"
+          }
+        ],
+        "bundles": [
+          {
+            "items": [
+              0,
+              1,
+              2
+            ],
+            "quantity": 17,
+            "unitPrice": 1000,
+            "amount": 17000
+          }
+        ]
+      },
+      {
+        "id": "cancelled-row",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 15,
+            "boxes": 1,
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": 15,
+            "boxes": 2,
+            "quantity": 30,
+            "unitPrice": 1000,
+            "amount": 30000
+          }
+        ],
+        "cells": [
+          {
+            "item": null,
+            "field": "itemCount",
+            "basis": "SAVED",
+            "category": "CANCELLED"
+          }
+        ],
+        "bundles": []
+      },
+      {
+        "id": "amount-only-row",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 15,
+            "boxes": 1,
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          }
+        ],
+        "cells": [
+          {
+            "item": null,
+            "field": "itemCount",
+            "basis": "SAVED",
+            "category": "USER_EXCLUDED"
+          }
+        ],
+        "bundles": []
+      },
+      {
+        "id": "service-row",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 15,
+            "boxes": 1,
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": 1,
+            "quantity": 1,
+            "unitPrice": 0,
+            "amount": 0
+          }
+        ],
+        "cells": [
+          {
+            "item": 1,
+            "field": "quantity",
+            "basis": "SAVED",
+            "category": "SERVICE"
+          },
+          {
+            "item": 1,
+            "field": "unitPrice",
+            "basis": "SAVED",
+            "category": "SERVICE"
+          },
+          {
+            "item": 1,
+            "field": "amount",
+            "basis": "SAVED",
+            "category": "SERVICE"
+          }
+        ],
+        "bundles": []
+      },
+      {
+        "id": "overwritten-date",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 15,
+            "boxes": 1,
+            "quantity": 15,
+            "unitPrice": 1000,
+            "amount": 15000
+          }
+        ],
+        "cells": [
+          {
+            "item": null,
+            "field": "saleDate",
+            "basis": "USER_CONFIRMED",
+            "category": "OVERWRITTEN",
+            "saved": "2026-01-15"
+          }
+        ],
+        "bundles": []
+      },
+      {
+        "id": "conflict",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "가람",
+            "varietyId": 1,
+            "spec": null,
+            "unit": 15,
+            "boxes": 2,
+            "quantity": 30,
+            "unitPrice": 1000,
+            "amount": 30000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": 10,
+            "boxes": 2,
+            "quantity": 20,
+            "unitPrice": 1000,
+            "amount": 20000
+          }
+        ],
+        "cells": [],
+        "bundles": []
+      },
+      {
+        "id": "names",
+        "salesType": "DIRECT",
+        "saleDate": "2026-01-15",
+        "partnerId": 1,
+        "items": [
+          {
+            "itemName": "다솜 핑크",
+            "varietyId": 3,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 10,
+            "unitPrice": 1000,
+            "amount": 10000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 10,
+            "unitPrice": 1000,
+            "amount": 10000
+          },
+          {
+            "itemName": "나래",
+            "varietyId": 2,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 10,
+            "unitPrice": 1000,
+            "amount": 10000
+          },
+          {
+            "itemName": "다솜 핑크",
+            "varietyId": 3,
+            "spec": null,
+            "unit": null,
+            "boxes": null,
+            "quantity": 10,
+            "unitPrice": 1000,
+            "amount": 10000
+          }
+        ],
+        "cells": [],
+        "bundles": []
+      }
+    ]
+  },
+  "readings": {
+    "mode": "RECORDED",
+    "label": "익명 고정 사례",
+    "readings": [
+      {
+        "slipId": "blank-numbers",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1,
+          2
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": "1대",
+              "unit": 15,
+              "boxes": 2,
+              "quantity": null,
+              "unitPrice": 1000,
+              "amount": 30000
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 4,
+              "unitPrice": null,
+              "amount": 8000
+            },
+            {
+              "itemName": "다솜 핑크",
+              "varietyId": 3,
+              "spec": null,
+              "unit": null,
+              "boxes": 1,
+              "quantity": 10,
+              "unitPrice": 500,
+              "amount": null
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "loose-pieces",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 12,
+              "boxes": 3,
+              "quantity": null,
+              "unitPrice": 1000,
+              "amount": 41000,
+              "looseQuantity": 5
+            },
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 12,
+              "boxes": 3,
+              "quantity": 36,
+              "unitPrice": 1000,
+              "amount": 36000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "ditto-and-notation",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": "3송이~",
+              "unit": 15,
+              "boxes": 2,
+              "quantity": 30,
+              "unitPrice": 1000,
+              "amount": 30000
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": "〃~",
+              "unit": null,
+              "boxes": null,
+              "quantity": 15,
+              "unitPrice": null,
+              "amount": 15000,
+              "dittoFields": [
+                "UNIT",
+                "BOXES",
+                "UNIT_PRICE"
+              ]
+            },
+            {
+              "itemName": "다솜 핑크",
+              "varietyId": 3,
+              "spec": "6″",
+              "unit": null,
+              "boxes": null,
+              "quantity": 4,
+              "unitPrice": 2000,
+              "amount": 8000
+            },
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": "\"",
+              "unit": null,
+              "boxes": null,
+              "quantity": 4,
+              "unitPrice": 2000,
+              "amount": 8000
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": "2판",
+              "unit": null,
+              "boxes": null,
+              "quantity": 20,
+              "unitPrice": 500,
+              "amount": 10000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "shared-all-written",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 7,
+              "unitPrice": null,
+              "amount": null
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 8,
+              "unitPrice": null,
+              "amount": null
+            }
+          ],
+          "bundles": [
+            {
+              "itemIndexes": [
+                0,
+                1
+              ],
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000
+            }
+          ],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "shared-one-written",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1,
+          2
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": null,
+              "unitPrice": null,
+              "amount": null
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": null,
+              "unitPrice": null,
+              "amount": null
+            },
+            {
+              "itemName": "다솜 핑크",
+              "varietyId": 3,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 2,
+              "unitPrice": null,
+              "amount": null
+            }
+          ],
+          "bundles": [
+            {
+              "itemIndexes": [
+                0,
+                1,
+                2
+              ],
+              "quantity": 17,
+              "unitPrice": 1000,
+              "amount": 17000
+            }
+          ],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "cancelled-row",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          2
+        ],
+        "excludedRows": [
+          {
+            "row": 1,
+            "reason": "CANCELLED"
+          }
+        ],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 15,
+              "boxes": 1,
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000
+            },
+            {
+              "itemName": "다솜 핑크",
+              "varietyId": 3,
+              "spec": null,
+              "unit": 15,
+              "boxes": 1,
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000,
+              "mark": "CANCELLED"
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": 15,
+              "boxes": 2,
+              "quantity": 30,
+              "unitPrice": 1000,
+              "amount": 30000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "amount-only-row",
+        "stage": "MODEL",
+        "rows": [
+          0
+        ],
+        "excludedRows": [
+          {
+            "row": 1,
+            "reason": "USER_EXCLUDED"
+          }
+        ],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 15,
+              "boxes": 1,
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000
+            },
+            {
+              "itemName": "다솜 핑크",
+              "varietyId": 3,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": null,
+              "unitPrice": null,
+              "amount": 30000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "service-row",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 15,
+              "boxes": 1,
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": null,
+              "boxes": 1,
+              "quantity": null,
+              "unitPrice": null,
+              "amount": null,
+              "mark": "SERVICE"
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "overwritten-date",
+        "stage": "MODEL",
+        "rows": [
+          0
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-16",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 15,
+              "boxes": 1,
+              "quantity": 15,
+              "unitPrice": 1000,
+              "amount": 15000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": [
+            {
+              "field": "SALE_DATE",
+              "itemIndex": null,
+              "reason": "판독 확인 필요",
+              "cause": "OVERWRITTEN"
+            }
+          ]
+        }
+      },
+      {
+        "slipId": "conflict",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": 1,
+          "items": [
+            {
+              "itemName": "가람",
+              "varietyId": 1,
+              "spec": null,
+              "unit": 15,
+              "boxes": 2,
+              "quantity": 29,
+              "unitPrice": 1000,
+              "amount": 30000
+            },
+            {
+              "itemName": "나래",
+              "varietyId": 2,
+              "spec": null,
+              "unit": 10,
+              "boxes": 2,
+              "quantity": null,
+              "unitPrice": 1000,
+              "amount": 25000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": []
+        }
+      },
+      {
+        "slipId": "names",
+        "stage": "MODEL",
+        "rows": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "excludedRows": [],
+        "result": {
+          "salesType": "DIRECT",
+          "saleDate": "2026-01-15",
+          "partnerId": null,
+          "items": [
+            {
+              "itemName": "다솜핑크",
+              "varietyId": null,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 10,
+              "unitPrice": 1000,
+              "amount": 10000
+            },
+            {
+              "itemName": "a121",
+              "varietyId": null,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 10,
+              "unitPrice": 1000,
+              "amount": 10000
+            },
+            {
+              "itemName": "121번",
+              "varietyId": null,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 10,
+              "unitPrice": 1000,
+              "amount": 10000
+            },
+            {
+              "itemName": "다솜 핑쿠",
+              "varietyId": null,
+              "spec": null,
+              "unit": null,
+              "boxes": null,
+              "quantity": 10,
+              "unitPrice": 1000,
+              "amount": 10000
+            }
+          ],
+          "bundles": [],
+          "warnings": [],
+          "confidence": 85,
+          "reviewFields": [],
+          "partnerName": "하늘농원"
+        }
+      }
+    ]
+  },
+  "catalog": {
+    "varieties": [
+      {
+        "id": 1,
+        "name": "가람",
+        "alias": null,
+        "genus": "속가",
+        "active": true
+      },
+      {
+        "id": 2,
+        "name": "나래",
+        "alias": "A121",
+        "genus": "속나",
+        "active": true
+      },
+      {
+        "id": 3,
+        "name": "다솜 핑크",
+        "alias": null,
+        "genus": "속다",
+        "active": true
+      }
+    ],
+    "partners": [
+      {
+        "id": 1,
+        "name": "하늘 농원",
+        "partnerType": "WHOLESALE",
+        "active": true
+      }
+    ]
+  }
+}

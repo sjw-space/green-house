@@ -125,6 +125,9 @@ DATE_JSON_FIELDS = {
 EXCLUDED_DEMO_TABLES = (
     "ai_slip_readings",
     "auction_at_orchid_observations",
+    # Deleted first: it refers to the observations and corrections below.
+    "auction_collected_unlinks",
+    "auction_collected_exclusions",
     "auction_collected_allocations",
     "auction_collected_corrections",
     "auction_collected_observations",
@@ -138,6 +141,8 @@ EXCLUDED_DEMO_TABLES = (
     "push_deliveries",
     "push_muted_types",
     "push_subscriptions",
+    # Corrections keep typed names, prices and reasons as they were.
+    "sales_slip_corrections",
     "sales_slip_photos",
 )
 PRICE_JSON_FIELDS = {"unitPrice", "previousUnitPrice", "nextUnitPrice"}
@@ -156,7 +161,9 @@ AMOUNT_JSON_FIELDS = {
     "originalAmount", "currentAmount", "refundDueAmount",
 }
 SENSITIVE_JSON_FIELDS = {
+    "alias",
     "memo",
+    "internalMemo",
     "reason",
     "description",
     "note",
@@ -472,6 +479,7 @@ def fetch_all(cursor: Any, query: str, params: Sequence[Any] = ()) -> list[tuple
 def collect_original_sensitive_values(cursor: Any) -> set[str]:
     sources = (
         ("business_partners", "address"),
+        ("business_partners", "alias"),
         ("business_partners", "memo"),
         ("business_partners", "name"),
         ("business_partners", "owner_name"),
@@ -517,6 +525,7 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
         ("inbound_records", "memo"),
         ("orchid_groups", "memo"),
         ("sales_slips", "memo"),
+        ("sales_slips", "internal_memo"),
         ("sales_slip_items", "memo"),
         ("sales_slip_photos", "file_name"),
         ("sales_slip_photos", "storage_key"),
@@ -537,9 +546,11 @@ def collect_original_sensitive_values(cursor: Any) -> set[str]:
     for table, column in sources:
         query = f"SELECT DISTINCT {column}::text FROM {table} WHERE {column} IS NOT NULL"
         for (raw,) in fetch_all(cursor, query):
-            value = raw.strip()
-            if is_sensitive_candidate(value):
-                values.add(value)
+            # Aliases are one comma-separated column, and each one is a partner's name.
+            for part in raw.split(",") if column == "alias" else (raw,):
+                value = part.strip()
+                if is_sensitive_candidate(value):
+                    values.add(value)
     for table, column, fields in (
         ("orchid_group_mutation_entries", "before_state", ("genus", "varietyName", "memo")),
         ("orchid_group_mutation_entries", "after_state", ("genus", "varietyName", "memo")),
@@ -684,7 +695,7 @@ def clear_sensitive_data(cursor: Any) -> None:
         "UPDATE physical_beds SET memo=NULL",
         "UPDATE sales_inventory_movements SET memo=NULL",
         "UPDATE sales_slip_items SET memo=NULL",
-        "UPDATE sales_slips SET memo=NULL",
+        "UPDATE sales_slips SET memo=NULL, internal_memo=NULL, correction_count=0",
         "UPDATE work_records SET memo=NULL, cancel_reason=CASE WHEN cancel_reason IS NULL THEN NULL ELSE '데모 취소 사유' END",
         "UPDATE work_operations SET memo=NULL, void_reason=CASE WHEN void_reason IS NULL THEN NULL ELSE '데모 취소 사유' END",
         "UPDATE work_operation_targets SET exclusion_reason=CASE WHEN exclusion_reason IS NULL THEN NULL ELSE '데모 제외 사유' END",
@@ -738,6 +749,7 @@ def anonymize_partners(cursor: Any, key: str) -> None:
               WHEN 'AUCTION_HOUSE' THEN
                 '데모 경매장 ' || lpad(numbered.type_sequence::text, 3, '0')
             END,
+            alias=NULL,
             owner_name=CASE
               WHEN partner.owner_name IS NULL THEN NULL
               ELSE '데모 대표 ' || lpad(numbered.type_sequence::text, 3, '0')

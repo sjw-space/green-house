@@ -1,10 +1,14 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import {
   calculateSalesItemAllocated,
   calculateSalesItemAmount,
 } from "../../lib/salesForm";
+import {
+  needsExplicitConfirm,
+  salesReviewGroups,
+} from "../../lib/salesPhotoReviews";
 import type {
   SalesAllocationForm,
   SalesItemForm,
@@ -30,6 +34,7 @@ export function SalesSlipItemEditor({
   onChange,
   onRemove,
   onConfirmReview,
+  notes,
 }: {
   item: SalesItemForm;
   index: number;
@@ -48,11 +53,20 @@ export function SalesSlipItemEditor({
   onChange: (index: number, field: keyof SalesItemForm, value: string) => void;
   onRemove: (index: number) => void;
   onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
+  notes?: ReactNode;
 }) {
   function reviewFor(field: SalesReviewField): InputReview | undefined {
-    const reason = item.fieldReviews?.[field];
-    return reason && onConfirmReview
-      ? { reason, onConfirm: () => onConfirmReview(field, [index]) }
+    const review = item.fieldReviews?.[field];
+    return review && onConfirmReview
+      ? {
+          reason: review.reason,
+          explicit: needsExplicitConfirm(review.cause),
+          // Fields filled in from one calculation are one thing to look at.
+          onConfirm: () =>
+            salesReviewGroups(item.fieldReviews)
+              .find((group) => group.fields.includes(field))
+              ?.fields.forEach((name) => onConfirmReview(name, [index])),
+        }
       : undefined;
   }
   const allocationId = useId();
@@ -149,6 +163,7 @@ export function SalesSlipItemEditor({
             />
           </div>
         </div>
+        {notes}
         {showAllocations ? (
           <div className="rounded-md bg-muted p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

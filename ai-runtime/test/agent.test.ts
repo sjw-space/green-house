@@ -20,6 +20,7 @@ const result = {
   warnings: [],
   confidence: 90,
   reviewFields: [],
+  bundles: [],
 };
 const input: SlipInput = {
   requestId: "test-run",

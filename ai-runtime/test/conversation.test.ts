@@ -23,6 +23,7 @@ const slip = {
   warnings: [],
   confidence: 90,
   reviewFields: [],
+  bundles: [],
 };
 const photo = (id: string) => ({
   photoId: id,
@@ -248,6 +249,7 @@ test("one batch of ten photos and individual rereads reuse the Codex thread", as
   const names = Array.from({ length: 12 }, (_, i) => `초기참조품종${i}`);
   const state: SessionState = {
     varietyNames: names,
+    partnerNames: ["초기참조거래처"],
     history: [],
     turns: 0,
     expiresAt: Date.now() + 10000,
@@ -381,12 +383,22 @@ test("runtime requires an open session, validates photo IDs and closes conversat
           .status,
         400,
       );
+    assert.equal(
+      (
+        await send("/sessions", {
+          sessionId: input.sessionId,
+          partnerNames: [""],
+        })
+      ).status,
+      400,
+    );
     const names = ["하니문", "프라그랑스"];
     assert.equal(
       (
         await send("/sessions", {
           sessionId: input.sessionId,
           varietyNames: [...names, names[0]],
+          partnerNames: ["하늘 난원", "하늘 난원"],
         })
       ).status,
       200,
@@ -395,6 +407,7 @@ test("runtime requires an open session, validates photo IDs and closes conversat
     assert.equal(first.status, 200);
     assert.equal((await first.json()).photos.length, 10);
     assert.deepEqual((states[0] as SessionState).varietyNames, names);
+    assert.deepEqual((states[0] as SessionState).partnerNames, ["하늘 난원"]);
     // Reopening an existing ID must not replace its initial reference snapshot.
     assert.equal(
       (
