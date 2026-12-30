@@ -49,5 +49,6 @@
   ],
   "UpdateOrchidGroupMutationCommand": [
     "01e0db71191c68708de4c2d63078f03123767854783567fc1c2e8facc6b17c09"
-  ]
+  ],
+  "ReassignOrchidGroupVarietyMutationCommand": ["97ad4f7bab263e42a8f830d9d67f080bb055c35aeca52604af80b7cf67948ac3"]
 }

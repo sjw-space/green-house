@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  hashKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { createEmptyPage } from "@/shared/api/page";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
@@ -6,7 +11,9 @@ import {
   createVariety,
   deactivateVariety,
   deleteVariety,
+  getVarietyMerges,
   getVarietyOrchidGroups,
+  mergeVariety,
   updateVariety,
 } from "../api/inventoryApi";
 import type { InventoryRouteState } from "../lib/inventoryRouteState";
@@ -20,7 +27,12 @@ import {
   varietyPageQueryOptions,
 } from "./inventoryQueryOptions";
 import { inventoryQueryKeys } from "./inventoryQueryKeys";
-import type { Variety, VarietyFilterState, VarietyPayload } from "./types";
+import type {
+  Variety,
+  VarietyFilterState,
+  VarietyMergePayload,
+  VarietyPayload,
+} from "./types";
 
 export function useVarieties({
   routeState,
@@ -46,6 +58,12 @@ export function useVarieties({
   const groupsQuery = useQuery({
     queryKey: inventoryQueryKeys.varieties.groups(selected?.id ?? 0),
     queryFn: () => getVarietyOrchidGroups(selected?.id as number),
+    enabled: selected != null,
+  });
+
+  const mergesQuery = useQuery({
+    queryKey: inventoryQueryKeys.varieties.merges(selected?.id ?? 0),
+    queryFn: () => getVarietyMerges(selected?.id as number),
     enabled: selected != null,
   });
 
@@ -90,6 +108,35 @@ export function useVarieties({
     },
   });
 
+  const mergeMutation = useMutation({
+    mutationFn: ({
+      keptId,
+      payload,
+    }: {
+      keptId: number;
+      payload: VarietyMergePayload;
+    }) => mergeVariety(keptId, payload),
+    onSuccess: async (kept, { payload }) => {
+      setSelectedId(kept.id);
+      const gone = [
+        inventoryQueryKeys.varieties.groups(payload.mergedVarietyId),
+        inventoryQueryKeys.varieties.merges(payload.mergedVarietyId),
+      ].map(hashKey);
+      // Groups, slips, inbound records and matching rules now name the kept variety.
+      await queryClient.invalidateQueries({
+        predicate: (query) => !gone.includes(query.queryHash),
+      });
+      const page = queryClient.getQueryData(
+        varietyPageQueryOptions(routeState).queryKey,
+      );
+      if (!page?.content.some((item) => item.id === kept.id))
+        listState.applyFilters({
+          ...createEmptyVarietyFilters(),
+          keyword: kept.name,
+        });
+    },
+  });
+
   return {
     ...listState,
     resetPopupFilters: () => listState.removeFilters(["genus", "status"]),
@@ -99,6 +146,7 @@ export function useVarieties({
     selectedId: selected?.id ?? null,
     lookup: lookupQuery.data ?? { genera: [], varieties: [] },
     connectedGroups: groupsQuery.data ?? [],
+    merges: mergesQuery.data ?? [],
     select: setSelectedId,
     create: async (payload: VarietyPayload) => {
       await createMutation.mutateAsync(payload);
@@ -112,6 +160,10 @@ export function useVarieties({
     remove: async (varietyId: number) => {
       await deleteMutation.mutateAsync(varietyId);
     },
+    /** Its failure is shown in the merge window, not above the list. */
+    merge: async (keptId: number, payload: VarietyMergePayload) => {
+      await mergeMutation.mutateAsync({ keptId, payload });
+    },
     loading:
       query.isFetching ||
       createMutation.isPending ||
@@ -123,6 +175,7 @@ export function useVarieties({
       query.error ??
         lookupQuery.error ??
         groupsQuery.error ??
+        mergesQuery.error ??
         createMutation.error ??
         updateMutation.error ??
         deactivateMutation.error ??

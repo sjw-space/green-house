@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Merge, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
@@ -23,8 +23,10 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type {
   ConnectedOrchidGroup,
   Variety,
+  VarietyMergeRecord,
   VarietyPayload,
 } from "../../model/types";
+import { mergeRecordLine } from "../../lib/varietyMerge";
 import { DetailRow } from "../common/InventoryPrimitives";
 import { ColorField } from "../common/ColorField";
 import { PotSizeInput } from "../common/PotSizeInput";
@@ -80,6 +82,7 @@ export function VarietyView({
   loading,
   pageData,
   connectedGroups,
+  merges,
   selectedId,
   loadingGroups = false,
   onSelect,
@@ -87,6 +90,7 @@ export function VarietyView({
   onUpdate,
   onDeactivate,
   onDelete,
+  onMerge,
   onPageChange,
   onPageSizeChange,
 }: {
@@ -96,6 +100,7 @@ export function VarietyView({
   loading: boolean;
   pageData: Page<Variety>;
   connectedGroups: Variety["connectedGroups"];
+  merges: VarietyMergeRecord[];
   selectedId: number;
   loadingGroups?: boolean;
   onSelect: (id: number) => void;
@@ -103,6 +108,7 @@ export function VarietyView({
   onUpdate: (varietyId: number, payload: VarietyPayload) => Promise<void>;
   onDeactivate: (varietyId: number) => Promise<void>;
   onDelete: (varietyId: number) => Promise<void>;
+  onMerge: (variety: Variety) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }) {
@@ -330,6 +336,12 @@ export function VarietyView({
                     >
                       삭제
                     </DetailActionButton>
+                    <DetailActionButton
+                      icon={Merge}
+                      onClick={() => onMerge(selected)}
+                    >
+                      합치기
+                    </DetailActionButton>
                   </>
                 )
               }
@@ -484,6 +496,26 @@ export function VarietyView({
                       span="full"
                     />
                   </DetailFields>
+                ) : null}
+                {merges.length ? (
+                  <section
+                    aria-label="이름 기록"
+                    className="border-t border-border-subtle px-3 py-2"
+                  >
+                    <h3 className="text-sm font-bold">이름 기록</h3>
+                    <ul className="mt-1 max-h-40 divide-y divide-border-subtle overflow-y-auto text-sm">
+                      {merges.map((record) => (
+                        <li key={record.id} className="flex gap-3 py-1.5">
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                            {formatShortDate(record.mergedAt)}
+                          </span>
+                          <span className="min-w-0 break-words">
+                            {mergeRecordLine(record, selected.name)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ) : null}
                 {/* 연결된 난 묶음 표는 패널의 남은 높이를 모두 차지하고 그 안에서 스크롤한다. */}
                 <div className="flex min-h-[16rem] flex-1 flex-col px-3 py-2">

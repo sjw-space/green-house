@@ -15,6 +15,7 @@ import com.greenhouse.backend.farm.inbound.repository.InboundRecordRepository;
 import com.greenhouse.backend.farm.mutation.engine.OrchidGroupMutationEngine;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
 import com.greenhouse.backend.farm.variety.domain.Variety;
+import com.greenhouse.backend.farm.variety.repository.VarietyMergeRepository;
 import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyConnectedOrchidGroupResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyCreateRequest;
@@ -40,6 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class VarietyService implements VarietySearchApi {
 
   private final VarietyRepository varietyRepository;
+
+  private final VarietyMergeRepository varietyMergeRepository;
 
   private final OrchidGroupRepository orchidGroupRepository;
 
@@ -239,6 +242,9 @@ public class VarietyService implements VarietySearchApi {
     if (orchidGroupRepository.existsByVarietyId(varietyId)
         || inboundRecordRepository.existsByVarietyId(varietyId)) {
       throw new IllegalArgumentException("연결된 난 묶음 또는 입고 기록이 있는 품종은 삭제할 수 없습니다.");
+    }
+    if (varietyMergeRepository.existsByVarietyId(varietyId)) {
+      throw new IllegalArgumentException("다른 품종을 합친 기록이 있는 품종은 삭제할 수 없습니다. 비활성화해 주세요.");
     }
     varietyRepository.delete(variety);
     auditSupport.record(AuditAction.DELETED, variety, before, null);

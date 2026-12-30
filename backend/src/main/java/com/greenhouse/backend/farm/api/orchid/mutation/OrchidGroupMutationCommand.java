@@ -8,6 +8,7 @@ public sealed interface OrchidGroupMutationCommand
         CreateInboundOrchidGroupsMutationCommand,
         TransformOrchidGroupsMutationCommand,
         UpdateOrchidGroupMutationCommand,
+        ReassignOrchidGroupVarietyMutationCommand,
         MoveOrchidGroupMutationCommand,
         MoveOrchidGroupsMutationCommand,
         CancelOrchidGroupCreationMutationCommand,

@@ -1,11 +1,16 @@
 package com.greenhouse.backend.sales.auction.domain.matching;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Matching rules shared by every auction house plus the rules of each house that has a result sheet
@@ -87,21 +92,121 @@ public record AuctionMatchingRules(
   }
 
   /**
-   * Whether a variety alias reads printed {@code name} as {@code variety} for a lot of {@code
-   * genus}. Used by the simple candidate search; the matcher also resolves genus aliases.
+   * Whether printed {@code name} and the {@code variety} of a lot of {@code genus} are read as the
+   * same name. The lot keeps the name it was shipped under, so it is read through the aliases too.
+   * Used by the simple candidate search; the matcher also resolves genus aliases.
    */
   public boolean aliasesVariety(String name, String variety, String genus) {
     var source = comparisonKey(name);
-    var target = comparisonKey(variety);
-    var lotGenus = comparisonKey(genus);
     return !source.isEmpty()
-        && varietyAliases.stream()
+        && !Collections.disjoint(
+            readings(source, comparisonKey(genus)),
+            readings(comparisonKey(variety), comparisonKey(genus)));
+  }
+
+  /** The name itself and every name an alias for {@code genus} reads it as. */
+  private Set<String> readings(String name, String genus) {
+    return Stream.concat(
+            Stream.of(name),
+            varietyAliases.stream()
+                .filter(
+                    alias ->
+                        comparisonKey(alias.source()).equals(name)
+                            && (comparisonKey(alias.genus()).isEmpty()
+                                || comparisonKey(alias.genus()).equals(genus)))
+                .map(alias -> comparisonKey(alias.target())))
+        .filter(value -> !value.isEmpty())
+        .collect(Collectors.toSet());
+  }
+
+  /**
+   * The next version after variety {@code from} was merged into {@code to}, or this one when
+   * nothing changes. Aliases that led to {@code from} lead to {@code to}, and {@code from} itself
+   * becomes an alias, so lots shipped under either name keep matching.
+   *
+   * @param genus genus of the variety that went away
+   * @param stillUsed another variety is also called {@code from}; only rules of {@code genus} move
+   */
+  public AuctionMatchingRules withMergedVariety(
+      String from, String to, String genus, boolean stillUsed) {
+    String fromKey = comparisonKey(from);
+    String toKey = comparisonKey(to);
+    if (fromKey.isEmpty() || toKey.isEmpty() || fromKey.equals(toKey)) return this;
+    String genusKey = genusKey(genus);
+
+    var aliases = new LinkedHashMap<List<String>, VarietyAlias>();
+    var scoped = new ArrayList<VarietyAlias>();
+    for (var alias : varietyAliases) {
+      boolean anyGenus = comparisonKey(alias.genus()).isEmpty();
+      var next = alias;
+      if (comparisonKey(alias.target()).equals(fromKey)
+          && (anyGenus || genusKey(alias.genus()).equals(genusKey))) {
+        if (anyGenus && stillUsed) scoped.add(new VarietyAlias(alias.source(), to, genus));
+        else next = new VarietyAlias(alias.source(), to, alias.genus());
+      }
+      aliases.put(aliasKey(next), next);
+    }
+    scoped.forEach(alias -> aliases.putIfAbsent(aliasKey(alias), alias));
+    boolean fromIsAlias =
+        aliases.values().stream()
             .anyMatch(
                 alias ->
-                    comparisonKey(alias.source()).equals(source)
-                        && comparisonKey(alias.target()).equals(target)
+                    comparisonKey(alias.source()).equals(fromKey)
                         && (comparisonKey(alias.genus()).isEmpty()
-                            || comparisonKey(alias.genus()).equals(lotGenus)));
+                            || genusKey(alias.genus()).equals(genusKey)));
+    if (!fromIsAlias) {
+      var alias = new VarietyAlias(from, to, stillUsed ? genus : null);
+      aliases.put(aliasKey(alias), alias);
+    }
+    aliases
+        .values()
+        .removeIf(
+            alias ->
+                comparisonKey(alias.source()).equals(toKey)
+                    && comparisonKey(alias.target()).equals(toKey));
+
+    var memos =
+        memoAliases.stream()
+            .map(memo -> mergeMemo(memo, fromKey, to, genusKey, stillUsed))
+            .toList();
+    var nextAliases = List.copyOf(aliases.values());
+    if (nextAliases.equals(varietyAliases) && memos.equals(memoAliases)) return this;
+    return new AuctionMatchingRules(
+        version + 1,
+        nextAliases,
+        genusAliases,
+        memos,
+        houseRules,
+        printedNamesAllowMemo,
+        maxRounds);
+  }
+
+  private MemoAlias mergeMemo(
+      MemoAlias memo, String fromKey, String to, String genusKey, boolean stillUsed) {
+    boolean anyGenus = comparisonKey(memo.genus()).isEmpty();
+    if ((!anyGenus && !genusKey(memo.genus()).equals(genusKey))
+        || memo.varieties().stream().noneMatch(name -> comparisonKey(name).equals(fromKey)))
+      return memo;
+    var names =
+        memo.varieties().stream()
+            .filter(name -> (anyGenus && stillUsed) || !comparisonKey(name).equals(fromKey))
+            .collect(Collectors.toSet());
+    if (names.stream().noneMatch(name -> comparisonKey(name).equals(comparisonKey(to))))
+      names.add(to);
+    return new MemoAlias(memo.auctionHouseId(), memo.genus(), memo.source(), Set.copyOf(names));
+  }
+
+  private static List<String> aliasKey(VarietyAlias alias) {
+    return List.of(comparisonKey(alias.source()), comparisonKey(alias.genus()));
+  }
+
+  private String genusKey(String genus) {
+    String key = comparisonKey(genus);
+    return genusAliases.entrySet().stream()
+        .filter(alias -> comparisonKey(alias.getKey()).equals(key))
+        .map(alias -> comparisonKey(alias.getValue()))
+        .findFirst()
+        .orElse(key);
   }
 
   public static String comparisonKey(String value) {

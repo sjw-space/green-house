@@ -19,6 +19,12 @@ export const inventoryQueryKeys = {
     lookup: ["inventory", "varieties", "lookup"] as const,
     groups: (varietyId: number) =>
       ["inventory", "varieties", "groups", varietyId] as const,
+    search: (keyword: string) =>
+      ["inventory", "varieties", "search", keyword] as const,
+    mergePreview: (varietyId: number, otherId: number) =>
+      ["inventory", "varieties", "mergePreview", varietyId, otherId] as const,
+    merges: (varietyId: number) =>
+      ["inventory", "varieties", "merges", varietyId] as const,
   },
   inbound: {
     all: farmMutationQueryKeys.inboundRecords,

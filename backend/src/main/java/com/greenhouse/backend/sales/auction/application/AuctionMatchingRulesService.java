@@ -36,6 +36,8 @@ public class AuctionMatchingRulesService {
   /** Upper bound for the auction houses listed beside the rules. */
   static final int AUCTION_HOUSE_LIMIT = 100;
 
+  static final int VARIETY_ALIAS_LIMIT = 200;
+
   private final AuctionMatchingRulesRepository repository;
   private final BusinessPartnerQueryApi partners;
 
@@ -49,7 +51,8 @@ public class AuctionMatchingRulesService {
 
   public record UpdateRules(
       @Positive long version,
-      @NotNull @Size(max = 200) List<@NotNull @Valid VarietyAliasRule> varietyAliases,
+      @NotNull @Size(max = VARIETY_ALIAS_LIMIT)
+          List<@NotNull @Valid VarietyAliasRule> varietyAliases,
       @NotNull @Size(max = 200)
           Map<@NotBlank @Size(max = 150) String, @NotBlank @Size(max = 150) String> genusAliases,
       @NotNull @Size(max = 200) List<@NotNull @Valid MemoRule> memoAliases,

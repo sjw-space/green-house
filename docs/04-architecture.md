@@ -387,6 +387,8 @@ Farm의 즉시 작업 이력 생성과 작업 단건 조회는 Work 공개 API�
 
 Farm의 취소·보정 사용 여부 확장 계약은 `farm/spi/orchid`, 차단 결과 값은 `farm/api/orchid`에 둔다. Sales가 기존 구현으로 이 SPI를 직접 구현하며, 입고·판매·작업 검사 순서와 제외 대상 의미를 유지한다.
 
+품종 합치기는 Farm의 품종 application이 최상위 트랜잭션을 가진다. 전표 품목의 품종 연결 변경과 경매 매칭 규칙의 이름 변경은 Farm이 소유한 `farm/spi/variety`를 Sales의 Document·Auction이 구현한다. 잠금은 품종(ID 순) → 전표 → 입고 기록 → 난 묶음 순서이며, 난 묶음은 Mutation Engine 명령으로만 바꾼다. 마지막에 합쳐진 품종 행을 삭제해, 그사이 다른 트랜잭션이 추가한 참조가 있으면 외래키 위반으로 전체를 되돌리고 `409 / VARIETY_MERGE_CHANGED`로 알린다. 품종을 외래키로 참조하는 표를 새로 만들면 합치기에서도 옮긴다.
+
 `farm/api/orchid`에는 조회·현재 상태·사용 여부 계약을 둔다. Mutation의 공개 Writer·명령·입력 항목·출처·실행 결과·Entry enum·과거 상태 snapshot은 `farm/api/orchid/mutation`에 둔다. sealed 부모와 명령은 같은 패키지에 두고 Mutation 내부는 평평하게 유지한다.
 
 Mutation 계약은 실행 명령을 `Command`, 개별 입력 항목을 `Item`, 공유 입력 속성을 `Details`, 실행 결과를 `Result`, 실행 출처를 `Source`로 구분한다. 구조 변경 입력은 원본·결과 역할에 맞춰 `SourceItem`·`ResultItem`으로 짝을 이룬다. 역할별 접미사를 디렉터리 구분으로 확대하지 않는다.

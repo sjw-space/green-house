@@ -17,6 +17,7 @@ import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationComman
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationDetails;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationType;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupQuantityMutationItem;
+import com.greenhouse.backend.farm.api.orchid.mutation.ReassignOrchidGroupVarietyMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReconcileOrchidGroupMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.RelatedOrchidGroupMutations;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReleaseOrchidGroupReservationsMutationCommand;
@@ -77,6 +78,14 @@ public class OrchidGroupMutationCommandFingerprint {
                   OrchidGroupMutationType.UPDATE_DETAILS,
                   value.orchidGroupId(),
                   DetailsV1.from(value.details()),
+                  value.effectiveBusinessDate(),
+                  value.reason()));
+      case ReassignOrchidGroupVarietyMutationCommand value ->
+          fingerprint.calculate(
+              new ReassignVarietyPayload(
+                  OrchidGroupMutationType.UPDATE_DETAILS,
+                  value.orchidGroupIds(),
+                  value.varietyId(),
                   value.effectiveBusinessDate(),
                   value.reason()));
       case MoveOrchidGroupMutationCommand value ->
@@ -243,6 +252,13 @@ public class OrchidGroupMutationCommandFingerprint {
       OrchidGroupMutationType mutationType,
       Long orchidGroupId,
       DetailsV1 details,
+      LocalDate effectiveBusinessDate,
+      String reason) {}
+
+  private record ReassignVarietyPayload(
+      OrchidGroupMutationType mutationType,
+      List<Long> orchidGroupIds,
+      Long varietyId,
       LocalDate effectiveBusinessDate,
       String reason) {}
 

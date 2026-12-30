@@ -22,6 +22,7 @@ import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationDetail
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSourceDomain;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupQuantityMutationItem;
+import com.greenhouse.backend.farm.api.orchid.mutation.ReassignOrchidGroupVarietyMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReconcileOrchidGroupMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.RelatedOrchidGroupMutations;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReleaseOrchidGroupReservationsMutationCommand;
@@ -258,7 +259,9 @@ class MutationFingerprintCompatibilityTest {
                 " reason "),
             new CompensateTransformMutationsCommand(source, List.of(11L, 9L), date, " reason "),
             new CompensateCreateMutationsCommand(source, List.of(11L, 9L), date, " reason "),
-            new StockCountOrchidGroupMutationCommand(source, 5L, 2L, 8, date, " reason "));
+            new StockCountOrchidGroupMutationCommand(source, 5L, 2L, 8, date, " reason "),
+            new ReassignOrchidGroupVarietyMutationCommand(
+                source, List.of(5L, 7L), 2L, date, " reason "));
     var calculator =
         new OrchidGroupMutationCommandFingerprint(new OrchidGroupMutationFingerprint());
     var hashes = new TreeMap<String, String>();

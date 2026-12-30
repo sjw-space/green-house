@@ -2,13 +2,18 @@ package com.greenhouse.backend.farm.variety.web;
 
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.api.PageResponse;
+import com.greenhouse.backend.farm.variety.application.VarietyMergeService;
 import com.greenhouse.backend.farm.variety.application.VarietyService;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyConnectedOrchidGroupResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyCreateRequest;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyGeneraResponse;
+import com.greenhouse.backend.farm.variety.web.dto.VarietyMergePreviewResponse;
+import com.greenhouse.backend.farm.variety.web.dto.VarietyMergeRequest;
+import com.greenhouse.backend.farm.variety.web.dto.VarietyMergeResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyUpdateRequest;
 import jakarta.validation.Valid;
+import java.security.Principal;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class VarietyController {
 
   private final VarietyService varietyService;
+  private final VarietyMergeService varietyMergeService;
 
   @GetMapping
   public ApiResponse<PageResponse<VarietyResponse>> getVarieties(
@@ -77,5 +83,29 @@ public class VarietyController {
   public ApiResponse<List<VarietyConnectedOrchidGroupResponse>> getOrchidGroups(
       @PathVariable Long varietyId) {
     return ApiResponse.ok(varietyService.getOrchidGroups(varietyId));
+  }
+
+  /** Both varieties side by side, before one is chosen to stay. */
+  @GetMapping("/{varietyId}/merge-preview")
+  public ApiResponse<VarietyMergePreviewResponse> previewVarietyMerge(
+      @PathVariable Long varietyId, @RequestParam Long otherVarietyId) {
+    return ApiResponse.ok(varietyMergeService.preview(varietyId, otherVarietyId));
+  }
+
+  /** Merges another variety into this one. It cannot be undone. */
+  @PostMapping("/{varietyId}/merge")
+  public ApiResponse<VarietyResponse> mergeVariety(
+      @PathVariable Long varietyId,
+      @Valid @RequestBody VarietyMergeRequest request,
+      Principal principal) {
+    return ApiResponse.ok(
+        varietyMergeService.merge(
+            varietyId, request, principal == null ? null : principal.getName()));
+  }
+
+  /** Varieties merged into this one, latest first, up to 100. */
+  @GetMapping("/{varietyId}/merges")
+  public ApiResponse<List<VarietyMergeResponse>> getVarietyMerges(@PathVariable Long varietyId) {
+    return ApiResponse.ok(varietyMergeService.history(varietyId));
   }
 }
