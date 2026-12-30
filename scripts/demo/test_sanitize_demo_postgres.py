@@ -229,6 +229,13 @@ class SanitizationPostgresTest(unittest.TestCase):
             connection.execute("""
                 INSERT INTO varieties (id, code, genus, name, is_active, created_at, updated_at)
                 VALUES (9001, 'VAR-DEMO-TEST', '개인속이름', '개인품종이름', true, now(), now());
+                INSERT INTO variety_merges (id, variety_id, kept_genus, kept_name, merged_variety_id, merged_code,
+                    merged_genus, merged_name, orchid_group_count, sales_item_count, inbound_record_count,
+                    reason, merged_by, merged_at)
+                VALUES (9001, 9001, '개인속이름', '개인품종이름', 9000, 'VAR-DEMO-MERGED', '개인속이름',
+                        '개인옛품종이름', 1, 0, 0, '개인합침사유', '개인작업자', now());
+                INSERT INTO variety_merge_targets (merge_id, target_type, target_id)
+                VALUES (9001, 'ORCHID_GROUP', 9001);
                 -- Matching rules version 1 names real varieties (production: V47 seed).
                 UPDATE auction_matching_rules
                    SET rules = jsonb_set(rules, '{varietyAliases}', rules -> 'varietyAliases'

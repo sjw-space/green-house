@@ -144,6 +144,9 @@ EXCLUDED_DEMO_TABLES = (
     # Corrections keep typed names, prices and reasons as they were.
     "sales_slip_corrections",
     "sales_slip_photos",
+    # Merges keep the production name of a variety that is no longer registered.
+    "variety_merge_targets",
+    "variety_merges",
 )
 PRICE_JSON_FIELDS = {"unitPrice", "previousUnitPrice", "nextUnitPrice"}
 AMOUNT_JSON_FIELDS = {
@@ -601,6 +604,7 @@ def catalog_without_original_varieties(
     """
     sources = (
         ("varieties", "name"),
+        ("variety_merges", "merged_name"),
         ("orchid_groups", "variety_name"),
         ("work_operation_targets", "variety_name_snapshot"),
         ("auction_shipment_lots", "variety_name"),
