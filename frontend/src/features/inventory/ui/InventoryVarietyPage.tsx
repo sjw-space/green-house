@@ -7,15 +7,17 @@ import { useSearchParams } from "next/navigation";
 import { TabError } from "@/shared/ui/TabLayout";
 import { readVarietyRouteState } from "../lib/inventoryRouteState";
 import { useVarieties } from "../model/useVarieties";
-import type { VarietyPayload } from "../model/types";
+import type { Variety, VarietyPayload } from "../model/types";
 import { InventoryDialog } from "./components/InventoryDialog";
 import { VarietyFilters } from "./variety/VarietyFilters";
+import { VarietyMergeDialog } from "./variety/VarietyMergeDialog";
 import { VarietyView } from "./variety/VarietyView";
 
 export function InventoryVarietyPage() {
   const routeState = readVarietyRouteState(useSearchParams());
   const varieties = useVarieties({ routeState });
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [merging, setMerging] = useState<Variety | null>(null);
 
   async function createVariety(payload: VarietyPayload) {
     await varieties.create(payload);
@@ -57,6 +59,7 @@ export function InventoryVarietyPage() {
         toolbar={toolbar}
         emptyAction={emptyAction}
         connectedGroups={varieties.connectedGroups}
+        merges={varieties.merges}
         loading={varieties.loading}
         loadingGroups={varieties.groupsLoading}
         pageData={varieties.pageData}
@@ -64,6 +67,7 @@ export function InventoryVarietyPage() {
         onCreate={() => setDialogOpen(true)}
         onDeactivate={varieties.deactivate}
         onDelete={varieties.remove}
+        onMerge={setMerging}
         onPageChange={varieties.changePage}
         onPageSizeChange={varieties.changePageSize}
         onSelect={varieties.select}
@@ -78,6 +82,14 @@ export function InventoryVarietyPage() {
         onClose={() => setDialogOpen(false)}
         onSubmit={(values) => void createVariety(values)}
       />
+
+      {merging ? (
+        <VarietyMergeDialog
+          variety={merging}
+          onClose={() => setMerging(null)}
+          onMerge={varieties.merge}
+        />
+      ) : null}
     </main>
   );
 }

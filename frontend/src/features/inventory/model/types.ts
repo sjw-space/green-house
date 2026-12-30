@@ -51,6 +51,46 @@ export type VarietyLookup = {
   varieties: Variety[];
 };
 
+export type VarietyMergeSide = {
+  id: number;
+  code: string;
+  genus: string;
+  name: string;
+  defaultPotSize: string | null;
+  active: boolean;
+  orchidGroupCount: number;
+  quantity: number;
+  salesItemCount: number;
+  inboundRecordCount: number;
+  keepable: boolean;
+};
+
+export type VarietyMergePreview = {
+  /** The opened variety, then the other one. */
+  varieties: [VarietyMergeSide, VarietyMergeSide];
+  genusDiffers: boolean;
+};
+
+export type VarietyMergePayload = {
+  mergedVarietyId: number;
+  reason: string;
+  genusMismatchConfirmed: boolean;
+};
+
+export type VarietyMergeRecord = {
+  id: number;
+  keptName: string;
+  mergedCode: string;
+  mergedGenus: string;
+  mergedName: string;
+  orchidGroupCount: number;
+  salesItemCount: number;
+  inboundRecordCount: number;
+  reason: string | null;
+  mergedBy: string | null;
+  mergedAt: string;
+};
+
 export interface ConnectedOrchidGroup {
   id: number;
   location: string;

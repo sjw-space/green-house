@@ -11,6 +11,9 @@ import type {
   Material,
   MaterialPayload,
   Variety,
+  VarietyMergePayload,
+  VarietyMergePreview,
+  VarietyMergeRecord,
   VarietyPayload,
 } from "../model/types";
 
@@ -202,6 +205,28 @@ export function deleteVariety(varietyId: number) {
     },
     "품종을 삭제하지 못했습니다.",
   );
+}
+
+export function getVarietyMergePreview(varietyId: number, otherId: number) {
+  return fetchApi<VarietyMergePreview>(
+    `/varieties/${varietyId}/merge-preview${toQueryString({ otherVarietyId: otherId })}`,
+  );
+}
+
+export function getVarietyMerges(varietyId: number) {
+  return fetchApi<VarietyMergeRecord[]>(`/varieties/${varietyId}/merges`);
+}
+
+export function mergeVariety(varietyId: number, payload: VarietyMergePayload) {
+  return requestJson<VarietyResponse>(
+    `/varieties/${varietyId}/merge`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "품종을 합치지 못했습니다.",
+  ).then(toVariety);
 }
 
 export function getMaterials(query: MaterialQuery = {}) {
