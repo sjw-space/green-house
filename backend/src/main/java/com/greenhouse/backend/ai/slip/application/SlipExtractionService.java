@@ -9,6 +9,7 @@ import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
 import com.greenhouse.backend.common.image.UploadImage;
 import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
+import com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
@@ -26,6 +27,7 @@ public class SlipExtractionService {
   private final AgentRuntimePort runtime;
   private final AgentToolGateway tools;
   private final Validator validator;
+  private final SlipPriceCheck priceCheck;
   private final long defaultAuctionPartnerId;
   private final Semaphore slot = new Semaphore(1);
 
@@ -33,10 +35,12 @@ public class SlipExtractionService {
       AgentRuntimePort runtime,
       AgentToolGateway tools,
       Validator validator,
+      DirectPriceHistoryApi priceHistory,
       @Value("${app.ai.default-auction-partner-id:0}") long defaultAuctionPartnerId) {
     this.runtime = runtime;
     this.tools = tools;
     this.validator = validator;
+    this.priceCheck = new SlipPriceCheck(priceHistory);
     if (defaultAuctionPartnerId < 0)
       throw new IllegalArgumentException(
           "Default auction partner ID must be positive or zero (disabled)");
@@ -183,6 +187,8 @@ public class SlipExtractionService {
                               c.value().id(), c.value().name(), c.value().genus(), c.kind()))
                   .toList()));
     }
+    if (type == SalesType.DIRECT)
+      priceCheck.check(items, date == null ? null : LocalDate.parse(date), reviews);
     var corrections = new ArrayList<>(corrector.corrections());
     corrections.addAll(noteCorrections);
     return new SlipExtractionResult(

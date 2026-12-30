@@ -56,6 +56,20 @@ public class AuctionShipment extends BaseEntity {
     this.status = "SHIPPED";
   }
 
+  /** Moves the shipment day. Lots that hold a result stay on the day the result was matched to. */
+  public void correctShipmentDate(LocalDate date) {
+    if (date == null) throw new IllegalArgumentException("출하일이 필요합니다.");
+    if (date.equals(shipmentDate)) return;
+    lots.forEach(lot -> lot.followShipmentDate(date));
+    shipmentDate = date;
+  }
+
+  /** Takes a lot off the shipment. Its inferred failures and quantity history leave with it. */
+  public void removeLot(AuctionShipmentLot lot) {
+    lot.requireNoRecordedResult();
+    if (!lots.remove(lot)) throw new IllegalArgumentException("이 출하의 출하 품목이 아닙니다.");
+  }
+
   public void addLot(AuctionShipmentLot lot) {
     lots.add(lot);
     lot.setShipment(this);

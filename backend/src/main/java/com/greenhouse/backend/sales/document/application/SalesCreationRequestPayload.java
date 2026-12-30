@@ -25,7 +25,8 @@ record SalesCreationRequestPayload(
     List<Item> items,
     @JsonInclude(JsonInclude.Include.NON_NULL) SalesInitialReceiptInput initialReceipt,
     @JsonInclude(JsonInclude.Include.NON_NULL) Boolean recordOnly,
-    @JsonInclude(JsonInclude.Include.NON_NULL) SalesSlipPhotoInput sourcePhoto) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) SalesSlipPhotoInput sourcePhoto,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String internalMemo) {
 
   static SalesCreationRequestPayload from(SalesSlipCommand request) {
     return request == null
@@ -42,7 +43,8 @@ record SalesCreationRequestPayload(
             request.items() == null ? null : request.items().stream().map(Item::from).toList(),
             request.initialReceipt(),
             Boolean.TRUE.equals(request.recordOnly()) ? true : null,
-            request.sourcePhoto());
+            request.sourcePhoto(),
+            request.internalMemo());
   }
 
   private record Item(

@@ -52,6 +52,8 @@ public record SlipFieldReview(
     CALCULATED,
     /** A "same as above" mark has no usable value above it. */
     DITTO,
+    /** Readable, but far from the farm's own past records. */
+    UNUSUAL,
     /** Written numbers of one calculation disagree. */
     MISMATCH,
     /** Several items share one written quantity, price or amount. */

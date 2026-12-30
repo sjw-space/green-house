@@ -348,6 +348,11 @@ public class AuctionShipmentLot extends BaseEntity {
         || quantity > collectedResultCapacity(date, attempts, unitPrice > 0 && !automatic))
       throw new ConflictException(
           "COLLECTED_RESULT_CAPACITY_CHANGED", "출하 품목의 경매 결과 반영 가능 수량이 바뀌었습니다.");
+    return addCollectedResult(date, quantity, unitPrice, grade, memo, at);
+  }
+
+  private AuctionResultLine addCollectedResult(
+      LocalDate date, int quantity, int unitPrice, String grade, String memo, LocalDateTime at) {
     int amount = soldAmount(quantity, unitPrice);
     var attempt = collectedAttempt(date);
     var line =
@@ -364,6 +369,173 @@ public class AuctionShipmentLot extends BaseEntity {
     reconcileInferredFailures(date);
     applyResult(unitPrice > 0 ? quantity : 0, false, at);
     return line;
+  }
+
+  /**
+   * Records again a collected result that was just released, for the same auction day. Unlike a new
+   * failure, a corrected one may precede later results: it replaces a line they already followed.
+   */
+  public AuctionResultLine recordCorrectedCollectedResult(
+      LocalDate date, int quantity, int unitPrice, String grade, String memo, LocalDateTime at) {
+    if (quantity > correctedResultCapacity(date, unitPrice > 0))
+      throw new ConflictException(
+          "COLLECTED_RESULT_CAPACITY_CHANGED", "출하 품목의 경매 결과 반영 가능 수량이 바뀌었습니다.");
+    return addCollectedResult(date, quantity, unitPrice, grade, memo, at);
+  }
+
+  private int correctedResultCapacity(LocalDate date, boolean sale) {
+    boolean precedesResults =
+        attempts.stream()
+            .anyMatch(
+                attempt -> attempt.getAuctionDate().isAfter(date) && !attempt.isInferenceOnly());
+    if (sale || !precedesResults) return collectedResultCapacity(date, attempts, sale);
+    if (!isCollectedMatchingAvailable()) return 0;
+    // What the auction day left unsold, less the failures already recorded for it.
+    return roundFailureBalance(date);
+  }
+
+  /** Why a collected result linked to this lot cannot be released now; empty when it can. */
+  public Optional<AuctionResultReleaseBlocker> resultReleaseBlocker(boolean hasValidArrivals) {
+    if (hasValidArrivals || returnedQuantity > 0)
+      return Optional.of(AuctionResultReleaseBlocker.RETURN_ARRIVAL);
+    if (disposedQuantity > 0 || followUpMethod == AuctionFollowUpMethod.AUCTION_DISPOSAL)
+      return Optional.of(AuctionResultReleaseBlocker.DISPOSAL_DECIDED);
+    // Without its result the lot could no longer change the decision, so the decision goes first.
+    if (followUpMethod == AuctionFollowUpMethod.FARM_RETURN)
+      return Optional.of(AuctionResultReleaseBlocker.FARM_RETURN_DECIDED);
+    return Optional.empty();
+  }
+
+  /**
+   * Takes a collected result line off the lot: its sale returns to the remainder and the lot's
+   * auction history reads as if the result had not been linked. The caller keeps the record of what
+   * was linked.
+   */
+  public void releaseCollectedResult(
+      long resultLineId, boolean hasValidArrivals, String actor, String note, LocalDateTime at) {
+    var blocker = resultReleaseBlocker(hasValidArrivals);
+    if (blocker.isPresent())
+      throw new ConflictException(
+          "COLLECTED_RESULT_RELEASE_BLOCKED", "후속 처리가 진행된 출하 품목의 경매 결과는 연결을 취소할 수 없습니다.");
+    var attempt =
+        attempts.stream()
+            .filter(
+                candidate ->
+                    candidate.isCollected()
+                        && candidate.getResultLines().stream()
+                            .anyMatch(line -> Objects.equals(line.getId(), resultLineId)))
+            .findFirst()
+            .orElseThrow(() -> new NotFoundException("경매 결과 행을 찾을 수 없습니다."));
+    var line =
+        attempt.getResultLines().stream()
+            .filter(candidate -> Objects.equals(candidate.getId(), resultLineId))
+            .findFirst()
+            .orElseThrow();
+    int sold = line.getAmount() > 0 ? line.getQuantity() : 0;
+    if (sold > soldQuantity)
+      throw new ConflictException(
+          "COLLECTED_RESULT_RELEASE_BLOCKED", "출하 품목의 판매 수량이 연결된 수량보다 적습니다.");
+
+    attempt.removeResultLine(line);
+    if (attempt.getResultLines().isEmpty()) removeCollectedAttempt(attempt);
+    else attempt.recalculateStatus();
+    int previousSold = soldQuantity;
+    int previousWaiting = waitingQuantity;
+    soldQuantity -= sold;
+    waitingQuantity += sold;
+    reconcileInferredFailures(attempt.getAuctionDate());
+    recordChange("경매 결과 연결 취소", actor, note, at, previousSold, previousWaiting, returnedQuantity);
+    // The result that disproved these inferences is gone, and a closed one is never opened again.
+    if (previousWaiting == 0 && waitingQuantity > 0)
+      reviewItems.forEach(AuctionLotReviewItem::reopenAfterResultReleased);
+  }
+
+  /** A linked result or a confirmed failure; an inferred failure is only a guess. */
+  public boolean hasRecordedResult() {
+    return soldQuantity > 0 || hasResult(attempts);
+  }
+
+  void requireNoRecordedResult() {
+    if (hasRecordedResult())
+      throw new ConflictException(
+          "AUCTION_LOT_RESULT_RECORDED", "경매 결과가 있는 출하 품목은 결과 연결을 먼저 취소해야 합니다.");
+  }
+
+  /** The smallest shipped quantity every recorded sale and failure still fits in. */
+  public int minimumShippedQuantity() {
+    int minimum = shippedQuantity - waitingQuantity;
+    long soldUntil = 0;
+    var linesByDate =
+        attempts.stream()
+            .flatMap(attempt -> attempt.getResultLines().stream())
+            .filter(line -> !line.isUnconfirmedInferredFailure())
+            .collect(
+                Collectors.groupingBy(
+                    AuctionResultLine::getAuctionDate, TreeMap::new, Collectors.toList()));
+    for (var day : linesByDate.values()) {
+      long failed = 0;
+      for (var line : day) {
+        if (line.getAmount() > 0) soldUntil += line.getQuantity();
+        else failed += line.getQuantity();
+      }
+      minimum = Math.max(minimum, Math.toIntExact(soldUntil + failed));
+    }
+    return minimum;
+  }
+
+  /**
+   * Corrects how much was shipped. The difference goes to the remainder, so the recorded results
+   * keep their quantities.
+   */
+  public void correctShippedQuantity(
+      int quantity, boolean hasValidArrivals, String actor, String note, LocalDateTime at) {
+    if (quantity == shippedQuantity) return;
+    if (resultReleaseBlocker(hasValidArrivals).isPresent())
+      throw new ConflictException(
+          "AUCTION_SHIPPED_QUANTITY_LOCKED", "후속 처리가 진행된 출하 품목의 출하 수량은 고칠 수 없습니다.");
+    if (quantity < 1 || quantity < minimumShippedQuantity())
+      throw new ConflictException(
+          "AUCTION_SHIPPED_QUANTITY_BELOW_RESULTS", "출하 수량은 연결된 경매 결과 수량보다 적을 수 없습니다.");
+    int previousWaiting = waitingQuantity;
+    waitingQuantity += quantity - shippedQuantity;
+    shippedQuantity = quantity;
+    attempts.stream()
+        .map(AuctionAttempt::getAuctionDate)
+        .min(LocalDate::compareTo)
+        .ifPresent(this::reconcileInferredFailures);
+    recordChange("출하 수량 정정", actor, note, at, soldQuantity, previousWaiting, returnedQuantity);
+    if (previousWaiting == 0) {
+      reviewItems.forEach(AuctionLotReviewItem::reopenAfterQuantityRaised);
+    } else if (waitingQuantity == 0) {
+      resolveReviews(
+          Set.of(AuctionLotReviewType.WINDOW_EXPIRED, AuctionLotReviewType.INFERRED_RETURN),
+          AuctionLotReviewResolution.QUANTITY_ADJUSTMENT,
+          actor,
+          note,
+          at);
+    }
+  }
+
+  /** Corrects what was shipped. Results are matched by these values, so they go first. */
+  public void correctDescription(String itemName, String varietyName, String shipmentGrade) {
+    requireNoRecordedResult();
+    this.itemName = itemName;
+    this.varietyName = varietyName;
+    this.shipmentGrade = shipmentGrade;
+  }
+
+  public void correctBoxes(Integer boxes) {
+    if (boxes != null && boxes < 1) throw new IllegalArgumentException("상자 수는 1 이상이어야 합니다.");
+    this.boxes = boxes;
+  }
+
+  /** An auction held on or before the shipment day cannot have left this lot unsold. */
+  void followShipmentDate(LocalDate date) {
+    requireNoRecordedResult();
+    attempts.stream()
+        .filter(attempt -> !attempt.getAuctionDate().isAfter(date))
+        .toList()
+        .forEach(this::removeCollectedAttempt);
   }
 
   /** Quantity whose result on an auction day held after shipment is still unknown. */
@@ -478,6 +650,14 @@ public class AuctionShipmentLot extends BaseEntity {
     addAttempt(created);
     if (!later.isEmpty()) attempts.sort(AuctionAttempt.CHRONOLOGICAL_ORDER);
     return created;
+  }
+
+  /** The reverse of {@link #addCollectedAttempt}: later rounds take their earlier numbers back. */
+  private void removeCollectedAttempt(AuctionAttempt attempt) {
+    attempts.remove(attempt);
+    attempts.stream()
+        .filter(later -> later.getAuctionDate().isAfter(attempt.getAuctionDate()))
+        .forEach(AuctionAttempt::withdrawAttemptNo);
   }
 
   private int resolveAttemptNo(Integer attemptNo) {

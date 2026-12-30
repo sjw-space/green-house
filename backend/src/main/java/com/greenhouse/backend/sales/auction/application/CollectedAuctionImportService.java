@@ -89,6 +89,7 @@ public class CollectedAuctionImportService {
               document.finishedAt()),
           auctionHouseId,
           row,
+          text(sourceRow, "variety"),
           sourceRow)) created++;
     }
     notifications.resultsArrived(auctionHouseId, auctionDate, created);

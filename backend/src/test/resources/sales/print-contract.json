@@ -41,7 +41,9 @@
       "allocations" : [ ]
     } ],
     "availableActions" : [ "EDIT", "COMPLETE", "CANCEL", "CONFIRM_PAYMENT" ],
-    "financialReviewRequired" : false
+    "financialReviewRequired" : false,
+    "internalMemo" : null,
+    "correctionCount" : 0
   },
   "list" : {
     "content" : [ {

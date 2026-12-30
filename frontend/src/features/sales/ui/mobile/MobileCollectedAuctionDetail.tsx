@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
+import type { OpenConnectionTask } from "../auction/CollectedAuctionConnectionDialog";
 import { CollectedAuctionReview } from "../auction/CollectedAuctionReview";
 import { CollectedAuctionSourcePanel } from "../auction/CollectedAuctionSourcePanel";
 import type { CollectedAuctionDetailView } from "../auction/collectedAuctionDetailView";
@@ -17,8 +18,10 @@ import {
   memoLabel,
   numberLabel,
   rowKey,
+  rowPlace,
+  rowStatus,
+  excludedText,
   statusLabels,
-  statusStyles,
   type Group,
   type Result,
 } from "../auction/collectedAuctionDisplay";
@@ -69,6 +72,7 @@ export function MobileCollectedAuctionDetail({
         group={group}
         sourceShown={detail.view === "source"}
         sourceDisabled={detail.documents.size === 0}
+        onAddRow={detail.onAddRow}
         onToggleSource={() =>
           detail.onViewChange(detail.view === "source" ? "rows" : "source")
         }
@@ -100,13 +104,11 @@ export function MobileCollectedAuctionDetail({
                 <span className="min-w-0 truncate">
                   {label(sheetRow.auctionNumber)} · {label(sheetRow.itemName)}
                 </span>
-                {sheetRow.status ? (
-                  <span
-                    className={`shrink-0 text-xs font-semibold ${statusStyles[sheetRow.status]}`}
-                  >
-                    {statusLabels[sheetRow.status]}
-                  </span>
-                ) : null}
+                <span
+                  className={`shrink-0 text-xs font-semibold ${rowStatus(sheetRow)?.className}`}
+                >
+                  {rowStatus(sheetRow)?.text}
+                </span>
               </span>
             }
           >
@@ -115,6 +117,7 @@ export function MobileCollectedAuctionDetail({
               onOpenMatching={(trigger, preferredLotId) =>
                 detail.onOpenMatching(trigger, sheetRow, preferredLotId)
               }
+              onChangeConnection={detail.onChangeConnection}
             />
           </SheetContent>
         )}
@@ -127,11 +130,13 @@ function GroupSummary({
   group,
   sourceShown,
   sourceDisabled,
+  onAddRow,
   onToggleSource,
 }: {
   group: Group;
   sourceShown: boolean;
   sourceDisabled: boolean;
+  onAddRow: (trigger: HTMLButtonElement) => void;
   onToggleSource: () => void;
 }) {
   const total = group.resultCount ?? 0;
@@ -157,6 +162,15 @@ function GroupSummary({
               : `${group.totalSaleAmount.toLocaleString("ko-KR")}원`}
           </SummaryStat>
         </dl>
+        {group.rowAddable && (
+          <Button
+            type="button"
+            className="ml-auto h-10 shrink-0 px-3 text-sm max-md:hidden"
+            onClick={(event) => onAddRow(event.currentTarget)}
+          >
+            줄 추가
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -361,7 +375,7 @@ function ResultCard({
     <li className="rounded-md border border-border bg-white shadow-sm">
       <button
         type="button"
-        aria-label={`${label(row.auctionNumber)} · ${row.pageNumber}쪽 ${row.rowNumber}행 상세 보기`}
+        aria-label={`${label(row.auctionNumber)} · ${rowPlace(row)} 상세 보기`}
         className="block w-full px-3.5 pt-3 pb-2.5 text-left"
         onClick={onOpen}
       >
@@ -375,15 +389,15 @@ function ResultCard({
               {[row.variety, gradeLabel(row)].filter(Boolean).join(" · ")}
             </span>
           </span>
-          {row.status ? (
-            <span
-              className={`shrink-0 text-xs font-semibold ${statusStyles[row.status]}`}
-            >
-              {statusLabels[row.status]}
-            </span>
-          ) : null}
+          <span
+            className={`shrink-0 text-xs font-semibold ${rowStatus(row)?.className}`}
+          >
+            {rowStatus(row)?.text}
+          </span>
         </span>
-        <span className="mt-1 flex items-baseline justify-between gap-2 text-sm">
+        <span
+          className={`mt-1 flex items-baseline justify-between gap-2 text-sm ${excludedText(row)}`}
+        >
           <span className="min-w-0 truncate text-foreground-subtle tabular-nums">
             {numberLabel(row.quantity, "분")} ×{" "}
             {numberLabel(row.unitPrice, "원")}
@@ -427,9 +441,11 @@ function ResultCard({
 function RowSheet({
   row,
   onOpenMatching,
+  onChangeConnection,
 }: {
   row: Result;
   onOpenMatching: (trigger: HTMLButtonElement, preferredLotId?: number) => void;
+  onChangeConnection: OpenConnectionTask;
 }) {
   const memo = memoLabel(row);
   return (
@@ -451,6 +467,7 @@ function RowSheet({
         key={rowKey(row)}
         row={row}
         onOpenMatching={onOpenMatching}
+        onChangeConnection={onChangeConnection}
       />
     </>
   );

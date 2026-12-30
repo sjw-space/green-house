@@ -24,7 +24,40 @@ public record SalesSlipCommand(
     @Schema(description = "이미 완료된 판매·출하를 재고 변경 없이 기록합니다. 완료 상태와 빈 allocation이 필요하며 생성 요청 키는 필수입니다.")
         @JsonInclude(JsonInclude.Include.NON_NULL)
         Boolean recordOnly,
-    @Valid @JsonInclude(JsonInclude.Include.NON_NULL) SalesSlipPhotoInput sourcePhoto) {
+    @Valid @JsonInclude(JsonInclude.Include.NON_NULL) SalesSlipPhotoInput sourcePhoto,
+    @Schema(description = "농장 내부용 메모. 인쇄물에 넣지 않는다.")
+        @Size(max = 1000)
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String internalMemo) {
+  public SalesSlipCommand(
+      LocalDate saleDate,
+      SalesType salesType,
+      Long partnerId,
+      Long auctionShipmentId,
+      String paymentStatus,
+      String salesStatus,
+      String paymentMethod,
+      String memo,
+      List<SalesSlipItemInput> items,
+      SalesInitialReceiptInput initialReceipt,
+      Boolean recordOnly,
+      SalesSlipPhotoInput sourcePhoto) {
+    this(
+        saleDate,
+        salesType,
+        partnerId,
+        auctionShipmentId,
+        paymentStatus,
+        salesStatus,
+        paymentMethod,
+        memo,
+        items,
+        initialReceipt,
+        recordOnly,
+        sourcePhoto,
+        null);
+  }
+
   public SalesSlipCommand(
       LocalDate saleDate,
       SalesType salesType,

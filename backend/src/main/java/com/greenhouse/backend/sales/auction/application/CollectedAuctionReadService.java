@@ -96,11 +96,11 @@ public class CollectedAuctionReadService {
                 item -> {
                   var row = item.raw();
                   return new FaxAuctionResultRow(
-                      item.documentId(),
-                      item.path(),
-                      item.version(),
-                      item.page(),
-                      item.row(),
+                      item.entered() ? null : item.documentId(),
+                      item.entered() ? null : item.path(),
+                      item.entered() ? null : item.version(),
+                      item.entered() ? null : item.page(),
+                      item.entered() ? null : item.row(),
                       row.auctionNumber(),
                       row.marketOriginal(),
                       row.itemName(),
@@ -116,7 +116,8 @@ public class CollectedAuctionReadService {
                       row.reviewFields(),
                       row.checks(),
                       item.id(),
-                      row.shipmentDate());
+                      row.shipmentDate(),
+                      item.added());
                 })
             .toList(),
         items.size() > size);
@@ -126,6 +127,7 @@ public class CollectedAuctionReadService {
     requireReviewEnabled();
     var result = results.get(resultId);
     int page = requestedPage == null ? result.page() : requestedPage;
+    if (result.entered()) throw new NotFoundException("직접 추가한 줄에는 팩스 원본 사진이 없습니다.");
     var image = originals.read(result.documentId(), result.path(), page);
     return new FaxOriginalPage(
         page,
@@ -142,7 +144,8 @@ public class CollectedAuctionReadService {
     MATCH_PENDING,
     REVIEW_REQUIRED,
     CONFIRMED,
-    CORRECTION_REQUIRED
+    CORRECTION_REQUIRED,
+    EXCLUDED
   }
 
   public record FaxResultPage<T>(boolean sourceConfigured, List<T> items, boolean hasNext) {}
@@ -163,7 +166,9 @@ public class CollectedAuctionReadService {
         group.pendingCount(),
         group.reviewCount(),
         group.confirmedCount(),
-        group.totalSaleAmount());
+        group.excludedCount(),
+        group.totalSaleAmount(),
+        group.auctionDate() != null && group.auctionHouseId() != null);
   }
 
   public record FaxAuctionResultGroupLocation(
@@ -175,18 +180,22 @@ public class CollectedAuctionReadService {
       @Schema(nullable = true, description = "결과가 연결된 경매장 거래처. 연결되지 않은 기존 결과는 null")
           Long auctionHouseId,
       @Schema(nullable = true, description = "경매장 거래처 이름") String auctionHouseName,
-      long resultCount,
+      @Schema(description = "제외한 줄을 뺀 결과 수") long resultCount,
       long pendingCount,
       long reviewCount,
       long confirmedCount,
-      @Schema(nullable = true, description = "묶음의 최신 수집 결과에서 판독된 판매금액 합계") Long totalSaleAmount) {}
+      @Schema(description = "제외한 줄 수. 다른 수와 합계에는 들어가지 않는다") long excludedCount,
+      @Schema(nullable = true, description = "묶음의 최신 수집 결과에서 판독된 판매금액 합계. 제외한 줄은 뺀다")
+          Long totalSaleAmount,
+      @Schema(description = "이 묶음에 결과 줄을 직접 추가할 수 있는지") boolean rowAddable) {}
 
   public record FaxAuctionResultRow(
-      String documentId,
+      @Schema(nullable = true, description = "결과지 문서. 직접 추가한 줄은 결과지 위치(문서·쪽·행)가 없다")
+          String documentId,
       String originalPath,
-      int version,
-      int pageNumber,
-      int rowNumber,
+      Integer version,
+      Integer pageNumber,
+      Integer rowNumber,
       String auctionNumber,
       String marketOriginal,
       String itemName,
@@ -202,5 +211,6 @@ public class CollectedAuctionReadService {
       List<String> reviewFields,
       List<String> checks,
       Long resultId,
-      LocalDate shipmentDate) {}
+      LocalDate shipmentDate,
+      @Schema(description = "사람이 직접 추가한 줄인지. 나중에 결과지에서 같은 번호를 읽어도 유지한다") boolean added) {}
 }

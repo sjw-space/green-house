@@ -5,6 +5,7 @@ import com.greenhouse.backend.farm.api.orchid.OrchidGroupQueryApi;
 import com.greenhouse.backend.sales.api.document.SalesOrchidSnapshotType;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.document.domain.SalesSlip;
+import com.greenhouse.backend.sales.document.domain.SalesSlipItem;
 import com.greenhouse.backend.sales.document.spi.AuctionDocumentPort;
 import com.greenhouse.backend.sales.document.spi.AuctionDocumentPort.LotDraft;
 import java.time.Clock;
@@ -31,26 +32,25 @@ public class SalesSlipOutboundService {
     inventoryService.outbound(allocations);
   }
 
+  static LotDraft lotDraft(SalesSlipItem item) {
+    return new LotDraft(
+        item.getId(),
+        SalesTextNormalizer.required(
+            item.getGenus() == null || item.getGenus().isBlank()
+                ? item.getItemName()
+                : item.getGenus()),
+        SalesTextNormalizer.required(item.getItemName()),
+        SalesTextNormalizer.normalize(item.getSpec()),
+        item.getQuantity(),
+        item.getBoxes(),
+        item.getMemo());
+  }
+
   void createAuctionShipment(SalesSlip slip) {
     if (slip.getSalesType() != SalesType.AUCTION || slip.getAuctionShipmentId() != null) {
       return;
     }
-    var drafts =
-        slip.getItems().stream()
-            .map(
-                item ->
-                    new LotDraft(
-                        item.getId(),
-                        SalesTextNormalizer.required(
-                            item.getGenus() == null || item.getGenus().isBlank()
-                                ? item.getItemName()
-                                : item.getGenus()),
-                        SalesTextNormalizer.required(item.getItemName()),
-                        SalesTextNormalizer.normalize(item.getSpec()),
-                        item.getQuantity(),
-                        item.getBoxes(),
-                        item.getMemo()))
-            .toList();
+    var drafts = slip.getItems().stream().map(SalesSlipOutboundService::lotDraft).toList();
     var shipment = shipmentCreator.create(slip.getSaleDate(), slip.getPartnerId(), drafts);
     slip.assignAuctionShipment(shipment.id());
     slip.getItems()

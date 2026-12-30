@@ -48,6 +48,7 @@ const groupFilterKeys = Object.keys(emptyGroupFilters());
 const groupDetailParams = ["group", "row", "rowPage", "status"];
 const groupPageSizes = [10, 20, 50];
 const defaultGroupPageSize = 20;
+const resultRowPageSize = 30;
 
 function writeGroupFilters(params: URLSearchParams, filters: GroupFilters) {
   for (const [key, value] of Object.entries(filters)) {
@@ -174,7 +175,8 @@ export function SalesAuctionResultsPage() {
   const status =
     statusParam === "MATCH_PENDING" ||
     statusParam === "REVIEW_REQUIRED" ||
-    statusParam === "CONFIRMED"
+    statusParam === "CONFIRMED" ||
+    statusParam === "EXCLUDED"
       ? statusParam
       : "";
 
@@ -258,6 +260,7 @@ export function SalesAuctionResultsPage() {
     auctionNumber,
     status,
     page: rowPage,
+    size: resultRowPageSize,
   });
   const rows = useQuery({
     queryKey: salesQueryKeys.collectedResults.rowPage(
@@ -278,6 +281,7 @@ export function SalesAuctionResultsPage() {
     auctionDate: selected?.auctionDate ?? "",
     auctionHouseId: selected?.auctionHouseId ?? "",
     page: 0,
+    size: resultRowPageSize,
   });
   const documentRows = useQuery({
     queryKey: salesQueryKeys.collectedResults.rowPage(
@@ -316,6 +320,18 @@ export function SalesAuctionResultsPage() {
       else next.delete("status");
       next.delete("rowPage");
       next.delete("row");
+    }, "push");
+  }
+
+  /** 직접 추가한 줄은 목록 끝에 붙으므로 마지막 쪽에서 고른다. */
+  function selectAddedRow(resultId: number) {
+    const before =
+      (selected?.resultCount ?? 0) + (selected?.excludedCount ?? 0);
+    write((next) => {
+      next.delete("status");
+      if (auctionNumber) next.delete("rowPage");
+      else next.set("rowPage", String(Math.floor(before / resultRowPageSize)));
+      next.set("row", String(resultId));
     }, "push");
   }
 
@@ -488,6 +504,7 @@ export function SalesAuctionResultsPage() {
             page={rowPage}
             hasNext={rows.data?.hasNext}
             onStatusChange={selectStatus}
+            onRowAdded={selectAddedRow}
             onSelect={(row) =>
               write(
                 (url) =>

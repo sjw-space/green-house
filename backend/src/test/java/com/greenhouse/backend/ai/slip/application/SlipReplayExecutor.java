@@ -6,6 +6,7 @@ import com.greenhouse.backend.ai.slip.application.port.out.AgentRuntimePort;
 import com.greenhouse.backend.ai.tool.application.AgentToolGateway;
 import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
+import com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi;
 import com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
@@ -26,7 +27,8 @@ public final class SlipReplayExecutor implements AutoCloseable {
       NameIndex<VarietySearchApi.Option> varieties,
       NameIndex<BusinessPartnerQueryApi.Option> partners,
       Map<Long, String> varietyNames,
-      Map<Long, String> partnerNames) {
+      Map<Long, String> partnerNames,
+      DirectPriceHistoryApi priceHistory) {
     var varietySearch = mock(VarietySearchApi.class);
     when(varietySearch.openNameIndex()).thenReturn(varieties);
     var partnerSearch = mock(BusinessPartnerQueryApi.class);
@@ -36,7 +38,7 @@ public final class SlipReplayExecutor implements AutoCloseable {
     tools = new AgentToolGateway(varietySearch, partnerSearch, Clock.systemUTC(), 300, 600);
     service =
         new SlipExtractionService(
-            mock(AgentRuntimePort.class), tools, validators.getValidator(), 0);
+            mock(AgentRuntimePort.class), tools, validators.getValidator(), priceHistory, 0);
   }
 
   public SlipExtractionResult run(SlipModelResult reading) {

@@ -31,6 +31,7 @@ export type SalesReviewActions = {
 };
 
 const causeLabels: Partial<Record<SalesReviewCause, string>> = {
+  UNUSUAL: "평소와 다름",
   MISMATCH: "계산이 맞지 않음",
   INCLUSION: "품목 포함 여부",
   OVERWRITTEN: "고쳐 쓴 값",

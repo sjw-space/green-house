@@ -87,7 +87,13 @@ public record SlipReplayData(Truth truth, Readings readings, Catalog catalog) {
 
   public record ExcludedRow(int row, String reason) {}
 
-  public record Catalog(List<Variety> varieties, List<Partner> partners) {}
+  /**
+   * @param prices past direct sales for the price check, or null to replay without it
+   */
+  public record Catalog(List<Variety> varieties, List<Partner> partners, List<Price> prices) {}
+
+  /** One sold row. Only rows dated before a slip are compared with it. */
+  public record Price(Long varietyId, String genus, String spec, String date, int unitPrice) {}
 
   public record Partner(
       Long id, String name, String alias, PartnerType partnerType, boolean active) {}

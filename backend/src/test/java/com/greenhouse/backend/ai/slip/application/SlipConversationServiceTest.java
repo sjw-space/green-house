@@ -55,7 +55,8 @@ class SlipConversationServiceTest {
     return new SlipConversationService(
         runtime,
         tools,
-        new SlipExtractionService(runtime, tools, factory.getValidator(), defaultPartnerId),
+        new SlipExtractionService(
+            runtime, tools, factory.getValidator(), (ids, asOf) -> List.of(), defaultPartnerId),
         clock,
         varieties,
         partners,
@@ -88,7 +89,8 @@ class SlipConversationServiceTest {
         new SlipConversationService(
             runtime,
             gateway,
-            new SlipExtractionService(runtime, gateway, factory.getValidator(), 0),
+            new SlipExtractionService(
+                runtime, gateway, factory.getValidator(), (ids, asOf) -> List.of(), 0),
             clock,
             varieties,
             partners,

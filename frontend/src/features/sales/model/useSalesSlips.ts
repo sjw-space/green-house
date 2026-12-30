@@ -45,7 +45,10 @@ import {
   salesSlipDetailQueryOptions,
   salesSlipPageQueryOptions,
 } from "./salesQueryOptions";
-import { salesQueryKeys } from "./salesQueryKeys";
+import {
+  invalidateCollectedAuctionReviews,
+  salesQueryKeys,
+} from "./salesQueryKeys";
 import type { SalesSlipForm, SalesFilterState } from "./types";
 
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
@@ -375,6 +378,28 @@ export function useSalesSlips({
         }),
       ]);
     },
+    onSalesSlipCorrected: async (slip: SalesSlip) => {
+      updateSalesSlip(slip);
+      await Promise.all([
+        invalidateSalesSlips(),
+        queryClient.invalidateQueries({
+          queryKey: salesQueryKeys.partners.all,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: salesQueryKeys.payments.balance(slip.partner.id),
+        }),
+        // Lots of the shipment changed, and with them what a result can be linked to.
+        ...(slip.salesType === "AUCTION"
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: salesQueryKeys.auction.all,
+              }),
+              invalidateCollectedAuctionReviews(queryClient),
+            ]
+          : []),
+      ]);
+    },
+    refreshSalesSlips: invalidateSalesSlips,
     addSalesItem,
     removeSalesItem,
     selectSalesSlip,

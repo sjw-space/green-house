@@ -33,7 +33,7 @@ DOMAIN_MAP = dict(
         ("work", ["work-type-controller"]),
         ("work-operation", ["work-operation-controller", "work-operation-void-controller"]),
         ("partner", ["business-partner-controller", "partner-settlement-settings-controller"]),
-        ("sales", ["sales-controller", "print-controller"]),
+        ("sales", ["sales-controller", "sales-slip-correction-controller", "print-controller"]),
         ("analytics", ["analytics-controller"]),
         (
             "auction",

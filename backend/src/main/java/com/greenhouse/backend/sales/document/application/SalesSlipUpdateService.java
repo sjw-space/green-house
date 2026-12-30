@@ -10,7 +10,6 @@ import com.greenhouse.backend.sales.document.domain.SalesSlip;
 import com.greenhouse.backend.sales.document.domain.SalesSlipInputPolicy;
 import com.greenhouse.backend.sales.document.domain.SalesSlipItem;
 import com.greenhouse.backend.sales.document.domain.SalesSlipItemAllocation;
-import com.greenhouse.backend.sales.document.repository.SalesSlipRepository;
 import com.greenhouse.backend.sales.document.spi.DirectDocumentAccountingPort;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +25,7 @@ public class SalesSlipUpdateService {
 
   private final DirectDocumentAccountingPort accounting;
 
-  private final SalesSlipRepository salesSlipRepository;
+  private final SalesSlipDirectTerms directTerms;
 
   private final SalesSlipAggregateLoader aggregateLoader;
 
@@ -107,38 +106,11 @@ public class SalesSlipUpdateService {
       currentItem.replaceAllocations(
           nextItem.getAllocations().stream().map(SalesSlipItemAllocation::copy).toList());
     }
-    salesSlip.applyFinancialProjection(
-        quote.totalAmount(),
-        expectedPaymentDate,
-        salesSlip.getPaymentMethod(),
-        0L,
-        quote.totalAmount().longValue(),
-        salesSlip.getPaymentStatus());
-    salesSlip.updateExpectedPaymentDate(expectedPaymentDate);
-    salesSlipRepository.saveAndFlush(salesSlip);
-    accounting.storeTerms(
-        new DirectDocumentAccountingPort.Terms(
-            salesSlip.getId(),
-            salesSlip.getPartnerId(),
-            salesSlip.getSaleDate(),
-            salesSlip.getExpectedPaymentDate(),
-            salesSlip.getPaymentMethod(),
-            salesSlip.getPaymentStatus(),
-            salesSlip.getItems().stream()
-                .map(
-                    item ->
-                        new DirectDocumentAccountingPort.Price(
-                            item.getId(), item.getQuantity(), item.getUnitPrice()))
-                .toList()));
+    salesSlip.updateInternalMemo(SalesTextNormalizer.normalize(request.internalMemo()));
+    directTerms.store(salesSlip, quote.totalAmount(), expectedPaymentDate);
     salesSlipInventoryService.reserveForEdit(salesSlip, editId);
-    accounting.updateReceivable(
-        partner.id(), salesSlipRepository.sumDirectReceivableByPartnerId(partner.id()), null);
-    if (!previousPartnerId.equals(partner.id())) {
-      accounting.updateReceivable(
-          previousPartnerId,
-          salesSlipRepository.sumDirectReceivableByPartnerId(previousPartnerId),
-          null);
-    }
+    directTerms.updateReceivable(partner.id());
+    if (!previousPartnerId.equals(partner.id())) directTerms.updateReceivable(previousPartnerId);
     auditSupport.record(AuditAction.UPDATED, salesSlip, before, auditSupport.snapshot(salesSlip));
 
     return responseAssembler.assemble(salesSlip);

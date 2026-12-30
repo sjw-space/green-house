@@ -22,6 +22,7 @@ const {
 } = await import("../src/features/sales/lib/salesPhotoReread.ts");
 const {
   confirmSharedQuantity,
+  needsExplicitConfirm,
   releaseSharedQuantity,
   salesReviewCount,
   salesReviewGroups,
@@ -211,6 +212,35 @@ test("fields of one calculation are counted, corrected and confirmed together", 
     salesReviewCount(confirmSalesReview(corrected, "GRADE", [0])),
     1,
   );
+});
+
+test("an unusual price is settled on purpose and apart from the calculation", () => {
+  const form = read(
+    empty(),
+    result([row("가람", 7, 17000)], {
+      reviewFields: [
+        { field: "UNIT_PRICE", itemIndex: 0, reason: "차이", cause: "UNUSUAL" },
+        {
+          field: "QUANTITY",
+          itemIndex: 0,
+          reason: "불일치",
+          cause: "MISMATCH",
+        },
+      ],
+    }),
+  );
+  assert.equal(needsExplicitConfirm("UNUSUAL"), true);
+  assert.equal(salesReviewCount(form), 2);
+  const corrected = clearEditedSalesReviews(
+    form,
+    setItem(form, 0, { unitPrice: "12000" }),
+  );
+  assert.deepEqual(Object.keys(corrected.items[0].fieldReviews), ["QUANTITY"]);
+  const counted = clearEditedSalesReviews(
+    form,
+    setItem(form, 0, { quantity: "8" }),
+  );
+  assert.deepEqual(Object.keys(counted.items[0].fieldReviews), ["UNIT_PRICE"]);
 });
 
 test("progress only names steps that were reported", () => {

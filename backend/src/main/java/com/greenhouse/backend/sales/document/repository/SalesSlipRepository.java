@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.document.repository;
 import com.greenhouse.backend.sales.document.domain.SalesSlip;
 import com.greenhouse.backend.sales.document.domain.SalesSlipItem;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +88,36 @@ public interface SalesSlipRepository
 			  and s.salesStatus <> '취소'
 			""")
   Long sumDirectReceivableByPartnerId(@Param("partnerId") Long partnerId);
+
+  @Query(
+      """
+      select item.varietyId as varietyId, item.genus as genus, item.spec as spec,
+             min(item.unitPrice) as lowest, max(item.unitPrice) as highest,
+             count(item) as itemCount
+      from SalesSlipItem item join item.salesSlip slip
+      where item.varietyId in :varietyIds
+        and item.unitPrice > 0 and item.quantity > 0
+        and slip.salesType = com.greenhouse.backend.sales.api.document.SalesType.DIRECT
+        and slip.salesStatus = :status
+        and slip.saleDate > :after and slip.saleDate <= :until
+      group by item.varietyId, item.genus, item.spec
+      """)
+  List<DirectPriceRow> findDirectPriceRanges(
+      Collection<Long> varietyIds, LocalDate after, LocalDate until, String status);
+
+  interface DirectPriceRow {
+    Long getVarietyId();
+
+    String getGenus();
+
+    String getSpec();
+
+    Integer getLowest();
+
+    Integer getHighest();
+
+    Long getItemCount();
+  }
 
   @Query("select count(item) from SalesSlipItem item")
   long countItems();

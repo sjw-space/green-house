@@ -32,6 +32,7 @@ export function SalesRecordedVarietySelect({
   disabled,
   onSelect,
   review,
+  compactLabel,
 }: {
   name: string;
   genus: string;
@@ -39,6 +40,8 @@ export function SalesRecordedVarietySelect({
   disabled: boolean;
   onSelect: (variety: Pick<VarietyOption, "id" | "name" | "genus">) => void;
   review?: InputReview;
+  /** In a table cell: fills the cell, and this name is only read out. */
+  compactLabel?: string;
 }) {
   const id = useId();
   const [keyword, setKeyword] = useState("");
@@ -81,14 +84,26 @@ export function SalesRecordedVarietySelect({
       id={`${id}-review`}
       review={review}
       disabled={disabled}
-      className="w-1/2 min-w-0 shrink-0 space-y-1 max-sm:w-full"
+      className={
+        compactLabel
+          ? "min-w-0"
+          : "w-1/2 min-w-0 shrink-0 space-y-1 max-sm:w-full"
+      }
     >
       <div data-select-field="" className="space-y-1">
         <label
           htmlFor={id}
-          className="block text-sm font-semibold text-[#435047]"
+          className={
+            compactLabel
+              ? "sr-only"
+              : "block text-sm font-semibold text-[#435047]"
+          }
         >
-          품종명 / 속 <span className="text-red-600">*</span>
+          {compactLabel ?? (
+            <>
+              품종명 / 속 <span className="text-red-600">*</span>
+            </>
+          )}
           {review ? <ReviewBadge /> : null}
         </label>
         <Select<Option, false>

@@ -299,4 +299,27 @@ class SlipRowCorrectorTest {
     assertThat(cause(QUANTITY, 2)).isEqualTo(SHARED);
     assertThat(cause(QUANTITY, 3)).isNull();
   }
+
+  /** Same columns as {@link #numbers}: quantity, boxes and loose pieces without a written unit. */
+  @ParameterizedTest
+  @CsvSource({
+    "36, 3, , false",
+    "36, 5, , true",
+    "38, 3, 2, false",
+    "38, 3, , true",
+    "2, 3, , true",
+    "3, 1, 3, true",
+    "15, 1, , false",
+  })
+  void boxesWithoutAUnitMustHoldTheSameNumberOfPieces(
+      int quantity, int boxes, Integer loose, boolean marked) {
+    for (var type : SalesType.values()) {
+      var slip = new SlipRowCorrectorTest();
+      var row = slip.correct(type, List.of(), numbers(null, boxes, loose, quantity, null, null));
+      assertThat(slip.cause(BOXES, 0)).isEqualTo(marked ? MISMATCH : null);
+      assertThat(slip.cause(QUANTITY, 0)).isEqualTo(marked ? MISMATCH : null);
+      assertThat(row.getFirst().quantity).isEqualTo(quantity);
+      assertThat(row.getFirst().boxes).isEqualTo(boxes);
+    }
+  }
 }

@@ -17,6 +17,7 @@ const JOINT_CAUSES: SalesReviewCause[] = [
 
 /** Moving through the fields with the keyboard must not settle these. */
 const EXPLICIT_CAUSES: SalesReviewCause[] = [
+  "UNUSUAL",
   "MISMATCH",
   "SHARED",
   "INCLUSION",

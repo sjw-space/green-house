@@ -1,3 +1,4 @@
+import type { OpenConnectionTask } from "./CollectedAuctionConnectionDialog";
 import type { Group, Result, ResultFilter } from "./collectedAuctionDisplay";
 
 export type ResultView = "rows" | "source";
@@ -34,6 +35,8 @@ export type CollectedAuctionDetailView = {
     row: Result,
     preferredLotId?: number,
   ) => void;
+  onChangeConnection: OpenConnectionTask;
+  onAddRow: (trigger: HTMLButtonElement) => void;
 };
 
 /** 같은 결과지의 행을 모은다. 앞에 온 행의 결과지가 먼저 나온다. */
@@ -49,13 +52,21 @@ export function resultDocuments(rows: Result[]) {
   return documents;
 }
 
-export function resultStatusFilters(group?: Group): ResultStatusFilter[] {
+/** 제외 탭은 제외한 줄이 있거나 그 탭을 보고 있을 때만 나온다. */
+export function resultStatusFilters(
+  group: Group | undefined,
+  status: ResultFilter,
+): ResultStatusFilter[] {
+  const excluded = group?.excludedCount ?? 0;
   return group
     ? [
-        { value: "", count: group.resultCount },
+        { value: "", count: (group.resultCount ?? 0) + excluded },
         { value: "MATCH_PENDING", count: group.pendingCount },
         { value: "REVIEW_REQUIRED", count: group.reviewCount },
         { value: "CONFIRMED", count: group.confirmedCount },
+        ...(excluded > 0 || status === "EXCLUDED"
+          ? [{ value: "EXCLUDED" as const, count: excluded }]
+          : []),
       ]
     : [];
 }

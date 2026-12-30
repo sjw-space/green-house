@@ -66,6 +66,10 @@ public class AuctionAttempt extends BaseEntity {
     attemptNo = Math.incrementExact(attemptNo);
   }
 
+  void withdrawAttemptNo() {
+    attemptNo = Math.decrementExact(attemptNo);
+  }
+
   @Column(name = "failed_reason")
   private String failedReason;
 
@@ -91,6 +95,10 @@ public class AuctionAttempt extends BaseEntity {
   public void addResultLine(AuctionResultLine line) {
     resultLines.add(line);
     line.setAuctionAttempt(this);
+  }
+
+  void removeResultLine(AuctionResultLine line) {
+    resultLines.remove(line);
   }
 
   public void updateStatus(AuctionAttemptStatus status) {

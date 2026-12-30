@@ -3,6 +3,9 @@ package com.greenhouse.backend.sales.auction.application;
 import com.greenhouse.backend.common.config.TimeConfig;
 import com.greenhouse.backend.common.exception.ConflictException;
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionConnectionService.CollectedAuctionConnection;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionConnectionService.ConnectionChangePreview;
+import com.greenhouse.backend.sales.auction.application.CollectedAuctionConnectionService.RelinkIssue;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.AppliedMemoSource;
 import com.greenhouse.backend.sales.auction.application.CollectedAuctionMatchingService.Recommendation;
 import com.greenhouse.backend.sales.auction.domain.AuctionGrade;
@@ -19,8 +22,11 @@ import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Allocation;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.Current;
+import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.RowChange;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -30,6 +36,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -37,6 +44,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -59,6 +67,7 @@ public class CollectedAuctionReviewService {
   private final CollectedAuctionMatchingService matching;
   private final AuctionMatchingRulesService rules;
   private final AuctionNotifications notifications;
+  private final CollectedAuctionConnectionService connections;
 
   public record CollectedAuctionCandidate(
       long lotId,
@@ -111,7 +120,38 @@ public class CollectedAuctionReviewService {
       @Size(max = 1000) String memo,
       @Min(1) int quantity,
       @Min(0) Integer unitPrice,
-      @Min(0) int saleAmount) {}
+      @Min(0) int saleAmount,
+      @Schema(
+              nullable = true,
+              description = "연결된 줄을 고칠 때 화면이 보고 있던 connection.revision. 연결되지 않은 줄에는 보내지 않는다")
+          Long linkRevision,
+      @Schema(
+              nullable = true,
+              description = "연결된 줄을 고친 뒤 같은 출하 품목에 다시 연결한다. 연결할 수 없으면 전체를 저장하지 않는다")
+          Boolean relink) {}
+
+  /** The values of a correction before a reason is written, to see what saving would change. */
+  public record PreviewCollectedAuctionCorrection(
+      @Positive long observationId,
+      @NotNull Long linkRevision,
+      LocalDate shipmentDate,
+      @NotBlank @Size(max = 150) String itemName,
+      @Size(max = 100) String grade,
+      @Size(max = 1000) String memo,
+      @Min(1) int quantity,
+      @Min(0) Integer unitPrice,
+      @Min(0) int saleAmount,
+      boolean relink) {}
+
+  public record UnlinkCollectedAuctionResult(
+      @Schema(description = "화면이 보고 있던 connection.revision") @NotNull Long linkRevision,
+      @NotBlank @Size(max = 500) String reason) {}
+
+  public record CollectedRowChange(
+      LocalDateTime changedAt, @Schema(nullable = true) String changedBy, String reason) {}
+
+  public record AutoMatchExclusion(
+      LocalDateTime unlinkedAt, @Schema(nullable = true) String unlinkedBy, String reason) {}
 
   public record CollectedAuctionResultDetail(
       long id,
@@ -131,7 +171,14 @@ public class CollectedAuctionReviewService {
       Long historicalLotId,
       AppliedMemoSource appliedMemoSource,
       Long matchingRulesVersion,
-      List<AutomaticReviewReason> automaticReviewReasons) {}
+      List<AutomaticReviewReason> automaticReviewReasons,
+      @Schema(description = "출하 품목과의 현재 연결. 연결되지 않은 줄은 null") CollectedAuctionConnection connection,
+      @Schema(description = "연결을 취소해 자동 매칭에서 빠진 줄의 마지막 취소 기록")
+          AutoMatchExclusion autoMatchExclusion,
+      @Schema(nullable = true, description = "직접 추가한 줄의 추가 기록") CollectedRowChange addition,
+      @Schema(nullable = true, description = "제외한 줄의 제외 기록. 있으면 되돌릴 수 있다")
+          CollectedRowChange exclusion,
+      @Schema(description = "제외 대상인지. 연결된 줄은 연결 취소가 막히면 함께 막힌다") boolean excludable) {}
 
   public CollectedAuctionResultDetail detail(long id) {
     return detail(collected.get(id));
@@ -150,11 +197,9 @@ public class CollectedAuctionReviewService {
                     new CollectedAuctionAllocation(allocation.lotId(), allocation.quantity()))
             .toList();
     var market = result.auctionHouseId();
+    boolean identified = identified(result, values);
     boolean correctable =
-        market != null
-            && result.confirmedObservationId() == null
-            && values.hasBusinessIdentity()
-            && !result.identityChanged();
+        identified && result.confirmedObservationId() == null && !result.excluded();
     boolean v4 = correctable && configuration.supports(market);
     var ranked =
         v4 ? matching.recommend(result, correction == null ? null : correction.id(), market) : null;
@@ -226,37 +271,168 @@ public class CollectedAuctionReviewService {
         ranked == null ? null : ranked.historicalLotId(),
         ranked == null ? null : ranked.memoSource(),
         ranked == null ? null : ranked.rulesVersion(),
-        reviewReasons);
+        reviewReasons,
+        result.confirmedObservationId() == null ? null : connections.describe(result, identified),
+        result.autoMatchExcluded()
+            ? collected
+                .latestUnlink(result.id())
+                .map(
+                    unlink ->
+                        new AutoMatchExclusion(
+                            TimeConfig.toFarmTime(unlink.at()), unlink.actor(), unlink.reason()))
+                .orElse(null)
+            : null,
+        result.added() ? rowChange(collected.addition(result.id())) : null,
+        result.excluded() ? rowChange(collected.openExclusion(result.id())) : null,
+        !result.excluded());
   }
 
+  private static CollectedRowChange rowChange(Optional<RowChange> change) {
+    return change
+        .map(
+            saved ->
+                new CollectedRowChange(
+                    TimeConfig.toFarmTime(saved.at()), saved.actor(), saved.reason()))
+        .orElse(null);
+  }
+
+  private static boolean identified(Current result, CollectedAuctionRow values) {
+    return result.auctionHouseId() != null
+        && values.hasBusinessIdentity()
+        && !result.identityChanged();
+  }
+
+  /** Releases the whole link of one result; the row waits for a person to link it again. */
+  @Transactional
+  public CollectedAuctionResultDetail unlink(
+      long id, UnlinkCollectedAuctionResult request, String actor) {
+    var current = lock(id);
+    requireLink(current, request.linkRevision());
+    connections.release(current, actor, request.reason().trim(), false);
+    return detail(collected.get(id));
+  }
+
+  public ConnectionChangePreview previewUnlink(long id) {
+    var current = collected.get(id);
+    if (current.confirmedObservationId() == null) throw stale();
+    return connections.preview(current, null, false);
+  }
+
+  public ConnectionChangePreview previewCorrection(
+      long id, PreviewCollectedAuctionCorrection request) {
+    var current = collected.get(id);
+    requireLink(current, request.linkRevision());
+    if (request.observationId() != current.observationId()) throw stale();
+    var corrected =
+        corrected(
+            current.raw(),
+            request.shipmentDate(),
+            request.itemName(),
+            request.grade(),
+            request.memo(),
+            request.quantity(),
+            request.unitPrice(),
+            request.saleAmount());
+    return connections.preview(
+        current,
+        request.relink() ? corrected : null,
+        rules.current().readsVarietySuffix(current.auctionHouseId()));
+  }
+
+  static void requireLink(Current current, Long linkRevision) {
+    if (current.confirmedObservationId() == null
+        || linkRevision == null
+        || linkRevision != current.linkRevision()) throw stale();
+  }
+
+  /**
+   * Saves corrected values. A linked row is released first and, with {@code relink}, linked to the
+   * same lots with the corrected values; if they do not fit, nothing is saved.
+   */
   @Transactional
   public CollectedAuctionResultDetail correct(
       long id, CorrectCollectedAuctionResult request, String actor) {
     var current = lock(id);
-    if (!detail(current).correctable() || request.observationId() != current.observationId())
-      throw stale();
-    var row = current.raw();
+    if (current.excluded() || request.observationId() != current.observationId()) throw stale();
+    boolean linked = current.confirmedObservationId() != null;
+    if (linked) requireLink(current, request.linkRevision());
+    else if (request.linkRevision() != null) throw stale();
+    if (!identified(current, current.raw())) throw stale();
+    var corrected =
+        corrected(
+            current.raw(),
+            request.shipmentDate(),
+            request.itemName(),
+            request.grade(),
+            request.memo(),
+            request.quantity(),
+            request.unitPrice(),
+            request.saleAmount());
+    var reason = request.reason().trim();
+    var released =
+        linked ? connections.release(current, actor, reason, true) : List.<Allocation>of();
+    collected.correct(current, TimeConfig.utcNow(clock), actor, reason, corrected);
+    if (linked && Boolean.TRUE.equals(request.relink())) relink(id, corrected, released, actor);
+    return detail(collected.get(id));
+  }
+
+  private void relink(
+      long id, CollectedAuctionRow corrected, List<Allocation> released, String actor) {
+    var current = collected.get(id);
+    boolean varietySuffix = rules.current().readsVarietySuffix(current.auctionHouseId());
+    var allocations = connections.requireRelink(corrected, released, varietySuffix);
+    var confirmation =
+        new ConfirmationSnapshot(
+            corrected,
+            CollectedAuctionNormalization.compare(corrected, corrected.memo(), varietySuffix),
+            null,
+            null,
+            null,
+            List.of(),
+            allocations,
+            false,
+            List.of());
+    try {
+      saveConfirmations(
+          List.of(new PendingConfirmation(current, confirmation)),
+          current.auctionHouseId(),
+          actor,
+          true);
+    } catch (ConflictException exceeded) {
+      if (!"COLLECTED_RESULT_CAPACITY_CHANGED".equals(exceeded.getCode())) throw exceeded;
+      throw RelinkIssue.QUANTITY_EXCEEDED.toException();
+    }
+  }
+
+  private static CollectedAuctionRow corrected(
+      CollectedAuctionRow row,
+      LocalDate shipmentDate,
+      String itemName,
+      String grade,
+      String memo,
+      int quantity,
+      Integer unitPrice,
+      int saleAmount) {
     var corrected =
         new CollectedAuctionRow(
             row.auctionDate(),
-            request.shipmentDate(),
+            shipmentDate,
             row.market(),
             row.marketOriginal(),
             row.auctionNumber(),
-            request.itemName().trim(),
-            clean(request.grade()),
-            clean(request.memo()),
-            (long) request.quantity(),
-            request.unitPrice() == null ? null : request.unitPrice().longValue(),
-            (long) request.saleAmount(),
+            itemName.trim(),
+            clean(grade),
+            clean(memo),
+            (long) quantity,
+            unitPrice == null ? null : unitPrice.longValue(),
+            (long) saleAmount,
             List.of(),
             List.of());
     if (!corrected.hasUsableQuantityAndAmount()
         || (corrected.shipmentDate() != null
             && corrected.shipmentDate().isAfter(corrected.auctionDate())))
       throw new IllegalArgumentException("수량·단가·판매금액 또는 출하일을 확인해주세요.");
-    collected.correct(current, TimeConfig.utcNow(clock), actor, request.reason().trim(), corrected);
-    return detail(collected.get(id));
+    return corrected;
   }
 
   @Transactional
@@ -389,7 +565,7 @@ public class CollectedAuctionReviewService {
                   current.automaticReviewReasons())));
     }
     pending.sort(Comparator.comparing(p -> p.confirmation().values().auctionDate()));
-    if (!pending.isEmpty()) saveConfirmations(pending, partnerId, actor);
+    if (!pending.isEmpty()) saveConfirmations(pending, partnerId, actor, false);
     return new MatchingWorkspaceConfirmation(selections.size());
   }
 
@@ -480,6 +656,8 @@ public class CollectedAuctionReviewService {
         continue;
       }
       for (var row : snapshot.rows()) {
+        // A person released this row; it still competes for lots but only a person links it again.
+        if (row.current().autoMatchExcluded()) continue;
         var ranked = matching.recommendation(snapshot, row);
         var correction = row.correction();
         Long correctionId = correction == null ? null : correction.id();
@@ -559,6 +737,7 @@ public class CollectedAuctionReviewService {
 
   private boolean canApplyAutomaticPlan(Current current, Current expected, Long correctionId) {
     if (current.confirmedObservationId() != null
+        || current.autoMatchExcluded()
         || current.observationId() != expected.observationId()
         || !current.status().equals(expected.status())
         || !current.automaticReviewReasons().equals(expected.automaticReviewReasons())
@@ -569,7 +748,8 @@ public class CollectedAuctionReviewService {
 
   private void saveConfirmation(
       Current current, Long market, ConfirmationSnapshot confirmation, String actor) {
-    saveConfirmations(List.of(new PendingConfirmation(current, confirmation)), market, actor);
+    saveConfirmations(
+        List.of(new PendingConfirmation(current, confirmation)), market, actor, false);
   }
 
   private record PendingConfirmation(Current current, ConfirmationSnapshot confirmation) {}
@@ -577,7 +757,11 @@ public class CollectedAuctionReviewService {
   private record SavedAllocation(
       long resultId, CollectedAuctionAllocation allocation, AuctionResultLine line) {}
 
-  private void saveConfirmations(List<PendingConfirmation> pending, Long market, String actor) {
+  /**
+   * @param corrected the results replace lines just released from the same lots
+   */
+  private void saveConfirmations(
+      List<PendingConfirmation> pending, Long market, String actor, boolean corrected) {
     var lotIds =
         pending.stream()
             .flatMap(p -> p.confirmation().allocations().stream())
@@ -599,15 +783,24 @@ public class CollectedAuctionReviewService {
       var confirmation = item.confirmation();
       var values = confirmation.values();
       for (var allocation : confirmation.allocations()) {
+        var lot = lockedLots.get(allocation.lotId());
+        int unitPrice = values.unitPrice() == null ? 0 : values.unitPrice().intValue();
+        var memo = confirmation.comparison().memo();
         var line =
-            lockedLots
-                .get(allocation.lotId())
-                .recordCollectedResult(
+            corrected
+                ? lot.recordCorrectedCollectedResult(
                     values.auctionDate(),
                     allocation.quantity(),
-                    values.unitPrice() == null ? 0 : values.unitPrice().intValue(),
+                    unitPrice,
                     values.grade(),
-                    confirmation.comparison().memo(),
+                    memo,
+                    at)
+                : lot.recordCollectedResult(
+                    values.auctionDate(),
+                    allocation.quantity(),
+                    unitPrice,
+                    values.grade(),
+                    memo,
                     at,
                     confirmation.automatic());
         saved.add(new SavedAllocation(item.current().id(), allocation, line));
@@ -672,7 +865,7 @@ public class CollectedAuctionReviewService {
         varietySuffix);
   }
 
-  private Current lock(long id) {
+  Current lock(long id) {
     if (!collected.lock(id)) throw new NotFoundException("수집 경매 결과를 찾을 수 없습니다.");
     return collected.get(id);
   }
@@ -740,7 +933,7 @@ public class CollectedAuctionReviewService {
             || configuration.aliasesVariety(name, lot.getVarietyName(), lot.getItemName()));
   }
 
-  private static ConflictException stale() {
+  static ConflictException stale() {
     return new ConflictException("COLLECTED_RESULT_CHANGED", "수집 결과 또는 매칭 후보를 다시 확인해주세요.");
   }
 
