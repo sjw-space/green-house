@@ -1,4 +1,8 @@
 spring:
+  web:
+    # Validation messages reach the screen, so they do not follow the browser language.
+    locale: ko
+    locale-resolver: fixed
   servlet:
     multipart:
       max-file-size: 8MB
