@@ -155,6 +155,32 @@ class AuctionLotStageQueryTest extends FarmFixtureIntegrationTest {
         .isEmpty();
   }
 
+  @Test
+  void listsTheLatestShipmentFirstWhateverTheRegistrationOrder() {
+    var newer = shipment();
+    var first = lot(newer, lot -> {});
+    var second = lot(newer, lot -> {});
+    shipmentRepository.saveAndFlush(newer);
+    // Registered later, shipped earlier: a past slip entered afterwards.
+    var older =
+        new AuctionShipment(
+            SHIPPED.minusMonths(1), newer.getAuctionHouseId(), PartnerType.AUCTION_HOUSE);
+    var past = lot(older, lot -> {});
+    shipmentRepository.saveAndFlush(older);
+
+    assertThat(page(0)).containsExactly(second.getId(), first.getId());
+    assertThat(page(1)).containsExactly(past.getId());
+  }
+
+  private List<Long> page(int page) {
+    return trackingService
+        .getLots(null, null, MARKET, null, null, null, false, false, false, null, page, 2)
+        .content()
+        .stream()
+        .map(AuctionLotResponse::id)
+        .toList();
+  }
+
   private static String reason(String reason) {
     return "{\"reason\": \"%s\"}".formatted(reason);
   }
