@@ -651,7 +651,14 @@ TYPE	com.greenhouse.backend.notification.api.NotificationTargetReader
 TYPE	com.greenhouse.backend.notification.api.NotificationTargetState
 # Push delivery checks that a subscriber still signs in (account or profile) through the auth implementation.
 METHOD	com.greenhouse.backend.common.application.SignInDirectory.holds(java.lang.String, java.lang.String)
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.from()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.genus()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.stillUsed()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.to()
 TYPE	com.greenhouse.backend.common.application.SignInDirectory
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietyNameRules
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietySalesItems
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.count()
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.highest()
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.lowest()

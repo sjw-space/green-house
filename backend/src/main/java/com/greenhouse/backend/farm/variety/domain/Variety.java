@@ -10,6 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -24,6 +27,8 @@ import lombok.NoArgsConstructor;
             name = "uk_varieties_genus_name",
             columnNames = {"genus", "name"}))
 public class Variety extends BaseEntity {
+
+  public static final int ALIAS_MAX_LENGTH = 500;
 
   @Id
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "varieties_id_seq")
@@ -42,7 +47,7 @@ public class Variety extends BaseEntity {
   @Column(nullable = false, length = 150)
   private String name;
 
-  @Column(length = 150)
+  @Column(length = ALIAS_MAX_LENGTH)
   private String alias;
 
   @Column(name = "default_pot_size", length = 50)
@@ -108,6 +113,37 @@ public class Variety extends BaseEntity {
     this.color = color;
     this.description = description;
     this.memo = memo;
+  }
+
+  /** An inactive variety cannot take over an active one: its groups would be unusable. */
+  public boolean canAbsorb(Variety other) {
+    return active || !other.active;
+  }
+
+  /** Keeps the name and aliases of a variety merged into this one as aliases. */
+  public void absorbNames(Variety merged) {
+    var aliases = new LinkedHashMap<String, String>();
+    Stream.of(aliasNames(), Stream.of(merged.name), merged.aliasNames())
+        .flatMap(names -> names)
+        .forEach(alias -> aliases.putIfAbsent(nameKey(alias), alias));
+    aliases.remove(nameKey(name));
+    String joined = String.join(", ", aliases.values());
+    if (joined.length() > ALIAS_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "별칭이 %d자를 넘어 합칠 수 없습니다. 쓰지 않는 별칭을 먼저 지워 주세요.".formatted(ALIAS_MAX_LENGTH));
+    }
+    this.alias = joined.isEmpty() ? null : joined;
+  }
+
+  private Stream<String> aliasNames() {
+    return alias == null
+        ? Stream.empty()
+        : Stream.of(alias.split(",")).map(String::strip).filter(value -> !value.isEmpty());
+  }
+
+  /** Spaces and letter case do not make another name, as in name search. */
+  private static String nameKey(String value) {
+    return value.replaceAll("[\\s\u00a0\u3000]", "").toLowerCase(Locale.ROOT);
   }
 
   public void deactivate() {

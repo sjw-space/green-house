@@ -619,6 +619,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/varieties/{varietyId}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mergeVariety"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-slips": {
         parameters: {
             query?: never;
@@ -1922,6 +1938,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getOrchidGroups_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/varieties/{varietyId}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getVarietyMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/varieties/{varietyId}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewVarietyMerge"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4228,6 +4276,12 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        VarietyMergeRequest: {
+            genusMismatchConfirmed?: boolean;
+            /** Format: int64 */
+            mergedVarietyId: number;
+            reason?: string;
+        };
         /** @description 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다. */
         SalesSlipCorrectionInput: {
             /**
@@ -6143,6 +6197,54 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
             status?: string;
+        };
+        ApiResponseListVarietyMergeResponse: {
+            data?: components["schemas"]["VarietyMergeResponse"][];
+            message?: string;
+        };
+        VarietyMergeResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            inboundRecordCount?: number;
+            keptName?: string;
+            /** Format: date-time */
+            mergedAt?: string;
+            mergedBy?: string;
+            mergedCode?: string;
+            mergedGenus?: string;
+            mergedName?: string;
+            /** Format: int32 */
+            orchidGroupCount?: number;
+            reason?: string;
+            /** Format: int32 */
+            salesItemCount?: number;
+        };
+        ApiResponseVarietyMergePreviewResponse: {
+            data?: components["schemas"]["VarietyMergePreviewResponse"];
+            message?: string;
+        };
+        VarietyMergePreviewResponse: {
+            genusDiffers?: boolean;
+            varieties?: components["schemas"]["VarietyMergeSide"][];
+        };
+        VarietyMergeSide: {
+            active?: boolean;
+            code?: string;
+            defaultPotSize?: string;
+            genus?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            inboundRecordCount?: number;
+            keepable?: boolean;
+            name?: string;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            quantity?: number;
+            /** Format: int64 */
+            salesItemCount?: number;
         };
         ApiResponseVarietyGeneraResponse: {
             data?: components["schemas"]["VarietyGeneraResponse"];
@@ -9206,6 +9308,32 @@ export interface operations {
             };
         };
     };
+    mergeVariety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VarietyMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietyResponse"];
+                };
+            };
+        };
+    };
     getSalesSlips: {
         parameters: {
             query?: {
@@ -11743,6 +11871,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseListVarietyConnectedOrchidGroupResponse"];
+                };
+            };
+        };
+    };
+    getVarietyMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListVarietyMergeResponse"];
+                };
+            };
+        };
+    };
+    previewVarietyMerge: {
+        parameters: {
+            query: {
+                otherVarietyId: number;
+            };
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietyMergePreviewResponse"];
                 };
             };
         };

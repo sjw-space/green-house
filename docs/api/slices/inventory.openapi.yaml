@@ -65,6 +65,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseVarietyResponse'
+  /api/varieties/{varietyId}/merge:
+    post:
+      tags:
+      - variety-controller
+      operationId: mergeVariety
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VarietyMergeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietyResponse'
   /api/materials:
     get:
       tags:
@@ -517,6 +542,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListVarietyConnectedOrchidGroupResponse'
+  /api/varieties/{varietyId}/merges:
+    get:
+      tags:
+      - variety-controller
+      operationId: getVarietyMerges
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListVarietyMergeResponse'
+  /api/varieties/{varietyId}/merge-preview:
+    get:
+      tags:
+      - variety-controller
+      operationId: previewVarietyMerge
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: otherVarietyId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietyMergePreviewResponse'
   /api/varieties/genera:
     get:
       tags:
@@ -545,6 +614,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VarietyConnectedOrchidGroupResponse'
+        message:
+          type: string
+    ApiResponseListVarietyMergeResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyMergeResponse'
         message:
           type: string
     ApiResponseMaterialResponse:
@@ -580,6 +658,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/VarietyGeneraResponse'
+        message:
+          type: string
+    ApiResponseVarietyMergePreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VarietyMergePreviewResponse'
         message:
           type: string
     ApiResponseVarietyResponse:
@@ -1075,7 +1160,7 @@ components:
       properties:
         alias:
           type: string
-          maxLength: 150
+          maxLength: 500
           minLength: 0
         color:
           type: string
@@ -1114,6 +1199,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VarietyNameResponse'
+    VarietyMergePreviewResponse:
+      type: object
+      properties:
+        genusDiffers:
+          type: boolean
+        varieties:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyMergeSide'
+    VarietyMergeRequest:
+      type: object
+      properties:
+        genusMismatchConfirmed:
+          type: boolean
+        mergedVarietyId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - mergedVarietyId
+    VarietyMergeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        inboundRecordCount:
+          type: integer
+          format: int32
+        keptName:
+          type: string
+        mergedAt:
+          type: string
+          format: date-time
+        mergedBy:
+          type: string
+        mergedCode:
+          type: string
+        mergedGenus:
+          type: string
+        mergedName:
+          type: string
+        orchidGroupCount:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        salesItemCount:
+          type: integer
+          format: int32
+    VarietyMergeSide:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        defaultPotSize:
+          type: string
+        genus:
+          type: string
+        id:
+          type: integer
+          format: int64
+        inboundRecordCount:
+          type: integer
+          format: int64
+        keepable:
+          type: boolean
+        name:
+          type: string
+        orchidGroupCount:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+        salesItemCount:
+          type: integer
+          format: int64
     VarietyNameResponse:
       type: object
       properties:
@@ -1174,7 +1342,7 @@ components:
       properties:
         alias:
           type: string
-          maxLength: 150
+          maxLength: 500
           minLength: 0
         color:
           type: string
