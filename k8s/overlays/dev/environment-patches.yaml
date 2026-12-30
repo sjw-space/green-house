@@ -6,6 +6,8 @@ metadata:
 data:
   APP_ENV: dev
   SPRING_PROFILES_ACTIVE: dev
+  # The LAN entrypoint is plain HTTP.
+  SESSION_COOKIE_SECURE: "false"
   DATABASE_URL: jdbc:postgresql://green-house-postgres:5432/greenhouse_dev
   DATABASE_USERNAME: greenhouse_dev
   FRONTEND_ORIGIN_PATTERNS: http://green-house.localhost,http://192.168.0.2:2999

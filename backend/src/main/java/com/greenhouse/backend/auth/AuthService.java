@@ -30,11 +30,16 @@ public class AuthService {
 
   private final AuthProfiles profiles;
 
+  private final LoginAttemptLimiter loginAttempts;
+
   public AuthenticatedUserResponse login(
       String username, String password, HttpServletRequest request, HttpServletResponse response) {
+    String client = request.getRemoteAddr();
+    loginAttempts.begin(client);
     Authentication authentication =
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(username, password));
+    loginAttempts.succeeded(client);
     store(authentication, request.getSession(true), response);
     return toResponse(authentication);
   }

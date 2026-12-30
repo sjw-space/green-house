@@ -3,6 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$env:APP_ENV = "dev"
 $root = Split-Path -Parent $PSScriptRoot
 $logs = Join-Path $root "logs"
 New-Item -ItemType Directory -Path $logs -Force | Out-Null

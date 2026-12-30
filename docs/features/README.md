@@ -4,7 +4,8 @@
 
 - [판매·경매·정산](sales-auction-settlement.md)
 - [전표 이미지 처리](image-processing.md) — 처리 흐름·옵션, 검증 범위와 성능 측정 기준
-- [인증·인가](authentication.md)
+- [경매 결과 자동 매칭 규칙](aution-result-matching.md)
+- [인증·인가](authentication.md) — 세션, 프로필, 로그인 시도 제한, 데모 인증
 - [작업 실행·난 그룹](work-operation-and-orchid-collection.md)
 - [난 묶음 Mutation Engine 전환 코드 수명](orchid-group-mutation-transition.md)
 - [전체 백엔드 리팩터링 계획](backend-refactoring-plan.md) — 13개 모듈의 책임·확장 경계와 단계별 검증 기준

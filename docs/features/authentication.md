@@ -14,7 +14,7 @@
 
 ## 기본 계정
 
-운영 배포 시 아래 환경변수로 반드시 변경.
+운영 배포 시 아래 환경변수로 반드시 변경. `APP_ENV`가 `dev`가 아닌데 두 비밀번호 중 하나라도 비어 있거나 기본값(`admin`·`worker`·Secret 템플릿의 `change-me`)이면 backend가 시작하지 않는다. 데모 모드와 `AUTH_ENABLED=false`는 이 검사를 하지 않는다.
 
 ```text
 ADMIN_USERNAME
@@ -52,11 +52,21 @@ AUTH_PROFILES=<id>:<표시 이름>, ... (쉼표 또는 줄바꿈으로 구분)
 AUTH_ENABLED=true
 SESSION_TIMEOUT=7d
 SESSION_COOKIE_MAX_AGE=7d
+SESSION_COOKIE_SECURE=false
 AUTH_PROFILES=
 FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 ```
 
+`SESSION_COOKIE_SECURE=true`이면 세션 쿠키를 HTTPS로만 보낸다. 운영·스테이징 ConfigMap은 `true`, HTTP로 접속하는 로컬과 dev 클러스터는 `false`다.
+
 테스트 프로필은 기존 API 테스트 보호를 위해 `AUTH_ENABLED=false`.
+
+## 로그인 시도 제한
+
+- 같은 접속 주소에서 로그인 성공 없이 10분 안에 10회를 넘게 시도하면 `429 LOGIN_ATTEMPTS_EXCEEDED`와 `Retry-After`를 반환한다. 막힌 동안에는 맞는 비밀번호도 거절하고, 첫 시도부터 10분이 지나면 풀린다.
+- 계정이 아니라 접속 주소로 센다. 모두 공용 계정을 쓰므로 계정을 잠그면 외부인이 농장 전체의 로그인을 막을 수 있다. 이미 로그인한 세션은 영향받지 않는다.
+- 접속 주소는 Traefik이 붙이는 `X-Forwarded-For`에서 읽는다(운영 ConfigMap의 `SERVER_FORWARD_HEADERS_STRATEGY=framework`). 이 설정이 없으면 모든 접속이 proxy 주소 하나로 세어진다.
+- 횟수는 메모리에만 두므로 backend를 재시작하면 초기화된다. 제한이 시작될 때 접속 주소를 경고 로그로 남긴다.
 
 ## 데모 모드
 

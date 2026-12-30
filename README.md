@@ -38,7 +38,7 @@ flowchart LR
 | `backend/` | Spring Boot API, Flyway migration, `modules/slip-image-core` |
 | `frontend/` | Next.js 화면, 생성된 API 타입 |
 | `ai-runtime/` | 전표 사진 자동 입력용 AI 실행기 |
-| `k8s/` | k3s 매니페스트(`base`, `overlays/prod·demo·dev`) |
+| `k8s/` | k3s 매니페스트(`base`, `overlays/prod·staging·demo·dev`) |
 | `deploy/`, `scripts/` | 백업·데모 갱신 systemd 작업, 개발·배포·데이터 점검 스크립트 |
 | `docs/` | 도메인·아키텍처·API·배포 문서, OpenAPI |
 | `backend-audit/` | 백엔드 구조·성능 점검 기록 |

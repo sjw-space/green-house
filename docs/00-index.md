@@ -33,8 +33,12 @@ docs/
     orchid-group-mutation-transition.md
     backend-refactoring-plan.md
     orchid-group-mutation-refactoring-detail.md
+    notification-plan.md
+    settings-improvement-plan.md
     mobile-ui-review.md
+    aution-result-matching.md
     demo-operations.md
+    production-photo-backup.md
 
   adr/
     ADR-001-orchid-group-mutation-engine.md
@@ -86,14 +90,17 @@ docs/
 |---|---|
 | [`features/sales-auction-settlement.md`](features/sales-auction-settlement.md) | 판매, 경매 출하, 정산, 입금 정책 |
 | [`features/image-processing.md`](features/image-processing.md) | 전표 이미지 처리 흐름·옵션, 검증 범위와 성능 측정 기준 |
-| [`features/authentication.md`](features/authentication.md) | 세션 인증·인가와 데모 인증 |
+| [`features/authentication.md`](features/authentication.md) | 세션 인증·인가, 프로필, 로그인 시도 제한과 데모 인증 |
 | [`features/work-operation-and-orchid-collection.md`](features/work-operation-and-orchid-collection.md) | 작업 실행, 대상 스냅샷, 그룹·전파 정책 |
 | [`features/orchid-group-mutation-transition.md`](features/orchid-group-mutation-transition.md) | 난 묶음 단일 writer·원장 보존·복원 경계 |
 | [`features/backend-refactoring-plan.md`](features/backend-refactoring-plan.md) | 전체 13개 백엔드 모듈의 현황 진단, 확장 경계와 단계별 리팩터링 계획 |
 | [`features/orchid-group-mutation-refactoring-detail.md`](features/orchid-group-mutation-refactoring-detail.md) | 전체 계획에 포함된 Mutation Engine 및 호출부의 상세 변경·검증 계획 |
 | [`features/notification-plan.md`](features/notification-plan.md) | 알림 기반(1단계)·Web Push(4단계) 구현, 대상·종류 등록 계획과 이후 단계 범위 |
+| [`features/settings-improvement-plan.md`](features/settings-improvement-plan.md) | 설정 화면의 작업 유형 정책·경매 규칙 화면·경매장 일반화 개선 계획 |
+| [`features/aution-result-matching.md`](features/aution-result-matching.md) | 경매 결과를 출하 LOT에 연결하는 자동 매칭 규칙 명세 |
 | [`features/mobile-ui-review.md`](features/mobile-ui-review.md) | 휴대폰 화면 점검에서 찾은 문제, 원인 위치와 개선 순서 |
 | [`features/demo-operations.md`](features/demo-operations.md) | 운영 PC의 데모 DB·Kubernetes·초기화·모니터링 절차 |
+| [`features/production-photo-backup.md`](features/production-photo-backup.md) | 운영 사진 저장소와 원격 백업·복원 절차 |
 
 구현이 완료된 계획서와 과거 설계는 `archive/`에 보관한다. 백엔드 아키텍처 전환의 현행 기준은 [04-architecture.md](04-architecture.md), 결정·검증 기록은 [ADR-004](adr/ADR-004-backend-architecture-migration.md)다. [최초 목표 설계](archive/plans/green-house-backend-architecture-final.md)는 참고용으로 보관한다.
 

@@ -22,7 +22,11 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestPropertySource(
-    properties = {"app.auth.enabled=true", "app.auth.profiles=user-a:사용자 A\\nuser-b:사용자 B"})
+    properties = {
+      "app.auth.enabled=true",
+      "app.environment=dev",
+      "app.auth.profiles=user-a:사용자 A\\nuser-b:사용자 B"
+    })
 class ProfileAuthIntegrationTest {
 
   @Autowired MockMvc mockMvc;

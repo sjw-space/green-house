@@ -233,7 +233,8 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 데모 인증 주체, 변경 API 제한, 요청 횟수·본문 크기 제한
 - `auth`가 데모 필터를 조립하며 `demo`는 `auth` 타입을 참조하지 않아 모듈 순환을 만들지 않는다.
 - 로그인·로그아웃의 세션 lifecycle은 AuthService, 쿠키 생성·갱신·만료는 한 writer가 담당한다.
-- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다.
+- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다. 알려진 기본 비밀번호의 기동 거부도 이 자동 구성이 맡는다.
+- 로그인 시도 제한은 AuthService가 비밀번호 확인 전에 접속 주소별로 적용하며 프로세스 메모리에 둔다. 정책은 [인증](features/authentication.md#로그인-시도-제한)을 따른다.
 - 프로필을 쓰면 세션의 인증 주체를 프로필로 바꿔 업무 모듈이 사용자 이름만 읽어도 사람별로 기록되게 한다. 요청 밖 작업이 사용자 존재를 확인할 때는 `common`의 `SignInDirectory`(auth 구현)를 쓴다.
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.

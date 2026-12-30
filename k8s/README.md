@@ -20,6 +20,7 @@ k8s/
     ai-runtime-service.yaml
     ai-codex-pvc.yaml
     sales-photos-pvc.yaml
+    fax-originals-volume.yaml
     backend-deployment.yaml
     backend-service.yaml
     frontend-deployment.yaml
@@ -29,6 +30,16 @@ k8s/
   overlays/
     prod/
       kustomization.yaml
+    staging/
+      kustomization.yaml
+      environment-patches.yaml
+      postgres.yaml
+    dev/
+      kustomization.yaml
+      environment-patches.yaml
+      fax-ocr-cronjob.yaml
+      lan-ingress.yaml
+      traefik-lan.yaml
     demo/
       kustomization.yaml
       configmap-patch.yaml
@@ -39,9 +50,9 @@ k8s/
 
 ## 적용 전 수정
 
-- `base/secret.yaml`: 템플릿이다. 운영 Secret은 실제 값으로 직접 생성하며 prod overlay·Argo CD는 다루지 않는다
+- `base/secret.yaml`: 템플릿이다. 운영 Secret은 실제 값으로 직접 생성하며 prod overlay·Argo CD는 다루지 않는다. `ADMIN_PASSWORD`·`WORKER_PASSWORD`가 `change-me`이면 backend가 시작하지 않는다(데모·dev 제외)
 - `base/postgres-host-service.yaml`: mini-pc host PostgreSQL IP 확인
-- `base/configmap.yaml`: `ACTIVE`로 전환한 DB와 coverage 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION` 확인 (기본 2.0.0, Legacy 모드 제거)
+- `base/configmap.yaml`: `ACTIVE`로 전환한 DB와 coverage 최소 버전 이상인 `ORCHID_LEDGER_WRITER_VERSION` 확인 (기본 2.0.0, Legacy 모드 제거). `SESSION_COOKIE_SECURE`는 HTTPS 전용 환경의 `true`가 기본이며 HTTP로 접속하는 dev overlay만 `false`로 바꾼다
 - `base/ingress.yaml`: TLS secret 이름이 기존 Traefik 설정과 다르면 변경
 
 GHCR private 이미지를 쓰는 경우 같은 namespace에 pull secret을 만든다.

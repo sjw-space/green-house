@@ -158,6 +158,7 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 - 새 업무의 현재 상태 충돌은 명시적인 도메인 code를 가진 `409`로 구별한다. 기존 업무의 모든 `IllegalArgumentException`을 일괄 변환하지 않는다. DB 잠금/버전 충돌은 `409 / CONCURRENT_MODIFICATION`, 제약 위반은 `409 / DATA_INTEGRITY_CONFLICT`이며 입력 비교로 확인한 키 충돌과 구분한다.
 - 난 묶음 생성 취소(`DELETE /api/orchid-groups/{id}`)가 연결 데이터로 막히면 `409 / ORCHID_GROUP_LINKED_TO_ACTIVE_WORK`(취소되지 않은 작업) 또는 `409 / ORCHID_GROUP_IN_USE_{INBOUND|WORK_OPERATION|SALES}`(사용처별)를 반환한다. 기존 `409 / CONFLICT`에서 code만 구체화됐다.
 - 처리 중 예상하지 못한 서버 오류는 `500 / INTERNAL_ERROR`이며 같은 `ErrorResponse` 형식을 사용한다. 클라이언트는 결과 미확정으로 보고 멱등 키가 있는 요청은 같은 키·입력으로 재전송한다. 인증·인가와 Spring MVC 표준 오류(404·405·415 등)는 기존 status를 유지한다. 읽을 수 없는 JSON 본문의 `400`도 여기에 속하며, 공통 `ErrorResponse`가 아닌 Spring 기본 오류 본문을 반환한다.
+- 로그인 시도가 한도를 넘으면 `429 / LOGIN_ATTEMPTS_EXCEEDED`와 `Retry-After`(초)를 반환한다. 조건은 [인증](features/authentication.md#로그인-시도-제한)을 따른다.
 
 ## 5. 변경 체크리스트
 
