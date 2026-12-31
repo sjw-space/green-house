@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AuctionLot } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
@@ -19,7 +19,16 @@ import { salesQueryKeys } from "../../model/salesQueryKeys";
 type DismissTarget = { lotId: number; reviewId: number };
 
 /** 열린 검토 목록과 검토 닫기. 닫을 수 있는지는 lot의 availableActions로 판단한다. */
-export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
+export function AuctionLotReviewPanel({
+  lot,
+  decisionBlocked,
+  onDecideRemainder,
+}: {
+  lot: AuctionLot;
+  decisionBlocked: boolean;
+  /** 유찰 결과가 없어 타임라인에서 처리할 수 없는 잔량일 때만 넘긴다. */
+  onDecideRemainder?: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
   const [target, setTarget] = useState<DismissTarget | null>(null);
   const [reason, setReason] = useState("");
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -70,22 +79,36 @@ export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
                   : ""}
               </p>
             </div>
-            {canDismiss && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 max-lg:h-10"
-                onClick={(event) => {
-                  trigger.current = event.currentTarget;
-                  dismissal.reset();
-                  setReason("");
-                  setTarget({ lotId: lot.id, reviewId: item.id });
-                }}
-              >
-                검토 닫기
-              </Button>
-            )}
+            <div className="flex gap-2">
+              {onDecideRemainder && item.reviewType === "WINDOW_EXPIRED" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 max-lg:h-10"
+                  disabled={decisionBlocked}
+                  onClick={onDecideRemainder}
+                >
+                  잔량 처리
+                </Button>
+              )}
+              {canDismiss && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 max-lg:h-10"
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    dismissal.reset();
+                    setReason("");
+                    setTarget({ lotId: lot.id, reviewId: item.id });
+                  }}
+                >
+                  검토 닫기
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>

@@ -50,9 +50,13 @@ export function AuctionFollowUpDialog({
   const [worker, setWorker] = useState("");
   const [error, setError] = useState<string | null>(null);
   const cancellation = typeof mode === "object" ? mode : null;
+  // Without an unsold auction the remainder is not a failed one.
+  const unsold = lot.followUpAttemptId != null;
   const title =
     mode === "decision"
-      ? "유찰 잔량 처리 방법 선택"
+      ? unsold
+        ? "유찰 잔량 처리 방법 선택"
+        : "잔량 처리 방법 선택"
       : mode === "arrival"
         ? "실제 반환품 도착 기록"
         : "도착 취소 정정";
@@ -137,7 +141,10 @@ export function AuctionFollowUpDialog({
                 {mode === "decision" ? (
                   <>
                     <p className="text-sm">
-                      유찰 잔량 전체에 한 가지 방법을 선택합니다.
+                      {unsold
+                        ? "유찰 잔량"
+                        : `남은 ${summary.pendingQuantity.toLocaleString()}분`}{" "}
+                      전체에 한 가지 방법을 선택합니다.
                     </p>
                     <div className="space-y-2">
                       {summary.availableMethods.map((choice) => (

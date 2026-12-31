@@ -11,10 +11,10 @@ import {
   cancelAuctionArrival,
   decideAuctionFollowUp,
   getAuctionArrivals,
-  getAuctionFollowUp,
   recordAuctionArrival,
 } from "../api/salesApi";
 import { salesQueryKeys } from "./salesQueryKeys";
+import { auctionFollowUpQueryOptions } from "./salesQueryOptions";
 
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 import { farmMutationQueryKeys } from "@/entities/farm/model/farmMutationQueries";
@@ -28,10 +28,7 @@ export function useAuctionFollowUp(lotId: number, page: number) {
     () => requests.read(lotId),
     () => null,
   );
-  const followUp = useQuery({
-    queryKey: salesQueryKeys.auction.followUp(lotId),
-    queryFn: ({ signal }) => getAuctionFollowUp(lotId, signal),
-  });
+  const followUp = useQuery(auctionFollowUpQueryOptions(lotId));
   const arrivals = useQuery({
     queryKey: salesQueryKeys.auction.arrivals(lotId, page),
     queryFn: ({ signal }) => getAuctionArrivals(lotId, page, signal),

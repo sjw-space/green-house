@@ -37,7 +37,9 @@ const lot = {
   returnedQuantity: 0,
   returnConfirmableQuantity: 30,
   returnConfirmedDate: null,
-  currentStatus: "REAUCTION_WAITING",
+  stage: "REAUCTION_WAITING",
+  openReviews: [],
+  availableActions: ["DECIDE_FOLLOW_UP"],
   latestAuctionDate: "2026-10-07",
   failedCount: 1,
   totalAmount: 0,
@@ -645,15 +647,25 @@ const server = http.createServer(async (req, res) => {
     if (receipts.has(body.idempotencyKey))
       return send(receipts.get(body.idempotencyKey));
     let arrival = null;
-    if (url.pathname.endsWith("/follow-up"))
+    if (url.pathname.endsWith("/follow-up")) {
       summary = {
         ...summary,
         decisionId: 1,
         method: body.method,
         decidedQuantity: 30,
         arrivalAllowed: body.method === "FARM_RETURN",
+        ...(body.method === "AUCTION_DISPOSAL"
+          ? {
+              pendingQuantity: 0,
+              disposedQuantity: 30,
+              decisionChangeAllowed: false,
+              availableMethods: [],
+            }
+          : {}),
       };
-    else if (url.pathname.endsWith("/arrivals")) {
+      if (body.method !== "REAUCTION" && lotOverride.openReviews)
+        lotOverride = { ...lotOverride, openReviews: [] };
+    } else if (url.pathname.endsWith("/arrivals")) {
       arrival = {
         id: 1,
         lotId: 42,
