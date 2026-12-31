@@ -5,7 +5,7 @@ import {
   formatCompactWon,
   formatRate,
   genusColors,
-  groupRowsByGenus,
+  groupRowsByVariety,
   monthLabel,
   partialMonthNote,
   rankedRows,
@@ -13,7 +13,11 @@ import {
 } from "../src/features/analytics/lib/salesPerformanceView.ts";
 
 test("row labels render unspecified values on the client", () => {
-  assert.equal(rowLabel({ spec: null }, "GENUS_SPEC"), "미기재");
+  assert.equal(
+    rowLabel({ varietyName: "가", spec: null }, "VARIETY_SPEC"),
+    "가 미기재",
+  );
+  assert.equal(rowLabel({ spec: "2대" }, "VARIETY_SPEC"), "품종 미연결 2대");
   assert.equal(rowLabel({ genus: null }, "GENUS"), "속 미기재");
   assert.equal(rowLabel({ salesType: "AUCTION" }, "SALES_TYPE"), "경매");
   assert.equal(rowLabel({ month: "2026-03" }, "MONTH"), "3월");
@@ -41,33 +45,42 @@ test("ranked rows sort by the selected metric and keep response order on ties", 
   );
 });
 
-test("genus sections keep response order and attach server subtotals", () => {
-  const rows = [
-    { genus: "덴드로비움", spec: "2대", amount: 10 },
-    { genus: "카틀레야", spec: "2송이", amount: 5 },
-    { genus: "카틀레야", spec: null, amount: 1 },
-    { genus: null, spec: "1대", amount: 1 },
-  ];
-  const subtotals = [
-    { genus: "덴드로비움", amount: 10, slipCount: 1 },
-    { genus: "카틀레야", amount: 6, slipCount: 1 },
-    { genus: null, amount: 1, slipCount: 1 },
-  ];
-
-  const sections = groupRowsByGenus(rows, subtotals);
+test("variety sections keep response order and attach server subtotals", () => {
+  const row = (varietyId, spec, amount) => ({
+    varietyId,
+    varietyName: varietyId === null ? null : `품종${varietyId}`,
+    genus: varietyId === null ? null : "카틀레야",
+    spec,
+    amount,
+    quantity: amount,
+  });
+  const sections = groupRowsByVariety(
+    [row(2, "2송이", 5), row(2, null, 1), row(1, "대", 4), row(null, "상", 1)],
+    [row(2, null, 6), row(1, null, 4), row(null, null, 1)],
+  );
 
   assert.deepEqual(
     sections.map((section) => [
+      section.varietyName,
       section.genus,
       section.rows.length,
-      section.subtotal?.slipCount,
+      section.subtotal?.amount,
+      section.single,
     ]),
     [
-      ["덴드로비움", 1, 1],
-      ["카틀레야", 2, 1],
-      [null, 1, 1],
+      ["품종2", "카틀레야", 2, 6, false],
+      ["품종1", "카틀레야", 1, 4, true],
+      [null, null, 1, 1, true],
     ],
   );
+});
+
+test("a variety cut to one row keeps its larger subtotal apart", () => {
+  const [section] = groupRowsByVariety(
+    [{ varietyId: 1, spec: "대", amount: 4, quantity: 4 }],
+    [{ varietyId: 1, spec: null, amount: 9, quantity: 9 }],
+  );
+  assert.equal(section.single, false);
 });
 
 test("genus colors follow first appearance and keep unspecified grey", () => {

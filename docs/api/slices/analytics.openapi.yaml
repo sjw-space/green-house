@@ -32,8 +32,8 @@ paths:
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
       - name: auctionDateBasis
@@ -120,17 +120,13 @@ components:
           enum:
           - SHIPMENT
           - AUCTION
-        genusSubtotals:
-          type: array
-          items:
-            $ref: '#/components/schemas/SalesPerformanceRow'
         groupBy:
           type: string
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
         range:
@@ -143,6 +139,10 @@ components:
           $ref: '#/components/schemas/SalesPerformanceTotal'
         truncated:
           type: boolean
+        varietySubtotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceRow'
     SalesPerformanceRow:
       type: object
       properties:

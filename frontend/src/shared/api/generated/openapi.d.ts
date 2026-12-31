@@ -8003,13 +8003,13 @@ export interface components {
             auctionCommissionRate?: number;
             /** @enum {string} */
             auctionDateBasis?: "SHIPMENT" | "AUCTION";
-            genusSubtotals?: components["schemas"]["SalesPerformanceRow"][];
             /** @enum {string} */
-            groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+            groupBy?: "MONTH" | "VARIETY" | "VARIETY_SPEC" | "GENUS" | "PARTNER" | "SALES_TYPE";
             range?: components["schemas"]["SalesPerformanceRange"];
             rows?: components["schemas"]["SalesPerformanceRow"][];
             total?: components["schemas"]["SalesPerformanceTotal"];
             truncated?: boolean;
+            varietySubtotals?: components["schemas"]["SalesPerformanceRow"][];
         };
         SalesPerformanceRow: {
             /** Format: int64 */
@@ -13721,7 +13721,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
-                groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+                groupBy?: "MONTH" | "VARIETY" | "VARIETY_SPEC" | "GENUS" | "PARTNER" | "SALES_TYPE";
                 auctionDateBasis?: "SHIPMENT" | "AUCTION";
                 auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
                 salesType?: "DIRECT" | "AUCTION";

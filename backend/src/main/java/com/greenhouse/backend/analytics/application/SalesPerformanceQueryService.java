@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SalesPerformanceQueryService {
 
-  static final int MAX_ROWS = 200;
+  static final int MAX_ROWS = 500;
   private static final int NAME_CHUNK = 500;
 
   private final SalesPerformanceApi salesPerformance;
@@ -140,9 +141,9 @@ public class SalesPerformanceQueryService {
             .toList();
 
     var responseRows = rows.stream().limit(MAX_ROWS).map(row -> row.toResponse(range)).toList();
-    var genusSubtotals =
-        groupBy == SalesPerformanceGroupBy.GENUS_SPEC
-            ? genusSubtotals(rows, range)
+    var varietySubtotals =
+        groupBy == SalesPerformanceGroupBy.VARIETY_SPEC
+            ? varietySubtotals(rows, range)
             : List.<SalesPerformanceRow>of();
     return new SalesPerformanceResponse(
         new SalesPerformanceResponse.SalesPerformanceRange(range.from(), range.to(), businessDate),
@@ -157,28 +158,25 @@ public class SalesPerformanceQueryService {
             averageUnitPrice(totalAmount, totalQuantity),
             typeTotals),
         responseRows,
-        genusSubtotals,
+        varietySubtotals,
         rows.size() > MAX_ROWS);
   }
 
-  private static List<SalesPerformanceRow> genusSubtotals(
+  /** Subtotals of the varieties whose rows are returned, in row order, over all of their rows. */
+  private static List<SalesPerformanceRow> varietySubtotals(
       List<RowDraft> rows, AnalyticsDateRange range) {
-    var subtotals = new LinkedHashMap<String, RowDraft>();
-    for (var row : rows) {
-      String genus = row.key().genus();
-      var current = subtotals.get(genusKey(row));
-      var bucket = new Bucket();
-      if (current != null) {
-        bucket.quantity = current.bucket().quantity;
-        bucket.documentIds.addAll(current.bucket().documentIds);
-      }
-      bucket.quantity = Math.addExact(bucket.quantity, row.bucket().quantity);
-      bucket.documentIds.addAll(row.bucket().documentIds);
-      long amount = Math.addExact(current == null ? 0 : current.amount(), row.amount());
-      subtotals.put(
-          genusKey(row),
-          new RowDraft(new Key(null, null, genus, null, null, null), bucket, amount, row.names()));
-    }
+    var subtotals = new LinkedHashMap<Optional<Long>, RowDraft>();
+    for (var row : rows.subList(0, Math.min(MAX_ROWS, rows.size())))
+      subtotals.computeIfAbsent(
+          varietyKey(row),
+          ignored ->
+              new RowDraft(
+                  new Key(null, row.key().varietyId(), null, null, null, null),
+                  new Bucket(),
+                  0,
+                  row.names()));
+    for (var row : rows)
+      subtotals.computeIfPresent(varietyKey(row), (ignored, subtotal) -> subtotal.plus(row));
     return subtotals.values().stream().map(row -> row.toResponse(range)).toList();
   }
 
@@ -186,8 +184,8 @@ public class SalesPerformanceQueryService {
     return switch (groupBy) {
       case MONTH -> new Key(YearMonth.from(fact.date()), null, null, null, null, null);
       case VARIETY -> new Key(null, fact.varietyId(), null, null, null, null);
+      case VARIETY_SPEC -> new Key(null, fact.varietyId(), null, fact.spec(), null, null);
       case GENUS -> new Key(null, null, fact.genus(), null, null, null);
-      case GENUS_SPEC -> new Key(null, null, fact.genus(), fact.spec(), null, null);
       case PARTNER -> new Key(null, null, null, null, fact.partnerId(), null);
       case SALES_TYPE -> new Key(null, null, null, null, null, fact.salesType());
     };
@@ -220,18 +218,29 @@ public class SalesPerformanceQueryService {
         .longValueExact();
   }
 
-  private record Names(Map<Long, String> varieties, Map<Long, String> partners) {}
+  private record Names(Map<Long, VarietySearchApi.Option> varieties, Map<Long, String> partners) {
+    String variety(Long id) {
+      var option = varieties.get(id);
+      return option == null ? null : option.name();
+    }
+
+    String genus(Long varietyId) {
+      var option = varieties.get(varietyId);
+      return option == null ? null : option.genus();
+    }
+  }
 
   private Names names(SalesPerformanceGroupBy groupBy, Set<Key> keys) {
-    var varietyNames = new HashMap<Long, String>();
+    var varietyOptions = new HashMap<Long, VarietySearchApi.Option>();
     var partnerNames = new HashMap<Long, String>();
-    if (groupBy == SalesPerformanceGroupBy.VARIETY) {
+    if (groupBy == SalesPerformanceGroupBy.VARIETY
+        || groupBy == SalesPerformanceGroupBy.VARIETY_SPEC) {
       var ids = keys.stream().map(Key::varietyId).filter(Objects::nonNull).distinct().toList();
       for (int offset = 0; offset < ids.size(); offset += NAME_CHUNK)
         varieties
             .findOptionsByIds(
                 Set.copyOf(ids.subList(offset, Math.min(offset + NAME_CHUNK, ids.size()))))
-            .forEach(option -> varietyNames.put(option.id(), option.name()));
+            .forEach(option -> varietyOptions.put(option.id(), option));
     }
     if (groupBy == SalesPerformanceGroupBy.PARTNER) {
       var ids = keys.stream().map(Key::partnerId).filter(Objects::nonNull).distinct().toList();
@@ -240,14 +249,22 @@ public class SalesPerformanceQueryService {
             .getIdentities(ids)
             .forEach((id, identity) -> partnerNames.put(id, identity.name()));
     }
-    return new Names(varietyNames, partnerNames);
+    return new Names(varietyOptions, partnerNames);
   }
 
   private record RowDraft(Key key, Bucket bucket, long amount, Names names) {
     String name() {
-      if (key.varietyId() != null) return names.varieties().get(key.varietyId());
+      if (key.varietyId() != null) return names.variety(key.varietyId());
       if (key.partnerId() != null) return names.partners().get(key.partnerId());
       return null;
+    }
+
+    RowDraft plus(RowDraft other) {
+      var sum = new Bucket();
+      sum.quantity = Math.addExact(bucket.quantity, other.bucket.quantity);
+      sum.documentIds.addAll(bucket.documentIds);
+      sum.documentIds.addAll(other.bucket.documentIds);
+      return new RowDraft(key, sum, Math.addExact(amount, other.amount), names);
     }
 
     SalesPerformanceRow toResponse(AnalyticsDateRange range) {
@@ -259,8 +276,8 @@ public class SalesPerformanceQueryService {
       return new SalesPerformanceRow(
           month == null ? null : month.toString(),
           key.varietyId(),
-          key.varietyId() == null ? null : names.varieties().get(key.varietyId()),
-          key.genus(),
+          key.varietyId() == null ? null : names.variety(key.varietyId()),
+          key.varietyId() == null ? key.genus() : names.genus(key.varietyId()),
           key.spec() == null ? null : key.spec().label(),
           key.partnerId(),
           key.partnerId() == null ? null : names.partners().get(key.partnerId()),
@@ -279,14 +296,16 @@ public class SalesPerformanceQueryService {
         Comparator.comparing(RowDraft::name, Comparator.nullsLast(Comparator.naturalOrder()));
     switch (groupBy) {
       case MONTH -> rows.sort(Comparator.comparing(row -> row.key().month()));
-      case GENUS_SPEC -> {
-        var genusAmounts = new HashMap<String, Long>();
-        rows.forEach(row -> genusAmounts.merge(genusKey(row), row.amount(), Long::sum));
+      case VARIETY_SPEC -> {
+        var varietyAmounts = new HashMap<Optional<Long>, Long>();
+        rows.forEach(row -> varietyAmounts.merge(varietyKey(row), row.amount(), Math::addExact));
         rows.sort(
-            Comparator.comparing((RowDraft row) -> row.key().genus() == null)
-                .thenComparing(row -> genusAmounts.get(genusKey(row)), Comparator.reverseOrder())
+            Comparator.comparing((RowDraft row) -> row.name() == null)
                 .thenComparing(
-                    row -> row.key().genus(), Comparator.nullsLast(Comparator.naturalOrder()))
+                    row -> varietyAmounts.get(varietyKey(row)), Comparator.reverseOrder())
+                .thenComparing(byName)
+                .thenComparing(
+                    row -> row.key().varietyId(), Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(row -> row.key().spec()));
       }
       case GENUS ->
@@ -304,7 +323,8 @@ public class SalesPerformanceQueryService {
     }
   }
 
-  private static String genusKey(RowDraft row) {
-    return row.key().genus() == null ? "" : row.key().genus();
+  /** 품종을 연결하지 않은 행도 한 묶음으로 센다. */
+  private static Optional<Long> varietyKey(RowDraft row) {
+    return Optional.ofNullable(row.key().varietyId());
   }
 }

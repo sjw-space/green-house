@@ -6,8 +6,8 @@
 export const SALES_PERFORMANCE_GROUP_BYS = [
   "MONTH",
   "VARIETY",
+  "VARIETY_SPEC",
   "GENUS",
-  "GENUS_SPEC",
   "PARTNER",
   "SALES_TYPE",
 ] as const;

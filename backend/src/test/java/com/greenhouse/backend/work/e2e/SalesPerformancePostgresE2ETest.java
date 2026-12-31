@@ -203,11 +203,11 @@ class SalesPerformancePostgresE2ETest extends WorkE2ETestBase {
   void httpContractBindsSingleValueFiltersAndRejectsInvalidValues() throws Exception {
     var ok =
         get(
-            "/api/analytics/sales-performance?from=2040-07-01&to=2040-07-31&groupBy=GENUS_SPEC"
+            "/api/analytics/sales-performance?from=2040-07-01&to=2040-07-31&groupBy=VARIETY_SPEC"
                 + "&auctionDateBasis=AUCTION&auctionAmount=NET_OF_COMMISSION&salesType=AUCTION"
                 + "&partnerId=1&varietyId=1&genus=%EC%B9%B4%ED%8B%80%EB%A0%88%EC%95%BC");
     assertThat(ok.status()).isEqualTo(200);
-    assertThat(ok.data().path("groupBy").asText()).isEqualTo("GENUS_SPEC");
+    assertThat(ok.data().path("groupBy").asText()).isEqualTo("VARIETY_SPEC");
     assertThat(ok.data().path("auctionDateBasis").asText()).isEqualTo("AUCTION");
     assertThat(ok.data().path("auctionCommissionRate").decimalValue()).isEqualByComparingTo("0.07");
     assertThat(ok.data().path("rows").isArray()).isTrue();

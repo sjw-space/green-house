@@ -17,12 +17,10 @@ import {
   formatNumber,
   formatWon,
   genusColors,
-  genusLabel,
   metricValue,
   rankedRows,
   rowLabel,
   spansMultipleYears,
-  specLabel,
   type ChartMetric,
 } from "../lib/salesPerformanceView";
 import type { SalesPerformance, SalesPerformanceRow } from "../model/types";
@@ -58,7 +56,7 @@ export function SalesPerformanceChart({
   const chartRows = monthly ? rows : rankedRows(rows, metric);
   const points: ChartDatum[] = chartRows.map((row, index) => ({
     key: `${index}`,
-    label: chartLabel(row, groupBy, withYear),
+    label: rowLabel(row, groupBy, withYear),
     value: metricValue(row, metric),
     color: barColor(row, groupBy, colors),
   }));
@@ -191,7 +189,7 @@ export function SalesPerformanceChart({
     if (by === "MONTH") return row.partialPeriod ? PARTIAL : PRIMARY;
     if (by === "SALES_TYPE" && row.salesType)
       return SALES_TYPE_COLORS[row.salesType];
-    if (by === "GENUS" || by === "GENUS_SPEC")
+    if (by === "GENUS" || by === "VARIETY_SPEC")
       return genusColorMap.get(row.genus ?? null) ?? PRIMARY;
     return PRIMARY;
   }
@@ -227,14 +225,4 @@ function CategoryTick({
 /** `2026년 3월` → `3` */
 function monthNumber(label: string) {
   return /(\d+)월$/.exec(label)?.[1] ?? label;
-}
-
-function chartLabel(
-  row: SalesPerformanceRow,
-  groupBy: SalesPerformanceGroupBy,
-  withYear: boolean,
-) {
-  if (groupBy === "GENUS_SPEC")
-    return `${genusLabel(row.genus)} ${specLabel(row.spec)}`;
-  return rowLabel(row, groupBy, withYear);
 }

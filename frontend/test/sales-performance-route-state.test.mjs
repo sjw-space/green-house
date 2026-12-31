@@ -25,14 +25,14 @@ test("empty URL resolves to server defaults", () => {
 
 test("valid single-value conditions round-trip through the URL", () => {
   const query =
-    "from=2026-01-01&to=2026-06-30&groupBy=GENUS_SPEC&auctionDateBasis=AUCTION" +
+    "from=2026-01-01&to=2026-06-30&groupBy=VARIETY_SPEC&auctionDateBasis=AUCTION" +
     "&auctionAmount=NET_OF_COMMISSION&salesType=AUCTION&partnerId=7&varietyId=12&genus=카틀레야";
   const state = readSalesPerformanceRouteState(reader(query));
 
   assert.deepEqual(state, {
     from: "2026-01-01",
     to: "2026-06-30",
-    groupBy: "GENUS_SPEC",
+    groupBy: "VARIETY_SPEC",
     auctionDateBasis: "AUCTION",
     auctionAmount: "NET_OF_COMMISSION",
     salesType: "AUCTION",
@@ -49,7 +49,7 @@ test("valid single-value conditions round-trip through the URL", () => {
 test("invalid values fall back to defaults instead of reaching the API", () => {
   const state = readSalesPerformanceRouteState(
     reader(
-      "from=2026-02-30&to=26-01-01&groupBy=WEEK&auctionDateBasis=x" +
+      "from=2026-02-30&to=26-01-01&groupBy=GENUS_SPEC&auctionDateBasis=x" +
         "&auctionAmount=NET&salesType=RETAIL&partnerId=0&varietyId=abc&genus=%20",
     ),
   );

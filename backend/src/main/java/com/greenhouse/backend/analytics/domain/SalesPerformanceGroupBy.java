@@ -4,8 +4,8 @@ package com.greenhouse.backend.analytics.domain;
 public enum SalesPerformanceGroupBy {
   MONTH,
   VARIETY,
+  VARIETY_SPEC,
   GENUS,
-  GENUS_SPEC,
   PARTNER,
   SALES_TYPE
 }

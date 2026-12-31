@@ -28,9 +28,8 @@ import {
   formatRate,
   formatWon,
   genusColors,
-  genusLabel,
   GROUP_BY_LABELS,
-  groupRowsByGenus,
+  groupRowsByVariety,
   isUnspecifiedRow,
   metricValue,
   partialMonthNote,
@@ -40,6 +39,7 @@ import {
   shareOf,
   spansMultipleYears,
   specLabel,
+  UNLINKED_VARIETY_LABEL,
   type ChartMetric,
 } from "../../lib/salesPerformanceView";
 import type {
@@ -361,7 +361,7 @@ function Report({
   const groupBy = data.groupBy ?? state.groupBy;
   const rows = data.rows ?? [];
   const monthly = groupBy === "MONTH";
-  const ranked = !monthly && groupBy !== "GENUS_SPEC";
+  const ranked = !monthly && groupBy !== "VARIETY_SPEC";
 
   return (
     <section
@@ -476,48 +476,58 @@ function RowList({
   const withYear = spansMultipleYears(from, to);
   const colors = genusColors(rows);
 
-  if (groupBy === "GENUS_SPEC") {
+  if (groupBy === "VARIETY_SPEC") {
     return (
       <div className="px-3">
-        {groupRowsByGenus(rows, data.genusSubtotals ?? []).map((section) => (
-          <section
-            key={section.genus ?? "__unspecified"}
-            aria-label={genusLabel(section.genus)}
-          >
-            <RowItem
-              heading
-              label={
-                <>
-                  <span
-                    aria-hidden="true"
-                    style={{ color: colors.get(section.genus) }}
-                  >
-                    ●
-                  </span>{" "}
-                  {genusLabel(section.genus)}
-                </>
-              }
-              row={section.subtotal}
-              metric={metric}
-              share={shareOf(section.subtotal?.amount, totalAmount)}
-              color={colors.get(section.genus)}
-            />
-            <ul>
-              {section.rows.map((row, index) => (
+        {groupRowsByVariety(rows, data.varietySubtotals ?? []).map(
+          (section) => {
+            const name = section.varietyName || UNLINKED_VARIETY_LABEL;
+            const color = colors.get(section.genus);
+            const onlySpec = section.single ? section.rows[0].spec : null;
+            return (
+              <section key={section.varietyId ?? "unlinked"} aria-label={name}>
                 <RowItem
-                  key={index}
-                  indent
-                  muted={!row.spec}
-                  label={specLabel(row.spec)}
-                  row={row}
+                  heading
+                  muted={section.varietyId === null}
+                  label={
+                    <>
+                      <span aria-hidden="true" style={{ color }}>
+                        ●
+                      </span>{" "}
+                      {name}
+                      {onlySpec ? ` ${onlySpec}` : null}
+                      <GenusNote genus={section.genus} />
+                    </>
+                  }
+                  row={section.single ? section.rows[0] : section.subtotal}
                   metric={metric}
-                  share={shareOf(row.amount, totalAmount)}
-                  color={colors.get(section.genus)}
+                  share={shareOf(
+                    (section.single ? section.rows[0] : section.subtotal)
+                      ?.amount,
+                    totalAmount,
+                  )}
+                  color={color}
                 />
-              ))}
-            </ul>
-          </section>
-        ))}
+                {section.single ? null : (
+                  <ul>
+                    {section.rows.map((row, index) => (
+                      <RowItem
+                        key={index}
+                        indent
+                        muted={!row.spec}
+                        label={specLabel(row.spec)}
+                        row={row}
+                        metric={metric}
+                        share={shareOf(row.amount, totalAmount)}
+                        color={color}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          },
+        )}
       </div>
     );
   }
@@ -540,11 +550,7 @@ function RowList({
                   ({partialMonthNote(row.month ?? "", from, to)})
                 </span>
               ) : null}
-              {groupBy === "VARIETY" && row.genus ? (
-                <span className="ml-1 text-xs font-normal text-muted-foreground">
-                  {row.genus}
-                </span>
-              ) : null}
+              {groupBy === "VARIETY" ? <GenusNote genus={row.genus} /> : null}
             </>
           }
           row={row}
@@ -557,6 +563,14 @@ function RowList({
       ))}
     </List>
   );
+}
+
+function GenusNote({ genus }: { genus?: string | null }) {
+  return genus ? (
+    <span className="ml-1 text-xs font-normal text-muted-foreground">
+      {genus}
+    </span>
+  ) : null;
 }
 
 function RowItem({
