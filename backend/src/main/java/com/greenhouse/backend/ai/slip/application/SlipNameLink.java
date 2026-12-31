@@ -43,7 +43,7 @@ record SlipNameLink<T>(
   }
 
   /** The memo with the notes that are not in it yet. A bare number is a quantity, not a note. */
-  String memoWithNotes(String memo) {
+  static String memoWithNotes(String memo, List<String> notes) {
     var parts = new ArrayList<String>();
     if (memo != null && !memo.isBlank()) parts.add(memo.strip());
     for (String note : notes)

@@ -153,11 +153,26 @@ public class SlipExtractionService {
       if (link.review() == SlipNameLink.Review.DIFFERENT_TEXT)
         reviews.add(ITEM_NAME, row.index, Cause.UNCLEAR, "사진 표기와 등록 품종명이 다름");
       if (variety == null) reviews.add(ITEM_NAME, row.index, Cause.MISSING, "품종 매칭 확인 필요");
-      String memo = link.memoWithNotes(item.memo());
+      var notes = new ArrayList<>(row.traits);
+      for (String note : link.notes()) {
+        String sized = SlipSpecNotation.withPot(note, row.spec);
+        if (sized == null) notes.add(note);
+        else {
+          noteCorrections.add(
+              new SlipCorrection(
+                  GRADE, row.index, row.spec, SlipCorrection.Rule.NOTATION, "품종명 옆 큰 분·작은 분 표시"));
+          row.spec = sized;
+        }
+      }
+      String memo = SlipNameLink.memoWithNotes(item.memo(), notes);
       if (!Objects.equals(memo, item.memo()))
         noteCorrections.add(
             new SlipCorrection(
-                ITEM_MEMO, row.index, item.memo(), SlipCorrection.Rule.NOTATION, "품종명 옆 부가 설명"));
+                ITEM_MEMO,
+                row.index,
+                item.memo(),
+                SlipCorrection.Rule.NOTATION,
+                row.traits.isEmpty() ? "품종명 옆 부가 설명" : "규격 칸의 특성"));
       if (row.quantity == null) reviews.add(QUANTITY, row.index, Cause.MISSING, "수량 확인 필요");
       if (type == SalesType.DIRECT && row.unitPrice == null)
         reviews.add(UNIT_PRICE, row.index, Cause.MISSING, "단가 확인 필요");
