@@ -77,6 +77,7 @@ export const salesQueryKeys = {
       ] as const,
     option: (id: number) =>
       ["sales", "businessPartners", "option", id] as const,
+    auctionHouses: ["sales", "businessPartners", "auctionHouses"] as const,
   },
   payments: {
     balances: ["sales", "paymentBalance"] as const,
@@ -156,6 +157,8 @@ export const salesQueryKeys = {
       ["sales", "auctionTracking", "lots", filters, page, size] as const,
     summary: ["sales", "auctionTracking", "summary"] as const,
     lot: (id: number) => ["sales", "auctionTracking", "lot", id] as const,
+    sources: (id: number) =>
+      ["sales", "auctionTracking", "sources", id] as const,
     followUp: (id: number) =>
       ["sales", "auctionTracking", "followUp", id] as const,
     arrivals: (id: number, page: number) =>
@@ -208,6 +211,9 @@ export const salesQueryKeys = {
       ] as const,
     sourcePage: (resultId: number | null | undefined, page: number) =>
       ["sales", "fax-original-page", resultId, page] as const,
+    /** By the sheet, not the result: rows of one page share its photo. */
+    sheetPage: (documentId: string | undefined, page: number) =>
+      ["sales", "auction-sheet-page", documentId, page] as const,
   },
 };
 

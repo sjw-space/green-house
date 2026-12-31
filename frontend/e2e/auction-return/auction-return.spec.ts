@@ -142,7 +142,7 @@ test("decision, partial physical arrival, blocked compensation and cancellation 
   await chooseFarmReturn(page);
   const unsoldEvent = page
     .getByRole("listitem")
-    .filter({ hasText: "1차 경매" });
+    .filter({ hasText: "1차 유찰" });
   const placementButton = unsoldEvent.getByRole("button", {
     name: "농장 반환",
     exact: true,
@@ -171,7 +171,7 @@ test("decision, partial physical arrival, blocked compensation and cancellation 
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByText("농장 반환", { exact: true }),
   ).toBeVisible();
   const dialog = await fillArrival(page);
@@ -252,7 +252,7 @@ test("an acknowledged arrival with a lost response replays the original input af
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByText("농장 반환", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "이전 요청 다시 확인" }).click();
@@ -281,6 +281,22 @@ test("an acknowledged arrival with a lost response replays the original input af
   expect(arrivals[1].body).toEqual(arrivals[0].body);
 });
 
+test("a failing photo lookup does not hold up saving a decision", async ({
+  page,
+}) => {
+  await page.route("**/api/auction-lots/42/sources", (route) =>
+    route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR" } } }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "유찰 처리", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "유찰 잔량 처리 방법 선택" });
+  await dialog.getByRole("radio", { name: "농장 반환" }).check();
+  await dialog.getByLabel("결정 사유").fill("유찰품 농장 반환");
+  await dialog.getByRole("button", { name: "처리 방법 저장" }).click();
+  // Retries of the lookup alone would take seven seconds.
+  await expect(dialog).not.toBeVisible({ timeout: 4000 });
+});
+
 test("follow-up is opened from the current unsold event, excluding older and inferred events", async ({
   page,
   request,
@@ -288,7 +304,7 @@ test("follow-up is opened from the current unsold event, excluding older and inf
   await expect(
     page.getByRole("button", { name: "처리 방법 선택", exact: true }),
   ).toHaveCount(0);
-  const event = page.getByRole("listitem").filter({ hasText: "1차 경매" });
+  const event = page.getByRole("listitem").filter({ hasText: "1차 유찰" });
   await expect(
     event.getByRole("button", { name: "유찰 처리", exact: true }),
   ).toBeEnabled();
@@ -320,10 +336,12 @@ test("follow-up is opened from the current unsold event, excluding older and inf
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByRole("button", { name: "유찰 처리" }),
   ).toHaveCount(0);
-  const latest = page.getByRole("listitem").filter({ hasText: "2차 경매" });
+  const latest = page
+    .getByRole("listitem")
+    .filter({ hasText: "2차 부분 낙찰" });
   await expect(latest.getByRole("button", { name: "유찰 처리" })).toBeEnabled();
   await latest.getByRole("button", { name: "유찰 처리" }).click();
   await expect(
