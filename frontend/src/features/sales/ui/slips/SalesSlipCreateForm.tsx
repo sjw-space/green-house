@@ -24,7 +24,6 @@ import {
 import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
-import { SalesNameCandidates } from "./SalesNameCandidates";
 import {
   salesReviewGroupOf,
   salesReviewTarget,
@@ -308,15 +307,6 @@ export function SalesSlipCreateForm({
               <h3 className="text-sm font-bold text-[#26352b]">기본 정보</h3>
               <span className="text-xs text-muted-foreground">* 필수 입력</span>
             </div>
-            {!form.partnerId ? (
-              <SalesNameCandidates
-                candidates={form.partnerCandidates}
-                label="거래처 후보"
-                disabled={inputsDisabled}
-                className="mb-3"
-                onSelect={(candidate) => onChange("partnerId", candidate.id)}
-              />
-            ) : null}
             <div className="grid gap-3 md:grid-cols-3">
               <TextField
                 label={form.salesType === "AUCTION" ? "출하일" : "판매일"}
@@ -333,6 +323,9 @@ export function SalesSlipCreateForm({
                 onChange={(value) => onChange("partnerId", value)}
                 auctionHouse={form.salesType === "AUCTION"}
                 activeOnly
+                creatable
+                writtenName={form.writtenPartnerName}
+                suggestions={form.partnerCandidates}
                 required
                 disabled={inputsDisabled}
                 review={reviewFor("PARTNER")}
@@ -494,6 +487,7 @@ export function SalesSlipCreateForm({
                           varietyId={group.varietyId}
                           name={group.itemName}
                           genus={group.genus}
+                          suggestions={group.rows[0].item.varietyCandidates}
                           disabled={inputsDisabled}
                           onSelect={(variety) => {
                             group.rows.forEach(({ index }) =>
@@ -564,19 +558,6 @@ export function SalesSlipCreateForm({
                         ) : null}
                       </div>
                     </div>
-                    {form.recordOnly && !group.varietyId ? (
-                      <SalesNameCandidates
-                        candidates={group.rows[0].item.varietyCandidates}
-                        label={`${group.itemName || "품종"} 후보`}
-                        disabled={inputsDisabled}
-                        className="mb-3"
-                        onSelect={(candidate) =>
-                          group.rows.forEach(({ index }) =>
-                            selectVariety(index, candidate),
-                          )
-                        }
-                      />
-                    ) : null}
                     <div className="space-y-4">
                       {group.rows.map(({ item, index }) => (
                         <SalesSlipItemEditor
