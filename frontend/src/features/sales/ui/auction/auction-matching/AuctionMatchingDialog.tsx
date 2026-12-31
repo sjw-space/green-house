@@ -18,8 +18,11 @@ import {
   type FocusedItem,
 } from "./auctionMatchingQueries";
 import { lotCandidateColors, toolButton } from "./matchingPaneStyles";
+import { AuctionHouseSelect, type AuctionHouse } from "./AuctionHouseSelect";
 import { MatchingWorkspace } from "./MatchingWorkspace";
 import { MobileMatchingWorkspace } from "../../mobile/MobileMatchingWorkspace";
+
+const PHOTO_SHOWN_KEY = "greenhouse-matching-photo-shown";
 
 export function AuctionMatchingDialog({
   entry,
@@ -67,12 +70,35 @@ export function AuctionMatchingDialog({
       ? { id: preferredLotId, key: shipmentKey(lot.date, lot.groupKey) }
       : undefined;
   const [saving, setSaving] = useState(false);
+  const [photoShown, setPhotoShown] = useState(
+    () => window.localStorage.getItem(PHOTO_SHOWN_KEY) !== "false",
+  );
+  const opened: AuctionHouse | undefined =
+    context?.marketId == null
+      ? undefined
+      : { id: context.marketId, name: context.market ?? "" };
+  const [chosenHouse, setChosenHouse] = useState<AuctionHouse>();
+  const house = chosenHouse ?? opened;
+  // Another house has neither the lot nor the result the window was opened from.
+  const start =
+    house?.id === opened?.id
+      ? {
+          initialGroup: context?.groupKey ?? "",
+          initialFocus: entry,
+          preferredShipment,
+        }
+      : { initialGroup: "" };
   const mobile = useMobileLayout();
-  const ready =
-    context?.date != null &&
-    context.marketId != null &&
-    !waitingForLot &&
-    mobile != null;
+  const ready = context?.date != null && !waitingForLot && mobile != null;
+  const houseSelect = house && opened && (
+    <AuctionHouseSelect
+      value={house}
+      opened={opened}
+      disabled={saving || waitingForLot}
+      onChange={setChosenHouse}
+      className={mobile ? "max-w-32 border-0 px-1 text-base" : undefined}
+    />
+  );
   const status = (
     <div
       className={
@@ -101,14 +127,8 @@ export function AuctionMatchingDialog({
           overlayClassName="bg-transparent"
           className="bg-background text-foreground"
           phoneScreen={{
-            title: (
-              <>
-                경매 결과 매칭{" "}
-                <span className="text-sm font-medium text-muted-foreground">
-                  {context?.market}
-                </span>
-              </>
-            ),
+            title: "경매 결과 매칭",
+            action: houseSelect,
             back: entry.type === "result" ? "경매 결과" : "출하 품목",
           }}
           onCloseAutoFocus={(event) => {
@@ -120,14 +140,12 @@ export function AuctionMatchingDialog({
           <DialogDescription className="sr-only">
             출하 품목을 고른 뒤 경매 결과를 골라 연결합니다.
           </DialogDescription>
-          {ready && context.date && context.marketId != null ? (
+          {ready && context.date && house ? (
             <MobileMatchingWorkspace
-              marketId={context.marketId}
-              market={context.market ?? ""}
+              key={house.id}
+              {...start}
+              marketId={house.id}
               initialDate={context.date}
-              initialGroup={context.groupKey ?? ""}
-              initialFocus={entry}
-              preferredShipment={preferredShipment}
               maxSelections={context.maxSelections ?? 50}
               onSavingChange={setSaving}
             />
@@ -147,27 +165,42 @@ export function AuctionMatchingDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="grid h-[min(870px,calc(100dvh-1.25rem))] max-w-[1140px] grid-rows-[auto_minmax(0,1fr)_auto] gap-2.5 rounded-xl border border-border bg-white p-3.5 text-foreground"
+        className="grid h-[min(870px,calc(100dvh-1.25rem))] max-w-[1360px] grid-rows-[auto_minmax(0,1fr)_auto] gap-2.5 rounded-xl border border-border bg-white p-3.5 text-foreground"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();
         }}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b border-[#e7ebe5] px-1 pb-2 min-[721px]:grid-cols-[minmax(0,1fr)_auto_auto]">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-            <DialogTitle className="shrink-0 text-lg font-bold">
-              경매 결과 매칭
-            </DialogTitle>
-            <DialogDescription className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-[#5c6960] tabular-nums">
-              {context?.market ?? "출하 및 경매 결과를 조회합니다."}
-            </DialogDescription>
-          </div>
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#e7ebe5] px-1 pb-2">
+          <DialogTitle className="shrink-0 text-lg font-bold">
+            경매 결과 매칭
+          </DialogTitle>
+          {houseSelect}
+          <label className="flex h-9 items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={photoShown}
+              onChange={({ target }) => {
+                setPhotoShown(target.checked);
+                window.localStorage.setItem(
+                  PHOTO_SHOWN_KEY,
+                  String(target.checked),
+                );
+              }}
+            />
+            사진 보기
+          </label>
+          <DialogDescription className="sr-only">
+            출하 품목 하나와 경매 결과를 골라 연결합니다. 사진 보기를 켜면 고른
+            항목의 전표나 결과지 사진이 오른쪽에 표시됩니다.
+          </DialogDescription>
           {context && !waitingForLot && (
             <div
               role="group"
               aria-label="매칭 표시 범례"
-              className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5c6960] max-[720px]:col-span-2 max-[720px]:row-start-2"
+              className="ml-auto flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5c6960]"
             >
               <span className="flex items-center gap-1.5">
                 <span
@@ -198,22 +231,21 @@ export function AuctionMatchingDialog({
           )}
           <button
             type="button"
-            className={`${toolButton} col-start-2 row-start-1 min-[721px]:col-start-3`}
+            className={`${toolButton} ${context && !waitingForLot ? "" : "ml-auto"}`}
             disabled={saving}
             onClick={onClose}
           >
             닫기
           </button>
         </header>
-        {ready && context.date && context.marketId != null ? (
+        {ready && context.date && house ? (
           <MatchingWorkspace
-            marketId={context.marketId}
-            market={context.market ?? ""}
+            key={house.id}
+            {...start}
+            marketId={house.id}
             initialDate={context.date}
-            initialGroup={context.groupKey ?? ""}
-            initialFocus={entry}
-            preferredShipment={preferredShipment}
             maxSelections={context.maxSelections ?? 50}
+            photoShown={photoShown}
             loading={loading}
             onManualResult={onManualResult}
             onSavingChange={setSaving}

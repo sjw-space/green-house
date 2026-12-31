@@ -1,5 +1,6 @@
 import { shipmentKey } from "./auctionMatchingQueries";
 import { BatchControls } from "./BatchControls";
+import { PaneColumnNames } from "./PaneColumnNames";
 import type { BatchNavigation } from "./useMatchingBatches";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -14,19 +15,18 @@ import type { RegisterMatchingRow } from "./useConnectionPositions";
 import {
   cell,
   formatAmount,
-  headCell,
   input,
   lotCandidateColors,
   matchingRowBorders,
   pane,
   scrollPane,
   searchKey,
+  subline,
   type LotCandidateLabel,
 } from "./matchingPaneStyles";
 
 export function ShipmentLotPane({
   groups,
-  market,
   selectedId,
   pending,
   candidates,
@@ -41,7 +41,6 @@ export function ShipmentLotPane({
   onSelect,
 }: {
   groups: MatchingShipmentGroup[];
-  market: string;
   selectedId: number | null;
   pending: boolean;
   candidates: ReadonlyMap<number, LotCandidateLabel>;
@@ -106,7 +105,7 @@ export function ShipmentLotPane({
       <div className="space-y-2 border-b border-border p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h3 className="text-sm font-bold">출하 품목 목록</h3>
+            <h3 className="text-sm font-bold">출하 품목</h3>
             <span className="text-xs text-[#5c6960] tabular-nums">
               전표 {formatAmount(slipCount)}건 · 품목 {formatAmount(lotCount)}개
               {withoutSlipCount > 0 &&
@@ -136,7 +135,7 @@ export function ShipmentLotPane({
             }}
             className={input}
             aria-label="출하 품목 검색"
-            placeholder="품목 번호, 전표, 품종 검색"
+            placeholder="번호, 전표, 품종"
           />
         </div>
       </div>
@@ -152,29 +151,15 @@ export function ShipmentLotPane({
             표시할 출하 품목이 없습니다.
           </p>
         )}
-        <table className="w-full min-w-[360px] table-fixed border-separate border-spacing-0 text-xs">
+        <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
           <colgroup>
-            {[12, 26, 11, 11, 11, 11, 18].map((width, index) => (
-              <col key={index} style={{ width: `${width}%` }} />
-            ))}
+            <col className="w-[92px]" />
+            <col />
+            <col className="w-[76px]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-muted text-[#4b584f]">
-            <tr>
-              {[
-                "번호",
-                "품종 / 속",
-                "등급",
-                "출하",
-                "판매",
-                "대기",
-                "상태",
-              ].map((label) => (
-                <th scope="col" key={label} className={headCell}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <PaneColumnNames
+            names={["번호 / 상태", "품종 / 속·등급", "대기 / 출하"]}
+          />
           {shown.map((group) => {
             const groupId = group.shipmentId ?? 0;
             const key = shipmentKey(group.shipmentDate ?? "", groupId);
@@ -190,7 +175,7 @@ export function ShipmentLotPane({
                   data-match-anchor={`group-${groupId}`}
                   className={selectedGroup ? "bg-success-soft" : "bg-muted"}
                 >
-                  <th colSpan={7} scope="rowgroup">
+                  <th colSpan={3} scope="rowgroup">
                     <button
                       type="button"
                       aria-expanded={expanded}
@@ -198,17 +183,19 @@ export function ShipmentLotPane({
                       className="flex w-full items-center gap-1.5 px-2 py-2 text-left text-xs"
                     >
                       <Icon size={14} aria-hidden="true" />
-                      <strong>
-                        {group.slipId == null
-                          ? `출하 #${groupId}`
-                          : `전표 #${group.slipId}`}
-                      </strong>
-                      <span className="text-[#5c6960]">
-                        {group.shipmentDate} · {market}
+                      <span className="flex min-w-0 flex-wrap gap-x-1.5 whitespace-nowrap">
+                        <strong>
+                          {group.slipId == null
+                            ? `출하 #${groupId}`
+                            : `전표 #${group.slipId}`}
+                        </strong>
+                        <span className="text-[#5c6960]">
+                          {group.shipmentDate}
+                        </span>
+                        {selectedGroup && (
+                          <span className="text-[#246b38]">선택</span>
+                        )}
                       </span>
-                      {selectedGroup && (
-                        <span className="text-[#246b38]">선택</span>
-                      )}
                       <span className="ml-auto whitespace-nowrap text-[#5c6960]">
                         {group.processedCount ?? 0}/
                         {groups.find(
@@ -222,6 +209,7 @@ export function ShipmentLotPane({
                 {!expanded && (
                   <CollapsedGroupNotice
                     side="lot"
+                    columns={3}
                     connectedIds={ids.filter((id) => connected.has(id))}
                     selectedIds={ids.filter((id) => id === selectedId)}
                     onJump={jump}
@@ -259,7 +247,7 @@ export function ShipmentLotPane({
                               ? `출하 품목 #${id} 선택, ${candidate} 품목`
                               : `출하 품목 #${id} 선택`
                           }
-                          className="inline-flex items-center gap-1 font-medium text-[#246b38] focus-visible:outline-2 focus-visible:outline-primary"
+                          className="flex min-h-0 items-center gap-1 leading-4 font-medium text-[#246b38] focus-visible:outline-2 focus-visible:outline-primary"
                           disabled={pending}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -272,28 +260,38 @@ export function ShipmentLotPane({
                           />
                           #{id}
                         </button>
+                        <span
+                          className={`${subline} pl-3.5 font-normal ${lot.waiting === 0 ? "text-[#246b38]" : ""}`}
+                        >
+                          {auctionStageLabel(lot.stage ?? "")}
+                        </span>
                       </th>
                       <td className={cell}>
-                        <span className="block truncate" title={lot.variety}>
+                        <span
+                          className="block truncate font-semibold"
+                          title={lot.variety}
+                        >
                           {lot.variety}
                         </span>
                         <span
-                          className="block truncate text-[10px] text-[#738077]"
-                          title={lot.genus}
+                          className={subline}
+                          title={[lot.genus, lot.grade]
+                            .filter(Boolean)
+                            .join(" · ")}
                         >
-                          {lot.genus}
+                          {[lot.genus, lot.grade].filter(Boolean).join(" · ")}
                         </span>
                       </td>
-                      <td className={cell}>{lot.grade || "–"}</td>
-                      <td className={cell}>{formatAmount(lot.shipped)}</td>
-                      <td className={cell}>{formatAmount(lot.sold)}</td>
-                      <td className={`${cell} font-semibold`}>
-                        {formatAmount(lot.waiting)}
-                      </td>
                       <td
-                        className={`${cell} ${lot.waiting === 0 ? "text-[#246b38]" : "text-[#435047]"}`}
+                        className={`${cell} pr-2 text-right whitespace-nowrap`}
+                        title={`출하 ${formatAmount(lot.shipped)} · 판매 ${formatAmount(lot.sold)} · 대기 ${formatAmount(lot.waiting)}`}
                       >
-                        {auctionStageLabel(lot.stage ?? "")}
+                        <span className="block">
+                          대기 <strong>{formatAmount(lot.waiting)}</strong>
+                        </span>
+                        <span className={subline}>
+                          출하 {formatAmount(lot.shipped)}
+                        </span>
                       </td>
                     </tr>
                   );
