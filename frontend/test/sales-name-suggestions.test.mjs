@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   nameToRegister,
+  withLastGroup,
   withSuggestedGroup,
 } from "../src/features/sales/lib/salesNameSuggestions.ts";
 
@@ -36,4 +37,21 @@ test("a registered name is not offered again whatever its spaces and case", () =
   assert.equal(nameToRegister("푸른 난원", "", ["푸른난원"]), null);
   assert.equal(nameToRegister("abc 원예", "", ["ABC원예"]), null);
   assert.equal(nameToRegister("푸른", "", ["푸른난원"]), "푸른");
+});
+
+test("the last group stays in sight while it is short, and repeats nothing", () => {
+  const suggested = withSuggestedGroup(
+    [option("2")],
+    [option("1")],
+    "다른 품종",
+  );
+  assert.deepEqual(
+    withLastGroup(suggested, "끝", [option("2"), option("3")]).at(-1),
+    { label: "끝", options: [option("3")], pinned: true },
+  );
+  const many = ["3", "4", "5", "6"].map(option);
+  assert.equal(withLastGroup([option("1")], "끝", many).at(-1).pinned, false);
+  assert.deepEqual(withLastGroup([option("1")], "끝", [option("1")]), [
+    option("1"),
+  ]);
 });

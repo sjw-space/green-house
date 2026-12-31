@@ -55,6 +55,7 @@ export function varietyPageQueryOptions(
       getVarieties({
         genus: state.filters.genus || undefined,
         keyword: state.filters.keyword || undefined,
+        unnamed: state.filters.name === "UNNAMED" || undefined,
         active: toActive(state.filters.status),
         page: state.page,
         size: state.size,

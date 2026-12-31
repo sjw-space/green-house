@@ -22,6 +22,7 @@ type VarietyResponse = {
   code: string;
   genus: string;
   name: string;
+  unnamed: boolean;
   alias: string | null;
   defaultPotSize: string | null;
   color: string | null;
@@ -105,6 +106,7 @@ type VarietyQuery = {
   keyword?: string;
   genus?: string;
   active?: boolean;
+  unnamed?: boolean;
   page?: number;
   size?: number;
 };
@@ -389,6 +391,7 @@ function toVariety(item: VarietyResponse): Variety {
     code: item.code,
     genus: item.genus,
     name: item.name,
+    unnamed: item.unnamed,
     alias: item.alias ?? "",
     potSize: item.defaultPotSize ?? "",
     color: item.color,
@@ -412,6 +415,7 @@ function toVarietyName(item: VarietyNameResponse): Variety {
     code: "",
     genus: item.genus,
     name: item.name,
+    unnamed: false,
     alias: "",
     potSize: "",
     color: null,

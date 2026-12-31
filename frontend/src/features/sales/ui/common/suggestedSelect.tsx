@@ -39,6 +39,53 @@ export function SuggestedGroup<
   );
 }
 
+const PINNED_HEADING_HEIGHT = 30;
+const PINNED_ROW_HEIGHT = 37;
+
+/** Keeps a short last group marked `pinned` in sight below the scrolling list. */
+export function PinnedGroupMenuList<
+  Option,
+  Multi extends boolean,
+  Group extends GroupBase<Option>,
+>({
+  children,
+  innerProps,
+  innerRef,
+  maxHeight,
+}: MenuListProps<Option, Multi, Group>) {
+  const rows = Children.toArray(children);
+  const last = rows.at(-1);
+  const group =
+    isValidElement<{ data?: { pinned?: boolean; options?: unknown[] } }>(
+      last,
+    ) && last.props.data?.pinned
+      ? last
+      : null;
+  const groupHeight =
+    PINNED_HEADING_HEIGHT +
+    PINNED_ROW_HEIGHT * (group?.props.data?.options?.length ?? 0);
+  // On a short screen the group scrolls with the others instead of hiding them.
+  const pinned =
+    group && maxHeight - groupHeight >= PINNED_ROW_HEIGHT * 2 ? group : null;
+  const listed = pinned ? rows.slice(0, -1) : rows;
+  return (
+    <div {...innerProps}>
+      <div
+        ref={innerRef}
+        className="relative overflow-y-auto"
+        style={{ maxHeight: maxHeight - (pinned ? groupHeight : 0) }}
+      >
+        {listed}
+      </div>
+      {pinned ? (
+        <div className={listed.length ? "border-t border-border" : undefined}>
+          {pinned}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const CREATE_ROW_HEIGHT = 45;
 
 /** Keeps the option that registers a new name in sight below the scrolling list. */

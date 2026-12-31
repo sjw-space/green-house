@@ -7,7 +7,13 @@ import org.springframework.data.domain.Pageable;
 
 public interface VarietyRepositoryCustom {
 
-  Page<Variety> search(String keyword, String genus, Boolean active, Pageable pageable);
+  /**
+   * Cultivars only, without the slip-only entries.
+   *
+   * @param unnamed only those without a name yet, only those with one, or null for both
+   */
+  Page<Variety> search(
+      String keyword, String genus, Boolean active, Boolean unnamed, Pageable pageable);
 
   /** Every variety with its alias, active ones first, then by name. */
   List<VarietySearchNameProjection> findSearchNames();
@@ -17,5 +23,6 @@ public interface VarietyRepositoryCustom {
 
   List<String> findDistinctGenera();
 
+  /** Active cultivars, without the slip-only entries. */
   List<VarietyNameProjection> findActiveNames();
 }

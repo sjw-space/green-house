@@ -26,6 +26,8 @@ import type {
   VarietyMergeRecord,
   VarietyPayload,
 } from "../../model/types";
+import { withParticle } from "@/shared/lib/koreanParticle";
+import { findTakenName, namingNote } from "../../lib/varietyNaming";
 import { mergeRecordLine } from "../../lib/varietyMerge";
 import { DetailRow } from "../common/InventoryPrimitives";
 import { ColorField } from "../common/ColorField";
@@ -69,6 +71,17 @@ const connectedGroupColumns: ColumnDef<ConnectedOrchidGroup, unknown>[] = [
   },
 ];
 
+function UnnamedNote() {
+  return (
+    <>
+      {" "}
+      <span className="ml-1 text-xs font-normal text-muted-foreground">
+        이름 미정
+      </span>
+    </>
+  );
+}
+
 function connectedGroupStatusTone(status: ConnectedOrchidGroup["status"]) {
   if (status === "이상") return "red";
   if (status === "주의") return "orange";
@@ -83,6 +96,7 @@ export function VarietyView({
   pageData,
   connectedGroups,
   merges,
+  lookup,
   selectedId,
   loadingGroups = false,
   onSelect,
@@ -101,6 +115,8 @@ export function VarietyView({
   pageData: Page<Variety>;
   connectedGroups: Variety["connectedGroups"];
   merges: VarietyMergeRecord[];
+  /** Every active variety, to notice a name that is taken. */
+  lookup: Variety[];
   selectedId: number;
   loadingGroups?: boolean;
   onSelect: (id: number) => void;
@@ -108,7 +124,7 @@ export function VarietyView({
   onUpdate: (varietyId: number, payload: VarietyPayload) => Promise<void>;
   onDeactivate: (varietyId: number) => Promise<void>;
   onDelete: (varietyId: number) => Promise<void>;
-  onMerge: (variety: Variety) => void;
+  onMerge: (variety: Variety, otherId?: number) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }) {
@@ -119,7 +135,11 @@ export function VarietyView({
   const connectedGroupCountLabel = loadingGroups
     ? selected?.connectedGroupCount
     : connectedGroups.length;
-  const [editing, setEditing] = useState(false);
+  // Merging the edited variety into another one opens that one, not its form.
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = selected != null && editingId === selected.id;
+  const setEditing = (on: boolean) =>
+    setEditingId(on ? (selected?.id ?? null) : null);
   const [actionError, setActionError] = useState<{
     id: number;
     message: string;
@@ -133,6 +153,8 @@ export function VarietyView({
     description: selected?.description ?? "",
     memo: selected?.memo ?? "",
   });
+  const nameTaken =
+    editing && selected ? findTakenName(selected, form, lookup) : null;
   useEditBack({
     editing,
     changed: useDraftChanged(editing, form),
@@ -150,6 +172,12 @@ export function VarietyView({
       {
         accessorKey: "name",
         header: "품종명",
+        cell: ({ row }) => (
+          <>
+            {row.original.name}
+            {row.original.unnamed ? <UnnamedNote /> : null}
+          </>
+        ),
         size: 180,
         meta: { cellClassName: "font-semibold" },
       },
@@ -220,6 +248,7 @@ export function VarietyView({
               <span className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-base font-bold">
                   {row.name}
+                  {row.unnamed ? <UnnamedNote /> : null}
                 </span>
                 <StatusBadge tone={row.status === "ACTIVE" ? "green" : "gray"}>
                   {row.status === "ACTIVE" ? "활성" : "비활성"}
@@ -251,12 +280,19 @@ export function VarietyView({
                 </span>
               }
               status={
-                <StatusBadge
-                  shape="pill"
-                  tone={selected.status === "ACTIVE" ? "green" : "gray"}
-                >
-                  {selected.status === "ACTIVE" ? "활성" : "비활성"}
-                </StatusBadge>
+                <>
+                  {selected.unnamed ? (
+                    <StatusBadge shape="pill" tone="gray">
+                      이름 미정
+                    </StatusBadge>
+                  ) : null}
+                  <StatusBadge
+                    shape="pill"
+                    tone={selected.status === "ACTIVE" ? "green" : "gray"}
+                  >
+                    {selected.status === "ACTIVE" ? "활성" : "비활성"}
+                  </StatusBadge>
+                </>
               }
               primaryAction={
                 <DetailActionButton
@@ -422,6 +458,32 @@ export function VarietyView({
                     }
                   />
                 </FormField>
+                {nameTaken ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+                    <p role="status" className="min-w-0 break-words">
+                      <strong className="block">
+                        {withParticle(nameTaken.name, "은/는")} 이미 있습니다.
+                      </strong>
+                      같은 꽃이면 합쳐 주세요.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => onMerge(nameTaken, selected.id)}
+                    >
+                      {withParticle(nameTaken.name, "와/과")} 합치기
+                    </Button>
+                  </div>
+                ) : selected.unnamed &&
+                  form.name.trim() &&
+                  form.name.trim() !== selected.name ? (
+                  <p className="text-[13px] leading-relaxed text-muted-foreground">
+                    {namingNote(
+                      withParticle(selected.name, "은/는"),
+                      connectedGroupCountLabel ?? 0,
+                    )}
+                  </p>
+                ) : null}
                 <FormField label="별칭">
                   <Input
                     className="h-9"
@@ -475,7 +537,9 @@ export function VarietyView({
                   />
                 </label>
                 <div className="flex justify-end">
-                  <Button type="submit">저장</Button>
+                  <Button type="submit" disabled={nameTaken != null}>
+                    저장
+                  </Button>
                 </div>
               </form>
             ) : (

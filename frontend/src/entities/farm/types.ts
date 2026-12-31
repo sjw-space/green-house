@@ -50,6 +50,8 @@ export type VarietyOption = {
   id: number;
   genus: string;
   name: string;
+  /** Kept under a number until it gets a name. */
+  unnamed?: boolean;
   defaultPotSize: string | null;
   active: boolean;
 };

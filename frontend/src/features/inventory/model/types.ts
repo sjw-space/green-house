@@ -16,6 +16,7 @@ export type MaterialFilterState = {
 export type VarietyFilterState = {
   genus: string;
   keyword: string;
+  name: "UNNAMED" | "";
   status: InventoryStatus | "";
 };
 
@@ -30,6 +31,8 @@ export interface Variety {
   code: string;
   genus: string;
   name: string;
+  /** Kept under a number until it gets a name. */
+  unnamed: boolean;
   alias: string;
   potSize: string;
   color: string | null;
@@ -102,6 +105,8 @@ export interface ConnectedOrchidGroup {
 export interface VarietyPayload {
   genus: string;
   name: string;
+  /** Registers it under the next number instead of a name. */
+  unnamed?: boolean;
   alias: string;
   defaultPotSize: string;
   color: string | null;

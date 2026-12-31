@@ -17,11 +17,13 @@ export function InventoryVarietyPage() {
   const routeState = readVarietyRouteState(useSearchParams());
   const varieties = useVarieties({ routeState });
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [merging, setMerging] = useState<Variety | null>(null);
+  const [merging, setMerging] = useState<{
+    variety: Variety;
+    otherId?: number;
+  } | null>(null);
 
   async function createVariety(payload: VarietyPayload) {
     await varieties.create(payload);
-    varieties.changePage(0);
     setDialogOpen(false);
   }
 
@@ -67,7 +69,8 @@ export function InventoryVarietyPage() {
         onCreate={() => setDialogOpen(true)}
         onDeactivate={varieties.deactivate}
         onDelete={varieties.remove}
-        onMerge={setMerging}
+        lookup={varieties.lookup.varieties}
+        onMerge={(variety, otherId) => setMerging({ variety, otherId })}
         onPageChange={varieties.changePage}
         onPageSizeChange={varieties.changePageSize}
         onSelect={varieties.select}
@@ -85,7 +88,8 @@ export function InventoryVarietyPage() {
 
       {merging ? (
         <VarietyMergeDialog
-          variety={merging}
+          variety={merging.variety}
+          initialOtherId={merging.otherId}
           onClose={() => setMerging(null)}
           onMerge={varieties.merge}
         />

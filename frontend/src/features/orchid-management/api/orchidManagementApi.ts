@@ -217,6 +217,7 @@ type VarietySearchResponse = {
     id: number;
     genus: string;
     name: string;
+    unnamed: boolean;
     defaultPotSize: string | null;
     active: boolean;
   }>;
@@ -241,6 +242,7 @@ export async function searchOrchidVarieties(
     id: item.id,
     genus: item.genus,
     name: item.name,
+    unnamed: item.unnamed,
     defaultPotSize: item.defaultPotSize,
     active: item.active,
   }));

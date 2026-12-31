@@ -1,4 +1,5 @@
 import { fetchApi } from "@/shared/api/client";
+import { slipVarietyTexts, varietyLabel } from "@/entities/farm/slipVariety";
 import type { components } from "@/shared/api/generated/openapi";
 import {
   toSalesPerformanceSearchParams,
@@ -13,6 +14,11 @@ import type {
   SalesPerformanceFilterOptions,
   VarietyStats,
 } from "../model/types";
+
+function slipVarietyOptionName(name: string, genus: string) {
+  const note = name === genus ? slipVarietyTexts(name, genus)?.note : null;
+  return note ? `${name} (${note})` : varietyLabel(name, genus);
+}
 
 type Schemas = components["schemas"];
 
@@ -60,11 +66,19 @@ export async function getSalesPerformanceFilterOptions(
   ]);
   return {
     genera: genera?.genera ?? [],
-    varieties: (genera?.varieties ?? []).flatMap((variety) =>
-      variety.id != null && variety.name
-        ? [{ id: variety.id, name: variety.name, genus: variety.genus ?? "" }]
-        : [],
-    ),
+    varieties: [
+      ...(genera?.varieties ?? []).flatMap((variety) =>
+        variety.id != null && variety.name
+          ? [{ id: variety.id, name: variety.name, genus: variety.genus ?? "" }]
+          : [],
+      ),
+      // These names repeat in every genus, so the genus is added.
+      ...(genera?.slipVarieties ?? []).flatMap(({ id, name, genus }) =>
+        id != null && name && genus
+          ? [{ id, name: slipVarietyOptionName(name, genus), genus }]
+          : [],
+      ),
+    ],
     partners: (partners?.content ?? []).flatMap((partner) =>
       partner.id != null && partner.name
         ? [{ id: partner.id, name: partner.name }]

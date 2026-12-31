@@ -2,6 +2,7 @@ package com.greenhouse.backend.farm.variety.repository;
 
 import static com.greenhouse.backend.farm.variety.domain.QVariety.variety;
 
+import com.greenhouse.backend.farm.api.variety.VarietyKind;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Projections;
@@ -28,15 +29,17 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
                 variety.name,
                 variety.alias,
                 variety.genus,
-                variety.active))
+                variety.active,
+                variety.kind))
         .from(variety)
         .orderBy(variety.active.desc(), variety.name.asc(), variety.genus.asc(), variety.id.asc())
         .fetch();
   }
 
   @Override
-  public Page<Variety> search(String keyword, String genus, Boolean active, Pageable pageable) {
-    BooleanBuilder conditions = conditions(keyword, genus, active);
+  public Page<Variety> search(
+      String keyword, String genus, Boolean active, Boolean unnamed, Pageable pageable) {
+    BooleanBuilder conditions = conditions(keyword, genus, active).and(kindIn(unnamed));
     List<Variety> content =
         queryFactory
             .selectFrom(variety)
@@ -83,7 +86,7 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
             Projections.constructor(
                 VarietyNameProjection.class, variety.id, variety.genus, variety.name))
         .from(variety)
-        .where(variety.active.isTrue())
+        .where(variety.active.isTrue(), kindIn(null))
         .orderBy(variety.genus.asc(), variety.name.asc())
         .fetch();
   }
@@ -102,6 +105,7 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
     String normalizedKeyword = keyword.trim().toLowerCase();
     return new BooleanBuilder()
         .or(variety.code.lower().contains(normalizedKeyword))
+        .or(variety.genus.lower().contains(normalizedKeyword))
         .or(nameContains(normalizedKeyword));
   }
 
@@ -115,6 +119,11 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
 
   private BooleanExpression genusEq(String genus) {
     return isBlank(genus) ? null : variety.genus.eq(genus);
+  }
+
+  private BooleanExpression kindIn(Boolean unnamed) {
+    if (unnamed == null) return variety.kind.in(VarietyKind.NAMED, VarietyKind.UNNAMED);
+    return variety.kind.eq(unnamed ? VarietyKind.UNNAMED : VarietyKind.NAMED);
   }
 
   private BooleanExpression activeEq(Boolean active) {

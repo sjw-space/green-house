@@ -14,6 +14,7 @@ import com.greenhouse.backend.analytics.domain.SalesPerformanceGroupBy;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse.SalesPerformanceRow;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse.SalesPerformanceSalesTypeTotal;
+import com.greenhouse.backend.farm.api.variety.VarietyKind;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionDateBasis;
@@ -125,6 +126,32 @@ class SalesPerformanceQueryServiceTest {
             new SalesPerformanceSalesTypeTotal(SalesType.DIRECT, 1_000, 1, 1),
             new SalesPerformanceSalesTypeTotal(SalesType.AUCTION, 1_870, 2, 2));
     assertThat(result.auctionCommissionRate()).isEqualByComparingTo("0.07");
+  }
+
+  @Test
+  void slipOnlyEntriesFollowTheCultivarsWhateverTheirAmount() {
+    when(salesPerformance.collect(any()))
+        .thenReturn(
+            List.of(
+                fact(1L, 10L, "가속", "상", 100),
+                fact(2L, 11L, "가속", "상", 9_000),
+                fact(3L, 12L, "나속", "상", 300),
+                fact(4L, null, null, "상", 20_000)));
+    when(varieties.findOptionsByIds(any()))
+        .thenReturn(
+            List.of(
+                new VarietySearchApi.Option(10L, "저녁놀", "가속", true),
+                new VarietySearchApi.Option(11L, "혼합", "가속", true, VarietyKind.SLIP_MIXED),
+                new VarietySearchApi.Option(12L, "무명-1", "나속", true, VarietyKind.UNNAMED)));
+
+    for (var groupBy :
+        List.of(SalesPerformanceGroupBy.VARIETY, SalesPerformanceGroupBy.VARIETY_SPEC)) {
+      var result = service.getSalesPerformance(criteria(groupBy, null));
+      assertThat(result.rows())
+          .extracting(SalesPerformanceRow::varietyName)
+          .containsExactly("무명-1", "저녁놀", "혼합", null);
+      assertThat(result.total().amount()).isEqualTo(29_400);
+    }
   }
 
   @Test

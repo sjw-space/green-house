@@ -19,9 +19,15 @@ const unknown = {
   "이/가": "이(가)",
 } satisfies Record<keyof typeof forms, string>;
 
-/** Adds the particle that fits the last letter; both forms when it is not Hangul. */
+/** A number is read out: 영, 일, 이, 삼, 사, 오, 육, 칠, 팔, 구. */
+const DIGIT_FINALS = [21, RIEUL, 0, 16, 0, 0, 1, RIEUL, RIEUL, 0];
+
+/** Adds the particle that fits the last letter; both forms when it is neither Hangul nor a digit. */
 export function withParticle(word: string, particle: keyof typeof forms) {
-  const code = word.charCodeAt(word.length - 1);
+  const last = word.at(-1) ?? "";
+  if (last >= "0" && last <= "9")
+    return word + forms[particle](DIGIT_FINALS[Number(last)]);
+  const code = last.charCodeAt(0);
   if (!(code >= HANGUL_FIRST && code <= HANGUL_LAST))
     return word + unknown[particle];
   return word + forms[particle]((code - HANGUL_FIRST) % FINALS);

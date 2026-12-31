@@ -1,6 +1,7 @@
 package com.greenhouse.backend.farm.variety.web.dto;
 
 import com.greenhouse.backend.common.config.TimeConfig;
+import com.greenhouse.backend.farm.api.variety.VarietyKind;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ public record VarietyResponse(
     String code,
     String genus,
     String name,
+    boolean unnamed,
     String alias,
     String defaultPotSize,
     String color,
@@ -35,6 +37,7 @@ public record VarietyResponse(
         variety.getCode(),
         variety.getGenus(),
         variety.getName(),
+        variety.getKind() == VarietyKind.UNNAMED,
         variety.getAlias(),
         variety.getDefaultPotSize(),
         variety.getColor(),

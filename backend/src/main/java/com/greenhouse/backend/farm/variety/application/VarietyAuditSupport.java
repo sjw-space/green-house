@@ -21,6 +21,7 @@ public class VarietyAuditSupport {
     data.put("code", variety.getCode());
     data.put("genus", variety.getGenus());
     data.put("name", variety.getName());
+    data.put("kind", variety.getKind());
     data.put("alias", variety.getAlias());
     data.put("defaultPotSize", variety.getDefaultPotSize());
     data.put("color", variety.getColor());

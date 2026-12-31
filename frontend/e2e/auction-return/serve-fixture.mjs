@@ -628,6 +628,7 @@ const server = http.createServer(async (req, res) => {
         physicalBeds: [bed],
       },
     ]);
+  if (url.pathname === "/api/varieties/slip-names") return send([]);
   if (url.pathname === "/api/varieties/genera")
     return send({
       genera: ["호접란"],

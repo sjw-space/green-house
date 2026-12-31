@@ -1,6 +1,11 @@
 "use client";
 
-import type { CSSObjectWithLabel, SingleValue } from "react-select";
+import {
+  components,
+  type CSSObjectWithLabel,
+  type MenuProps,
+  type SingleValue,
+} from "react-select";
 import AsyncSelect from "react-select/async";
 import type { VarietyOption } from "@/entities/farm/types";
 import { searchOrchidVarieties } from "../../api/orchidManagementApi";
@@ -11,6 +16,25 @@ type VarietySelectOption = {
   label: string;
   variety: VarietyOption;
 };
+
+/** Someone looking for a flower without a name learns where to register one. */
+function VarietyMenu({
+  children,
+  ...props
+}: MenuProps<VarietySelectOption, false>) {
+  return (
+    <components.Menu {...props}>
+      <>
+        {children}
+        {props.selectProps.inputValue.replace(/\s/g, "").includes("무명") ? (
+          <p className="border-t border-border px-3 py-2.5 text-[13px] break-keep text-muted-foreground">
+            이름 없는 꽃을 새로 기르면 품종 관리에서 먼저 등록하세요.
+          </p>
+        ) : null}
+      </>
+    </components.Menu>
+  );
+}
 
 export default function VarietySearchSelect({
   disabled = false,
@@ -49,11 +73,17 @@ export default function VarietySearchSelect({
       <span className="text-sm font-semibold text-[#435047]">품종</span>
       <AsyncSelect<VarietySelectOption, false>
         cacheOptions
+        components={{ Menu: VarietyMenu }}
         defaultOptions={selectedOption ? [selectedOption] : true}
         formatOptionLabel={(option) => (
           <div className="py-0.5">
             <div className="text-sm font-semibold text-foreground">
-              {option.variety.name}
+              {option.variety.name}{" "}
+              {option.variety.unnamed ? (
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  이름 미정
+                </span>
+              ) : null}
             </div>
             <div className="text-xs text-muted-foreground">
               {option.variety.genus}

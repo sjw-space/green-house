@@ -20,13 +20,17 @@ public interface VarietyRepository extends JpaRepository<Variety, Long>, Variety
       """)
   List<String> findActiveNamesWithLinkedGroups();
 
-  @Query("select distinct v.name from Variety v")
-  List<String> findDistinctNames();
-
   // PostgreSQL sequence allocation is atomic and is never inferred from a previously
   // read row.
   @Query(value = "select nextval('variety_codes_seq')", nativeQuery = true)
   long nextCodeValue();
+
+  @Query(value = "select nextval('variety_unnamed_numbers_seq')", nativeQuery = true)
+  long nextUnnamedNumber();
+
+  /** Holds one variety of the genus, so slip-only entries of a genus are added one at a time. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<Variety> findFirstByGenusOrderByIdAsc(String genus);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select v from Variety v where v.id in :ids order by v.id")

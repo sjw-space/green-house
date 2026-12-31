@@ -1,24 +1,40 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Select from "react-select";
 import {
   ReviewField,
   ReviewSelectInput,
   type InputReview,
 } from "../common/InputReview";
+import { useSelectMenuRoom } from "@/shared/ui/useSelectMenuRoom";
 import {
   menuAboveBars,
   revealSelectOnPhone,
 } from "@/shared/ui/reactSelectPhoneMenu";
+import { slipVarietyTexts, varietyLabel } from "@/entities/farm/slipVariety";
 import type { VarietyOption } from "@/entities/farm/types";
-import { getSalesRecordedVarieties } from "../../api/salesApi";
+import {
+  getSalesRecordedVarieties,
+  getSlipVarieties,
+  registerSlipVariety,
+  type SlipVariety,
+} from "../../api/salesApi";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 import type { SalesNameCandidate } from "../../model/types";
-import { withSuggestedGroup } from "../../lib/salesNameSuggestions";
 import {
+  withLastGroup,
+  withSuggestedGroup,
+} from "../../lib/salesNameSuggestions";
+import {
+  PinnedGroupMenuList,
   SuggestedGroup,
   suggestedGroupStyles,
 } from "../common/suggestedSelect";
@@ -29,6 +45,8 @@ type Option = {
   label: string;
   name: string;
   genus: string;
+  /** Not registered yet: choosing it gets the id. */
+  unregistered?: SlipVariety;
 };
 
 export function SalesRecordedVarietySelect({
@@ -53,6 +71,8 @@ export function SalesRecordedVarietySelect({
   suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
+  const queryClient = useQueryClient();
+  const { room, measure } = useSelectMenuRoom(id);
   const [keyword, setKeyword] = useState("");
   const normalized = keyword.trim();
   const query = useInfiniteQuery({
@@ -63,27 +83,74 @@ export function SalesRecordedVarietySelect({
     getNextPageParam: (lastPage) =>
       lastPage.page + 1 < lastPage.totalPages ? lastPage.page + 1 : undefined,
   });
+  const slipQuery = useQuery({
+    queryKey: salesQueryKeys.slips.slipVarietiesFor(normalized),
+    queryFn: ({ signal }) => getSlipVarieties(normalized, signal),
+  });
+  const register = useMutation({ mutationFn: registerSlipVariety });
+  // Other rows can change while an entry is being registered.
+  const latestSelect = useRef(onSelect);
+  useEffect(() => {
+    latestSelect.current = onSelect;
+  });
+
+  function choose(option: Option) {
+    register.reset();
+    if (!option.unregistered) {
+      onSelect({ id: option.id, name: option.name, genus: option.genus });
+      review?.onConfirm();
+      return;
+    }
+    register.mutate(option.unregistered, {
+      onSuccess: (added) => {
+        void queryClient.invalidateQueries({
+          queryKey: salesQueryKeys.slips.slipVarieties,
+        });
+        latestSelect.current({
+          id: Number(added.id),
+          name: added.name,
+          genus: added.genus,
+        });
+        review?.onConfirm();
+      },
+    });
+  }
   const options: Option[] = (
     query.data?.pages.flatMap((page) => page.content) ?? []
   ).map((variety) => ({
     id: variety.id,
     value: String(variety.id),
-    label: `${variety.name} / ${variety.genus}${variety.active ? "" : " (비활성)"}`,
+    label: `${varietyLabel(variety.name, variety.genus)}${variety.active ? "" : " (비활성)"}`,
     name: variety.name,
     genus: variety.genus,
   }));
-  const selectOptions = normalized
+  const named = normalized
     ? options
     : withSuggestedGroup(
         suggestions.map((candidate) => ({
           id: Number(candidate.id),
           value: candidate.id,
-          label: `${candidate.name} / ${candidate.genus}`,
+          label: varietyLabel(candidate.name, candidate.genus),
           name: candidate.name,
           genus: candidate.genus,
         })),
         options,
         "다른 품종",
+      );
+  // Added after the varieties are there, so that a row does not move under the pointer.
+  const selectOptions = query.isPending
+    ? []
+    : withLastGroup(
+        named,
+        "품종을 하나로 못 적을 때",
+        (slipQuery.data ?? []).map((entry) => ({
+          id: Number(entry.id),
+          value: entry.id ? String(entry.id) : `${entry.kind}:${entry.genus}`,
+          label: varietyLabel(entry.name, entry.genus),
+          name: entry.name,
+          genus: entry.genus,
+          unregistered: entry.id ? undefined : entry,
+        })),
       );
   const selectedValue = varietyId || JSON.stringify([genus, name]);
   const selected = name
@@ -95,11 +162,14 @@ export function SalesRecordedVarietySelect({
       ) ?? {
         id: Number(varietyId),
         value: selectedValue,
-        label: `${name} / ${genus}`,
+        label: varietyLabel(name, genus),
         name,
         genus,
       })
     : null;
+  const hint = compactLabel ? null : slipVarietyTexts(name, genus)?.hint;
+  const listError = query.isError || slipQuery.isError;
+  const listLoading = query.isFetching || slipQuery.isFetching;
 
   return (
     <ReviewField
@@ -127,16 +197,35 @@ export function SalesRecordedVarietySelect({
           )}
         </label>
         <Select<Option, false>
-          components={{ Group: SuggestedGroup, Input: ReviewSelectInput }}
+          components={{
+            Group: SuggestedGroup,
+            Input: ReviewSelectInput,
+            MenuList: PinnedGroupMenuList,
+          }}
           inputId={id}
-          aria-describedby={`${id}-review`}
+          aria-describedby={`${id}-review ${id}-hint`}
           instanceId={id}
           inputValue={keyword}
           value={selected}
           options={selectOptions}
           filterOption={null}
-          isDisabled={disabled}
-          isLoading={query.isFetching}
+          formatOptionLabel={(option, { context }) => {
+            const note = slipVarietyTexts(option.name, option.genus)?.note;
+            return note && !(compactLabel && context === "value") ? (
+              <span
+                className={`flex items-baseline gap-2 ${context === "menu" ? "justify-between" : ""}`}
+              >
+                <span className="min-w-0 truncate">{option.label}</span>{" "}
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {note}
+                </span>
+              </span>
+            ) : (
+              option.label
+            );
+          }}
+          isDisabled={disabled || register.isPending}
+          isLoading={listLoading || register.isPending}
           menuPosition="fixed"
           placeholder="품종명 또는 속명 검색"
           loadingMessage={() => "품종 검색 중"}
@@ -173,31 +262,43 @@ export function SalesRecordedVarietySelect({
             if (action.action === "input-blur") setKeyword("");
           }}
           onChange={(option) => {
-            if (option) {
-              onSelect({
-                id: option.id,
-                name: option.name,
-                genus: option.genus,
-              });
-              review?.onConfirm();
-            }
+            if (option) choose(option);
             setKeyword("");
           }}
-          onMenuOpen={() => revealSelectOnPhone(id)}
+          {...room}
+          onMenuOpen={() => {
+            revealSelectOnPhone(id);
+            measure();
+          }}
           onMenuScrollToBottom={() => {
             if (query.hasNextPage && !query.isFetchingNextPage)
               void query.fetchNextPage();
           }}
         />
       </div>
-      {query.isError ? (
+      <p
+        id={`${id}-hint`}
+        hidden={!hint}
+        className="text-[13px] text-muted-foreground"
+      >
+        {hint}
+      </p>
+      {register.isError ? (
+        <p role="alert" className="text-xs text-[#9b341e]">
+          {register.error.message} 다시 골라 주세요.
+        </p>
+      ) : null}
+      {listError ? (
         <p role="alert" className="text-xs text-[#9b341e]">
           품종을 불러오지 못했습니다.{" "}
           <button
             type="button"
-            disabled={disabled || query.isFetching}
+            disabled={disabled || listLoading}
             className="font-semibold underline"
-            onClick={() => void query.refetch()}
+            onClick={() => {
+              if (query.isError) void query.refetch();
+              if (slipQuery.isError) void slipQuery.refetch();
+            }}
           >
             다시 조회
           </button>
