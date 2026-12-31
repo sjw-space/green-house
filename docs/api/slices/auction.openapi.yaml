@@ -1175,6 +1175,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
+  /api/auction-lots/{id}/sources:
+    get:
+      tags:
+      - auction-tracking-controller
+      summary: 출하 품목의 전표와 회차별 경매 결과지 조회
+      operationId: getSources
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuctionLotSources'
   /api/auction-lots/{id}/matching-context:
     get:
       tags:
@@ -1278,6 +1298,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/AuctionLotResponse'
+        message:
+          type: string
+    ApiResponseAuctionLotSources:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuctionLotSources'
         message:
           type: string
     ApiResponseAuctionMatchingRulesResponse:
@@ -1556,6 +1583,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuctionResultLineResponse'
+    AuctionAttemptSource:
+      type: object
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          description: 수집 결과와 연결된 결과 행
+          items:
+            $ref: '#/components/schemas/AuctionLineSource'
+        sheets:
+          type: array
+          description: 그 회차의 결과지. 연결된 결과가 없으면 같은 경매일·경매장의 결과지이고, 받은 결과지가 없으면 비어 있다
+          items:
+            $ref: '#/components/schemas/AuctionSheet'
     AuctionFailureConfirmationRequest:
       type: object
       properties:
@@ -1658,6 +1701,21 @@ components:
         name:
           type: string
         partnerId:
+          type: integer
+          format: int64
+    AuctionLineSource:
+      type: object
+      properties:
+        auctionNumber:
+          type: string
+        lineId:
+          type: integer
+          format: int64
+        position:
+          type: 'null'
+          $ref: '#/components/schemas/AuctionSheetPosition'
+          description: 결과지에서의 위치. 직접 추가한 줄은 null
+        resultId:
           type: integer
           format: int64
     AuctionLotAdjustmentRequest:
@@ -1870,6 +1928,22 @@ components:
           - 'null'
           format: date
           description: 경매 기간 만료 검토의 기간 종료일
+    AuctionLotSources:
+      type: object
+      properties:
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionAttemptSource'
+        auctionHouseId:
+          type: integer
+          format: int64
+        slipId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 출하 품목이 적힌 판매 전표. 전표 없는 출하는 null
     AuctionMatchingRulesResponse:
       type: object
       properties:
@@ -2045,6 +2119,32 @@ components:
           minLength: 0
       required:
       - reason
+    AuctionSheet:
+      type: object
+      properties:
+        documentId:
+          type: string
+        page:
+          type: integer
+          format: int32
+          description: 먼저 볼 쪽
+        resultId:
+          type: integer
+          format: int64
+          description: 결과지 사진을 여는 수집 결과
+    AuctionSheetPosition:
+      type: object
+      properties:
+        documentId:
+          type: string
+          description: 결과지 문서
+        page:
+          type: integer
+          format: int32
+        row:
+          type: integer
+          format: int32
+          description: 그 쪽에서 위부터 센 결과 줄
     AuctionStatusHistoryResponse:
       type: object
       properties:
@@ -3156,6 +3256,10 @@ components:
           format: int64
         selectable:
           type: boolean
+        sheet:
+          type: 'null'
+          $ref: '#/components/schemas/AuctionSheetPosition'
+          description: 결과지에서의 위치. 직접 추가한 줄은 null
         state:
           type: string
           enum:

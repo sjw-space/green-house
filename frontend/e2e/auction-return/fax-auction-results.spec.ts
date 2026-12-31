@@ -713,7 +713,7 @@ async function verifyCollectedResultMatching(
     "출하 품목 #51 선택, 추천 품목",
   );
   await expect(
-    matching.getByRole("rowheader", { name: "233-10", exact: true }),
+    matching.getByRole("button", { name: "233-10", exact: true }),
   ).toBeInViewport();
   const initialResult = matching.getByRole("checkbox", { name: "233-10 선택" });
   const initialResultRow = matching
@@ -1065,15 +1065,15 @@ test("reconciles multiple results while retaining the reference and independent 
   const initialShipment = left.getByRole("button", { name: /전표 #128/ });
   const otherShipment = left.getByRole("button", { name: /전표 #129/ });
   await expect(initialShipment).toContainText("선택");
-  await expect(right.getByText("경매 묶음 1개 · 결과 56행")).toBeVisible();
+  await expect(right.getByText("묶음 1개 · 결과 56행")).toBeVisible();
   const lotSearch = left.getByRole("searchbox", { name: "출하 품목 검색" });
   await lotSearch.fill("단정학");
   await expect(left.getByText("전표 1건 · 품목 1개")).toBeVisible();
-  await expect(right.getByText("경매 묶음 1개 · 결과 56행")).toBeVisible();
+  await expect(right.getByText("묶음 1개 · 결과 56행")).toBeVisible();
   await lotSearch.clear();
   const unlinkedOnly = right.getByRole("checkbox", { name: "미연결만" });
   await unlinkedOnly.check();
-  await expect(right.getByText("경매 묶음 1개 · 결과 53행")).toBeVisible();
+  await expect(right.getByText("묶음 1개 · 결과 53행")).toBeVisible();
   await unlinkedOnly.uncheck();
   const leftScroll = left.locator("div.overflow-auto");
   const rightScroll = right.locator("div.overflow-auto");
@@ -1176,7 +1176,7 @@ test("reconciles multiple results while retaining the reference and independent 
   await expect(dialog.locator('[data-connection="draft"]')).toHaveCount(2);
   await right.getByRole("button", { name: /^2026-10-07/ }).click();
   await expect(dialog.locator('[data-connection="draft"]')).toHaveCount(0);
-  await expect(right.getByText("경매 묶음 1개 · 결과 56행")).toBeVisible();
+  await expect(right.getByText("묶음 1개 · 결과 56행")).toBeVisible();
   await right.getByRole("button", { name: /^2026-10-07/ }).click();
   await expect(dialog.locator('[data-connection="draft"]')).toHaveCount(2);
   await expect(footer.getByText("160,000", { exact: true })).toBeVisible();
@@ -1222,13 +1222,13 @@ test("reconciles multiple results while retaining the reference and independent 
   await expect(
     left.getByRole("button", { name: "출하 품목 #43 선택" }),
   ).toBeInViewport();
-  await expect(right.getByText(/경매 묶음 10개/)).toBeVisible();
+  await expect(right.getByText(/묶음 10개/)).toBeVisible();
   await rightScroll.hover();
   await page.mouse.wheel(0, -2000);
   await expect(
     right.getByRole("button", { name: "250-10", exact: true }),
   ).toHaveCount(0);
-  await expect(right.getByText(/경매 묶음 10개/)).toBeVisible();
+  await expect(right.getByText(/묶음 10개/)).toBeVisible();
   await expect(leftCount).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await expect(
@@ -1306,7 +1306,7 @@ test("prefetches both sides and slides the ten-group window one group at a time"
     dialog.getByRole("button", { name: /^(이전|다음) 묶음$/ }),
   ).toHaveCount(0);
   await expect(left.getByText("전표 10건 · 품목 10개")).toBeVisible();
-  await expect(right.getByText("경매 묶음 10개 · 결과 30행")).toBeVisible();
+  await expect(right.getByText("묶음 10개 · 결과 30행")).toBeVisible();
   await expect.poll(() => requests.size).toBe(4);
 
   const rightGroups = right.getByRole("button", { name: /^2026-/ });

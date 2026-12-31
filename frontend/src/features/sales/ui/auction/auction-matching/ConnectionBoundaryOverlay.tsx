@@ -58,9 +58,12 @@ export function CollapsedGroupNotice({
   side,
   connectedIds,
   selectedIds,
+  columns,
   onJump,
 }: {
   side: ConnectionBoundary["side"];
+  /** Of the table it is a row of. */
+  columns: number;
   connectedIds: number[];
   selectedIds: number[];
   onJump: (target: BoundaryTarget) => void;
@@ -72,7 +75,7 @@ export function CollapsedGroupNotice({
   if (notices.length === 0) return null;
   return (
     <tr data-collapsed-notice>
-      <td colSpan={7} className="p-0">
+      <td colSpan={columns} className="p-0">
         <div className="flex h-7">
           {notices.map(({ source, ids }) => (
             <BoundaryButton

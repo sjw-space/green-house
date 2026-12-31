@@ -1,7 +1,8 @@
 import { resultKey } from "./auctionMatchingQueries";
 import { BatchControls } from "./BatchControls";
+import { PaneColumnNames } from "./PaneColumnNames";
 import type { BatchNavigation } from "./useMatchingBatches";
-import { useState, type RefObject } from "react";
+import { Fragment, useState, type RefObject } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type {
   MatchingAuctionGroup,
@@ -17,12 +18,12 @@ import type { BoundaryTarget, ConnectionBoundary } from "./connectionGeometry";
 import {
   cell,
   formatAmount,
-  headCell,
   input,
   matchingRowBorders,
   pane,
   scrollPane,
   searchKey,
+  subline,
 } from "./matchingPaneStyles";
 
 export const resultStateLabels = {
@@ -35,7 +36,6 @@ export const resultStateLabels = {
 
 export function AuctionResultPane({
   groups,
-  market,
   selected,
   focusedResultId,
   links,
@@ -52,14 +52,13 @@ export function AuctionResultPane({
   onToggle,
 }: {
   groups: MatchingAuctionGroup[];
-  market: string;
   selected: ReadonlySet<number>;
   focusedResultId?: number;
   links: ReadonlyMap<number, MatchingConnection[]>;
   viewport: RefObject<HTMLDivElement | null>;
   boundaries: ConnectionBoundary[];
   navigation: BatchNavigation;
-  onFocus: (id: number, date: string) => void;
+  onFocus: (row: MatchingResult, date: string, key: string) => void;
   highlighted: ReadonlySet<number>;
   connected: ReadonlySet<number>;
   onJump: (target: BoundaryTarget) => void;
@@ -107,15 +106,15 @@ export function AuctionResultPane({
 
   return (
     <section
-      className={`${pane} col-start-3 row-start-1 max-[720px]:col-start-1 max-[720px]:row-start-2`}
+      className={`${pane} col-start-3 row-start-1`}
       aria-label="경매 결과 목록"
     >
       <div className="space-y-2 border-b border-border p-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h3 className="text-sm font-bold">경매 결과 목록</h3>
+            <h3 className="text-sm font-bold">경매 결과</h3>
             <span className="text-xs text-[#5c6960] tabular-nums">
-              경매 묶음 {formatAmount(shown.length)}개 · 결과{" "}
+              묶음 {formatAmount(shown.length)}개 · 결과{" "}
               {formatAmount(resultCount)}행
             </span>
           </div>
@@ -141,7 +140,7 @@ export function AuctionResultPane({
           }}
           className={`${input} w-full`}
           aria-label="경매 결과 검색"
-          placeholder="경매번호, 품목·품종, 메모 검색"
+          placeholder="경매번호, 품목·품종, 메모"
         />
       </div>
       <div
@@ -156,31 +155,21 @@ export function AuctionResultPane({
             표시할 경매 결과가 없습니다.
           </p>
         )}
-        <table className="w-full min-w-[350px] table-fixed border-separate border-spacing-0 text-xs">
+        <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
           <colgroup>
-            {[7, 18, 24, 11, 11, 13, 16].map((width, index) => (
-              <col key={index} style={{ width: `${width}%` }} />
-            ))}
+            <col className="w-7" />
+            <col className="w-19" />
+            <col />
+            <col className="w-[64px]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-muted text-[#4b584f]">
-            <tr>
-              {[
-                "선택",
-                "경매번호",
-                "품목 / 메모",
-                "등급",
-                "수량",
-                "단가",
-                "연결 품목",
-              ].map((label) => (
-                <th scope="col" key={label} className={headCell}>
-                  <span className={label === "선택" ? "sr-only" : undefined}>
-                    {label}
-                  </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <PaneColumnNames
+            names={[
+              "선택",
+              "경매번호 / 연결",
+              "품목 / 메모·등급",
+              "수량 / 단가",
+            ]}
+          />
           {shown.map((group) => {
             const groupId = resultKey(group.auctionDate ?? "");
             const expanded = !closed.has(groupId);
@@ -189,7 +178,7 @@ export function AuctionResultPane({
             return (
               <tbody key={groupId} data-match-group-key={groupId}>
                 <tr className="bg-muted" data-match-anchor={`group-${groupId}`}>
-                  <th colSpan={7} scope="rowgroup">
+                  <th colSpan={4} scope="rowgroup">
                     <button
                       type="button"
                       aria-expanded={expanded}
@@ -198,7 +187,6 @@ export function AuctionResultPane({
                     >
                       <Icon size={14} aria-hidden="true" />
                       <strong>{group.auctionDate}</strong>
-                      <span className="text-[#5c6960]">{market}</span>
                       <span className="ml-auto whitespace-nowrap text-[#5c6960]">
                         {group.linkedCount ?? 0}/{group.total} 연결
                       </span>
@@ -208,6 +196,7 @@ export function AuctionResultPane({
                 {!expanded && (
                   <CollapsedGroupNotice
                     side="result"
+                    columns={4}
                     connectedIds={ids.filter((id) => connected.has(id))}
                     selectedIds={ids.filter((id) => selected.has(id))}
                     onJump={jump}
@@ -220,6 +209,12 @@ export function AuctionResultPane({
                   const focused = id === focusedResultId;
                   const enabled = canSelect(row, group.auctionDate ?? "");
                   const connected = links.get(id) ?? [];
+                  const name = row.variety || row.item || "미확인";
+                  const details = [
+                    row.variety ? row.item : undefined,
+                    row.memo?.trim(),
+                    row.grade,
+                  ].filter((text) => text);
                   return (
                     <tr
                       key={id}
@@ -230,7 +225,7 @@ export function AuctionResultPane({
                       }}
                       className={`${matchingRowBorders(checked)} ${checked || highlighted.has(id) ? "bg-success-soft" : "hover:bg-secondary"} cursor-pointer`}
                       onClick={() => {
-                        onFocus(id, resultKey(group.auctionDate ?? ""));
+                        onFocus(row, group.auctionDate ?? "", groupId);
                       }}
                     >
                       <td className={`${cell} relative`}>
@@ -257,59 +252,65 @@ export function AuctionResultPane({
                         <button
                           type="button"
                           aria-pressed={focused}
-                          className="text-left focus-visible:outline-2 focus-visible:outline-primary"
+                          className="block min-h-0 text-left leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
                           onClick={(event) => {
                             event.stopPropagation();
-                            onFocus(id, resultKey(group.auctionDate ?? ""));
+                            onFocus(row, group.auctionDate ?? "", groupId);
                           }}
                         >
                           {row.auctionNumber}
                         </button>
-                      </th>
-                      <td className={cell}>
-                        <span
-                          className="block truncate"
-                          title={[row.item, row.variety]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        >
-                          {row.variety || row.item || "미확인"}
-                        </span>
-                        {row.variety && row.item && (
-                          <span className="block truncate text-[11px] text-[#5c6960]">
-                            {row.item}
-                          </span>
-                        )}
-                        {row.memo?.trim() && (
-                          <span
-                            className="block truncate text-[11px] text-[#5c6960]"
-                            title={row.memo}
-                          >
-                            {row.memo}
-                          </span>
-                        )}
-                      </td>
-                      <td className={cell}>{row.grade || "–"}</td>
-                      <td className={cell}>{formatAmount(row.quantity)}</td>
-                      <td className={cell}>{formatAmount(row.unitPrice)}</td>
-                      <td
-                        className={`${cell} ${connected.length ? "text-[#246b38]" : "text-[#5c6960]"}`}
-                      >
                         {connected.length
                           ? connected.map((edge) => (
                               <span
                                 key={edge.lotId}
-                                className="block whitespace-nowrap"
+                                className={`${subline} font-normal text-[#246b38]`}
                                 title={`출하 품목 #${edge.lotId} · ${edge.quantity}분`}
                               >
                                 #{edge.lotId}
                               </span>
                             ))
-                          : resultStateLabels[row.state ?? "REVIEW_REQUIRED"]}
+                          : row.state !== "UNLINKED" && (
+                              <span className={`${subline} font-normal`}>
+                                {
+                                  resultStateLabels[
+                                    row.state ?? "REVIEW_REQUIRED"
+                                  ]
+                                }
+                              </span>
+                            )}
                         {row.state === "CORRECTION_REQUIRED" &&
                           connected.length > 0 && (
-                            <span className="text-[#a64835]">정정 필요</span>
+                            <span
+                              className={`${subline} font-normal text-[#a64835]`}
+                            >
+                              정정 필요
+                            </span>
                           )}
+                      </th>
+                      <td className={cell}>
+                        <span
+                          className="block truncate font-semibold"
+                          title={name}
+                        >
+                          {name}
+                        </span>
+                        <span className={subline} title={details.join(" · ")}>
+                          {details.map((text, index) => (
+                            <Fragment key={index}>
+                              {index > 0 && " · "}
+                              <span>{text}</span>
+                            </Fragment>
+                          ))}
+                        </span>
+                      </td>
+                      <td className={`${cell} pr-2 text-right`}>
+                        <strong className="block">
+                          {formatAmount(row.quantity)}분
+                        </strong>
+                        <span className={subline}>
+                          {formatAmount(row.unitPrice)}
+                        </span>
                       </td>
                     </tr>
                   );

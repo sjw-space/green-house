@@ -36,7 +36,7 @@ export function useConnectionPositions(
   saved: MatchingConnection[],
   selectedLot: { id: number; key: string } | null,
   selectedResults: ReadonlyMap<number, { key: string }>,
-  focus: FocusedItem,
+  focus: FocusedItem | undefined,
   { lot, result }: Record<Side, WindowBounds>,
 ) {
   const svg = useRef<SVGSVGElement>(null);
@@ -131,7 +131,8 @@ export function useConnectionPositions(
           lot: rect("lot", startId),
           result: rect("result", endId),
           selected:
-            focus.type === "lot" ? startId === focus.id : endId === focus.id,
+            focus != null &&
+            (focus.type === "lot" ? startId : endId) === focus.id,
           draft: edge == null,
           lotOutside: outside(
             "lot",

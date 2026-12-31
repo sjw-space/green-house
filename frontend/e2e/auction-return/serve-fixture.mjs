@@ -608,6 +608,8 @@ const server = http.createServer(async (req, res) => {
       reviewRequiredCount: 0,
       totalAmount: 0,
     });
+  if (url.pathname === "/api/auction-lots/42/sources")
+    return send({ slipId: null, auctionHouseId: 7, attempts: [] });
   if (url.pathname === "/api/auction-lots/42")
     return send({
       ...lot,

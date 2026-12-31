@@ -49,11 +49,12 @@ export function getBusinessPartnerOptions(
   auctionHouse?: boolean,
   active?: boolean,
   signal?: AbortSignal,
+  size = 10,
 ) {
   const params = new URLSearchParams({
     keyword,
     page: String(page),
-    size: "10",
+    size: String(size),
   });
   if (auctionHouse != null) params.set("auctionHouse", String(auctionHouse));
   if (active != null) params.set("active", String(active));
@@ -400,6 +401,26 @@ export function changeSalesSlipStatus(
 
 export function getAuctionLot(lotId: number, signal?: AbortSignal) {
   return fetchApi<AuctionLot>(`/auction-lots/${lotId}`, { signal });
+}
+
+export function getAuctionLotSources(lotId: number, signal?: AbortSignal) {
+  return fetchApi<import("./types").AuctionLotSources>(
+    `/auction-lots/${lotId}/sources`,
+    { signal },
+  );
+}
+
+/** One page of the result sheet a collected result is printed on. */
+export function getAuctionSheetPage(
+  resultId: number,
+  page: number,
+  signal?: AbortSignal,
+) {
+  return requestApi<import("./types").AuctionSheetPage>(
+    `/auction-results/${resultId}/source-image?page=${page}`,
+    { signal },
+    "경매 결과지 사진을 불러오지 못했습니다.",
+  );
 }
 
 export function getAuctionFollowUp(lotId: number, signal?: AbortSignal) {

@@ -17,16 +17,18 @@ export type SalesSlipItemView = "items" | "photo" | "history";
 
 /**
  * 전표에 첨부된 사진. 사진이 있는지는 바로, 사진 자체는 `shown`일 때만 읽는다.
+ * 전표 없는 출하처럼 전표 번호가 없으면(`null`) 읽지 않는다.
  */
-export function useSalesSlipPhoto(salesSlipId: number, shown: boolean) {
+export function useSalesSlipPhoto(salesSlipId: number | null, shown: boolean) {
   const info = useQuery({
-    queryKey: salesQueryKeys.slips.photoInfo(salesSlipId),
-    queryFn: () => getSalesSlipPhotoInfo(salesSlipId),
+    queryKey: salesQueryKeys.slips.photoInfo(salesSlipId ?? 0),
+    queryFn: () => getSalesSlipPhotoInfo(salesSlipId!),
+    enabled: salesSlipId != null,
   });
   const hasPhoto = info.data != null;
   const photo = useQuery({
-    queryKey: salesQueryKeys.slips.photo(salesSlipId),
-    queryFn: ({ signal }) => getSalesSlipPhoto(salesSlipId, signal),
+    queryKey: salesQueryKeys.slips.photo(salesSlipId ?? 0),
+    queryFn: ({ signal }) => getSalesSlipPhoto(salesSlipId!, signal),
     enabled: hasPhoto && shown,
   });
   return { info, hasPhoto, photo };

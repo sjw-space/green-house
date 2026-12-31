@@ -106,6 +106,9 @@ export type PartnerSettlementSettingsPayload = Omit<
   "id" | "partnerId" | "capabilities"
 >;
 
+export type AuctionLotSources = components["schemas"]["AuctionLotSources"];
+export type AuctionSheetPage = components["schemas"]["FaxOriginalPage"];
+
 export type AuctionFollowUp = Required<
   components["schemas"]["AuctionFollowUpResponse"]
 >;

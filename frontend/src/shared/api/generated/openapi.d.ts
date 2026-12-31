@@ -3117,6 +3117,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-lots/{id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 출하 품목의 전표와 회차별 경매 결과지 조회 */
+        get: operations["getSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-lots/{id}/matching-context": {
         parameters: {
             query?: never;
@@ -7770,6 +7787,17 @@ export interface components {
             data?: components["schemas"]["MatchingAuctionBatch"];
             message?: string;
         };
+        AuctionSheetPosition: {
+            /** @description 결과지 문서 */
+            documentId?: string;
+            /** Format: int32 */
+            page?: number;
+            /**
+             * Format: int32
+             * @description 그 쪽에서 위부터 센 결과 줄
+             */
+            row?: number;
+        };
         MatchingAuctionBatch: {
             auctionGroups?: components["schemas"]["MatchingAuctionGroup"][];
             connections?: components["schemas"]["MatchingRelation"][];
@@ -7801,6 +7829,8 @@ export interface components {
             /** Format: int64 */
             saleAmount?: number;
             selectable?: boolean;
+            /** @description 결과지에서의 위치. 직접 추가한 줄은 null */
+            sheet?: components["schemas"]["AuctionSheetPosition"];
             /** @enum {string} */
             state?: "UNLINKED" | "REVIEW_REQUIRED" | "FAILED" | "LINKED" | "CORRECTION_REQUIRED";
             /** Format: int64 */
@@ -7861,6 +7891,50 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ApiResponseAuctionLotSources: {
+            data?: components["schemas"]["AuctionLotSources"];
+            message?: string;
+        };
+        AuctionAttemptSource: {
+            /** Format: int64 */
+            attemptId?: number;
+            /** @description 수집 결과와 연결된 결과 행 */
+            lines?: components["schemas"]["AuctionLineSource"][];
+            /** @description 그 회차의 결과지. 연결된 결과가 없으면 같은 경매일·경매장의 결과지이고, 받은 결과지가 없으면 비어 있다 */
+            sheets?: components["schemas"]["AuctionSheet"][];
+        };
+        AuctionLineSource: {
+            auctionNumber?: string;
+            /** Format: int64 */
+            lineId?: number;
+            /** @description 결과지에서의 위치. 직접 추가한 줄은 null */
+            position?: components["schemas"]["AuctionSheetPosition"];
+            /** Format: int64 */
+            resultId?: number;
+        };
+        AuctionLotSources: {
+            attempts?: components["schemas"]["AuctionAttemptSource"][];
+            /** Format: int64 */
+            auctionHouseId?: number;
+            /**
+             * Format: int64
+             * @description 출하 품목이 적힌 판매 전표. 전표 없는 출하는 null
+             */
+            slipId?: number | null;
+        };
+        AuctionSheet: {
+            documentId?: string;
+            /**
+             * Format: int32
+             * @description 먼저 볼 쪽
+             */
+            page?: number;
+            /**
+             * Format: int64
+             * @description 결과지 사진을 여는 수집 결과
+             */
+            resultId?: number;
         };
         ApiResponseMatchingContext: {
             data?: components["schemas"]["MatchingContext"];
@@ -13594,6 +13668,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseAuctionLotResponse"];
+                };
+            };
+        };
+    };
+    getSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuctionLotSources"];
                 };
             };
         };
