@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  searchedSlipName,
   slipVarietyKind,
   slipVarietyTexts,
   varietyLabel,
@@ -52,4 +53,23 @@ test("lines that name no single variety are recognised by name and genus", () =>
   assert.equal(slipVarietyTexts("가상속", "가상속").hint, undefined);
   assert.equal(varietyLabel("가상속", "가상속"), "가상속");
   assert.equal(varietyLabel("혼합", "가상속"), "혼합 / 가상속");
+});
+
+test("a search for a slip-only name is told apart from a search for varieties", () => {
+  const genera = ["가상속", "다른속"];
+  const used = [
+    { genus: "가상속", name: "가상속" },
+    { genus: "다른속", name: "혼합" },
+  ];
+  const kind = (keyword) =>
+    searchedSlipName(keyword, genera, used)?.kind ?? null;
+  for (const keyword of ["무명", " 무명 ", "무명 / 가상속", "다른속 무명"])
+    assert.equal(kind(keyword), "SLIP_NAMELESS", keyword);
+  assert.equal(kind("혼합"), "SLIP_MIXED");
+  assert.equal(kind("가상속 혼합"), "SLIP_MIXED");
+  assert.equal(kind("가상속"), "SLIP_GENUS");
+  assert.equal(kind("가상속/가상속"), "SLIP_GENUS");
+  // A genus that no slip uses as a name, and names of varieties.
+  for (const keyword of ["다른속", "무명-2", "무", "분홍나래", "", "/"])
+    assert.equal(kind(keyword), null, keyword);
 });

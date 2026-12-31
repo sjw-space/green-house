@@ -47,6 +47,7 @@ type VarietyNameResponse = {
 type VarietyGeneraResponse = {
   genera: string[];
   varieties: VarietyNameResponse[];
+  slipVarieties: VarietyNameResponse[];
 };
 
 type VarietyConnectedGroupResponse = {
@@ -141,6 +142,7 @@ export function getVarietyGenera() {
     (result) => ({
       genera: result.genera,
       varieties: result.varieties.map(toVarietyName),
+      slipNames: result.slipVarieties,
     }),
   );
 }

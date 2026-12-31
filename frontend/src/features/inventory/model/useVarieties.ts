@@ -150,7 +150,7 @@ export function useVarieties({
     pageData,
     selected,
     selectedId: selected?.id ?? null,
-    lookup: lookupQuery.data ?? { genera: [], varieties: [] },
+    lookup: lookupQuery.data ?? { genera: [], varieties: [], slipNames: [] },
     connectedGroups: groupsQuery.data ?? [],
     merges: mergesQuery.data ?? [],
     select: setSelectedId,

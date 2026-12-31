@@ -9,6 +9,7 @@ import { readVarietyRouteState } from "../lib/inventoryRouteState";
 import { useVarieties } from "../model/useVarieties";
 import type { Variety, VarietyPayload } from "../model/types";
 import { InventoryDialog } from "./components/InventoryDialog";
+import { SlipOnlyNameNotice } from "./variety/SlipOnlyNameNotice";
 import { VarietyFilters } from "./variety/VarietyFilters";
 import { VarietyMergeDialog } from "./variety/VarietyMergeDialog";
 import { VarietyView } from "./variety/VarietyView";
@@ -28,18 +29,24 @@ export function InventoryVarietyPage() {
   }
 
   const toolbar = (columnSettings: ReactNode) => (
-    <VarietyFilters
-      filters={varieties.filters}
-      appliedFilters={routeState.filters}
-      columnSettings={columnSettings}
-      loading={varieties.loading}
-      genera={varieties.lookup.genera}
-      onChange={varieties.updateFilter}
-      onRemove={varieties.removeFilters}
-      onReset={varieties.reset}
-      onResetFilters={varieties.resetPopupFilters}
-      onSearch={varieties.search}
-    />
+    <>
+      <VarietyFilters
+        filters={varieties.filters}
+        appliedFilters={routeState.filters}
+        columnSettings={columnSettings}
+        loading={varieties.loading}
+        genera={varieties.lookup.genera}
+        onChange={varieties.updateFilter}
+        onRemove={varieties.removeFilters}
+        onReset={varieties.reset}
+        onResetFilters={varieties.resetPopupFilters}
+        onSearch={varieties.search}
+      />
+      <SlipOnlyNameNotice
+        keyword={routeState.filters.keyword}
+        lookup={varieties.lookup}
+      />
+    </>
   );
   const emptyAction =
     varieties.query.isSuccess &&

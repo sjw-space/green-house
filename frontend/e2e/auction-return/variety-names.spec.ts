@@ -262,6 +262,50 @@ test("naming a numbered variety explains the change or offers a merge", async ({
   await shot(page, "variety-merge");
 });
 
+for (const viewport of [
+  { width: 1440, height: 1000 },
+  { width: 390, height: 844 },
+]) {
+  test(`${viewport.width}px: a search for a name only slips use says why it is not listed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const notice = page.getByText(/전표에서만 쓰는 이름이라/);
+    const search = async (keyword: string) => {
+      await page.goto(
+        `/inventory/variety?varietyKeyword=${encodeURIComponent(keyword)}`,
+      );
+      await expect(page.getByText(`검색: ${keyword}`)).toBeVisible();
+    };
+    await search("무명");
+    await expect(notice).toHaveText(
+      /^이름 없는 꽃을 적는 무명은 .*‘아직 이름이 없음’을 체크해 등록하세요\.$/,
+    );
+    // A numbered variety is still found below the notice.
+    await expect(
+      page.getByText("무명-2").filter({ visible: true }).first(),
+    ).toBeVisible();
+    await shot(page, `notice-nameless-${viewport.width}`);
+    await search("혼합");
+    await expect(notice).toHaveText(/^여러 품종을 섞어 적는 혼합은 /);
+    await expect(
+      page.getByText("조건에 맞는 품종이 없습니다.").filter({ visible: true }),
+    ).toBeVisible();
+    await shot(page, `notice-mixed-${viewport.width}`);
+    // The varieties of the genus are still listed below.
+    await search(genus);
+    await expect(notice).toHaveText(
+      /^품종을 모를 때 품종명으로 적는 호접란은 /,
+    );
+    await expect(
+      page.getByText("저녁놀").filter({ visible: true }).first(),
+    ).toBeVisible();
+    await shot(page, `notice-genus-${viewport.width}`);
+    await search("저녁놀");
+    await expect(notice).toHaveCount(0);
+  });
+}
+
 test("a group is registered only under a kept variety", async ({ page }) => {
   await installFarmSelectionFixture(page);
   await page.goto("/orchid-groups");
