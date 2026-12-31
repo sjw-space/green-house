@@ -12,7 +12,7 @@ import {
 } from "./auctionMatchingQueries";
 import { useConnectionPositions } from "./useConnectionPositions";
 import { useMatchingSession } from "./useMatchingSession";
-import type { ConnectionBoundary } from "./connectionGeometry";
+import type { BoundaryTarget } from "./connectionGeometry";
 
 export function MatchingWorkspace({
   marketId,
@@ -83,7 +83,7 @@ export function MatchingWorkspace({
     },
   });
 
-  function jump(boundary: ConnectionBoundary) {
+  function jump(boundary: BoundaryTarget) {
     if (boundary.source === "selection") {
       if (boundary.side === "lot" && target?.id === boundary.targetId) {
         shipmentWindow.jump(target.key, target.id);
@@ -116,6 +116,7 @@ export function MatchingWorkspace({
           viewport={lotViewport}
           navigation={shipmentWindow.navigation}
           highlighted={session.highlightedLots}
+          connected={session.connectedLots}
           boundaries={lines.boundaries.filter(({ side }) => side === "lot")}
           onJump={jump}
           onScroll={() => {
@@ -141,6 +142,7 @@ export function MatchingWorkspace({
           navigation={resultWindow.navigation}
           onFocus={(id, key) => setFocus({ type: "result", id, key })}
           highlighted={session.highlightedResults}
+          connected={session.connectedResults}
           boundaries={lines.boundaries.filter(({ side }) => side === "result")}
           onJump={jump}
           onScroll={() => {

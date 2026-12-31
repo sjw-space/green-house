@@ -5,8 +5,11 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { auctionStageLabel } from "../../../lib/auctionDisplay";
 import type { MatchingShipmentGroup } from "./auctionMatchingQueries";
-import { ConnectionBoundaryOverlay } from "./ConnectionBoundaryOverlay";
-import type { ConnectionBoundary } from "./connectionGeometry";
+import {
+  CollapsedGroupNotice,
+  ConnectionBoundaryOverlay,
+} from "./ConnectionBoundaryOverlay";
+import type { BoundaryTarget, ConnectionBoundary } from "./connectionGeometry";
 import type { RegisterMatchingRow } from "./useConnectionPositions";
 import {
   cell,
@@ -31,6 +34,7 @@ export function ShipmentLotPane({
   boundaries,
   navigation,
   highlighted,
+  connected,
   onJump,
   onScroll,
   register,
@@ -45,7 +49,8 @@ export function ShipmentLotPane({
   boundaries: ConnectionBoundary[];
   navigation: BatchNavigation;
   highlighted: ReadonlySet<number>;
-  onJump: (boundary: ConnectionBoundary) => void;
+  connected: ReadonlySet<number>;
+  onJump: (target: BoundaryTarget) => void;
   onScroll: () => void;
   register: RegisterMatchingRow;
   onSelect: (id: number, date: string) => void;
@@ -87,6 +92,11 @@ export function ShipmentLotPane({
       container.scrollBy({ top: rowBounds.top - viewportBounds.top - 36 });
     requestedScroll.current = null;
   }, [selectedId, viewport]);
+
+  function jump(target: BoundaryTarget) {
+    if (target.source === "selection") setRevealedSelection(target.targetId);
+    onJump(target);
+  }
 
   return (
     <section
@@ -170,6 +180,7 @@ export function ShipmentLotPane({
             const key = shipmentKey(group.shipmentDate ?? "", groupId);
             const expanded = !closed.has(key);
             const Icon = expanded ? ChevronDown : ChevronRight;
+            const ids = group.lots.flatMap(({ lotId }) => lotId ?? []);
             const selectedGroup = group.lots.some(
               (lot) => lot.lotId === selectedId,
             );
@@ -208,6 +219,14 @@ export function ShipmentLotPane({
                     </button>
                   </th>
                 </tr>
+                {!expanded && (
+                  <CollapsedGroupNotice
+                    side="lot"
+                    connectedIds={ids.filter((id) => connected.has(id))}
+                    selectedIds={ids.filter((id) => id === selectedId)}
+                    onJump={jump}
+                  />
+                )}
                 {group.lots.map((lot) => {
                   const id = lot.lotId;
                   if (id == null) return null;
@@ -285,14 +304,7 @@ export function ShipmentLotPane({
         </table>
       </div>
       <BatchControls navigation={navigation} />
-      <ConnectionBoundaryOverlay
-        boundaries={boundaries}
-        onJump={(boundary) => {
-          if (boundary.source === "selection")
-            setRevealedSelection(boundary.targetId);
-          onJump(boundary);
-        }}
-      />
+      <ConnectionBoundaryOverlay boundaries={boundaries} onJump={jump} />
     </section>
   );
 }

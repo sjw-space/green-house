@@ -204,10 +204,16 @@ export function useMatchingSession({
   const pickedIds = useMemo(() => new Set(picked.keys()), [picked]);
   const focusedEdges =
     focus.type === "lot" ? byLot.get(focus.id) : links.get(focus.id);
+  const connectedLots = new Set(
+    focusedEdges?.flatMap(({ lotId }) => (lotId == null ? [] : [lotId])),
+  );
+  const connectedResults = new Set(
+    focusedEdges?.flatMap(({ resultId }) =>
+      resultId == null ? [] : [resultId],
+    ),
+  );
   const highlightedLots = new Set(
-    focus.type === "lot"
-      ? [focus.id]
-      : focusedEdges?.flatMap(({ lotId }) => (lotId == null ? [] : [lotId])),
+    focus.type === "lot" ? [focus.id] : connectedLots,
   );
   if (
     focus.type === "result" &&
@@ -216,11 +222,7 @@ export function useMatchingSession({
   )
     highlightedLots.add(preferredShipment.id);
   const highlightedResults = new Set(
-    focus.type === "result"
-      ? [focus.id]
-      : focusedEdges?.flatMap(({ resultId }) =>
-          resultId == null ? [] : [resultId],
-        ),
+    focus.type === "result" ? [focus.id] : connectedResults,
   );
 
   const lotDetailId = directId ?? lotId;
@@ -421,6 +423,8 @@ export function useMatchingSession({
     connections,
     links,
     byLot,
+    connectedLots,
+    connectedResults,
     highlightedLots,
     highlightedResults,
     currentLot,

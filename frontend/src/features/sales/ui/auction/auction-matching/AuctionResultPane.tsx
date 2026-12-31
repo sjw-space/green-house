@@ -9,8 +9,11 @@ import type {
   MatchingResult,
 } from "./auctionMatchingQueries";
 import type { RegisterMatchingRow } from "./useConnectionPositions";
-import { ConnectionBoundaryOverlay } from "./ConnectionBoundaryOverlay";
-import type { ConnectionBoundary } from "./connectionGeometry";
+import {
+  CollapsedGroupNotice,
+  ConnectionBoundaryOverlay,
+} from "./ConnectionBoundaryOverlay";
+import type { BoundaryTarget, ConnectionBoundary } from "./connectionGeometry";
 import {
   cell,
   formatAmount,
@@ -41,6 +44,7 @@ export function AuctionResultPane({
   navigation,
   onFocus,
   highlighted,
+  connected,
   onJump,
   onScroll,
   register,
@@ -57,7 +61,8 @@ export function AuctionResultPane({
   navigation: BatchNavigation;
   onFocus: (id: number, date: string) => void;
   highlighted: ReadonlySet<number>;
-  onJump: (boundary: ConnectionBoundary) => void;
+  connected: ReadonlySet<number>;
+  onJump: (target: BoundaryTarget) => void;
   onScroll: () => void;
   register: RegisterMatchingRow;
   canSelect: (result: MatchingResult, date: string) => boolean;
@@ -94,6 +99,11 @@ export function AuctionResultPane({
     (count, group) => count + group.results.length,
     0,
   );
+
+  function jump(target: BoundaryTarget) {
+    if (target.source === "selection") setRevealedSelection(target.targetId);
+    onJump(target);
+  }
 
   return (
     <section
@@ -175,6 +185,7 @@ export function AuctionResultPane({
             const groupId = resultKey(group.auctionDate ?? "");
             const expanded = !closed.has(groupId);
             const Icon = expanded ? ChevronDown : ChevronRight;
+            const ids = group.results.flatMap(({ resultId }) => resultId ?? []);
             return (
               <tbody key={groupId} data-match-group-key={groupId}>
                 <tr className="bg-muted" data-match-anchor={`group-${groupId}`}>
@@ -194,6 +205,14 @@ export function AuctionResultPane({
                     </button>
                   </th>
                 </tr>
+                {!expanded && (
+                  <CollapsedGroupNotice
+                    side="result"
+                    connectedIds={ids.filter((id) => connected.has(id))}
+                    selectedIds={ids.filter((id) => selected.has(id))}
+                    onJump={jump}
+                  />
+                )}
                 {group.results.map((row) => {
                   const id = row.resultId;
                   if (id == null) return null;
@@ -301,14 +320,7 @@ export function AuctionResultPane({
         </table>
       </div>
       <BatchControls navigation={navigation} />
-      <ConnectionBoundaryOverlay
-        boundaries={boundaries}
-        onJump={(boundary) => {
-          if (boundary.source === "selection")
-            setRevealedSelection(boundary.targetId);
-          onJump(boundary);
-        }}
-      />
+      <ConnectionBoundaryOverlay boundaries={boundaries} onJump={jump} />
     </section>
   );
 }
