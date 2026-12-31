@@ -13,6 +13,7 @@ export function TextField({
   maxLength,
   min,
   onChange,
+  placeholder,
   required = false,
   review,
   type = "text",
@@ -25,6 +26,7 @@ export function TextField({
   maxLength?: number;
   min?: number;
   onChange: (value: string) => void;
+  placeholder?: string;
   required?: boolean;
   review?: InputReview;
   type?: "date" | "number" | "text";
@@ -47,6 +49,7 @@ export function TextField({
         disabled={disabled}
         maxLength={maxLength}
         min={type === "number" ? (min ?? 0) : undefined}
+        placeholder={placeholder}
         required={required}
         type={type}
         value={value}

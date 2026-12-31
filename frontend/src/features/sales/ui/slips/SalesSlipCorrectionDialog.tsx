@@ -44,6 +44,7 @@ import {
   DialogFrame,
   ReasonField,
 } from "../common/CorrectionDialogParts";
+import { slipVarietyTexts } from "@/entities/farm/slipVariety";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
 import { useSalesSlipPhoto } from "./SalesSlipPhotoPreview";
 import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
@@ -608,6 +609,8 @@ function CorrectionTable({
                   {text("memo", {
                     "aria-label": `${name} 메모`,
                     maxLength: 1000,
+                    placeholder: slipVarietyTexts(row.itemName, row.genus)
+                      ?.memoExample,
                   })}
                 </td>
                 {auction ? (

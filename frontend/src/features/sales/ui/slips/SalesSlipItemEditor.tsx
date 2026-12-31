@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
+import { slipVarietyTexts } from "@/entities/farm/slipVariety";
 import { cn } from "@/shared/lib/cn";
 import {
   calculateSalesItemAllocated,
@@ -143,12 +144,15 @@ export function SalesSlipItemEditor({
               </ReviewField>
             </>
           ) : null}
-          <div className="min-w-0">
+          <div className="min-w-0 max-md:col-span-2">
             <TextField
               disabled={disabled}
               label="품목 메모"
               review={reviewFor("ITEM_MEMO")}
               maxLength={1000}
+              placeholder={
+                slipVarietyTexts(item.itemName, item.genus)?.memoExample
+              }
               value={item.memo}
               onChange={(value) => onChange(index, "memo", value)}
             />

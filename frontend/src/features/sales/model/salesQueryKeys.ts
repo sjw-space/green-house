@@ -33,6 +33,9 @@ export const salesQueryKeys = {
       ["sales", "photoReadingProgress", sessionId, requestId] as const,
     recordedVarieties: (keyword: string, size: number) =>
       ["sales", "recordVarieties", keyword, size] as const,
+    slipVarieties: ["sales", "slipVarieties"] as const,
+    slipVarietiesFor: (keyword: string) =>
+      ["sales", "slipVarieties", keyword] as const,
     orchidGroupOptions: ["sales", "orchid-group-options"] as const,
     orchidGroupOptionsFor: (keyword: string) =>
       ["sales", "orchid-group-options", keyword] as const,

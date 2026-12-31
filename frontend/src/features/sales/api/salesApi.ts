@@ -517,6 +517,31 @@ export function getSalesRecordedVarieties(
   >(`/varieties?${params}`, { signal });
 }
 
+export type SlipVariety =
+  import("@/shared/api/generated/openapi").components["schemas"]["SlipVarietyResponse"];
+
+/** Entries for lines that cannot name one variety. Without a keyword, the usual ones. */
+export function getSlipVarieties(keyword: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ keyword });
+  return fetchApi<SlipVariety[]>(`/varieties/slip-names?${params}`, { signal });
+}
+
+/** Such an entry gets its id when it is first chosen. */
+export function registerSlipVariety({
+  genus,
+  kind,
+}: Pick<SlipVariety, "genus" | "kind">) {
+  return requestJson<SlipVariety>(
+    "/varieties/slip-names",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ genus, kind }),
+    },
+    "품종을 고르지 못했습니다.",
+  );
+}
+
 // Commercial changes keep original document items, stock and actual cash history intact.
 export function getDirectSaleChanges(
   id: number,
