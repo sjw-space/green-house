@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import type { LucideProps } from "lucide-react";
+import { InfoPopover } from "@/shared/ui/InfoPopover";
 
 export function DetailCard({
   children,
@@ -262,17 +263,12 @@ export function DetailField({
 export function DetailNote({
   label,
   value,
-  hint,
-  action,
-  className = "",
+  info,
 }: {
   label: string;
   value?: string | null;
-  /** 이름 옆에 붙는 짧은 설명. 예: "인쇄됨" */
-  hint?: string;
-  /** 오른쪽 끝의 작업 버튼. 있으면 내용이 비어도 줄을 표시한다. */
-  action?: ReactNode;
-  className?: string;
+  /** 이름 옆 `?`를 누르면 보이는 설명. */
+  info?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -290,16 +286,13 @@ export function DetailNote({
     return () => observer.disconnect();
   }, [text, expanded]);
 
-  if (!text && !action) return null;
-  const expandable =
-    text !== "" && (expanded || overflowing || text.includes("\n"));
+  if (!text) return null;
+  const expandable = expanded || overflowing || text.includes("\n");
   return (
-    <div
-      className={`flex items-start gap-3 border-b border-border-subtle px-3 py-2 text-sm leading-5 ${className}`}
-    >
-      <span className="shrink-0 text-[11px] leading-5 font-semibold text-muted-foreground">
+    <div className="flex items-start gap-3 border-b border-border-subtle px-3 py-2 text-sm leading-5">
+      <span className="flex shrink-0 items-center text-[11px] leading-5 font-semibold text-muted-foreground">
         {label}
-        {hint ? <span className="ml-1 font-normal">{hint}</span> : null}
+        {info ? <InfoPopover label={label}>{info}</InfoPopover> : null}
       </span>
       <p
         ref={textRef}
@@ -307,7 +300,7 @@ export function DetailNote({
           expanded ? "whitespace-pre-wrap" : "truncate"
         }`}
       >
-        {text || <span className="text-muted-foreground">없음</span>}
+        {text}
       </p>
       {expandable ? (
         <button
@@ -319,7 +312,6 @@ export function DetailNote({
           {expanded ? "접기" : "더보기"}
         </button>
       ) : null}
-      {action}
     </div>
   );
 }

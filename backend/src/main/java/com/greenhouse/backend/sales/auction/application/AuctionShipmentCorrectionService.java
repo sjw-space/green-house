@@ -71,6 +71,7 @@ public class AuctionShipmentCorrectionService {
       var next = change.values();
       if (change.renamed())
         lot.correctDescription(next.itemName(), next.varietyName(), next.shipmentGrade());
+      if (change.memoChanged()) lot.correctMemo(next.memo());
       lot.correctBoxes(next.boxes());
       lot.correctShippedQuantity(
           next.quantity(),

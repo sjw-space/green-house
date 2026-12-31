@@ -231,9 +231,9 @@
 - migration으로 생성한 기존 전표 스냅샷은 과거 시점의 정확한 값이 아닌 현재 상태 복원값이므로 source로 구분한다.
 - 난 묶음 변경은 `0 <= reservedQuantity <= quantity`를 유지해야 하며, 판매 예약·해제·출고는 관련 난 묶음을 ID 순서로 잠근 뒤 처리한다.
 - `PUT /api/sales-slips/{salesSlipId}`는 `작성중` 일반 판매 전표만 수정할 수 있다. 요청에 없는 `internalMemo`는 지운 것으로 처리하므로 화면은 읽은 값을 그대로 보낸다.
-- 완료 전표의 정정은 `availableActions`의 `CORRECT`로 판단하고, 고칠 수 있는 칸은 `GET .../correction`의 `blockers`·`dateLock`·`addLock`과 품목별 lock을 사용한다. 화면이 입금·연결·재고 상태로 가능 여부를 추론하지 않는다.
-- 정정 요청은 정정한 뒤의 전표 값 전체다. 목록에 없는 기존 품목은 빼는 것으로, `itemId`가 없는 품목은 추가로 처리한다. 경매 전표에는 `unitPrice`를 보내지 않는다. 읽은 `correctionCount`가 다르면 `409 / SALES_SLIP_CORRECTION_STALE`, 할 수 없는 정정이면 `409 / SALES_SLIP_CORRECTION_BLOCKED`, 바뀐 값이 없으면 `400 / VALIDATION_ERROR`로 전체를 거절한다. `corrections/preview`는 저장하지 않고 바뀔 값·수량·금액과 저장할 수 없는 이유를 반환한다.
-- 내부 메모(`internalMemo`)는 `PUT .../internal-memo`로 전표 상태와 무관하게 고친다. 인쇄물에 넣지 않는다.
+- 완료 전표의 정정은 `availableActions`의 `CORRECT`로 판단하고, 고칠 수 있는 칸은 `GET .../correction`의 `memoCorrectable`·`blockers`·`dateLock`·`addLock`과 품목별 lock을 사용한다. 화면이 입금·연결·재고 상태로 가능 여부를 추론하지 않는다.
+- 정정 요청은 정정한 뒤의 전표 값 전체다. 목록에 없는 기존 품목은 빼는 것으로, `itemId`가 없는 품목은 추가로 처리한다. 경매 전표에는 `unitPrice`를 보내지 않는다. 요청에 없는 `memo`·`internalMemo`·품목 `memo`는 지운 것으로 처리한다. `blockers`가 있어도 `memoCorrectable`이면 메모만 바꾼 정정은 저장한다. 읽은 `correctionCount`가 다르면 `409 / SALES_SLIP_CORRECTION_STALE`, 할 수 없는 정정이면 `409 / SALES_SLIP_CORRECTION_BLOCKED`, 바뀐 값이 없으면 `400 / VALIDATION_ERROR`로 전체를 거절한다. `corrections/preview`는 저장하지 않고 바뀔 값·수량·금액과 저장할 수 없는 이유를 반환한다.
+- 내부 메모(`internalMemo`)는 `PUT .../internal-memo`로 전표 상태와 무관하게 고치거나 정정 요청에 함께 보낸다. 어느 쪽이든 정정 이력에 넣지 않고 인쇄하지 않는다.
 - 현재 수정은 기존 품목 개수를 유지하는 경우만 지원한다.
 - 수정 시 기존 예약 해제와 새 예약을 재고 이동 이력으로 각각 남기고, 거래처가 바뀌면 이전·신규 거래처 잔액을 모두 다시 계산한다.
 - 수정은 기존·신규 allocation 묶음 합집합을 ID 순으로 잠근 뒤 예약을 해제·재예약한다. 잠금 전에 읽은 값으로 새 스냅샷을 확정하지 않으며 기존 예약 해제 후의 최신 상태를 저장한다. 다른 전표 취소 또는 구조 변경이 먼저 잠갔으면 대기 후 그 변경을 반영해 검증한다. 새 예약 실패는 수정 전체를 rollback한다.

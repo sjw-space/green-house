@@ -4289,7 +4289,11 @@ export interface components {
              * @description 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
              */
             correctionCount: number;
+            /** @description 인쇄되지 않는 메모. 없으면 지운다. 정정 이력에 남기지 않는다 */
+            internalMemo?: string | null;
             items: components["schemas"]["SalesSlipCorrectionItemInput"][];
+            /** @description 인쇄되는 전표 메모. 없으면 지운다 */
+            memo?: string | null;
             /** Format: date */
             saleDate: string;
         };
@@ -4301,6 +4305,8 @@ export interface components {
              * @description 기존 품목 ID. 없으면 새 품목
              */
             itemId?: number | null;
+            /** @description 인쇄되는 품목 메모. 없으면 지운다 */
+            memo?: string | null;
             /** Format: int32 */
             quantity: number;
             spec?: string | null;
@@ -4329,10 +4335,10 @@ export interface components {
             after?: string | null;
             before?: string | null;
             /** @enum {string} */
-            field?: "SALE_DATE" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE";
+            field?: "SALE_DATE" | "SLIP_MEMO" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "ITEM_MEMO";
             /**
              * Format: int64
-             * @description 전표 자체의 값(판매일)이면 null
+             * @description 전표 자체의 값(판매일·메모)이면 null
              */
             itemId?: number | null;
             /** @description 정정 전 품종명. 추가한 품목은 추가한 이름 */
@@ -4394,9 +4400,10 @@ export interface components {
             itemId?: number;
         };
         SalesSlipCorrectionPreviewResponse: {
-            /** @description 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다 */
+            /** @description 비어 있지 않으면 이 정정을 저장할 수 없고 나머지 값은 비어 있다 */
             blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
             changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            /** @description 메모만 바뀌면 null */
             effect?: components["schemas"]["SalesSlipCorrectionEffect"];
             /** @description 이대로는 저장할 수 없는 이유 */
             issues?: components["schemas"]["SalesSlipCorrectionIssue"][];
@@ -6345,7 +6352,7 @@ export interface components {
              * @enum {string|null}
              */
             addLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
-            /** @description 비어 있지 않으면 전표 전체를 정정할 수 없다 */
+            /** @description 비어 있지 않으면 날짜와 품목 값을 정정할 수 없다 */
             blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
             /**
              * Format: int32
@@ -6358,6 +6365,8 @@ export interface components {
              */
             dateLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
             items?: components["schemas"]["SalesSlipCorrectionItemState"][];
+            /** @description 전표 메모와 품목 메모를 고칠 수 있는지. 다른 값이 막혀도 완료된 전표면 고칠 수 있다 */
+            memoCorrectable?: boolean;
         };
         ApiResponsePhotoContent: {
             data?: components["schemas"]["PhotoContent"];

@@ -22,18 +22,23 @@ export type SlipCorrectionRow = {
   boxes: string;
   quantity: string;
   unitPrice: string;
+  memo: string;
   /** Taken off the slip, but still shown so it can be put back. */
   removed: boolean;
 };
 
 export type SlipCorrectionDraft = {
   saleDate: string;
+  memo: string;
+  internalMemo: string;
   rows: SlipCorrectionRow[];
 };
 
 export function slipCorrectionDraft(slip: SalesSlip): SlipCorrectionDraft {
   return {
     saleDate: slip.saleDate,
+    memo: slip.memo ?? "",
+    internalMemo: slip.internalMemo ?? "",
     rows: slip.items.map((item) => ({
       key: `item-${item.id}`,
       itemId: item.id,
@@ -45,6 +50,7 @@ export function slipCorrectionDraft(slip: SalesSlip): SlipCorrectionDraft {
       boxes: item.boxes?.toString() ?? "",
       quantity: item.quantity.toString(),
       unitPrice: item.unitPrice.toString(),
+      memo: item.memo ?? "",
       removed: false,
     })),
   };
@@ -61,6 +67,7 @@ export function emptySlipCorrectionRow(key: string): SlipCorrectionRow {
     boxes: "",
     quantity: "",
     unitPrice: "",
+    memo: "",
     removed: false,
   };
 }
@@ -92,6 +99,8 @@ export function slipCorrectionInput(
   return {
     correctionCount: slip.correctionCount,
     saleDate: draft.saleDate,
+    memo: draft.memo.trim() || null,
+    internalMemo: draft.internalMemo.trim() || null,
     items: rows.map((row) => ({
       itemId: row.itemId ?? null,
       varietyId: optionalNumber(row.varietyId),
@@ -100,8 +109,21 @@ export function slipCorrectionInput(
       boxes: optionalNumber(row.boxes),
       quantity: Number(row.quantity),
       ...(direct ? { unitPrice: Number(row.unitPrice) } : {}),
+      memo: row.memo.trim() || null,
     })),
   };
+}
+
+/** The farm's own note is saved without a reason and is not part of the correction history. */
+export function onlyInternalMemoChanged(
+  draft: SlipCorrectionDraft,
+  original: SlipCorrectionDraft,
+) {
+  return (
+    draft.internalMemo !== original.internalMemo &&
+    JSON.stringify({ ...draft, internalMemo: original.internalMemo }) ===
+      JSON.stringify(original)
+  );
 }
 
 const MAX_INTEGER = 2_147_483_647;
@@ -151,7 +173,7 @@ const blockerCard: Record<Blocker, Omit<BlockerCard, "key">> = {
   },
 };
 
-/** 전표 전체를 정정할 수 없는 이유와 먼저 할 일. */
+/** 날짜와 품목 값을 정정할 수 없는 이유와 먼저 할 일. */
 export function slipBlockerCards(blockers: Blocker[] = []): BlockerCard[] {
   return blockers.map((blocker) => ({ key: blocker, ...blockerCard[blocker] }));
 }
@@ -244,7 +266,13 @@ const fieldLabels: Record<
   BOXES: "상자",
   QUANTITY: "수량",
   UNIT_PRICE: "단가",
+  SLIP_MEMO: "메모",
+  ITEM_MEMO: "메모",
 };
+
+export function isMemoChange({ field }: SlipCorrectionChange) {
+  return field === "SLIP_MEMO" || field === "ITEM_MEMO";
+}
 
 /** 정정 이력 한 줄. 추가·빼기는 전후 값 대신 `summary`로 적는다. */
 export function slipChangeLine(
@@ -277,7 +305,9 @@ function changeValue(
 ) {
   if (value == null || value === "") return "없음";
   if (field === "SALE_DATE") return value.slice(2);
-  return field === "VARIETY" || field === "SPEC" ? value : count(value);
+  return field === "VARIETY" || field === "SPEC" || isMemoChange({ field })
+    ? value
+    : count(value);
 }
 
 function count(value: string | number | null | undefined) {

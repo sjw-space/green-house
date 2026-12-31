@@ -15,7 +15,9 @@ import java.util.Objects;
 @Schema(name = "SalesSlipCorrectionStateResponse")
 public record SalesSlipCorrectionState(
     @Schema(description = "정정 횟수. 정정 요청에 그대로 보낸다") int correctionCount,
-    @Schema(description = "비어 있지 않으면 전표 전체를 정정할 수 없다") List<Blocker> blockers,
+    @Schema(description = "비어 있지 않으면 날짜와 품목 값을 정정할 수 없다") List<Blocker> blockers,
+    @Schema(description = "전표 메모와 품목 메모를 고칠 수 있는지. 다른 값이 막혀도 완료된 전표면 고칠 수 있다")
+        boolean memoCorrectable,
     @Schema(nullable = true, description = "판매일을 고칠 수 없는 이유") Lock dateLock,
     @Schema(nullable = true, description = "품목을 추가할 수 없는 이유") Lock addLock,
     List<Item> items) {
@@ -69,6 +71,7 @@ public record SalesSlipCorrectionState(
     return new SalesSlipCorrectionState(
         slip.getCorrectionCount(),
         List.of(),
+        true,
         dateLock,
         items.stream().anyMatch(SalesSlipCorrectionState::allocated) ? Lock.STOCK_ALLOCATED : null,
         items.stream().map(item -> auctionItem(item, lots.get(lotId(item)))).toList());
@@ -100,6 +103,7 @@ public record SalesSlipCorrectionState(
     return new SalesSlipCorrectionState(
         slip.getCorrectionCount(),
         List.of(),
+        true,
         null,
         Lock.DIRECT_SALE,
         slip.getItems().stream()
@@ -115,6 +119,7 @@ public record SalesSlipCorrectionState(
     return new SalesSlipCorrectionState(
         slip.getCorrectionCount(),
         slip.isCorrectable() ? List.copyOf(blockers) : List.of(Blocker.NOT_COMPLETED),
+        slip.isCorrectable(),
         null,
         null,
         List.of());

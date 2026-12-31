@@ -60,7 +60,9 @@ export function DialogFrame({
       onOpenChange={(open) => !open && !saving && onClose()}
     >
       <DialogContent
-        className={`flex max-h-[calc(100dvh-2rem)] flex-col rounded-md ${width}`}
+        // Centred by margins: under `translate` the fixed menus of its selects would be placed from
+        // this window, not the screen.
+        className={`inset-0 m-auto flex h-fit max-h-[calc(100dvh-2rem)] translate-none flex-col rounded-md ${width}`}
         {...(phoneBack
           ? { phoneScreen: { title, back: phoneBack } }
           : { phoneSheet: { title } })}
@@ -149,19 +151,21 @@ export function BlockerCards({
 export function ReasonField({
   label: name,
   hint,
+  required = true,
   value,
   onChange,
 }: {
   label: string;
   hint?: string;
+  required?: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <FormField label={name} hint={hint} required>
+    <FormField label={name} hint={hint} required={required}>
       <input
         className={correctionInput}
-        required
+        required={required}
         maxLength={500}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -174,15 +178,24 @@ export function Change({
   name,
   before,
   after,
+  text = false,
 }: {
   name: string;
   before: string;
   after: string;
+  /** Written text, which may take several lines. */
+  text?: boolean;
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className="min-w-0 text-foreground-subtle">{name}</dt>
-      <dd className="shrink-0 tabular-nums">
+      <dt className={`text-foreground-subtle ${text ? "shrink-0" : "min-w-0"}`}>
+        {name}
+      </dt>
+      <dd
+        className={
+          text ? "min-w-0 text-right break-words" : "shrink-0 tabular-nums"
+        }
+      >
         <del className="mr-1.5 text-muted-foreground">
           <span className="sr-only">변경 전 </span>
           {before}

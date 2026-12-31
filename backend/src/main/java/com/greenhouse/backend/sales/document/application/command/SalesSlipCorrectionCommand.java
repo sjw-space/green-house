@@ -15,6 +15,9 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 public record SalesSlipCorrectionCommand(
     @NotNull @Schema(description = "화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409") Integer correctionCount,
     @NotNull LocalDate saleDate,
+    @Schema(nullable = true, description = "인쇄되는 전표 메모. 없으면 지운다") @Size(max = 1000) String memo,
+    @Schema(nullable = true, description = "인쇄되지 않는 메모. 없으면 지운다. 정정 이력에 남기지 않는다") @Size(max = 1000)
+        String internalMemo,
     @NotNull @Size(min = 1, max = 200) List<@NotNull @Valid Item> items) {
 
   @Schema(name = "SalesSlipCorrectionItemInput")
@@ -31,7 +34,9 @@ public record SalesSlipCorrectionCommand(
       @Schema(nullable = true, description = "일반 판매 단가. 생략하면 바꾸지 않는다. 경매 전표에서는 쓰지 않는다")
           @Min(0)
           @JsonDeserialize(using = UnitDeserializer.class)
-          Integer unitPrice) {}
+          Integer unitPrice,
+      @Schema(nullable = true, description = "인쇄되는 품목 메모. 없으면 지운다") @Size(max = 1000)
+          String memo) {}
 
   @Schema(name = "SalesSlipCorrectionRequest")
   public record Save(
