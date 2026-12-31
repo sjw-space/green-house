@@ -502,8 +502,133 @@ test("settles a shared total and an unlinked name on purpose", async ({
     await page.mouse.move(box.x + 900, box.y - 600, { steps: 8 });
     await page.mouse.up();
   }
-  await dialog.getByRole("button", { name: "파이어버드 / 덴드로비움" }).click();
+  await dialog
+    .getByRole("region", { name: /^파이어버그/ })
+    .getByRole("combobox", { name: /^품종명 \/ 속/ })
+    .click();
+  const menu = page.getByRole("listbox");
+  const similar = menu.getByRole("group", { name: "사진과 비슷한 이름" });
+  await expect(similar.getByRole("option")).toHaveText([
+    "파이어버드 / 덴드로비움",
+  ]);
+  // It is not listed a second time among the others.
+  await expect(menu.getByRole("option")).toHaveCount(2);
+  await shot(page, "variety-suggestions");
+  await similar.getByRole("option").click();
   await expect(documents.nth(1)).toContainText("저장 대기");
+});
+
+test("a partner that is not registered is chosen from close names or registered on the spot", async ({
+  page,
+}) => {
+  const created: { name: string; partnerType: string }[] = [];
+  const close = { id: 71, name: "푸른난원", active: true };
+  const registered = { id: 72, name: "푸른농원", active: true };
+  await page.route("**/api/business-partners/options?**", (route) => {
+    const keyword = new URL(route.request().url()).searchParams.get("keyword")!;
+    const content = [
+      { id: 7, name: "가온화훼", active: true },
+      close,
+      ...(created.length ? [registered] : []),
+    ].filter((partner) => partner.name.includes(keyword));
+    return route.fulfill({
+      json: {
+        data: {
+          content,
+          page: 0,
+          size: 10,
+          totalElements: content.length,
+          totalPages: 1,
+        },
+      },
+    });
+  });
+  await page.route(/\/api\/business-partners\/7[12]\/option$/, (route) =>
+    route.fulfill({
+      json: {
+        data: route.request().url().includes("/72/") ? registered : close,
+      },
+    }),
+  );
+  await page.route("**/api/business-partners", (route) => {
+    created.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 201,
+      json: { data: { ...registered, partnerType: "RETAIL" } },
+    });
+  });
+  let saved = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/sales-slips"
+    )
+      saved++;
+  });
+
+  await openWithPhoto(page, 2);
+  const unlinked = slip({
+    partnerId: null,
+    partnerName: "푸른농원",
+    rawPartnerName: "푸른농원",
+    partnerCandidates: [{ ...close, match: "SIMILAR" }],
+    reviewFields: [
+      { field: "PARTNER", cause: "MISSING", reason: "거래처 직접 선택 필요" },
+    ],
+  });
+  (await reader.current.next(1)).answer([unlinked, unlinked]);
+  const dialog = page.getByRole("dialog", { name: "사진으로 등록" });
+  const documents = dialog
+    .getByRole("navigation", { name: "등록할 전표 사진" })
+    .getByRole("button", { name: /^└/ });
+  await documents.nth(0).click();
+  const partner = dialog.getByRole("combobox", {
+    name: "거래처",
+    exact: true,
+  });
+  await expect(dialog.getByText("사진에는 “푸른농원”")).toBeVisible();
+
+  const menu = page.getByRole("listbox");
+  await partner.click();
+  await expect(
+    menu.getByRole("group", { name: "사진과 비슷한 이름" }).getByRole("option"),
+  ).toHaveText(["푸른난원"]);
+  await expect(menu.getByRole("option")).toHaveText([
+    "푸른난원",
+    "가온화훼",
+    "+ “푸른농원” 새로 등록",
+  ]);
+  await shot(page, "partner-suggestions");
+
+  // A registered name is not offered again; another one is.
+  await partner.fill("푸른 난원");
+  await expect(menu.getByText("새로 등록")).toHaveCount(0);
+  await partner.fill("새벽원예");
+  await expect(menu.getByRole("option")).toHaveText(["+ “새벽원예” 새로 등록"]);
+  await partner.fill("");
+  await menu.getByRole("option", { name: "+ “푸른농원” 새로 등록" }).click();
+
+  const register = page.getByRole("dialog", { name: "새 거래처 등록" });
+  await expect(register.getByLabel("거래처명")).toHaveValue("푸른농원");
+  await shot(page, "partner-register");
+  await register.getByLabel("거래처 유형").selectOption("RETAIL");
+  await register.getByLabel("거래처명").press("Enter");
+  await expect(register).toHaveCount(0);
+  await expect(dialog.getByText("푸른농원", { exact: true })).toBeVisible();
+  expect(created).toMatchObject([{ name: "푸른농원", partnerType: "RETAIL" }]);
+  // Registering must not send the slip around the window.
+  expect(saved).toBe(0);
+
+  // The next slip of the same partner finds it instead of offering a second one.
+  await documents.nth(1).click();
+  await partner.click();
+  await expect(
+    menu.getByRole("group", { name: "사진과 비슷한 이름" }).getByRole("option"),
+  ).toHaveText(["푸른농원", "푸른난원"]);
+  await expect(menu.getByText("새로 등록")).toHaveCount(0);
+  await shot(page, "partner-second-slip");
+  await menu.getByRole("option", { name: "푸른농원" }).click();
+  await expect(dialog.getByText("푸른농원", { exact: true })).toBeVisible();
 });
 
 test("everything to look at is listed beside the photo and settled there", async ({
