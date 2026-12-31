@@ -11,9 +11,9 @@ import java.util.List;
 /**
  * 판매 실적 조회 결과.
  *
- * <p>{@code rows}는 최대 {@code 200}개이며 넘으면 {@code truncated}가 참이다. {@code total}은 잘리기 전 전체 행의 합계다.
- * {@code genusSubtotals}는 {@code GENUS_SPEC}일 때 속별 소계(행 순서의 속 순서, {@code spec}은 {@code null})이며 그
- * 밖에는 비어 있다. 소계 금액은 해당 속 행 금액의 합이고 전표 수는 중복 없이 센다.
+ * <p>{@code rows}는 최대 {@code 500}개이며 넘으면 {@code truncated}가 참이다. {@code total}은 잘리기 전 전체 행의 합계다.
+ * {@code varietySubtotals}는 {@code VARIETY_SPEC}일 때 {@code rows}에 나온 품종의 소계(행 순서의 품종 순서, {@code
+ * spec}은 {@code null})이며 그 밖에는 비어 있다. 소계는 잘린 행까지 포함한 해당 품종 행 금액의 합이고 전표 수는 중복 없이 센다.
  */
 public record SalesPerformanceResponse(
     SalesPerformanceRange range,
@@ -23,7 +23,7 @@ public record SalesPerformanceResponse(
     BigDecimal auctionCommissionRate,
     SalesPerformanceTotal total,
     List<SalesPerformanceRow> rows,
-    List<SalesPerformanceRow> genusSubtotals,
+    List<SalesPerformanceRow> varietySubtotals,
     boolean truncated) {
 
   public record SalesPerformanceRange(LocalDate from, LocalDate to, LocalDate businessDate) {}
@@ -40,8 +40,9 @@ public record SalesPerformanceResponse(
 
   /**
    * 한 집계 행. 기준에 해당하지 않는 식별 필드는 {@code null}이다. {@code month}는 {@code yyyy-MM}, {@code spec}이 {@code
-   * null}이면 규격 미기재다. {@code averageUnitPrice}는 수량이 0 이하이면 {@code null}이다. {@code partialPeriod}는 월
-   * 행이 조회 기간에 일부만 포함될 때 참이다.
+   * null}이면 규격 미기재다. {@code VARIETY}·{@code VARIETY_SPEC} 행의 {@code genus}는 품종의 현재 속이며 표시용이다.
+   * {@code averageUnitPrice}는 수량이 0 이하이면 {@code null}이다. {@code partialPeriod}는 월 행이 조회 기간에 일부만 포함될
+   * 때 참이다.
    */
   public record SalesPerformanceRow(
       String month,

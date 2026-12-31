@@ -6,8 +6,8 @@
 export const SALES_PERFORMANCE_GROUP_BYS = [
   "MONTH",
   "VARIETY",
+  "VARIETY_SPEC",
   "GENUS",
-  "GENUS_SPEC",
   "PARTNER",
   "SALES_TYPE",
 ] as const;
@@ -161,7 +161,7 @@ function monthStart(year: number, month: number) {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`;
 }
 
-function readDate(value: string | null) {
+export function readDate(value: string | null) {
   if (!value || !ISO_DATE.test(value)) return "";
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) &&
@@ -170,11 +170,11 @@ function readDate(value: string | null) {
     : "";
 }
 
-function readId(value: string | null) {
+export function readId(value: string | null) {
   return value && /^[1-9]\d{0,17}$/.test(value) ? value : "";
 }
 
-function readEnum<const Value extends string, Fallback extends string>(
+export function readEnum<const Value extends string, Fallback extends string>(
   value: string | null,
   allowed: readonly Value[],
   fallback: Fallback,
