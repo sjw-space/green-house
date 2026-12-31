@@ -250,7 +250,7 @@ const server = http.createServer(async (req, res) => {
               memo: null,
               allocations: [],
               auctionLot: {
-                currentStatus: lot.currentStatus,
+                stage: lot.stage,
                 soldQuantity: 0,
                 waitingQuantity: 30,
                 returnedQuantity: 0,

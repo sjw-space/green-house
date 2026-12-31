@@ -3,6 +3,7 @@ import {
   installFarmSelectionFixture,
   selectionGroups,
 } from "./farm-selection-fixture";
+import { openSlipForm } from "./slip-form";
 
 test.beforeEach(async ({ request, context, page }) => {
   await request.post("http://127.0.0.1:14100/__control", {
@@ -106,7 +107,7 @@ test("house cards move the shared layout and search moves to the first matching 
   });
 
   await page.goto("/sales/slips");
-  await page.getByRole("button", { name: "전표 작성", exact: true }).click();
+  await openSlipForm(page);
   await page.getByRole("button", { name: "난 묶음 선택", exact: true }).click();
   const dialog = page.getByRole("dialog", {
     name: "난 묶음 선택",
@@ -148,8 +149,7 @@ test("sales creates variety-grouped items from a mixed selection and keeps the p
     }),
   );
   await page.goto("/sales/slips");
-  await page.getByRole("button", { name: "전표 작성", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "전표 작성", exact: true });
+  const form = await openSlipForm(page);
   const opener = form.getByRole("button", {
     name: "난 묶음 선택",
     exact: true,
@@ -198,8 +198,8 @@ test("sales creates variety-grouped items from a mixed selection and keeps the p
     .getByRole("spinbutton", { name: "수량", exact: true })
     .fill("40");
   await other.getByRole("spinbutton", { name: "수량", exact: true }).fill("30");
-  await first.getByRole("button", { name: "배분 조정" }).click();
-  await second.getByRole("button", { name: "배분 조정" }).click();
+  await first.getByRole("button", { name: /^재고 배분 내역/ }).click();
+  await second.getByRole("button", { name: /^재고 배분 내역/ }).click();
   await expect(
     first.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
   ).toHaveValue("55");
