@@ -224,6 +224,11 @@ public class SalesPerformanceQueryService {
       return option == null ? null : option.name();
     }
 
+    boolean slipOnly(Long varietyId) {
+      var option = varieties.get(varietyId);
+      return option != null && option.kind().slipOnly();
+    }
+
     String genus(Long varietyId) {
       var option = varieties.get(varietyId);
       return option == null ? null : option.genus();
@@ -257,6 +262,12 @@ public class SalesPerformanceQueryService {
       if (key.varietyId() != null) return names.variety(key.varietyId());
       if (key.partnerId() != null) return names.partners().get(key.partnerId());
       return null;
+    }
+
+    /** Rows that stand for no single cultivar or partner come after the ones that can be ranked. */
+    int rankGroup() {
+      if (name() == null) return 2;
+      return key.varietyId() != null && names.slipOnly(key.varietyId()) ? 1 : 0;
     }
 
     RowDraft plus(RowDraft other) {
@@ -300,7 +311,7 @@ public class SalesPerformanceQueryService {
         var varietyAmounts = new HashMap<Optional<Long>, Long>();
         rows.forEach(row -> varietyAmounts.merge(varietyKey(row), row.amount(), Math::addExact));
         rows.sort(
-            Comparator.comparing((RowDraft row) -> row.name() == null)
+            Comparator.comparingInt(RowDraft::rankGroup)
                 .thenComparing(
                     row -> varietyAmounts.get(varietyKey(row)), Comparator.reverseOrder())
                 .thenComparing(byName)
@@ -317,7 +328,7 @@ public class SalesPerformanceQueryService {
       case SALES_TYPE -> rows.sort(byAmount.thenComparing(row -> row.key().salesType()));
       case VARIETY, PARTNER ->
           rows.sort(
-              Comparator.comparing((RowDraft row) -> row.name() == null)
+              Comparator.comparingInt(RowDraft::rankGroup)
                   .thenComparing(byAmount)
                   .thenComparing(byName));
     }

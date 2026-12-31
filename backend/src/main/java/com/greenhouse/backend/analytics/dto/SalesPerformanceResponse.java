@@ -12,8 +12,9 @@ import java.util.List;
  * 판매 실적 조회 결과.
  *
  * <p>{@code rows}는 최대 {@code 500}개이며 넘으면 {@code truncated}가 참이다. {@code total}은 잘리기 전 전체 행의 합계다.
- * {@code varietySubtotals}는 {@code VARIETY_SPEC}일 때 {@code rows}에 나온 품종의 소계(행 순서의 품종 순서, {@code
- * spec}은 {@code null})이며 그 밖에는 비어 있다. 소계는 잘린 행까지 포함한 해당 품종 행 금액의 합이고 전표 수는 중복 없이 센다.
+ * 품종을 하나로 적지 못한 행(무명·혼합·속 이름)은 품종 행 뒤에, 품종을 연결하지 않은 행은 맨 뒤에 온다. {@code varietySubtotals}는 {@code
+ * VARIETY_SPEC}일 때 {@code rows}에 나온 품종의 소계(행 순서의 품종 순서, {@code spec}은 {@code null})이며 그 밖에는 비어 있다.
+ * 소계는 잘린 행까지 포함한 해당 품종 행 금액의 합이고 전표 수는 중복 없이 센다.
  */
 public record SalesPerformanceResponse(
     SalesPerformanceRange range,
