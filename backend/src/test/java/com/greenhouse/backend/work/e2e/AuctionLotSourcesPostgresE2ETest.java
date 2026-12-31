@@ -122,7 +122,8 @@ class AuctionLotSourcesPostgresE2ETest extends WorkE2ETestBase {
     read("day", "05001112222", SECOND, row(1, 1, "20-1"));
     read("other-house", "05003334444", SECOND, row(1, 1, "30-1"));
     read("excluded", "05001112222", SECOND, row(1, 1, "40-1"));
-    rows.exclude(id("40-1", SECOND, house), new ExcludeCollectedAuctionResult(null, "두 번 읽음"), "op");
+    rows.exclude(
+        id("40-1", SECOND, house), new ExcludeCollectedAuctionResult(null, "두 번 읽음"), "op");
     assertThat(roundFailures.infer(new Round(house, FIRST, SHIPPED))).isOne();
     assertThat(roundFailures.infer(new Round(house, SECOND, SHIPPED))).isOne();
 
@@ -146,7 +147,9 @@ class AuctionLotSourcesPostgresE2ETest extends WorkE2ETestBase {
     var attempt = sources.sources(lot).attempts().getFirst();
 
     assertThat(attempt.sheets()).isEmpty();
-    assertThat(attempt.lines()).extracting(AuctionLineSource::auctionNumber).containsExactly("10-1");
+    assertThat(attempt.lines())
+        .extracting(AuctionLineSource::auctionNumber)
+        .containsExactly("10-1");
   }
 
   @Test
@@ -158,8 +161,7 @@ class AuctionLotSourcesPostgresE2ETest extends WorkE2ETestBase {
   void matchingResultsTellWhereTheyArePrinted() throws Exception {
     read("sheet", "05001112222", FIRST, row(1, 1, "10-1"), row(2, 3, "10-2"));
     rows.add(
-        new AddCollectedAuctionResult(
-            house, FIRST, "10-3", "미니퍼플", "2송이", 5, 1000, "판독에서 빠짐"),
+        new AddCollectedAuctionResult(house, FIRST, "10-3", "미니퍼플", "2송이", 5, 1000, "판독에서 빠짐"),
         "operator");
 
     var batch = workspace.auctionBatch(house, FIRST + "/", BatchDirection.INITIAL);
