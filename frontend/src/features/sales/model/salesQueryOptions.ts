@@ -1,6 +1,7 @@
 import type { PaymentTargetType } from "@/entities/farm/types";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
+  getAuctionFollowUp,
   getAuctionLots,
   getAuctionProceeds,
   getAuctionProceedsPage,
@@ -116,6 +117,13 @@ export function auctionLotPageQueryOptions(
       state.size,
     ),
     queryFn: () => getAuctionLots(state.filters, state.page, state.size),
+  });
+}
+
+export function auctionFollowUpQueryOptions(lotId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.auction.followUp(lotId),
+    queryFn: ({ signal }) => getAuctionFollowUp(lotId, signal),
   });
 }
 
