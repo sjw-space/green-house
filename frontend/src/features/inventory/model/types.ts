@@ -52,6 +52,8 @@ export interface Variety {
 export type VarietyLookup = {
   genera: string[];
   varieties: Variety[];
+  /** Names used on slips that stand for no single variety. The list leaves them out. */
+  slipNames: { genus: string; name: string }[];
 };
 
 export type VarietyMergeSide = {

@@ -670,6 +670,7 @@ const server = http.createServer(async (req, res) => {
     return send({
       genera: ["호접란"],
       varieties: [{ id: 9, genus: "호접란", name: "반환 테스트 품종" }],
+      slipVarieties: [{ id: 40, genus: "호접란", name: "호접란" }],
     });
   if (url.pathname === "/api/farm-status/orchid-management/bed-order")
     return send([{ id: 2, houseId: 1, houseNumber: 1, number: 1 }]);
