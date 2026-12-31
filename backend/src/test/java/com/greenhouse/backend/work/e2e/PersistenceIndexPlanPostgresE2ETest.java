@@ -8,6 +8,7 @@ import com.greenhouse.backend.farm.inbound.repository.InboundRecordRepository;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
 import com.greenhouse.backend.farm.transformation.repository.OrchidGroupLineageRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionProceedsRepository;
+import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionShipmentRepository;
 import com.greenhouse.backend.sales.document.domain.SalesInventoryMovementType;
 import com.greenhouse.backend.sales.document.repository.SalesInventoryMovementRepository;
@@ -49,6 +50,7 @@ class PersistenceIndexPlanPostgresE2ETest extends WorkE2ETestBase {
   @Autowired AuctionProceedsRepository proceeds;
   @Autowired PartnerPaymentEventRepository payments;
   @Autowired AuctionShipmentRepository shipments;
+  @Autowired AuctionShipmentLotRepository lots;
   @Autowired OrchidGroupLineageRepository lineage;
 
   @ParameterizedTest
@@ -198,6 +200,14 @@ class PersistenceIndexPlanPostgresE2ETest extends WorkE2ETestBase {
             BASE + 1,
             0,
             20));
+    // The oldest rows count nearly the whole list, the newest only their own day.
+    cases.add(
+        repository("sales-position-old", () -> sales.findListPosition(BASE + 365), BASE + 365));
+    cases.add(
+        repository("sales-position-new", () -> sales.findListPosition(BASE + 364), BASE + 364));
+    // Lots of shipment n have the IDs 2n and 2n + 1.
+    cases.add(repository("lot-position-old", () -> lots.findListPosition(BASE + 730), BASE + 730));
+    cases.add(repository("lot-position-new", () -> lots.findListPosition(BASE + 728), BASE + 728));
     cases.add(
         repository(
             "inbound-page-all",

@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.auction.web;
 
 import com.greenhouse.backend.common.api.ApiResponse;
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.sales.auction.application.AuctionArrivalCommand;
 import com.greenhouse.backend.sales.auction.application.AuctionFollowUpCommand;
@@ -172,6 +173,12 @@ public class AuctionTrackingController {
   @GetMapping("/auction-lots/{id}")
   public ApiResponse<AuctionLotResponse> getLot(@PathVariable Long id) {
     return ApiResponse.ok(trackingService.getLot(id));
+  }
+
+  @GetMapping("/auction-lots/{id}/position")
+  @Operation(summary = "조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회")
+  public ApiResponse<ListPosition> getLotPosition(@PathVariable Long id) {
+    return ApiResponse.ok(trackingService.getLotPosition(id));
   }
 
   @GetMapping("/auction-lots/{id}/timeline")

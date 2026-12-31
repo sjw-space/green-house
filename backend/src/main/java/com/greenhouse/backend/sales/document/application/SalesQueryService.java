@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.document.application;
 
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.exception.NotFoundException;
@@ -118,6 +119,13 @@ public class SalesQueryService implements SalesDocumentQueryApi {
             .findWithDetailsById(salesSlipId)
             .orElseThrow(() -> new NotFoundException("판매 전표를 찾을 수 없습니다."));
     return assembleSalesSlips(List.of(salesSlip)).getFirst();
+  }
+
+  public ListPosition getSalesSlipPosition(Long salesSlipId) {
+    return salesSlipRepository
+        .findListPosition(salesSlipId)
+        .map(ListPosition::new)
+        .orElseThrow(() -> new NotFoundException("판매 전표를 찾을 수 없습니다."));
   }
 
   public List<AuctionShipmentOptionResponse> getAuctionShipmentOptions() {

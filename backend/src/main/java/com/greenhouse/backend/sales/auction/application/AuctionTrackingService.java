@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.application.RequestActorProvider;
@@ -140,6 +141,13 @@ public class AuctionTrackingService {
 
   public AuctionLotResponse getLot(Long id) {
     return assembleLots(List.of(findLot(id))).getFirst();
+  }
+
+  public ListPosition getLotPosition(Long id) {
+    return lotRepository
+        .findListPosition(id)
+        .map(ListPosition::new)
+        .orElseThrow(() -> new NotFoundException("경매 출하 품목을 찾을 수 없습니다."));
   }
 
   public AuctionTrackingSummaryResponse getSummary() {
