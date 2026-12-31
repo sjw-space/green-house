@@ -85,15 +85,27 @@ export function useConnectionPositions(
         lot: new Map<number, DOMRect | undefined>(),
         result: new Map<number, DOMRect | undefined>(),
       };
+      function collapsedGroup(side: Side, id: number) {
+        const node = rows.current[side].get(id);
+        return node?.hidden ? node.closest("tbody") : null;
+      }
       function rect(side: Side, id: number) {
         const cache = rects[side];
-        if (!cache.has(id))
-          cache.set(id, rows.current[side].get(id)?.getBoundingClientRect());
+        if (!cache.has(id)) {
+          const group = collapsedGroup(side, id);
+          const row = group
+            ? group.querySelector("[data-collapsed-notice]")
+            : rows.current[side].get(id);
+          cache.set(id, row?.getBoundingClientRect());
+        }
         return cache.get(id);
+      }
+      function collapsed(side: Side, id: number) {
+        return collapsedGroup(side, id)?.dataset.matchGroupKey;
       }
 
       const connections: MeasuredConnection[] = [];
-      function outside(side: Side, id: number, key?: string) {
+      function outside(side: Side, key?: string) {
         if (!key) return;
         const from = side === "lot" ? lotFrom : resultFrom;
         const to = side === "lot" ? lotTo : resultTo;
@@ -103,29 +115,13 @@ export function useConnectionPositions(
             direction: "ABOVE" as const,
             distance:
               1_000_000 + (Date.parse(from.slice(0, 10)) - time) / 86_400_000,
-            kind: "batch" as const,
           };
         if (to && key > to)
           return {
             direction: "BELOW" as const,
             distance:
               1_000_000 + (time - Date.parse(to.slice(0, 10))) / 86_400_000,
-            kind: "batch" as const,
           };
-        const node = rows.current[side].get(id);
-        if (!node?.hidden) return;
-        const group = node.closest("tbody")?.querySelector("tr");
-        if (!group) return;
-        const view = viewports[side];
-        const bounds = group.getBoundingClientRect();
-        const center = (bounds.top + bounds.bottom) / 2;
-        const midpoint = (view.top + view.bottom) / 2;
-        return {
-          direction:
-            center < midpoint ? ("ABOVE" as const) : ("BELOW" as const),
-          distance: Math.abs(center - midpoint),
-          kind: "collapsed" as const,
-        };
       }
 
       function add(startId: number, endId: number, edge?: MatchingConnection) {
@@ -139,15 +135,15 @@ export function useConnectionPositions(
           draft: edge == null,
           lotOutside: outside(
             "lot",
-            startId,
             edge?.shipmentDate &&
               shipmentKey(edge.shipmentDate, edge.shipmentId ?? 0),
           ),
           resultOutside: outside(
             "result",
-            endId,
             edge?.auctionDate && resultKey(edge.auctionDate),
           ),
+          lotCollapsed: collapsed("lot", startId),
+          resultCollapsed: collapsed("result", endId),
         });
       }
       for (const edge of saved) {
@@ -160,7 +156,8 @@ export function useConnectionPositions(
           side,
           id,
           row: rect(side, id),
-          outside: outside(side, id, key),
+          outside: outside(side, key),
+          collapsed: collapsed(side, id),
         });
       }
       if (selectedLot) selected("lot", selectedLot.id, selectedLot.key);

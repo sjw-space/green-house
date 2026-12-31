@@ -3,7 +3,6 @@ type Direction = "ABOVE" | "BELOW";
 type OutsideRow = {
   direction: Direction;
   distance: number;
-  kind: "batch" | "collapsed";
 };
 type ConnectionVisibility = "VISIBLE" | Direction | "HIDDEN";
 type Bounds = { top: number; bottom: number };
@@ -20,11 +19,18 @@ export type ConnectionBoundary = {
   scrollbarWidth: number;
 };
 
+export type BoundaryTarget = Pick<
+  ConnectionBoundary,
+  "source" | "side" | "targetId"
+>;
+
+// A row in a collapsed group is measured at the group's notice row; `collapsed` is the group key.
 export type MeasuredSelection = {
   side: Side;
   id: number;
   row: DOMRect | undefined;
   outside?: OutsideRow;
+  collapsed?: string;
 };
 
 export type VisibleConnection = {
@@ -44,6 +50,8 @@ export type MeasuredConnection = {
   result: DOMRect | undefined;
   lotOutside?: OutsideRow;
   resultOutside?: OutsideRow;
+  lotCollapsed?: string;
+  resultCollapsed?: string;
   selected: boolean;
   draft: boolean;
 };
@@ -90,6 +98,14 @@ function getVisibility(
   return "VISIBLE";
 }
 
+function boundaryKind(
+  outside: OutsideRow | undefined,
+  collapsed: string | undefined,
+): ConnectionBoundary["kind"] {
+  if (outside) return "batch";
+  return collapsed == null ? "scroll" : "collapsed";
+}
+
 function rowAnchor(row: DOMRect, clip: Bounds) {
   return (Math.max(row.top, clip.top) + Math.min(row.bottom, clip.bottom)) / 2;
 }
@@ -112,7 +128,7 @@ export function selectionBoundaries(
     string,
     { boundary: ConnectionBoundary; distance: number }
   >();
-  for (const { side, id, row, outside } of selections) {
+  for (const { side, id, row, outside, collapsed } of selections) {
     const area = viewports[side];
     if (area.boundaryHeight === 0) continue;
     const direction = outside?.direction ?? getVisibility(row, area);
@@ -132,7 +148,7 @@ export function selectionBoundaries(
           side,
           direction,
           count: (group?.boundary.count ?? 0) + 1,
-          kind: outside?.kind ?? "scroll",
+          kind: boundaryKind(outside, collapsed),
           targetId: id,
           ...boundaryPlacement(area, direction),
         },
@@ -161,9 +177,13 @@ export function connectionLayout(
   function measure(clips: Record<Side, Bounds>) {
     const positions: VisibleConnection[] = [];
     const groups = new Map<string, BoundaryGroup>();
+    const drawn = new Set<string>();
     const right = Math.max(4, origin.width - 4);
 
     for (const edge of connections) {
+      const collapsed =
+        edge.lotCollapsed != null || edge.resultCollapsed != null;
+      if (collapsed && (!edge.selected || edge.draft)) continue;
       const lot =
         edge.lotOutside?.direction ?? getVisibility(edge.lot, clips.lot);
       const result =
@@ -176,8 +196,12 @@ export function connectionLayout(
         edge.lot &&
         edge.result
       ) {
+        // Rows of one collapsed group share its notice row, so they share one line.
+        const key = `${edge.lotCollapsed ?? edge.lotId}-${edge.resultCollapsed ?? edge.resultId}-${edge.draft}`;
+        if (drawn.has(key)) continue;
+        drawn.add(key);
         positions.push({
-          key: `${edge.lotId}-${edge.resultId}-${edge.draft}`,
+          key,
           from: rowAnchor(edge.lot, clips.lot) - origin.top,
           to: rowAnchor(edge.result, clips.result) - origin.top,
           right,
@@ -221,7 +245,10 @@ export function connectionLayout(
           targetId,
           distance,
           visibleAnchor,
-          kind: outside?.kind ?? "scroll",
+          kind: boundaryKind(
+            outside,
+            side === "lot" ? edge.lotCollapsed : edge.resultCollapsed,
+          ),
         });
       }
     }
