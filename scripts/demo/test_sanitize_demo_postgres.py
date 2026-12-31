@@ -236,6 +236,8 @@ class SanitizationPostgresTest(unittest.TestCase):
                         '개인옛품종이름', 1, 0, 0, '개인합침사유', '개인작업자', now());
                 INSERT INTO variety_merge_targets (merge_id, target_type, target_id)
                 VALUES (9001, 'ORCHID_GROUP', 9001);
+                INSERT INTO auth_profile_names (profile_id, display_name, updated_at)
+                VALUES ('person-a', '개인프로필이름', now());
                 -- Matching rules version 1 names real varieties (production: V47 seed).
                 UPDATE auction_matching_rules
                    SET rules = jsonb_set(rules, '{varietyAliases}', rules -> 'varietyAliases'

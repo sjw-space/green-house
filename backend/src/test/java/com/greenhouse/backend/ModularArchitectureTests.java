@@ -56,7 +56,7 @@ class ModularArchitectureTests {
           Map.entry("dashboard", Set.of("common", "farm", "sales", "work")),
           Map.entry("print", Set.of("common", "sales")),
           Map.entry("analytics", Set.of("common", "farm", "sales", "work")),
-          Map.entry("auth", Set.of("common", "demo")),
+          Map.entry("auth", Set.of("common", "demo", "audit")),
           Map.entry("demo", Set.of("common")),
           Map.entry("notification", Set.of("common")));
 

@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 /**
  * Profiles from {@code AUTH_PROFILES}: one per line or comma, {@code id:display name}. After
  * signing in with a shared account, each person picks their profile and acts as it. Without
- * profiles the signed-in account is the user. Errors name the entry position.
+ * profiles the signed-in account is the user. The names here are the first ones: {@link
+ * ProfileNames} has what people changed them to. Errors name the entry position.
  */
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class AuthProfiles {
 
   private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9._-]{0,29}");
-  private static final int MAX_DISPLAY_NAME = 20;
 
   private final List<AuthProfile> profiles;
 
@@ -41,8 +41,8 @@ public class AuthProfiles {
       String displayName = trimmed.substring(separator + 1).strip();
       if (!ID.matcher(id).matches())
         throw invalid(position, "id는 영문 소문자·숫자로 시작하는 소문자·숫자·.·_·- 1~30자여야 합니다");
-      if (displayName.isEmpty() || displayName.length() > MAX_DISPLAY_NAME)
-        throw invalid(position, "표시 이름은 1~" + MAX_DISPLAY_NAME + "자여야 합니다");
+      if (displayName.isEmpty() || displayName.length() > AuthProfile.MAX_DISPLAY_NAME)
+        throw invalid(position, "표시 이름은 1~" + AuthProfile.MAX_DISPLAY_NAME + "자여야 합니다");
       if (!ids.add(id)) throw invalid(position, "id가 중복됩니다: " + id);
       profiles.add(new AuthProfile(id, displayName));
     }

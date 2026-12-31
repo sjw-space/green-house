@@ -27,6 +27,8 @@ export type NavigationChild = {
   tab: string;
   /** Shown only to users who may manage operational settings. */
   adminOnly?: boolean;
+  /** Shown only while a profile is in use. */
+  profileOnly?: boolean;
 };
 
 export type NavigationItem = {

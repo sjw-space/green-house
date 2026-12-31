@@ -1,3 +1,4 @@
+import { ProfileNameSection } from "@/features/auth";
 import { PushSettingsSection } from "@/features/notifications";
 import type { SettingsTab } from "@/shared/config/routes";
 import { AuctionMatchingRulesSection } from "./ui/AuctionMatchingRulesSection";
@@ -15,6 +16,8 @@ export function SettingsRoutePage({
   switch (activeTab) {
     case "font":
       return <FontScaleSettings />;
+    case "profile":
+      return <ProfileNameSection />;
     case "notifications":
       return <PushSettingsSection username={username} />;
     case "work-types":
