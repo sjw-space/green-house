@@ -18,6 +18,7 @@ from sanitize_demo import (
     load_catalog,
     transform_business_json,
     unique_catalog_mapping,
+    variety_master_mapping,
     json_scaling_fits,
     INT_MAX,
     choose_scaling_factors,
@@ -42,6 +43,32 @@ class CatalogTest(unittest.TestCase):
         second = unique_catalog_mapping(list(reversed(rows)), catalog, "k" * 32)
         self.assertEqual(first, second)
         self.assertEqual(len(set(first.values())), len(rows))
+
+    def test_varieties_keep_what_their_kind_means(self) -> None:
+        rows = [
+            (1, "원본속", "원본품종", "NAMED"),
+            (2, "원본속", "무명-3", "UNNAMED"),
+            (3, "원본속", "무명", "SLIP_NAMELESS"),
+            (4, "원본속", "원본속", "SLIP_GENUS"),
+            (5, "원본속", "혼합", "SLIP_MIXED"),
+            (6, "다른속", "혼합", "SLIP_MIXED"),
+        ]
+        catalog = [CatalogPair("가", "가"), CatalogPair("가", "혼합"), CatalogPair("나", "새품종")]
+
+        for key in ("k" * 32, "m" * 32):
+            mapping = variety_master_mapping(rows, catalog, key)
+            self.assertEqual(mapping[1], CatalogPair("나", "새품종"))
+            self.assertEqual(mapping[2].variety, "무명-3")
+            self.assertEqual(mapping[3].variety, "무명")
+            self.assertEqual(mapping[4].variety, mapping[4].item)
+            self.assertEqual((mapping[5].variety, mapping[6].variety), ("혼합", "혼합"))
+            self.assertEqual({mapping[5].item, mapping[6].item}, {"가", "나"})
+            self.assertEqual(len(set(mapping.values())), len(rows))
+
+        with self.assertRaisesRegex(SanitizationError, "SLIP_MIXED"):
+            variety_master_mapping([*rows, (7, "셋째속", "혼합", "SLIP_MIXED")], catalog, "k" * 32)
+        with self.assertRaisesRegex(SanitizationError, "LATER"):
+            variety_master_mapping([(8, "원본속", "원본품종", "LATER")], catalog, "k" * 32)
 
     def test_pair_lookup_is_deterministic(self) -> None:
         catalog = [CatalogPair("A", "1"), CatalogPair("B", "2")]
@@ -310,13 +337,14 @@ class OriginalValueValidationTest(unittest.TestCase):
 
             def fetchall(self) -> list[tuple[str]]:
                 if "FROM orchid_group_mutation_entries" in self.query:
-                    return [("혼합",), ("개인품종",)]
+                    return [("혼합",), ("무명",), ("무명-12",), ("무명-개인",), ("개인품종",)]
                 if "FROM business_partners" in self.query and "memo" in self.query:
                     return [("혼합",), ("혼합 개인메모",)]
                 return []
 
         values = collect_original_sensitive_values(Cursor())
-        self.assertNotIn("혼합", values)
+        self.assertTrue(values.isdisjoint({"혼합", "무명", "무명-12"}))
+        self.assertIn("무명-개인", values)
         self.assertIn("개인품종", values)
         self.assertIn("혼합 개인메모", values)
 
