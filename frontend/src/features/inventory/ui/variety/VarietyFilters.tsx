@@ -52,6 +52,7 @@ export function VarietyFilters({
       appliedFilters.status,
       onRemove,
     ),
+    ...valueFilterBadge("name", "이름 미정만", appliedFilters.name, onRemove),
   ];
   return (
     <ListFilterToolbar
@@ -92,6 +93,17 @@ export function VarietyFilters({
         <option value="">전체</option>
         <option value="ACTIVE">활성</option>
         <option value="INACTIVE">비활성</option>
+      </FilterSelect>
+      <FilterSelect
+        layout="row"
+        label="이름"
+        value={filters.name}
+        onChange={(value) =>
+          onChange("name", value as VarietyFilterState["name"])
+        }
+      >
+        <option value="">전체</option>
+        <option value="UNNAMED">이름 미정만</option>
       </FilterSelect>
     </ListFilterToolbar>
   );

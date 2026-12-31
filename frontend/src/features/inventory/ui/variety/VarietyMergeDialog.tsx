@@ -29,14 +29,17 @@ import { VarietySearchField } from "./VarietySearchField";
 
 export function VarietyMergeDialog({
   variety,
+  initialOtherId,
   onClose,
   onMerge,
 }: {
   variety: Variety;
+  /** Already known, so the search is skipped. */
+  initialOtherId?: number;
   onClose: () => void;
   onMerge: (keptId: number, payload: VarietyMergePayload) => Promise<void>;
 }) {
-  const [otherId, setOtherId] = useState<number | null>(null);
+  const [otherId, setOtherId] = useState(initialOtherId ?? null);
   const [keptChoice, setKeptChoice] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [checkingGenus, setCheckingGenus] = useState(false);

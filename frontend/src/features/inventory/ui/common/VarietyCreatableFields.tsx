@@ -5,6 +5,7 @@ import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import type { Variety } from "../../model/types";
 import { FormField } from "@/shared/ui/FormField";
+import { Input } from "@/shared/ui/primitives/input";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 
 type SelectOption = {
@@ -17,6 +18,7 @@ export function VarietyCreatableFields({
   genusLabel = "속",
   name,
   nameLabel = "품종명",
+  unnamed = false,
   varieties,
   onGenusChange,
   onNameChange,
@@ -25,6 +27,8 @@ export function VarietyCreatableFields({
   genusLabel?: string;
   name: string;
   nameLabel?: string;
+  /** It gets a number instead of a name. */
+  unnamed?: boolean;
   varieties: Variety[];
   onGenusChange: (value: string) => void;
   onNameChange: (value: string) => void;
@@ -47,12 +51,20 @@ export function VarietyCreatableFields({
         />
       </FormField>
       <FormField label={nameLabel}>
-        <CreatableField
-          options={nameOptions}
-          placeholder="품종명을 선택하거나 입력"
-          value={name}
-          onChange={onNameChange}
-        />
+        {unnamed ? (
+          <Input
+            className="h-9"
+            disabled
+            placeholder="등록하면 번호가 붙습니다"
+          />
+        ) : (
+          <CreatableField
+            options={nameOptions}
+            placeholder="품종명을 선택하거나 입력"
+            value={name}
+            onChange={onNameChange}
+          />
+        )}
       </FormField>
     </>
   );

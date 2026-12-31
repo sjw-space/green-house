@@ -6,6 +6,10 @@ import {
   readMaterialRouteState,
   readVarietyRouteState,
 } from "../src/features/inventory/lib/inventoryRouteState.ts";
+import {
+  createEmptyVarietyFilters,
+  writeVarietyFilterParams,
+} from "../src/features/inventory/lib/inventoryUrlFilters.ts";
 
 test("material route state parses filters and bounded pagination", () => {
   const params = createServerSearchParamReader({
@@ -33,6 +37,7 @@ test("variety route state normalizes legacy values and invalid pagination", () =
   const params = createServerSearchParamReader({
     varietyGenus: "전체",
     varietySale: "사용",
+    varietyName: "NAMED",
     varietyStatus: "UNKNOWN",
     page: "-1",
     size: "200",
@@ -42,11 +47,22 @@ test("variety route state normalizes legacy values and invalid pagination", () =
     filters: {
       genus: "",
       keyword: "",
+      name: "",
       status: "",
     },
     page: 0,
     size: 100,
   });
+});
+
+test("the filter for varieties without a name survives in the URL", () => {
+  const params = new URLSearchParams();
+  writeVarietyFilterParams(params, {
+    ...createEmptyVarietyFilters(),
+    name: "UNNAMED",
+  });
+  assert.equal(params.toString(), "varietyName=UNNAMED");
+  assert.equal(readVarietyRouteState(params).filters.name, "UNNAMED");
 });
 
 test("inbound route state accepts only supported enum values", () => {

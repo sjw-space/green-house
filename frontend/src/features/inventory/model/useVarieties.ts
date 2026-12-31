@@ -73,6 +73,18 @@ export function useVarieties({
     });
   }
 
+  /** Searches for a variety that the shown page does not have. */
+  function reveal(variety: Variety) {
+    const page = queryClient.getQueryData(
+      varietyPageQueryOptions(routeState).queryKey,
+    );
+    if (!page?.content.some((item) => item.id === variety.id))
+      listState.applyFilters({
+        ...createEmptyVarietyFilters(),
+        keyword: variety.name,
+      });
+  }
+
   const createMutation = useMutation({
     mutationFn: createVariety,
     onSuccess: async (created) => {
@@ -126,20 +138,14 @@ export function useVarieties({
       await queryClient.invalidateQueries({
         predicate: (query) => !gone.includes(query.queryHash),
       });
-      const page = queryClient.getQueryData(
-        varietyPageQueryOptions(routeState).queryKey,
-      );
-      if (!page?.content.some((item) => item.id === kept.id))
-        listState.applyFilters({
-          ...createEmptyVarietyFilters(),
-          keyword: kept.name,
-        });
+      reveal(kept);
     },
   });
 
   return {
     ...listState,
-    resetPopupFilters: () => listState.removeFilters(["genus", "status"]),
+    resetPopupFilters: () =>
+      listState.removeFilters(["genus", "status", "name"]),
     query,
     pageData,
     selected,
@@ -149,7 +155,10 @@ export function useVarieties({
     merges: mergesQuery.data ?? [],
     select: setSelectedId,
     create: async (payload: VarietyPayload) => {
-      await createMutation.mutateAsync(payload);
+      const created = await createMutation.mutateAsync(payload);
+      // The number it got is only known now.
+      if (created.unnamed) reveal(created);
+      else listState.changePage(0);
     },
     update: async (varietyId: number, payload: VarietyPayload) => {
       await updateMutation.mutateAsync({ varietyId, payload });

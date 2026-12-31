@@ -92,5 +92,9 @@ test("particles follow the last letter", () => {
   assert.equal(withParticle("노을빛", "로/으로"), "노을빛으로");
   assert.equal(withParticle("달무리", "와/과"), "달무리와");
   assert.equal(withParticle("노을빛", "은/는"), "노을빛은");
-  assert.equal(withParticle("A-1", "로/으로"), "A-1(으)로");
+  assert.equal(withParticle("무명-1", "로/으로"), "무명-1로");
+  assert.equal(withParticle("무명-2", "은/는"), "무명-2는");
+  assert.equal(withParticle("무명-13", "와/과"), "무명-13과");
+  assert.equal(withParticle("무명-20", "로/으로"), "무명-20으로");
+  assert.equal(withParticle("A", "로/으로"), "A(으)로");
 });
