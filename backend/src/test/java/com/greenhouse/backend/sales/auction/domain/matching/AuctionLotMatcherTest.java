@@ -195,6 +195,39 @@ class AuctionLotMatcherTest {
   }
 
   @Test
+  void readsTheCountAfterALargeOrSmallPot() {
+    var lots =
+        List.of(
+            lot(1, "가람품종", "대 3", 30),
+            lot(2, "가람품종", "소 4", 30),
+            lot(3, "가람품종", "대 6-", 30),
+            lot(4, "가람품종", "대", 30));
+    var rows =
+        List.of(
+            row(1, FIRST, "233-10", 1, "가람품종", "3대", null, 30, 5000),
+            row(2, FIRST, "234-10", 2, "가람품종", "4대", null, 30, 5000),
+            row(3, FIRST, "235-10", 3, "가람품종", "7대", null, 30, 5000));
+    var plan = plan(rows, lots, List.of(FIRST));
+    // a lot with the pot size alone has no count to compare, so it stays a candidate
+    assertThat(plan.candidates().get(1L))
+        .extracting(AuctionLotMatcher.Candidate::lotId)
+        .containsExactlyInAnyOrder(1L, 4L);
+    assertThat(plan.candidates().get(2L))
+        .extracting(AuctionLotMatcher.Candidate::lotId)
+        .containsExactlyInAnyOrder(2L, 4L);
+    assertThat(plan.candidates().get(3L))
+        .extracting(AuctionLotMatcher.Candidate::lotId)
+        .containsExactlyInAnyOrder(3L, 4L);
+    // the same count in both pot sizes cannot be told apart by the result sheet
+    var tied =
+        plan(
+            List.of(row(1, FIRST, "233-10", 1, "가람품종", "3대", null, 30, 5000)),
+            List.of(lot(1, "가람품종", "대 3", 30), lot(2, "가람품종", "소 3", 30)),
+            List.of(FIRST));
+    assertThat(tied.decisions().get(1L).reason()).isEqualTo(MULTIPLE_ALLOCATIONS);
+  }
+
+  @Test
   void matchesOpenNumericMemoAndUsesMixedGradeAsVarietyEvidence() {
     var open = row(1, FIRST, "214-60", 1, "카틀레야", "특상", "3송이-", 15, 6500);
     var mixed = row(2, FIRST, "214-70", 2, "카틀레야(기타)", "혼합", null, 15, 4000);
