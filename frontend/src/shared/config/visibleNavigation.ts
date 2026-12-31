@@ -6,14 +6,20 @@ import type { NavigationItem } from "./navigation";
  */
 export function getVisibleNavigation(
   items: readonly NavigationItem[],
-  options: { developmentMode: boolean; canManageOperations: boolean },
+  options: {
+    developmentMode: boolean;
+    canManageOperations: boolean;
+    hasProfile: boolean;
+  },
 ): NavigationItem[] {
   return items
     .filter((item) => !item.developmentOnly || options.developmentMode)
     .map((item) => {
       if (!item.children) return item;
       const children = item.children.filter(
-        (child) => !child.adminOnly || options.canManageOperations,
+        (child) =>
+          (!child.adminOnly || options.canManageOperations) &&
+          (!child.profileOnly || options.hasProfile),
       );
       return { ...item, children: children.length > 1 ? children : undefined };
     });

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   SETTINGS_NAV_ITEMS,
   isAdminOnlySettingsTab,
+  isProfileOnlySettingsTab,
   isSettingsTab,
 } from "../src/shared/config/routes/settings.ts";
 import { getVisibleNavigation } from "../src/shared/config/visibleNavigation.ts";
@@ -26,17 +27,27 @@ test("settings tabs are path routes and operational tabs are admin only", () => 
     SETTINGS_NAV_ITEMS.map((item) => item.href),
     [
       "/settings/font",
+      "/settings/profile",
       "/settings/notifications",
       "/settings/work-types",
       "/settings/auction-matching",
     ],
   );
-  for (const tab of ["font", "notifications", "work-types", "auction-matching"])
+  for (const tab of [
+    "font",
+    "profile",
+    "notifications",
+    "work-types",
+    "auction-matching",
+  ])
     assert.equal(isSettingsTab(tab), true);
   for (const tab of ["general", "constructor", "toString"])
     assert.equal(isSettingsTab(tab), false);
   assert.equal(isAdminOnlySettingsTab("font"), false);
+  assert.equal(isAdminOnlySettingsTab("profile"), false);
   assert.equal(isAdminOnlySettingsTab("notifications"), false);
+  assert.equal(isProfileOnlySettingsTab("profile"), true);
+  assert.equal(isProfileOnlySettingsTab("notifications"), false);
   assert.equal(isAdminOnlySettingsTab("work-types"), true);
   assert.equal(isAdminOnlySettingsTab("auction-matching"), true);
 });
@@ -45,10 +56,11 @@ test("admins see every settings tab", () => {
   const [item] = getVisibleNavigation([settings], {
     developmentMode: false,
     canManageOperations: true,
+    hasProfile: true,
   });
   assert.deepEqual(
     item.children.map((child) => child.tab),
-    ["font", "notifications", "work-types", "auction-matching"],
+    ["font", "profile", "notifications", "work-types", "auction-matching"],
   );
 });
 
@@ -56,11 +68,23 @@ test("workers see the tabs for their own device", () => {
   const [item] = getVisibleNavigation([settings], {
     developmentMode: false,
     canManageOperations: false,
+    hasProfile: false,
   });
   assert.deepEqual(
     item.children.map((child) => child.tab),
     ["font", "notifications"],
   );
+});
+
+test("the profile tab appears only while a profile is in use", () => {
+  const tabs = (hasProfile) =>
+    getVisibleNavigation([settings], {
+      developmentMode: false,
+      canManageOperations: false,
+      hasProfile,
+    })[0].children.map((child) => child.tab);
+  assert.deepEqual(tabs(true), ["font", "profile", "notifications"]);
+  assert.deepEqual(tabs(false), ["font", "notifications"]);
 });
 
 test("a section left with one tab drops its sub navigation", () => {
@@ -73,6 +97,7 @@ test("a section left with one tab drops its sub navigation", () => {
   const [item] = getVisibleNavigation([single], {
     developmentMode: false,
     canManageOperations: false,
+    hasProfile: false,
   });
   assert.equal(item.children, undefined);
   assert.equal(item.href, "/settings/font");
@@ -80,7 +105,7 @@ test("a section left with one tab drops its sub navigation", () => {
 });
 
 test("development-only items appear only in development", () => {
-  const options = { canManageOperations: true };
+  const options = { canManageOperations: true, hasProfile: true };
   assert.equal(
     getVisibleNavigation([lab], { ...options, developmentMode: false }).length,
     0,

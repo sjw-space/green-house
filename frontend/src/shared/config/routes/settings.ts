@@ -2,18 +2,27 @@ export const SETTINGS_TABS = {
   font: {
     label: "글자 크기",
     adminOnly: false,
+    profileOnly: false,
+  },
+  profile: {
+    label: "프로필",
+    adminOnly: false,
+    profileOnly: true,
   },
   notifications: {
     label: "휴대폰 알림",
     adminOnly: false,
+    profileOnly: false,
   },
   "work-types": {
     label: "작업 유형",
     adminOnly: true,
+    profileOnly: false,
   },
   "auction-matching": {
     label: "경매 매칭 규칙",
     adminOnly: true,
+    profileOnly: false,
   },
 } as const;
 
@@ -35,11 +44,17 @@ export function isAdminOnlySettingsTab(tab: SettingsTab) {
   return SETTINGS_TABS[tab].adminOnly;
 }
 
+/** Tabs about the chosen profile; without profiles there is nothing to set. */
+export function isProfileOnlySettingsTab(tab: SettingsTab) {
+  return SETTINGS_TABS[tab].profileOnly;
+}
+
 export const SETTINGS_NAV_ITEMS = Object.entries(SETTINGS_TABS).map(
   ([tab, config]) => ({
     tab: tab as SettingsTab,
     label: config.label,
     href: SETTINGS_ROUTE.tab(tab as SettingsTab),
     adminOnly: config.adminOnly,
+    profileOnly: config.profileOnly,
   }),
 );
