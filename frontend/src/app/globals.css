@@ -258,8 +258,8 @@ button:disabled {
   .sales-slip-print-dialog {
     display: block !important;
     position: static !important;
+    margin: 0 !important;
     padding: 0 !important;
-    transform: none !important;
   }
 
   .sales-slip-print-preview {

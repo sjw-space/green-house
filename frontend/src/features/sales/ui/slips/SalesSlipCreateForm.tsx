@@ -707,9 +707,7 @@ export function SalesSlipCreateForm({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        // Centred 1rem from the edges, as tall as its content. Not moved by `translate`: the
-        // fixed menus of its selects would then be placed from this window, not the screen.
-        className="inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] max-w-6xl translate-none flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
+        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
         phoneScreen={
           mode === "edit"
             ? { title: "전표 수정", back: "전표 상세" }

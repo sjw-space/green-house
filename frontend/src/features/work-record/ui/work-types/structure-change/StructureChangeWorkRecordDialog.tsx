@@ -157,7 +157,7 @@ export function StructureChangeWorkRecordDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="inset-0 z-[1301] h-full w-full max-w-none translate-x-0 translate-y-0 bg-transparent shadow-none"
+        className="z-[1301] h-full w-full max-w-none bg-transparent shadow-none"
         overlayClassName="z-[1300] bg-black/45"
         phoneScreen={{
           title: `${workType.name} 작업 결과 입력`,

@@ -78,7 +78,7 @@ export function MobileNavigation({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-[#0a1810]/50 lg:hidden"
-        className="top-0 bottom-0 left-0 flex w-[min(18.5rem,85vw)] translate-x-0 translate-y-0 flex-col bg-[#003b1f] px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[4px_0_24px_rgba(0,0,0,0.25)] lg:hidden"
+        className="right-auto m-0 flex h-auto w-[min(18.5rem,85vw)] flex-col bg-[#003b1f] px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[4px_0_24px_rgba(0,0,0,0.25)] lg:hidden"
         aria-describedby={undefined}
       >
         <div className="flex h-14 shrink-0 items-center gap-2.5 pr-1 pl-1.5">
