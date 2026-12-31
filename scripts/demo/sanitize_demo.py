@@ -133,6 +133,8 @@ EXCLUDED_DEMO_TABLES = (
     "auction_collected_observations",
     "auction_collected_results",
     "auction_house_fax_senders",
+    # Names people chose for themselves; the demo has no profiles.
+    "auth_profile_names",
     # Notifications point at production results and job runs; the demo starts without them.
     "notification_events",
     "notification_reads",
@@ -172,6 +174,7 @@ SENSITIVE_JSON_FIELDS = {
     "note",
     "worker",
     "actorId",
+    "displayName",
     "depositorName",
     "ownerName",
     "phone",

@@ -31,6 +31,10 @@ BEGIN
     RAISE EXCEPTION 'Production slip corrections must not be exported to demo';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM auth_profile_names) THEN
+    RAISE EXCEPTION 'Production profile names must not be exported to demo';
+  END IF;
+
   IF EXISTS (SELECT 1 FROM variety_merges)
     OR EXISTS (SELECT 1 FROM variety_merge_targets) THEN
     RAISE EXCEPTION 'Production variety merges must not be exported to demo';
