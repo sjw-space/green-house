@@ -137,6 +137,7 @@ export function AuctionLotList({
       pageSize={pageSize}
       pageSizeOptions={[20, 50, 100]}
       selectedRowId={selectedId == null ? null : String(selectedId)}
+      scrollToSelected
       settingsKey="sales.auctionLots"
       pageList
       title="출하 품목 목록"

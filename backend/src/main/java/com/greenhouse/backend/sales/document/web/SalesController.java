@@ -2,6 +2,7 @@ package com.greenhouse.backend.sales.document.web;
 
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.api.ErrorResponse;
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocument;
 import com.greenhouse.backend.sales.api.document.SalesSlipSummary;
@@ -124,6 +125,12 @@ public class SalesController {
   @GetMapping("/sales-slips/{salesSlipId}")
   public ApiResponse<SalesSlipDocument> getSalesSlip(@PathVariable Long salesSlipId) {
     return ApiResponse.ok(salesQueryService.getSalesSlip(salesSlipId));
+  }
+
+  @GetMapping("/sales-slips/{salesSlipId}/position")
+  @Operation(summary = "조건 없는 전표 목록에서 전표의 위치(0부터) 조회")
+  public ApiResponse<ListPosition> getSalesSlipPosition(@PathVariable Long salesSlipId) {
+    return ApiResponse.ok(salesQueryService.getSalesSlipPosition(salesSlipId));
   }
 
   @GetMapping("/sales-slips/auction-shipments")

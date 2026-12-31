@@ -1195,6 +1195,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionLotSources'
+  /api/auction-lots/{id}/position:
+    get:
+      tags:
+      - auction-tracking-controller
+      summary: 조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회
+      operationId: getLotPosition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListPosition'
   /api/auction-lots/{id}/matching-context:
     get:
       tags:
@@ -1396,6 +1416,13 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/HouseSettings'
+        message:
+          type: string
+    ApiResponseListPosition:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ListPosition'
         message:
           type: string
     ApiResponseMatchingAuctionBatch:
@@ -3007,6 +3034,12 @@ components:
           type: array
           items:
             type: string
+    ListPosition:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int64
     LotQuantityChange:
       type: object
       properties:

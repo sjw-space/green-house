@@ -2058,6 +2058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-slips/{salesSlipId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조건 없는 전표 목록에서 전표의 위치(0부터) 조회 */
+        get: operations["getSalesSlipPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-slips/{salesSlipId}/correction": {
         parameters: {
             query?: never;
@@ -3142,6 +3159,23 @@ export interface paths {
         };
         /** 출하 품목의 전표와 회차별 경매 결과지 조회 */
         get: operations["getSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-lots/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회 */
+        get: operations["getLotPosition"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6394,6 +6428,14 @@ export interface components {
         ApiResponseListSalesSlipResponse: {
             data?: components["schemas"]["SalesSlipResponse"][];
             message?: string;
+        };
+        ApiResponseListPosition: {
+            data?: components["schemas"]["ListPosition"];
+            message?: string;
+        };
+        ListPosition: {
+            /** Format: int64 */
+            position?: number;
         };
         ApiResponsePageResponseSalesSlipCorrectionRecordResponse: {
             data?: components["schemas"]["PageResponseSalesSlipCorrectionRecordResponse"];
@@ -12344,6 +12386,28 @@ export interface operations {
             };
         };
     };
+    getSalesSlipPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPosition"];
+                };
+            };
+        };
+    };
     getSalesSlipCorrectionState: {
         parameters: {
             query?: never;
@@ -13921,6 +13985,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseAuctionLotSources"];
+                };
+            };
+        };
+    };
+    getLotPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPosition"];
                 };
             };
         };

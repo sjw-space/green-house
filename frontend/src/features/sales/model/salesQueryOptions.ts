@@ -2,6 +2,7 @@ import type { PaymentTargetType } from "@/entities/farm/types";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
   getAuctionFollowUp,
+  getAuctionLotPosition,
   getAuctionLots,
   getAuctionLotSources,
   getAuctionProceeds,
@@ -14,6 +15,7 @@ import {
   getTargetPaymentHistoryPage,
   getSalesSlip,
   getSalesSlipPage,
+  getSalesSlipPosition,
 } from "../api/salesApi";
 import type { AuctionSheetRef } from "../lib/auctionSheet";
 import type {
@@ -33,6 +35,15 @@ export function salesSlipPageQueryOptions(
   return queryOptions({
     queryKey: salesQueryKeys.slips.page(state.filters, state.page, state.size),
     queryFn: () => getSalesSlipPage(state.filters, state.page, state.size),
+  });
+}
+
+/** The list waits for the position, so a failed lookup falls back to the first page at once. */
+export function salesSlipPositionQueryOptions(salesSlipId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.slips.position(salesSlipId),
+    queryFn: ({ signal }) => getSalesSlipPosition(salesSlipId, signal),
+    retry: false,
   });
 }
 
@@ -130,6 +141,14 @@ export function auctionLotPageQueryOptions(
       state.size,
     ),
     queryFn: () => getAuctionLots(state.filters, state.page, state.size),
+  });
+}
+
+export function auctionLotPositionQueryOptions(lotId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.auction.position(lotId),
+    queryFn: ({ signal }) => getAuctionLotPosition(lotId, signal),
+    retry: false,
   });
 }
 

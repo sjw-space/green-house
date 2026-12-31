@@ -1,7 +1,9 @@
 package com.greenhouse.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.greenhouse.backend.common.exception.NotFoundException;
 import com.greenhouse.backend.farm.orchid.application.OrchidGroupReader;
 import com.greenhouse.backend.farm.orchid.domain.OrchidGroup;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
@@ -479,6 +481,65 @@ class CoreQueryRegressionTest {
     // Two scalar Partner matches preserve this phrase across the market-name
     // separator. Review items and valid arrivals add one page-wide query each.
     assertThat(queries).isLessThanOrEqualTo(8);
+  }
+
+  @Test
+  void listPositionsFollowTheUnfilteredListOrderInOneQuery() {
+    var house =
+        partnerRepository.save(
+            new BusinessPartner("위치 경매장", PartnerType.AUCTION_HOUSE, null, null, null, null));
+    // Out of date order, with two rows on each day, so neither the ID nor the date alone orders.
+    for (int day : new int[] {3, 1, 2, 1, 3, 2}) {
+      var date = LocalDate.of(2041, 5, day);
+      var shipment = new AuctionShipment(date, house.getId(), house.getPartnerType());
+      shipment.addLot(new AuctionShipmentLot("난", "Cattleya", "A", null, 10));
+      shipment.addLot(new AuctionShipmentLot("난", "Cattleya", "B", null, 10));
+      auctionShipmentRepository.save(shipment);
+      salesSlipRepository.save(
+          new SalesSlip(
+              date,
+              SalesType.AUCTION,
+              shipment.getId(),
+              house.getId(),
+              "정산대기",
+              SalesSlip.STATUS_AUCTION_SHIPMENT_COMPLETED,
+              null,
+              null));
+    }
+    entityManager.flush();
+
+    var slips = salesQueryService.getSalesSlipPage(null, null, null, null, null, null, 0, 100);
+    assertThat(slips.content()).hasSizeGreaterThanOrEqualTo(6);
+    for (int index = 0; index < slips.content().size(); index++) {
+      long expected = index;
+      var id = slips.content().get(index).id();
+      long queries =
+          measure(
+              () ->
+                  assertThat(salesQueryService.getSalesSlipPosition(id).position())
+                      .isEqualTo(expected));
+      assertThat(queries).isEqualTo(1);
+    }
+
+    var lots =
+        auctionTrackingService.getLots(
+            null, null, null, null, null, null, null, null, null, null, 0, 100);
+    assertThat(lots.content()).hasSizeGreaterThanOrEqualTo(12);
+    for (int index = 0; index < lots.content().size(); index++) {
+      long expected = index;
+      var id = lots.content().get(index).id();
+      long queries =
+          measure(
+              () ->
+                  assertThat(auctionTrackingService.getLotPosition(id).position())
+                      .isEqualTo(expected));
+      assertThat(queries).isEqualTo(1);
+    }
+
+    assertThatThrownBy(() -> salesQueryService.getSalesSlipPosition(-1L))
+        .isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> auctionTrackingService.getLotPosition(-1L))
+        .isInstanceOf(NotFoundException.class);
   }
 
   @Test

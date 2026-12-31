@@ -32,6 +32,19 @@ public interface SalesSlipRepository
   @Query("select slip.partnerId from SalesSlip slip where slip.id = :id")
   Optional<Long> findPartnerId(@Param("id") Long id);
 
+  /**
+   * How many slips the unfiltered list shows before this one, in the order of {@link #searchPage}.
+   * The first date condition repeats the second so the date index bounds the count.
+   */
+  @Query(
+      """
+      select (select count(ahead.id) from SalesSlip ahead
+              where ahead.saleDate >= slip.saleDate
+                and (ahead.saleDate > slip.saleDate or ahead.id > slip.id))
+      from SalesSlip slip where slip.id = :id
+      """)
+  Optional<Long> findListPosition(@Param("id") Long id);
+
   @Query(
       "select s from SalesSlip s where s.partnerId = :partnerId and s.salesType = com.greenhouse.backend.sales.api.document.SalesType.DIRECT and s.salesStatus <> '취소' and (:keyword = '' or cast(s.id as string) = :keyword)")
   Page<SalesSlip> findPaymentTargets(Long partnerId, String keyword, Pageable pageable);

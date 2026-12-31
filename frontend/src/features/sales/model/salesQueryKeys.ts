@@ -13,6 +13,7 @@ export const salesQueryKeys = {
     pages: ["sales", "slips", "pages"] as const,
     page: (filters: SalesFilterState, page: number, size: number) =>
       ["sales", "slips", "pages", filters, page, size] as const,
+    position: (id: number) => ["sales", "slips", "position", id] as const,
     changes: (id: number, page: number) =>
       ["sales", "slips", "changes", id, page, 10] as const,
     detail: (salesSlipId: number) =>
@@ -160,6 +161,8 @@ export const salesQueryKeys = {
       ["sales", "auctionTracking", "lots", filters, page, size] as const,
     summary: ["sales", "auctionTracking", "summary"] as const,
     lot: (id: number) => ["sales", "auctionTracking", "lot", id] as const,
+    position: (id: number) =>
+      ["sales", "auctionTracking", "position", id] as const,
     sources: (id: number) =>
       ["sales", "auctionTracking", "sources", id] as const,
     followUp: (id: number) =>

@@ -43,6 +43,8 @@ import type {
 } from "./types";
 import { requestJson } from "./salesRequest";
 
+type ListPosition = Required<components["schemas"]["ListPosition"]>;
+
 export function getBusinessPartnerOptions(
   keyword: string,
   page: number,
@@ -109,6 +111,16 @@ export function getSalesSlipPage(
   return fetchApi<SalesSlipPage>(`/sales-slips/page?${params}`);
 }
 
+/** Where the slip is in the unfiltered list. */
+export function getSalesSlipPosition(
+  salesSlipId: number,
+  signal?: AbortSignal,
+) {
+  return fetchApi<ListPosition>(`/sales-slips/${salesSlipId}/position`, {
+    signal,
+  });
+}
+
 export function getSalesSlip(salesSlipId: number) {
   return fetchApi<SalesSlip>(`/sales-slips/${salesSlipId}`);
 }
@@ -162,6 +174,11 @@ export function getAuctionLots(
   params.set("size", String(size));
   const query = params.size > 0 ? `?${params}` : "";
   return fetchApi<AuctionLotPage>(`/auction-lots${query}`);
+}
+
+/** Where the lot is in the unfiltered list. */
+export function getAuctionLotPosition(lotId: number, signal?: AbortSignal) {
+  return fetchApi<ListPosition>(`/auction-lots/${lotId}/position`, { signal });
 }
 
 export function getAuctionTrackingSummary() {
