@@ -84,9 +84,10 @@ public interface AuctionDocumentPort {
 
   /**
    * @param renamed whether the variety or grade was corrected; otherwise the lot keeps its own
-   * @param values {@code sourceItemId} and {@code memo} are not used
+   * @param memoChanged whether the item memo was corrected; otherwise the lot keeps its own
+   * @param values {@code sourceItemId} is not used
    */
-  public record LotChange(Long lotId, boolean renamed, LotDraft values) {}
+  public record LotChange(Long lotId, boolean renamed, boolean memoChanged, LotDraft values) {}
 
   public record ShipmentCorrection(
       LocalDate shipmentDate,

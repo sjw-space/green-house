@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { ReviewBadge, ReviewField, type InputReview } from "./InputReview";
+import { ReviewField, type InputReview } from "./InputReview";
+import { InfoPopover } from "@/shared/ui/InfoPopover";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Label } from "@/shared/ui/primitives/label";
@@ -7,6 +8,7 @@ import { cn } from "@/shared/lib/cn";
 
 export function TextField({
   disabled = false,
+  info,
   label,
   maxLength,
   min,
@@ -17,6 +19,8 @@ export function TextField({
   value,
 }: {
   disabled?: boolean;
+  /** Shown from the `?` beside the label. */
+  info?: ReactNode;
   label: string;
   maxLength?: number;
   min?: number;
@@ -28,17 +32,14 @@ export function TextField({
 }) {
   const id = useId();
   return (
-    <ReviewField
-      id={`${id}-review`}
-      review={review}
-      disabled={disabled}
-      className="block w-full"
-    >
-      <Label htmlFor={id} className="text-sm">
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
-        {review ? <ReviewBadge /> : null}
-      </Label>
+    <ReviewField id={`${id}-review`} review={review} className="block w-full">
+      <div className="flex items-center gap-0.5 whitespace-nowrap">
+        <Label htmlFor={id} className="text-sm">
+          {label}
+          {required ? <span aria-hidden="true"> *</span> : null}
+        </Label>
+        {info ? <InfoPopover label={label}>{info}</InfoPopover> : null}
+      </div>
       <Input
         id={id}
         aria-describedby={`${id}-review`}
@@ -74,17 +75,13 @@ export function SelectField({
 }) {
   const id = useId();
   return (
-    <ReviewField
-      id={`${id}-review`}
-      review={review}
-      disabled={disabled}
-      className="block"
-    >
-      <Label htmlFor={id} className="text-sm">
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
-        {review ? <ReviewBadge /> : null}
-      </Label>
+    <ReviewField id={`${id}-review`} review={review} className="block">
+      <div className="flex items-center whitespace-nowrap">
+        <Label htmlFor={id} className="text-sm">
+          {label}
+          {required ? <span aria-hidden="true"> *</span> : null}
+        </Label>
+      </div>
       <NativeSelect
         id={id}
         aria-describedby={`${id}-review`}

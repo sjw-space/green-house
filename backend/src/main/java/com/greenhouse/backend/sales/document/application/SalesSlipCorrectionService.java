@@ -48,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SalesSlipCorrectionService {
   private static final Set<Field> LOT_DESCRIPTION = Set.of(Field.VARIETY, Field.SPEC);
   private static final Set<Field> LOT_FIELDS =
-      Set.of(Field.VARIETY, Field.SPEC, Field.BOXES, Field.QUANTITY);
+      Set.of(Field.VARIETY, Field.SPEC, Field.BOXES, Field.QUANTITY, Field.ITEM_MEMO);
 
   private final SalesSlipRepository slips;
   private final SalesSlipCorrectionRepository corrections;
@@ -63,10 +63,10 @@ public class SalesSlipCorrectionService {
 
   @Schema(name = "SalesSlipCorrectionPreviewResponse")
   public record Preview(
-      @Schema(description = "비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다") List<Blocker> blockers,
+      @Schema(description = "비어 있지 않으면 이 정정을 저장할 수 없고 나머지 값은 비어 있다") List<Blocker> blockers,
       @Schema(description = "이대로는 저장할 수 없는 이유") List<Issue> issues,
       List<SalesSlipCorrectionChange> changes,
-      @Schema(nullable = true) Effect effect) {}
+      @Schema(nullable = true, description = "메모만 바뀌면 null") Effect effect) {}
 
   @Schema(name = "SalesSlipCorrectionEffect")
   public record Effect(
@@ -104,9 +104,11 @@ public class SalesSlipCorrectionService {
     var slip = slip(id);
     var lots = lotStates(slip);
     var state = state(slip, lots);
+    if (!state.memoCorrectable()) return new Preview(state.blockers(), List.of(), List.of(), null);
+    var plan = plan(slip, state, command);
+    if (plan.onlyMemos()) return new Preview(List.of(), plan.issues(), plan.changes(), null);
     if (!state.blockers().isEmpty())
       return new Preview(state.blockers(), List.of(), List.of(), null);
-    var plan = plan(slip, state, command);
     return new Preview(
         List.of(), plan.issues(), plan.changes(), effect(slip, plan, quote(plan), lots));
   }
@@ -151,19 +153,26 @@ public class SalesSlipCorrectionService {
             ? byLotId(shipments.lockForCorrection(slip.getAuctionShipmentId()))
             : Map.<Long, LotCorrectionState>of();
     var state = state(slip, lots);
-    if (!state.blockers().isEmpty()) throw blocked(message(state.blockers().getFirst()));
+    if (!state.memoCorrectable()) throw blocked(message(state.blockers().getFirst()));
     var plan = plan(slip, state, command);
+    if (!state.blockers().isEmpty() && !plan.onlyMemos())
+      throw blocked(message(state.blockers().getFirst()));
     if (!plan.issues().isEmpty()) throw blocked(message(plan.issues().getFirst()));
     if (plan.changes().isEmpty()) throw new IllegalArgumentException("바뀐 값이 없습니다.");
 
     var before = audit.snapshot(slip);
     var at = TimeConfig.utcNow(clock);
-    var quote = quote(plan);
+    slip.correctMemo(plan.memo());
+    slip.updateInternalMemo(plan.internalMemo());
     List<RemovedLot> removedLots = List.of();
-    if (auction) {
-      removedLots = correctAuction(slip, plan, quote, actor, reason.trim(), at);
+    if (auction && state.blockers().isEmpty()) {
+      // The lots keep a copy of the item memos.
+      removedLots = correctAuction(slip, plan, quote(plan), actor, reason.trim(), at);
+    } else if (plan.onlyMemos()) {
+      // Money may already rest on this slip, so its amounts are not written again.
+      plan.rows().forEach(row -> row.item().correctMemo(row.memo()));
     } else {
-      correctDirect(slip, plan, quote);
+      correctDirect(slip, plan, quote(plan));
     }
     int number = slip.countCorrection();
     slips.flush();
@@ -203,7 +212,7 @@ public class SalesSlipCorrectionService {
               row.spec(),
               row.quantity(),
               row.unitPrice(),
-              null,
+              row.memo(),
               row.unit(),
               row.boxes());
       item.assignVariety(row.varietyId());
@@ -227,6 +236,7 @@ public class SalesSlipCorrectionService {
                             new LotChange(
                                 row.item().getAuctionShipmentLotId(),
                                 row.changed().stream().anyMatch(LOT_DESCRIPTION::contains),
+                                row.changed().contains(Field.ITEM_MEMO),
                                 SalesSlipOutboundService.lotDraft(row.item())))
                     .toList(),
                 removedLotIds,
@@ -252,7 +262,7 @@ public class SalesSlipCorrectionService {
           row.quantity(),
           row.unitPrice(),
           quote.prices().get(index).amount(),
-          item.getMemo(),
+          row.memo(),
           row.unit(),
           row.boxes());
     }

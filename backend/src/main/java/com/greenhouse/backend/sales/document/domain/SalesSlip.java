@@ -169,6 +169,11 @@ public class SalesSlip extends BaseEntity {
     this.saleDate = saleDate;
   }
 
+  /** The printed memo. No amount or quantity depends on it. */
+  public void correctMemo(String memo) {
+    this.memo = memo;
+  }
+
   /**
    * Adds an item a correction found missing. The slip total stays: on an auction slip it is the sum
    * of the auction results, which an item without a result does not change.

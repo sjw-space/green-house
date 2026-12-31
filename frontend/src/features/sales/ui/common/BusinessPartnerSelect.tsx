@@ -15,7 +15,6 @@ import {
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import Select from "react-select";
 import {
-  ReviewBadge,
   ReviewField,
   ReviewSelectInput,
   type InputReview,
@@ -92,29 +91,28 @@ export function BusinessPartnerSelect({
     setKeyword("");
   }
 
+  const labelElement = (
+    <label className="block text-sm font-semibold text-[#435047]" htmlFor={id}>
+      {label}
+      {required ? <span aria-hidden="true"> *</span> : null}
+    </label>
+  );
   return (
     <div
       data-select-field=""
       className={
         layout === "row"
           ? "max-lg:space-y-1 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
-          : "min-w-0 space-y-1"
+          : "min-w-0"
       }
     >
-      <label
-        className="block text-sm font-semibold text-[#435047]"
-        htmlFor={id}
-      >
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
-        {review ? <ReviewBadge /> : null}
-      </label>
+      {layout === "row" ? labelElement : null}
       <ReviewField
         id={`${id}-review`}
         review={review}
-        disabled={disabled}
-        className="min-w-0"
+        className="min-w-0 space-y-1"
       >
+        {layout === "row" ? null : labelElement}
         <Select<PartnerSelectOption, false>
           components={{ Input: ReviewSelectInput }}
           required={required}

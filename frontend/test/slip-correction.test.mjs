@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   emptySlipCorrectionRow,
   isStaleSlip,
+  onlyInternalMemoChanged,
   slipBlockerCards,
   slipChangeLine,
   slipCorrectionDraft,
@@ -15,6 +16,8 @@ const slip = {
   salesType: "AUCTION",
   correctionCount: 2,
   saleDate: "2026-03-16",
+  memo: "오후 상차",
+  internalMemo: null,
   items: [
     {
       id: 5,
@@ -45,6 +48,8 @@ test("the untouched draft sends the slip as it is", () => {
   assert.deepEqual(slipCorrectionInput(slipCorrectionDraft(slip), slip), {
     correctionCount: 2,
     saleDate: "2026-03-16",
+    memo: "오후 상차",
+    internalMemo: null,
     items: [
       {
         itemId: 5,
@@ -53,6 +58,7 @@ test("the untouched draft sends the slip as it is", () => {
         unit: 4,
         boxes: 25,
         quantity: 100,
+        memo: null,
       },
       {
         itemId: 6,
@@ -61,6 +67,7 @@ test("the untouched draft sends the slip as it is", () => {
         unit: null,
         boxes: null,
         quantity: 30,
+        memo: null,
       },
     ],
   });
@@ -197,4 +204,35 @@ test("an overtaken slip is told apart from other refusals", () => {
   assert.equal(isStaleSlip({ code: "SALES_SLIP_CORRECTION_STALE" }), true);
   assert.equal(isStaleSlip({ code: "SALES_SLIP_CORRECTION_BLOCKED" }), false);
   assert.equal(isStaleSlip(null), false);
+});
+
+test("only the internal memo is saved without a correction", () => {
+  const original = slipCorrectionDraft(slip);
+  const noted = { ...original, internalMemo: "서류와 다름" };
+  assert.equal(onlyInternalMemoChanged(original, original), false);
+  assert.equal(onlyInternalMemoChanged(noted, original), true);
+  assert.equal(
+    onlyInternalMemoChanged({ ...noted, memo: "" }, original),
+    false,
+  );
+  const rows = [{ ...original.rows[0], memo: "꽃대 짧음" }, original.rows[1]];
+  assert.equal(onlyInternalMemoChanged({ ...noted, rows }, original), false);
+});
+
+test("a corrected memo is told apart from a number", () => {
+  assert.deepEqual(
+    slipChangeLine(
+      {
+        kind: "CHANGED",
+        itemId: 5,
+        itemName: "하늘별",
+        spec: "상",
+        field: "ITEM_MEMO",
+        before: null,
+        after: "10",
+      },
+      "AUCTION",
+    ),
+    { name: "하늘별 상 메모", before: "없음", after: "10" },
+  );
 });

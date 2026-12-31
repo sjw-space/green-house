@@ -22,9 +22,9 @@ const {
 } = await import("../src/features/sales/lib/salesPhotoReread.ts");
 const {
   confirmSharedQuantity,
-  needsExplicitConfirm,
   releaseSharedQuantity,
   salesReviewCount,
+  salesReviewEntries,
   salesReviewGroups,
   sharedQuantityIssue,
 } = await import("../src/features/sales/lib/salesPhotoReviews.ts");
@@ -214,6 +214,47 @@ test("fields of one calculation are counted, corrected and confirmed together", 
   );
 });
 
+test("the list says what to look at, why, and where it is", () => {
+  const mark = (field, itemIndex, reason, cause = "UNCLEAR") => ({
+    field,
+    itemIndex,
+    reason,
+    cause,
+  });
+  const form = read(
+    empty(),
+    result([row("가람", 7, 6000), row("가람", 1200, 100), row("", 1, 1)], {
+      reviewFields: [
+        mark("SALES_TYPE", null, "가격 칸이 잘림"),
+        mark("ITEM_NAME", 0, "이름 흐림"),
+        mark("ITEM_NAME", 1, "이름 흐림"),
+        mark("QUANTITY", 1, "덧쓴 자국", "OVERWRITTEN"),
+        mark("QUANTITY", 2, "불일치", "MISMATCH"),
+        mark("AMOUNT", 2, "불일치", "MISMATCH"),
+      ],
+    }),
+  );
+  const entries = salesReviewEntries(form);
+  assert.deepEqual(
+    entries.map(({ subject, label, reason, target }) => [
+      subject,
+      label,
+      reason,
+      target,
+    ]),
+    [
+      ["", "판매 유형 일반 판매", "가격 칸이 잘림", "SALES_TYPE"],
+      // Rows of one variety share the field of its name.
+      ["", "품종 가람", "이름 흐림", "ITEM_NAME:0"],
+      ["가람", "수량 1,200", "고쳐 쓴 값 · 덧쓴 자국", "QUANTITY:1"],
+      ["3번째 품목", "수량·금액", "계산이 맞지 않음 · 불일치", "QUANTITY:2"],
+    ],
+  );
+  assert.deepEqual(entries[1].action.indices, [0, 1]);
+  assert.equal(new Set(entries.map((entry) => entry.key)).size, 4);
+  assert.equal(salesReviewCount(form), 4);
+});
+
 test("an unusual price is settled on purpose and apart from the calculation", () => {
   const form = read(
     empty(),
@@ -229,7 +270,6 @@ test("an unusual price is settled on purpose and apart from the calculation", ()
       ],
     }),
   );
-  assert.equal(needsExplicitConfirm("UNUSUAL"), true);
   assert.equal(salesReviewCount(form), 2);
   const corrected = clearEditedSalesReviews(
     form,

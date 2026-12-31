@@ -129,6 +129,11 @@ const slip = (over: object = {}) => ({
   ...over,
 });
 
+const shot = (page: Page, name: string) =>
+  process.env.SHOTS
+    ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
+    : undefined;
+
 const quantityOf = (scope: Page | Locator) =>
   scope.getByRole("spinbutton", { name: "수량", exact: true });
 
@@ -274,24 +279,43 @@ test("shows real reading steps and lets finished documents be looked at first", 
       latestLookup: { tool: "search_varieties", query: "미니", results: 3 },
     },
   });
-  await expect(dialog.getByText("흐린 전표 다시 읽는 중")).toBeVisible();
+  // It stands where the button was, so nothing below moves.
+  const work = dialog.getByRole("button", { name: /^흐린 전표 다시 읽는 중/ });
+  await expect(work).toContainText("0/6 완료");
   await expect(
-    dialog.getByText("6개 중 0개 입력 완료 · 1/2번째 묶음"),
-  ).toBeVisible();
+    dialog.getByRole("button", { name: "자동 입력", exact: true }),
+  ).toHaveCount(0);
+  const bar = async () =>
+    (await dialog
+      .getByRole("navigation", { name: "등록할 전표 사진" })
+      .boundingBox())!.y;
+  const top = await bar();
+  await shot(page, "progress");
+  await work.click();
+  const history = page.getByRole("dialog", { name: "작업 내역" });
+  await expect(history.getByText("1/2번째 묶음")).toBeVisible();
   await expect(
-    dialog.getByText('이름 검색 1회 · 최근 품종 "미니" 후보 3개'),
+    history.getByText('이름 검색 1회 · 최근 품종 "미니" 후보 3개'),
   ).toBeVisible();
-  await expect(dialog.getByText("큰 사진으로 다시 읽는 중")).toHaveCount(1);
-  await dialog.getByText("작업 내역 4건").click();
-  await expect(dialog.getByText("전표 5개 첫 판독 완료")).toBeVisible();
+  await expect(history.getByText("큰 사진으로 다시 읽는 중")).toHaveCount(1);
+  await expect(history.getByText("전표 5개 첫 판독 완료")).toBeVisible();
+  await shot(page, "progress-open");
 
   first.answer(Array.from({ length: 5 }, () => slip()));
   const second = await reader.current.next(2);
   expect(second.photoIds).toHaveLength(1);
+  await expect(dialog.getByRole("button", { name: /5\/6 완료/ })).toBeVisible();
+  await expect(history.getByText("2/2번째 묶음")).toBeVisible();
+  await expect(history.getByText("전표 5개 입력 완료")).toBeVisible();
+  await history.getByRole("button", { name: "slip_06.webp" }).click();
   await expect(
-    dialog.getByText("6개 중 5개 입력 완료 · 2/2번째 묶음"),
+    dialog.getByRole("heading", { name: "slip_06.webp" }),
   ).toBeVisible();
-  await expect(dialog.getByText("전표 5개 입력 완료")).toBeVisible();
+  // Closes the history only, without asking to drop the photos.
+  await page.keyboard.press("Escape");
+  await expect(history).toBeHidden();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
 
   // Finished documents can be read, but not changed until the whole reading ends.
   await dialog
@@ -307,6 +331,10 @@ test("shows real reading steps and lets finished documents be looked at first", 
     0,
   );
   await expect(quantityOf(dialog)).toBeEditable();
+  await expect(
+    dialog.getByRole("button", { name: "자동 입력", exact: true }),
+  ).toBeVisible();
+  expect(await bar()).toBe(top);
 });
 
 test("keeps typed values through a new crop and reads only one document again", async ({
@@ -478,6 +506,94 @@ test("settles a shared total and an unlinked name on purpose", async ({
   await expect(documents.nth(1)).toContainText("저장 대기");
 });
 
+test("everything to look at is listed beside the photo and settled there", async ({
+  page,
+}) => {
+  await openWithPhoto(page, 1);
+  const dialog = page.getByRole("dialog", { name: "사진으로 등록" });
+  const mark = (field: string, cause: string, reason: string) => ({
+    itemIndex: 0,
+    field,
+    cause,
+    reason,
+  });
+  (await reader.current.next(1)).answer([
+    slip({
+      items: [row({ unit: 20, boxes: 4, quantity: 80, spec: null })],
+      reviewFields: [
+        { ...mark("SALES_TYPE", "UNCLEAR", "가격 칸이 잘림"), itemIndex: null },
+        mark("BOXES", "OVERWRITTEN", "상자 수 덧쓰기"),
+        mark("QUANTITY", "OVERWRITTEN", "수량 덧쓰기"),
+        mark("GRADE", "UNCLEAR", "등급 흐림"),
+      ],
+    }),
+  ]);
+  const document = dialog
+    .getByRole("navigation", { name: "등록할 전표 사진" })
+    .getByRole("button")
+    .nth(1);
+  await document.click();
+  await expect(document).toContainText("확인 필요 4건");
+  const list = dialog.getByRole("list", { name: "확인할 항목" });
+  const lines = list.getByRole("listitem");
+  await expect(lines).toHaveCount(4);
+  await expect(lines.nth(0)).toContainText("판매 유형 일반 판매");
+  await expect(lines.nth(0)).toContainText("가격 칸이 잘림");
+  await shot(page, "review-list");
+
+  // Pressing a line goes to its field without settling it.
+  const boxes = dialog.getByRole("spinbutton", { name: "상자 수" });
+  const boxesLine = list.getByRole("listitem", { name: "상자 수 4" });
+  await boxesLine.getByRole("button", { name: /덧쓰기/ }).click();
+  await expect(boxes).toBeFocused();
+  await expect(boxes).toBeInViewport();
+  await expect(boxesLine).toHaveAttribute("data-active", "");
+  // The floating photo makes way for the field.
+  const preview = page.locator("[data-floating-document]");
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(async () => {
+      const photo = (await preview.boundingBox())!;
+      const field = (await boxes.boundingBox())!;
+      return (
+        photo.x < field.x + field.width &&
+        photo.x + photo.width > field.x &&
+        photo.y < field.y + field.height &&
+        photo.y + photo.height > field.y
+      );
+    })
+    .toBe(false);
+  await shot(page, "review-field");
+  await expect(document).toContainText("확인 필요 4건");
+
+  // Reaching a field in the form shows its line, and still settles nothing.
+  await page.keyboard.press("Tab");
+  await expect(quantityOf(dialog)).toBeFocused();
+  await expect(list.getByRole("listitem", { name: "수량 80" })).toHaveAttribute(
+    "data-active",
+    "",
+  );
+  await expect(document).toContainText("확인 필요 4건");
+
+  // Settling one goes on to the next, by keyboard too.
+  await boxesLine.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(document).toContainText("확인 필요 3건");
+  await expect(
+    list
+      .getByRole("listitem", { name: "수량 80" })
+      .getByRole("button", { name: "확인", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(document).toContainText("확인 필요 2건");
+
+  // Another value settles it as well.
+  await dialog.getByRole("textbox", { name: "등급" }).fill("A");
+  await expect(document).toContainText("확인 필요 1건");
+  await list.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(document).toContainText("저장 대기");
+  await expect(list).toHaveCount(0);
+});
+
 test("resizes the floating preview from its corner and keeps the size", async ({
   page,
 }) => {
@@ -549,6 +665,7 @@ test("phone: reads one document again without a second stop button", async ({
   await expect(page.getByRole("button", { name: "읽기 중지" })).toBeVisible();
   again.answer([slip({ items: [row({ quantity: 24 })] })]);
   await expect(quantity).toHaveValue("35");
+  await shot(page, "review-phone");
   await page.getByRole("button", { name: "입력한 값 유지" }).click();
   await expect(page.getByText("수량 다시 읽은 값")).toHaveCount(0);
   await expect(quantity).toHaveValue("35");

@@ -153,6 +153,7 @@ METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.sh
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.sourceItemId()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.varietyName()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.lotId()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.memoChanged()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.renamed()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.values()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.actor()

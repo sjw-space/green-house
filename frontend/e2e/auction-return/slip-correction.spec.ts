@@ -89,6 +89,7 @@ const free = (itemId: number) => ({
 const auctionState = {
   correctionCount: 0,
   blockers: [] as string[],
+  memoCorrectable: true,
   dateLock: "RESULT_LINKED",
   addLock: null,
   items: [linked(131, 260), linked(132, 92), free(133)],
@@ -336,7 +337,19 @@ test("an auction slip is corrected after its effects are shown", async ({
   await dialog.getByRole("button", { name: "품목 추가" }).click();
   await expect(save).toBeDisabled();
   await dialog.getByLabel("새 품목 4 품종").fill("달무리");
-  await page.getByRole("option", { name: "달무리 / 가상속" }).click();
+  // The menu belongs right under its field, also inside a centred window.
+  const field = (await dialog.getByLabel("새 품목 4 품종").boundingBox())!;
+  const option = page.getByRole("option", { name: "달무리 / 가상속" });
+  const menu = (await page.getByRole("listbox").boundingBox())!;
+  expect(Math.abs(menu.x - field.x)).toBeLessThan(24);
+  expect(
+    Math.min(
+      Math.abs(menu.y - (field.y + field.height)),
+      Math.abs(field.y - (menu.y + menu.height)),
+    ),
+  ).toBeLessThan(30);
+  await shot(page, "variety-menu");
+  await option.click();
   await dialog.getByLabel("달무리 규격").fill("1대");
   await dialog.getByLabel("달무리 1대 수량").fill("15");
   const effects = dialog.getByRole("region", {
@@ -436,49 +449,105 @@ test("a direct sale shows the new amount and what is owed on a tablet", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("a blocked slip says what to do first", async ({ page, context }) => {
+test("a slip whose values are blocked still has its memos corrected", async ({
+  page,
+  context,
+}) => {
+  const saves: object[] = [];
   await openSlip(page, context, () => directSlip, {
     state: () => ({
       ...directState,
       blockers: ["PAYMENT_ALLOCATED", "COMMERCIAL_CHANGE_ACTIVE"],
       items: [],
     }),
+    preview: () => ({
+      json: {
+        data: {
+          blockers: [],
+          issues: [],
+          changes: [
+            {
+              kind: "CHANGED",
+              itemId: 111,
+              itemName: "하늘별",
+              spec: "대",
+              field: "ITEM_MEMO",
+              before: null,
+              after: "꽃대 짧음",
+            },
+          ],
+          effect: null,
+        },
+      },
+    }),
+    save: (request) => {
+      saves.push(request.postDataJSON());
+      return { json: { data: directSlip } };
+    },
   });
   await page.getByRole("button", { name: "전표 정정" }).click();
-  const dialog = page.getByRole("dialog", { name: "지금은 고칠 수 없습니다" });
-  await expect(dialog.getByText("입금이 연결됨")).toBeVisible();
-  await expect(dialog.getByText("가격 조정·반품이 있음")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "정정 저장" })).toHaveCount(
-    0,
-  );
-  await shot(page, "blocked");
-  await dialog.getByRole("button", { name: "닫기" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "전표 정정" });
+  const blocked = dialog.getByRole("region", { name: "고칠 수 없는 값" });
+  await expect(blocked.getByText("입금이 연결됨")).toBeVisible();
+  await expect(blocked.getByText("가격 조정·반품이 있음")).toBeVisible();
+  await expect(dialog.getByLabel("판매일")).toBeDisabled();
+  await expect(dialog.getByLabel("하늘별 대 수량")).toBeDisabled();
+  await dialog.getByLabel("하늘별 대 메모").fill("꽃대 짧음");
+  await expect(
+    dialog.getByText("하늘별 대 메모", { exact: true }),
+  ).toBeVisible();
+  await dialog.getByLabel(/정정 사유/).fill("메모 누락");
+  await shot(page, "memo-only");
+  await dialog.getByRole("button", { name: "정정 저장" }).click();
+  await expect(dialog).toBeHidden();
+  expect(saves[0]).toMatchObject({
+    correction: {
+      memo: "오후 2시 상차",
+      items: [
+        { itemId: 111, memo: "꽃대 짧음" },
+        { itemId: 112, memo: null },
+      ],
+    },
+  });
   await expect(page.getByRole("button", { name: "전표 정정" })).toBeFocused();
 });
 
-test("phones edit the internal memo but do not correct", async ({
+test("the internal memo alone is saved without a reason", async ({
   page,
   context,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   let current: Slip = auctionSlip;
-  await openSlip(page, context, () => current);
-  await expect(page.getByRole("button", { name: "전표 정정" })).toBeHidden();
-  await expect(
-    page.getByText("전표 정정은 PC·태블릿에서 할 수 있습니다."),
-  ).toBeVisible();
+  await openSlip(page, context, () => current, { state: () => auctionState });
   await page.route("**/api/sales-slips/103/internal-memo", (route) => {
     current = { ...auctionSlip, ...route.request().postDataJSON() };
     return route.fulfill({ json: { data: current } });
   });
-  await page.getByRole("button", { name: "내부 메모 쓰기" }).click();
-  await shot(page, "phone-memo");
-  await page
-    .getByRole("dialog")
-    .getByLabel(/내부 메모/)
+  // Nothing written: no line, and the way to write it is the correction.
+  await expect(page.getByText("내부 메모", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "메모 설명" }).click();
+  await expect(page.getByText("인쇄물에 함께 나옵니다.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "전표 정정" }).click();
+  const dialog = page.getByRole("dialog", { name: "전표 정정" });
+  await dialog
+    .getByRole("textbox", { name: "내부 메모" })
     .fill("서류와 다르게 입력함");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "정정 저장" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("서류와 다르게 입력함")).toBeVisible();
+  await shot(page, "memos");
+});
+
+test("phones show the memos but do not correct", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSlip(page, context, () => ({
+    ...auctionSlip,
+    internalMemo: "서류와 다르게 입력함",
+  }));
+  await expect(page.getByRole("button", { name: "전표 정정" })).toBeHidden();
+  await expect(
+    page.getByText("전표 정정은 PC·태블릿에서 할 수 있습니다."),
+  ).toBeVisible();
   await expect(page.getByText("서류와 다르게 입력함")).toBeVisible();
   await shot(page, "phone-detail");
 });

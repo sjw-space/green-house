@@ -3,8 +3,31 @@
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { cn } from "@/shared/lib/cn";
+import { DialogElementContext } from "@/shared/ui/primitives/dialog";
 
-const Popover = PopoverPrimitive.Root;
+const ClosePopoverContext = React.createContext<() => void>(() => {});
+
+function Popover({
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen);
+  function change(next: boolean) {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }
+  return (
+    <ClosePopoverContext value={() => change(false)}>
+      <PopoverPrimitive.Root
+        open={open ?? ownOpen}
+        onOpenChange={change}
+        {...props}
+      />
+    </ClosePopoverContext>
+  );
+}
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
 function PopoverContent({
@@ -12,6 +35,7 @@ function PopoverContent({
   sideOffset = 6,
   align = "start",
   container,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content> & {
   /**
@@ -20,10 +44,19 @@ function PopoverContent({
    */
   container?: HTMLElement | null;
 }) {
+  // Outside its window it could be neither clicked nor focused while the window is open.
+  const dialog = React.useContext(DialogElementContext);
+  const close = React.useContext(ClosePopoverContext);
   return (
-    <PopoverPrimitive.Portal container={container ?? undefined}>
+    <PopoverPrimitive.Portal container={container ?? dialog ?? undefined}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        data-popover=""
+        onEscapeKeyDown={(event) => {
+          // The dialog already took the key to stay open, so Radix would not close this either.
+          if (dialog && event.defaultPrevented) close();
+          onEscapeKeyDown?.(event);
+        }}
         sideOffset={sideOffset}
         align={align}
         collisionPadding={12}

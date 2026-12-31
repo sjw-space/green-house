@@ -1,17 +1,12 @@
-import { useState, type ReactNode } from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/shared/ui/primitives/tooltip";
+import { createContext, use, type ReactNode } from "react";
 import { components, type GroupBase, type InputProps } from "react-select";
+import { cn } from "@/shared/lib/cn";
 
 export type InputReview = {
   reason: string;
   onConfirm: () => void;
-  /** Reaching the field only shows the reason; the mark goes away through its own button. */
-  explicit?: boolean;
+  /** Links the field to its line in the list of things to look at. */
+  target: string;
 };
 
 export function ReviewSelectInput<
@@ -35,76 +30,43 @@ export function ReviewSelectInput<
   );
 }
 
-export function ReviewBadge() {
-  return (
-    <span
-      aria-hidden="true"
-      className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900"
-    >
-      확인 필요
-    </span>
-  );
+/** The target of the line being looked at in the list. */
+export const ActiveReviewContext = createContext<string | null>(null);
+
+export function useActiveReview(review?: InputReview) {
+  const active = use(ActiveReviewContext);
+  return review != null && review.target === active;
 }
 
+/**
+ * Marks a field that has to be looked at. The reason and the button that settles it are in
+ * `SalesSlipReviewList`; screen readers also hear the reason at the field.
+ */
 export function ReviewField({
   id,
   review,
-  disabled,
   className,
   children,
 }: {
   id: string;
   review?: InputReview;
-  disabled?: boolean;
   className?: string;
   children: ReactNode;
 }) {
-  // Keep the reason visible for this focus session after clearing the draft mark.
-  const [reason, setReason] = useState<string>();
-  const [open, setOpen] = useState(false);
+  const active = useActiveReview(review);
   return (
-    <TooltipProvider>
-      <Tooltip open={open} onOpenChange={() => {}}>
-        <TooltipTrigger asChild>
-          <div
-            className={className}
-            onFocusCapture={(event) => {
-              if (disabled || event.currentTarget.contains(event.relatedTarget))
-                return;
-              const input = event.currentTarget.querySelector(
-                "input, select, textarea",
-              );
-              if (input && event.target !== input) return;
-              if (review) {
-                setReason(review.reason);
-                setOpen(true);
-                if (!review.explicit) review.onConfirm();
-              }
-            }}
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                setOpen(false);
-                setReason(undefined);
-              }
-            }}
-          >
-            {children}
-            <span id={id} className="sr-only">
-              {reason ?? review?.reason}
-            </span>
-          </div>
-        </TooltipTrigger>
-        {reason ? (
-          <TooltipContent
-            onEscapeKeyDown={() => setOpen(false)}
-            side="top"
-            sideOffset={6}
-            className="pointer-events-none z-[1500] max-w-64 border border-amber-200 bg-amber-50 text-amber-950 shadow-sm"
-          >
-            {reason}
-          </TooltipContent>
-        ) : null}
-      </Tooltip>
-    </TooltipProvider>
+    <div
+      data-review-target={review?.target}
+      className={cn(
+        className,
+        active &&
+          "rounded-md outline-3 outline-offset-4 outline-amber-400/60 outline-solid",
+      )}
+    >
+      {children}
+      <span id={id} className="sr-only">
+        {review ? `확인 필요 · ${review.reason}` : null}
+      </span>
+    </div>
   );
 }
