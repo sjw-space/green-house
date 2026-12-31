@@ -39,6 +39,9 @@ AUTH_PROFILES=<id>:<표시 이름>, ... (쉼표 또는 줄바꿈으로 구분)
 ```
 
 - id는 영문 소문자·숫자·`.`·`_`·`-` 1~30자다. 기록은 id로 남으므로 표시 이름만 바꾸면 기록이 이어지고, id를 바꾸면 이전 id의 읽음·구독·설정은 이어지지 않는다.
+- 표시 이름은 각자 설정 `프로필` 탭에서 바꾼다. 지금 고른 프로필의 이름만 바꿀 수 있고, 저장하면 다시 로그인하지 않아도 바로 보인다. 프로필에 비밀번호가 없으므로 다른 프로필을 골라 그 이름을 바꾸는 것까지 막지는 않는다.
+- 앱에서 바꾼 이름은 DB(`auth_profile_names`)에 두고 `AUTH_PROFILES`의 이름보다 우선한다. 한 번 바꾼 뒤에는 `AUTH_PROFILES`의 이름을 고쳐도 화면에 반영되지 않는다. 프로필의 추가·삭제와 id는 `AUTH_PROFILES`로만 정한다.
+- 화면에서 사람을 이름으로만 구별하므로 다른 프로필이 쓰는 이름으로는 바꿀 수 없다(`409 PROFILE_NAME_TAKEN`). 설정에서 뺀 프로필의 이름은 다시 쓸 수 있다. 이름 변경은 감사 기록에 남는다.
 - 형식이 틀리면 backend가 시작하지 않는다. 오류에는 몇 번째 항목인지 나온다.
 - 비우면 프로필 없이 로그인한 계정이 사용자다(로컬 개발·테스트 기본).
 - 프로필에는 비밀번호와 역할이 없다. 고르면 세션의 사용자 이름이 프로필 id로 바뀌고 역할은 로그인한 계정의 것을 그대로 쓴다. 운영은 ADMIN 계정 하나로 로그인한다.
@@ -82,6 +85,7 @@ FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 
 - `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`: 인증 API
 - `GET /api/auth/profiles`, `PUT /api/auth/profile`: 로그인 필요. 프로필 목록과 이 세션의 프로필 선택
+- `PUT /api/auth/profile/name`: 프로필을 고른 세션만. 지금 고른 프로필의 표시 이름 변경
 - `/api/auth/context`: 인증 여부와 무관하게 농장 업무일자와 시간대를 제공하는 런타임 컨텍스트 API
 - `GET /api/work-types` (활성 목록): 로그인 필요. 작업 등록과 난 묶음 자리 이동이 사용한다.
 - 그 외 `/api/work-types/**`(`includeInactive=true` 조회, 메타데이터, 변경)와 `/api/auction-matching-rules`: `ADMIN` 전용
