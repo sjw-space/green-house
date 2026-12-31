@@ -57,6 +57,16 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
   }
 
   @Override
+  public List<Long> findIdsByNameContaining(String keyword) {
+    return queryFactory
+        .select(variety.id)
+        .from(variety)
+        .where(nameContains(keyword.trim().toLowerCase()))
+        .orderBy(variety.id.asc())
+        .fetch();
+  }
+
+  @Override
   public List<String> findDistinctGenera() {
     return queryFactory
         .select(variety.genus)
@@ -92,7 +102,14 @@ public class VarietyRepositoryImpl implements VarietyRepositoryCustom {
     String normalizedKeyword = keyword.trim().toLowerCase();
     return new BooleanBuilder()
         .or(variety.code.lower().contains(normalizedKeyword))
-        .or(variety.name.lower().contains(normalizedKeyword))
+        .or(nameContains(normalizedKeyword));
+  }
+
+  private BooleanExpression nameContains(String normalizedKeyword) {
+    return variety
+        .name
+        .lower()
+        .contains(normalizedKeyword)
         .or(variety.alias.lower().contains(normalizedKeyword));
   }
 

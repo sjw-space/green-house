@@ -3,6 +3,7 @@ package com.greenhouse.backend.sales.document.application;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.document.SalesDocumentQueryApi;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocument;
 import com.greenhouse.backend.sales.api.document.SalesSlipSummary;
@@ -40,6 +41,8 @@ public class SalesQueryService implements SalesDocumentQueryApi {
   private final SalesSlipRepository salesSlipRepository;
 
   private final BusinessPartnerQueryApi partnerReader;
+
+  private final VarietySearchApi varieties;
 
   private final SalesSlipItemAllocationRepository allocationRepository;
 
@@ -100,6 +103,9 @@ public class SalesQueryService implements SalesDocumentQueryApi {
                 ? List.of()
                 : partnerReader.findMatchingIds(
                     PartnerTextMatch.CONTACT_CONTAINS, normalizedKeyword.toLowerCase()),
+            normalizedKeyword == null
+                ? List.of()
+                : varieties.findIdsByNameContaining(normalizedKeyword),
             pageable,
             salesType);
     return PageResponse.from(responseAssembler.assemblePage(result));

@@ -1,6 +1,7 @@
 package com.greenhouse.backend.sales.document.repository;
 
 import static com.greenhouse.backend.sales.document.domain.QSalesSlip.salesSlip;
+import static com.greenhouse.backend.sales.document.domain.QSalesSlipItem.salesSlipItem;
 
 import com.greenhouse.backend.common.persistence.LongIdMembership;
 import com.greenhouse.backend.sales.api.document.SalesType;
@@ -8,6 +9,7 @@ import com.greenhouse.backend.sales.document.domain.SalesSlip;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
@@ -28,7 +30,7 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
         queryFactory
             .select(salesSlip.id)
             .from(salesSlip)
-            .where(conditions(partnerId, from, to, null, null, null, List.of(), null))
+            .where(conditions(partnerId, from, to, null, null, null, List.of(), List.of(), null))
             .orderBy(defaultOrder())
             .limit(limit)
             .fetch();
@@ -53,6 +55,7 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
       String salesStatus,
       String keyword,
       List<Long> matchingPartnerIds,
+      List<Long> matchingVarietyIds,
       Pageable pageable,
       SalesType salesType) {
     BooleanBuilder conditions =
@@ -64,6 +67,7 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
             salesStatus,
             keyword,
             matchingPartnerIds,
+            matchingVarietyIds,
             salesType);
     List<SalesSlip> content =
         baseQuery()
@@ -95,6 +99,7 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
       String salesStatus,
       String keyword,
       List<Long> matchingPartnerIds,
+      List<Long> matchingVarietyIds,
       SalesType salesType) {
     return new BooleanBuilder()
         .and(partnerIdEq(partnerId))
@@ -108,7 +113,7 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
         .and(saleDateLoe(to))
         .and(paymentStatusEq(paymentStatus))
         .and(salesStatusEq(salesStatus))
-        .and(keywordContains(keyword, matchingPartnerIds));
+        .and(keywordContains(keyword, matchingPartnerIds, matchingVarietyIds));
   }
 
   private BooleanExpression partnerIdEq(Long partnerId) {
@@ -137,7 +142,8 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
     return salesSlip.salesStatus.eq(salesStatus);
   }
 
-  private BooleanBuilder keywordContains(String keyword, List<Long> matchingPartnerIds) {
+  private BooleanBuilder keywordContains(
+      String keyword, List<Long> matchingPartnerIds, List<Long> matchingVarietyIds) {
     if (isBlank(keyword)) {
       return null;
     }
@@ -145,7 +151,27 @@ public class SalesSlipRepositoryImpl implements SalesSlipRepositoryCustom {
     return new BooleanBuilder()
         .or(documentIdEquals(normalizedKeyword))
         .or(LongIdMembership.contains(salesSlip.partnerId, matchingPartnerIds))
-        .or(salesSlip.memo.lower().contains(normalizedKeyword));
+        .or(salesSlip.memo.lower().contains(normalizedKeyword))
+        .or(salesSlip.internalMemo.lower().contains(normalizedKeyword))
+        .or(hasMatchingItem(normalizedKeyword, matchingVarietyIds));
+  }
+
+  /**
+   * An item with the keyword in its written name or memo, or linked to a variety that matches after
+   * being renamed or merged. One subquery for all three, so the items are read only once.
+   */
+  private BooleanExpression hasMatchingItem(String keyword, List<Long> matchingVarietyIds) {
+    return JPAExpressions.selectOne()
+        .from(salesSlipItem)
+        .where(
+            salesSlipItem.salesSlip.eq(salesSlip),
+            salesSlipItem
+                .itemName
+                .lower()
+                .contains(keyword)
+                .or(salesSlipItem.memo.lower().contains(keyword))
+                .or(LongIdMembership.contains(salesSlipItem.varietyId, matchingVarietyIds)))
+        .exists();
   }
 
   private OrderSpecifier<?>[] defaultOrder() {

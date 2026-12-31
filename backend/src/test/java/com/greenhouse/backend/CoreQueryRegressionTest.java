@@ -11,6 +11,7 @@ import com.greenhouse.backend.farm.structure.domain.BedZoneSide;
 import com.greenhouse.backend.farm.structure.domain.House;
 import com.greenhouse.backend.farm.structure.domain.PhysicalBed;
 import com.greenhouse.backend.farm.structure.repository.HouseRepository;
+import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.greenhouse.backend.sales.api.document.SalesType;
 import com.greenhouse.backend.sales.api.partner.PartnerType;
 import com.greenhouse.backend.sales.auction.application.AuctionTrackingService;
@@ -36,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -124,6 +126,77 @@ class CoreQueryRegressionTest {
                 .getSalesSlipPage(null, date, date, null, null, "999999999999999999999999", 0, 10)
                 .totalElements())
         .isZero();
+  }
+
+  @Test
+  void salesSearchFindsSlipsContainingTheVariety() {
+    var partner =
+        partnerRepository.save(
+            new BusinessPartner("품종 검색 거래처", PartnerType.WHOLESALE, null, null, null, null));
+    var renamed = new Variety("SLIP-SEARCH-1", "덴드로비움", "죽엽새이름", "죽도별칭", null, false, null, null);
+    var other = new Variety("SLIP-SEARCH-2", "카틀레야", "무관품종", null, null, true, null, null);
+    entityManager.persist(renamed);
+    entityManager.persist(other);
+    var date = LocalDate.of(2046, 3, 1);
+    // Written before the rename: only the link leads to the current name.
+    var linked = varietySlip(date, partner.getId(), List.of("옛이름", "옛이름 특"), renamed.getId());
+    var written = varietySlip(date, partner.getId(), List.of("다른 품목", "Snow%White"), null);
+    varietySlip(date, partner.getId(), List.of("무관품종"), other.getId());
+
+    assertThat(searchSlipIds(date, "죽엽새")).containsExactly(linked);
+    assertThat(searchSlipIds(date, "죽도별칭")).containsExactly(linked);
+    assertThat(searchSlipIds(date, " 옛이름 ")).containsExactly(linked);
+    assertThat(searchSlipIds(date, "snow%w")).containsExactly(written);
+    assertThat(searchSlipIds(date, "s%white")).isEmpty();
+    assertThat(searchSlipIds(date, "SLIP-SEARCH-1")).isEmpty();
+    assertThat(
+            salesQueryService
+                .getSalesSlipPage(null, date, date, null, null, "죽엽새", 0, 10, SalesType.AUCTION)
+                .totalElements())
+        .isZero();
+  }
+
+  @Test
+  void salesSearchFindsSlipItemAndInternalMemos() {
+    var partner =
+        partnerRepository.save(
+            new BusinessPartner("메모 검색 거래처", PartnerType.WHOLESALE, null, null, null, null));
+    var date = LocalDate.of(2046, 4, 1);
+    var slip =
+        new SalesSlip(
+            date, SalesType.DIRECT, null, partner.getId(), "미입금", "출고 완료", null, "Slip 전달");
+    slip.updateInternalMemo("Internal 단가 확인");
+    slip.addItem(new SalesSlipItem(null, "품목", null, null, 1, 1000, "Item 꽃대 둘"));
+    slip.addItem(new SalesSlipItem(null, "품목", null, null, 1, 1000, "Item 꽃대 셋"));
+    DirectSaleFixtures.refreshProjection(slip);
+    salesSlipRepository.saveAndFlush(slip);
+    DirectSaleFixtures.copyTerms(jdbc, slip.getId());
+    varietySlip(date, partner.getId(), List.of("메모 없는 품목"), null);
+
+    for (var keyword : List.of("slip 전달", "internal 단가", "item 꽃대", "꽃대 셋")) {
+      assertThat(searchSlipIds(date, keyword)).as(keyword).containsExactly(slip.getId());
+    }
+    assertThat(searchSlipIds(date, "없는 메모")).isEmpty();
+  }
+
+  private Long varietySlip(LocalDate date, Long partnerId, List<String> names, Long varietyId) {
+    var slip = new SalesSlip(date, SalesType.DIRECT, null, partnerId, "미입금", "출고 완료", null, null);
+    for (var name : names) {
+      var item = new SalesSlipItem(null, name, null, null, 1, 1000, null);
+      if (varietyId != null) item.assignVariety(varietyId);
+      slip.addItem(item);
+    }
+    DirectSaleFixtures.refreshProjection(slip);
+    salesSlipRepository.saveAndFlush(slip);
+    DirectSaleFixtures.copyTerms(jdbc, slip.getId());
+    return slip.getId();
+  }
+
+  private List<Long> searchSlipIds(LocalDate date, String keyword) {
+    var page = salesQueryService.getSalesSlipPage(null, date, date, null, null, keyword, 0, 10);
+    var ids = page.content().stream().map(row -> row.id()).toList();
+    assertThat(page.totalElements()).isEqualTo(ids.size());
+    return ids;
   }
 
   @ParameterizedTest
@@ -348,11 +421,12 @@ class CoreQueryRegressionTest {
                 assertThat(partner.memo()).isEqualTo("메모");
               }
             });
-    // One scalar Partner search and bulk financial/partner reads, without migration review
+    // One scalar search each in Partner and Variety, then bulk financial/partner reads, without
+    // migration review
     // evidence.
     // One bulk Direct change-ledger read, independent of page size.
     // A first page smaller than the page size already shows the total, so no count query runs.
-    assertThat(queries).isEqualTo(6);
+    assertThat(queries).isEqualTo(7);
     assertThat(
             salesQueryService
                 .getSalesSlipPage(null, date, date, null, null, "7890", 0, 1)
@@ -430,7 +504,16 @@ class CoreQueryRegressionTest {
         () -> {
           var page =
               salesSlipRepository.searchPage(
-                  null, null, null, null, null, "absent", ids, PageRequest.of(0, 1), null);
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "absent",
+                  ids,
+                  List.of(),
+                  PageRequest.of(0, 1),
+                  null);
           assertThat(page.getTotalElements()).isEqualTo(1);
           assertThat(page.getContent())
               .extracting(row -> row.getId())
