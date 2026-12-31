@@ -87,6 +87,7 @@ notification
 - 공통 응답
 - MVC 예외 응답과 인증·데모 filter의 실패는 같은 `ErrorResponse`를 사용한다. filter는 공통 JSON writer로 직렬화한다.
 - 예외 advice는 `GlobalExceptionHandler`와 모듈 범위 advice가 먼저 처리하고, `FallbackExceptionHandler`가 가장 낮은 순서로 남은 예외만 `500 / INTERNAL_ERROR`로 변환한다. 인증·인가와 Spring MVC 표준 예외는 다시 던져 기존 resolver의 status를 유지한다. 새 advice는 `GlobalExceptionHandler.ORDER` 이하의 순서를 명시한다.
+- 업무 코드의 `IllegalArgumentException`은 사용자에게 보일 문구를 담아 던진다. 라이브러리가 던진 같은 예외는 `GlobalExceptionHandler`가 발생 위치로 구분해 문구를 응답에 넣지 않고 경고 로그로 남긴다. 입력 검증 문구는 `ValidationMessages_ko.properties`와 고정 locale(`ko`)로 정한다.
 - 다른 모듈이 참조하는 시스템 작업 유형 code는 `work.api.operation.SystemWorkTypeCode` 값으로 사용한다. 작업 유형의 내부 동작 정의(`WorkTypeDefinition`)는 Work 모듈 밖에 노출하지 않는다.
 - 페이지 목록 응답은 `PageResponse<T>`로 통일한다. 입력 처리는 `PageRequests`를 사용하되 기존 API의 엄격한 검증(잘못된 값은 400)과 범위 보정(페이지 0 이상·크기 1~100)을 유지한다. 둘을 임의로 같은 정책으로 바꾸지 않는다.
 - 예외 처리
@@ -232,7 +233,8 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 데모 인증 주체, 변경 API 제한, 요청 횟수·본문 크기 제한
 - `auth`가 데모 필터를 조립하며 `demo`는 `auth` 타입을 참조하지 않아 모듈 순환을 만들지 않는다.
 - 로그인·로그아웃의 세션 lifecycle은 AuthService, 쿠키 생성·갱신·만료는 한 writer가 담당한다.
-- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다.
+- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다. 알려진 기본 비밀번호의 기동 거부도 이 자동 구성이 맡는다.
+- 로그인 시도 제한은 AuthService가 비밀번호 확인 전에 접속 주소별로 적용하며 프로세스 메모리에 둔다. 정책은 [인증](features/authentication.md#로그인-시도-제한)을 따른다.
 - 프로필을 쓰면 세션의 인증 주체를 프로필로 바꿔 업무 모듈이 사용자 이름만 읽어도 사람별로 기록되게 한다. 요청 밖 작업이 사용자 존재를 확인할 때는 `common`의 `SignInDirectory`(auth 구현)를 쓴다.
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.

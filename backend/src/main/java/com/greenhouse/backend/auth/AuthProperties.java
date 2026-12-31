@@ -7,6 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record AuthProperties(
     boolean enabled,
     Duration sessionTimeout,
+    /** Sends the session cookie over HTTPS only. Off for local and LAN development over HTTP. */
+    boolean secureCookie,
     String adminUsername,
     String adminPassword,
     String workerUsername,

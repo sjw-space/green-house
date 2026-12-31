@@ -27,7 +27,7 @@ public class SessionCookieWriter {
   private void write(HttpServletResponse response, String sessionId, int maxAgeSeconds) {
     response.addHeader(
         HttpHeaders.SET_COOKIE,
-        "JSESSIONID=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax"
-            .formatted(sessionId, maxAgeSeconds));
+        "JSESSIONID=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax%s"
+            .formatted(sessionId, maxAgeSeconds, properties.secureCookie() ? "; Secure" : ""));
   }
 }

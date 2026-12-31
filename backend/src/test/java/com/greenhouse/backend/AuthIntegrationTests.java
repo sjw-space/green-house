@@ -27,6 +27,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,6 +35,7 @@ import org.springframework.test.web.servlet.MvcResult;
 @TestPropertySource(
     properties = {
       "app.auth.enabled=true",
+      "app.environment=dev",
       "app.cors.frontend-origin-patterns=http://localhost:*,http://192.168.0.*:*"
     })
 @Import(AuthIntegrationTests.FixedClockConfig.class)
@@ -124,6 +126,32 @@ class AuthIntegrationTests {
               if (session != null)
                 assertThat(session.getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
             });
+  }
+
+  @Test
+  void refusesFurtherSignInsFromOneAddressOnly() throws Exception {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      loginFrom("203.0.113.7", "wrong-password").andExpect(status().isUnauthorized());
+    }
+
+    loginFrom("203.0.113.7", "admin")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string("Retry-After", "600"))
+        .andExpect(jsonPath("$.error.code").value("LOGIN_ATTEMPTS_EXCEEDED"))
+        .andExpect(jsonPath("$.error.message").value("로그인 시도가 너무 많습니다. 10분 뒤에 다시 시도해 주세요."));
+    loginFrom("203.0.113.8", "admin").andExpect(status().isOk());
+  }
+
+  private ResultActions loginFrom(String address, String password) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/login")
+            .with(
+                request -> {
+                  request.setRemoteAddr(address);
+                  return request;
+                })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"admin\",\"password\":\"%s\"}".formatted(password)));
   }
 
   @Test
