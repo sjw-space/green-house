@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -6,8 +6,8 @@ import {
   calculateSalesItemAmount,
 } from "../../lib/salesForm";
 import {
-  needsExplicitConfirm,
-  salesReviewGroups,
+  salesReviewGroupOf,
+  salesReviewTarget,
 } from "../../lib/salesPhotoReviews";
 import type {
   SalesAllocationForm,
@@ -15,11 +15,7 @@ import type {
   SalesReviewField,
 } from "../../model/types";
 import { TextField } from "../common/FormFields";
-import {
-  ReviewBadge,
-  ReviewField,
-  type InputReview,
-} from "../common/InputReview";
+import { ReviewField, type InputReview } from "../common/InputReview";
 
 export function SalesSlipItemEditor({
   item,
@@ -34,7 +30,6 @@ export function SalesSlipItemEditor({
   onChange,
   onRemove,
   onConfirmReview,
-  notes,
 }: {
   item: SalesItemForm;
   index: number;
@@ -53,19 +48,16 @@ export function SalesSlipItemEditor({
   onChange: (index: number, field: keyof SalesItemForm, value: string) => void;
   onRemove: (index: number) => void;
   onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
-  notes?: ReactNode;
 }) {
   function reviewFor(field: SalesReviewField): InputReview | undefined {
-    const review = item.fieldReviews?.[field];
-    return review && onConfirmReview
+    // Fields filled in from one calculation are one thing to look at.
+    const group = salesReviewGroupOf(item.fieldReviews, field);
+    return group && onConfirmReview
       ? {
-          reason: review.reason,
-          explicit: needsExplicitConfirm(review.cause),
-          // Fields filled in from one calculation are one thing to look at.
+          reason: group.reasons.join(" · "),
+          target: salesReviewTarget(field, index),
           onConfirm: () =>
-            salesReviewGroups(item.fieldReviews)
-              .find((group) => group.fields.includes(field))
-              ?.fields.forEach((name) => onConfirmReview(name, [index])),
+            group.fields.forEach((name) => onConfirmReview(name, [index])),
         }
       : undefined;
   }
@@ -135,11 +127,10 @@ export function SalesSlipItemEditor({
               <ReviewField
                 id={`${allocationId}-amount-review`}
                 review={reviewFor("AMOUNT")}
-                disabled={disabled}
                 className={`rounded-md px-3 py-2 max-md:col-span-2 ${reviewFor("AMOUNT") ? "border border-amber-500 bg-amber-50" : "bg-secondary"}`}
               >
-                <p className="text-sm font-semibold text-[#29422e]">
-                  금액 {reviewFor("AMOUNT") ? <ReviewBadge /> : null}
+                <p className="text-sm font-semibold whitespace-nowrap text-[#29422e]">
+                  금액
                 </p>
                 <p
                   id={`${allocationId}-amount-value`}
@@ -163,7 +154,6 @@ export function SalesSlipItemEditor({
             />
           </div>
         </div>
-        {notes}
         {showAllocations ? (
           <div className="rounded-md bg-muted p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

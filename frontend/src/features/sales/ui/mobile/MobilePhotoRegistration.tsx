@@ -15,6 +15,7 @@ import {
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
+import { ActiveReviewContext } from "../common/InputReview";
 import { PhotoZoomDialog } from "../slips/SalesSlipPhotoViewer";
 import {
   PhotoDocumentForm,
@@ -23,6 +24,7 @@ import {
   PhotoFileInputs,
   PhotoRegionEditorHost,
   PhotoRegistrationProgress,
+  PhotoReviewList,
   PhotoStatusBadge,
   photoDataUrl,
 } from "../slips/PhotoRegistrationParts";
@@ -110,10 +112,12 @@ export function MobilePhotoRegistration({
         <DialogDescription className="sr-only">
           전표 사진을 추가하고 자동 입력한 뒤 확인해 저장합니다.
         </DialogDescription>
-        <PhotoRegistrationProgress
-          screen={screen}
-          stoppable={Boolean(detail) || photos.busy !== "read"}
-        />
+        <div className="shrink-0 border-b border-border bg-secondary px-3 py-1.5 empty:hidden">
+          <PhotoRegistrationProgress
+            screen={screen}
+            stoppable={Boolean(detail) || photos.busy !== "read"}
+          />
+        </div>
         {detail ? (
           <PhotoDetail
             screen={screen}
@@ -283,6 +287,7 @@ function PhotoDetail({
 }) {
   const { photos } = screen;
   const busy = screen.isLocked(entry);
+  const [activeReview, setActiveReview] = useState<string | null>(null);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -400,7 +405,16 @@ function PhotoDetail({
         ) : null}
         <PhotoEntryNotes entry={entry} />
       </section>
-      <PhotoDocumentForm screen={screen} entry={entry} />
+      <PhotoReviewList
+        screen={screen}
+        entry={entry}
+        active={activeReview}
+        onActivate={setActiveReview}
+        className="p-3 pb-0"
+      />
+      <ActiveReviewContext value={activeReview}>
+        <PhotoDocumentForm screen={screen} entry={entry} />
+      </ActiveReviewContext>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   DEFAULT_PREVIEW_WIDTH,
   PREVIEW_EDGES,
   clampPreviewWidth,
+  positionClearOf,
   resizedPreview,
   type PreviewEdge,
 } from "../../lib/floatingPreviewSize";
@@ -51,6 +52,7 @@ export function SalesSlipFloatingPhoto({
   photoArea,
   width,
   onWidthChange,
+  avoid,
 }: {
   src: string;
   scrollRoot: RefObject<HTMLDivElement | null>;
@@ -58,6 +60,8 @@ export function SalesSlipFloatingPhoto({
   /** Width the person chose, or undefined for the first size. */
   width?: number;
   onWidthChange: (width: number) => void;
+  /** `data-review-target` of the field being looked at, which must not stay covered. */
+  avoid: string | null;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const [floating, setFloating] = useState(false);
@@ -149,6 +153,35 @@ export function SalesSlipFloatingPhoto({
     },
     [],
   );
+
+  // Only when another field is reached: a photo dragged over a field afterwards stays there.
+  useEffect(() => {
+    const root = scrollRoot.current;
+    const photo = element.current;
+    if (!floating || !avoid || !root || !photo) return;
+    const request = requestAnimationFrame(() => {
+      const field = root.querySelector(`[data-review-target="${avoid}"]`);
+      if (!field) return;
+      const box = field.getBoundingClientRect();
+      const origin = root.getBoundingClientRect();
+      setPosition((current) =>
+        current
+          ? positionClearOf(
+              current,
+              { width: photo.offsetWidth, height: photo.offsetHeight },
+              {
+                x: box.x - origin.x,
+                y: box.y - origin.y,
+                width: box.width,
+                height: box.height,
+              },
+              { width: root.clientWidth, height: root.clientHeight },
+            )
+          : current,
+      );
+    });
+    return () => cancelAnimationFrame(request);
+  }, [avoid, floating, scrollRoot]);
 
   return (
     <div

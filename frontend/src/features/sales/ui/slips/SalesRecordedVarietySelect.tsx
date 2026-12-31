@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Select from "react-select";
 import {
-  ReviewBadge,
   ReviewField,
   ReviewSelectInput,
   type InputReview,
@@ -83,7 +82,6 @@ export function SalesRecordedVarietySelect({
     <ReviewField
       id={`${id}-review`}
       review={review}
-      disabled={disabled}
       className={
         compactLabel
           ? "min-w-0"
@@ -104,7 +102,6 @@ export function SalesRecordedVarietySelect({
               품종명 / 속 <span className="text-red-600">*</span>
             </>
           )}
-          {review ? <ReviewBadge /> : null}
         </label>
         <Select<Option, false>
           components={{ Input: ReviewSelectInput }}

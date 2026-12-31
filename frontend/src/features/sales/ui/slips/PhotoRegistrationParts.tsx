@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 import dynamic from "next/dynamic";
 import {
   Check,
@@ -17,6 +17,7 @@ import {
 import { SalesSlipCreateForm } from "./SalesSlipCreateForm";
 import { SalesSlipPhotoProgress } from "./SalesSlipPhotoProgress";
 import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
+import { SalesSlipReviewList } from "./SalesSlipReviewList";
 import { SalesSlipSourceRegions } from "./SalesSlipSourceRegions";
 import type {
   PhotoEntry,
@@ -157,6 +158,13 @@ export function PhotoFileInputs({
   );
 }
 
+/** What the registration is doing now; shown in place of the 자동 입력 button. */
+export function photoOperation({ photos }: PhotoRegistrationScreen) {
+  if (photos.cancelling) return "cancel";
+  // A document being read again stays visible here while others are edited or saved.
+  return photos.reading ? "read" : photos.busy;
+}
+
 export function PhotoRegistrationProgress({
   screen,
   stoppable = true,
@@ -166,12 +174,7 @@ export function PhotoRegistrationProgress({
   stoppable?: boolean;
 }) {
   const { photos } = screen;
-  // A document being read again stays visible here while others are edited or saved.
-  const operation = photos.cancelling
-    ? "cancel"
-    : photos.reading
-      ? "read"
-      : photos.busy;
+  const operation = photoOperation(screen);
   if (!operation) return null;
   return (
     <SalesSlipPhotoProgress
@@ -309,6 +312,35 @@ export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
   );
 }
 
+/** What has to be looked at on a document photo that is not saved yet. */
+export function PhotoReviewList({
+  screen,
+  entry,
+  ...props
+}: {
+  screen: PhotoRegistrationScreen;
+  entry: PhotoEntry;
+} & Pick<
+  ComponentProps<typeof SalesSlipReviewList>,
+  "active" | "onActivate" | "followsForm" | "className"
+>) {
+  const { photos } = screen;
+  if (!entry.parentId || entry.save === "saved") return null;
+  return (
+    <SalesSlipReviewList
+      form={entry.form}
+      disabled={screen.isLocked(entry) || Boolean(entry.pendingPayload)}
+      actions={{
+        confirm: photos.confirmReview,
+        resolveReread: photos.resolveReread,
+        confirmSharedQuantity: photos.confirmSharedQuantity,
+        releaseSharedQuantity: photos.releaseSharedQuantity,
+      }}
+      {...props}
+    />
+  );
+}
+
 /** Slip form of the selected document photo, or its saved notice. */
 export function PhotoDocumentForm({
   screen,
@@ -338,12 +370,7 @@ export function PhotoDocumentForm({
       readOnly={screen.isLocked(entry) || Boolean(entry.pendingPayload)}
       errorMessage={entry.error}
       form={entry.form}
-      reviewActions={{
-        confirm: photos.confirmReview,
-        resolveReread: photos.resolveReread,
-        confirmSharedQuantity: photos.confirmSharedQuantity,
-        releaseSharedQuantity: photos.releaseSharedQuantity,
-      }}
+      onConfirmReview={photos.confirmReview}
       mode="create"
       saving={screen.isLocked(entry)}
       totalAmount={calculateSalesTotal(entry.form.items)}
