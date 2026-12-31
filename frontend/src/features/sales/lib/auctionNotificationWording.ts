@@ -31,7 +31,7 @@ export const auctionNotificationWording = {
   AUCTION_WINDOW_EXPIRED: {
     title: "경매 기간 만료",
     detail: ({ counts }) =>
-      `출하 품목 ${count(counts.lots)}건 · 반환 여부 검토 필요`,
+      `출하 품목 ${count(counts.lots)}건 · 반환·정산 누락 확인`,
   },
 } satisfies NotificationWordings<
   | "AUCTION_RESULT_ARRIVED"

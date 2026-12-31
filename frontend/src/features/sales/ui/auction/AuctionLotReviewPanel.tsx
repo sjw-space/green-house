@@ -13,7 +13,10 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
 import { dismissAuctionLotReview } from "../../api/salesApi";
-import { auctionReviewLabel } from "../../lib/auctionDisplay";
+import {
+  auctionReviewDescription,
+  auctionReviewLabel,
+} from "../../lib/auctionDisplay";
 import { salesQueryKeys } from "../../model/salesQueryKeys";
 
 type DismissTarget = { lotId: number; reviewId: number };
@@ -70,8 +73,13 @@ export function AuctionLotReviewPanel({
             <div className="min-w-0">
               <strong className="block text-sm text-[#1f2a22]">
                 {auctionReviewLabel(item)}
+                {item.reviewType === "WINDOW_EXPIRED"
+                  ? ` · ${lot.waitingQuantity.toLocaleString()}분 남음`
+                  : ""}
               </strong>
-              <p className="mt-1 text-[#5c6960]">{item.reason}</p>
+              <p className="mt-1 text-[#5c6960]">
+                {auctionReviewDescription(item)}
+              </p>
               <p className="mt-1 text-[#738077]">
                 {formatShortDate(item.openedAt)} 열림
                 {item.windowEndDate

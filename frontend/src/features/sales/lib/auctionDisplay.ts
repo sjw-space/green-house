@@ -22,7 +22,7 @@ const reviewTypeLabels: Record<AuctionLotReviewType, string> = {
   QUANTITY_MISMATCH: "수량 불일치",
   RESULT_INSPECTION: "결과 확인",
   INFERRED_RETURN: "반환 추정",
-  WINDOW_EXPIRED: "반환 추정(경매 기간 만료)",
+  WINDOW_EXPIRED: "경매 기간 만료",
   MANUAL_REVIEW: "수동 확인",
 };
 
@@ -54,6 +54,18 @@ export function auctionReviewLabel(
   review: Pick<AuctionLotReview, "reviewType">,
 ) {
   return reviewTypeLabels[review.reviewType] ?? review.reviewType;
+}
+
+/**
+ * What to check for a review. The reason stored for an expired window guesses a return, but all
+ * that is known is that the remainder has no sale recorded.
+ */
+export function auctionReviewDescription(
+  review: Pick<AuctionLotReview, "reviewType" | "reason">,
+) {
+  return review.reviewType === "WINDOW_EXPIRED"
+    ? "반환 또는 정산 누락 여부 확인"
+    : review.reason;
 }
 
 export function auctionAttemptStatusLabel(status: string) {

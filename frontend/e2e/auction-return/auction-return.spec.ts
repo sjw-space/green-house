@@ -443,7 +443,9 @@ test("a remainder without an unsold auction is closed from the expired review", 
   await page.reload();
   const review = page
     .getByRole("listitem")
-    .filter({ hasText: "반환 추정(경매 기간 만료)" });
+    .filter({ hasText: "경매 기간 만료 · 30분 남음" });
+  await expect(review).toContainText("반환 또는 정산 누락 여부 확인");
+  await expect(review).not.toContainText("반환 추정");
   await expect(review.getByRole("button", { name: "검토 닫기" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "유찰 처리", exact: true }),
