@@ -16,6 +16,13 @@ import type { VarietyOption } from "@/entities/farm/types";
 import { getSalesRecordedVarieties } from "../../api/salesApi";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
+import type { SalesNameCandidate } from "../../model/types";
+import { withSuggestedGroup } from "../../lib/salesNameSuggestions";
+import {
+  SuggestedGroup,
+  suggestedGroupStyles,
+} from "../common/suggestedSelect";
+
 type Option = {
   id: number;
   value: string;
@@ -32,6 +39,7 @@ export function SalesRecordedVarietySelect({
   onSelect,
   review,
   compactLabel,
+  suggestions = [],
 }: {
   name: string;
   genus: string;
@@ -41,6 +49,8 @@ export function SalesRecordedVarietySelect({
   review?: InputReview;
   /** In a table cell: fills the cell, and this name is only read out. */
   compactLabel?: string;
+  /** Registered names close to the one read from the photo. */
+  suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
   const [keyword, setKeyword] = useState("");
@@ -62,6 +72,19 @@ export function SalesRecordedVarietySelect({
     name: variety.name,
     genus: variety.genus,
   }));
+  const selectOptions = normalized
+    ? options
+    : withSuggestedGroup(
+        suggestions.map((candidate) => ({
+          id: Number(candidate.id),
+          value: candidate.id,
+          label: `${candidate.name} / ${candidate.genus}`,
+          name: candidate.name,
+          genus: candidate.genus,
+        })),
+        options,
+        "다른 품종",
+      );
   const selectedValue = varietyId || JSON.stringify([genus, name]);
   const selected = name
     ? (options.find(
@@ -104,13 +127,13 @@ export function SalesRecordedVarietySelect({
           )}
         </label>
         <Select<Option, false>
-          components={{ Input: ReviewSelectInput }}
+          components={{ Group: SuggestedGroup, Input: ReviewSelectInput }}
           inputId={id}
           aria-describedby={`${id}-review`}
           instanceId={id}
           inputValue={keyword}
           value={selected}
-          options={options}
+          options={selectOptions}
           filterOption={null}
           isDisabled={disabled}
           isLoading={query.isFetching}
@@ -124,6 +147,7 @@ export function SalesRecordedVarietySelect({
           }
           styles={{
             ...menuAboveBars,
+            ...suggestedGroupStyles,
             control: (base) => ({
               ...base,
               minHeight: 40,

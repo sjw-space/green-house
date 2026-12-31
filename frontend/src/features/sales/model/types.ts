@@ -79,6 +79,8 @@ export type SalesSlipForm = {
   internalMemo: string;
   items: SalesItemForm[];
   partnerCandidates?: SalesNameCandidate[];
+  /** The partner's name as read from the photo. */
+  writtenPartnerName?: string;
   sharedQuantities?: SalesSharedQuantity[];
   reread?: Partial<SalesSlipForm>;
 };

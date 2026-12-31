@@ -13,7 +13,7 @@ import {
   revealSelectOnPhone,
 } from "@/shared/ui/reactSelectPhoneMenu";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
-import Select from "react-select";
+import CreatableSelect from "react-select/creatable";
 import {
   ReviewField,
   ReviewSelectInput,
@@ -23,11 +23,25 @@ import {
   businessPartnerOptionQueryOptions,
   businessPartnerSearchQueryOptions,
 } from "../../model/salesQueryOptions";
+import type { SalesNameCandidate } from "../../model/types";
+import {
+  isSameName,
+  nameToRegister,
+  withSuggestedGroup,
+} from "../../lib/salesNameSuggestions";
+import { BusinessPartnerQuickCreateDialog } from "../partners/BusinessPartnerQuickCreateDialog";
+import {
+  CreatableMenuList,
+  SuggestedGroup,
+  suggestedGroupStyles,
+} from "./suggestedSelect";
 
 type PartnerSelectOption = {
   value: string;
   label: string;
-  partner: BusinessPartnerOption;
+  /** Null on the option that registers a new partner. */
+  partner: BusinessPartnerOption | null;
+  __isNew__?: boolean;
 };
 
 export function BusinessPartnerSelect({
@@ -40,6 +54,9 @@ export function BusinessPartnerSelect({
   required = false,
   disabled = false,
   review,
+  creatable = false,
+  writtenName = "",
+  suggestions = [],
 }: {
   label: string;
   layout?: "stacked" | "row";
@@ -50,10 +67,17 @@ export function BusinessPartnerSelect({
   required?: boolean;
   disabled?: boolean;
   review?: InputReview;
+  /** Offers to register a name that is not in the list. */
+  creatable?: boolean;
+  /** The name read from the photo of the slip. */
+  writtenName?: string;
+  /** Registered names close to `writtenName`. */
+  suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState("");
+  const [newName, setNewName] = useState<string | null>(null);
   const optionsQuery = useInfiniteQuery(
     businessPartnerSearchQueryOptions(
       keyword,
@@ -65,6 +89,16 @@ export function BusinessPartnerSelect({
     ...businessPartnerOptionQueryOptions(Number(value)),
     enabled: value !== "",
   });
+  const written = value ? "" : writtenName.trim();
+  // The name may have been registered since the photo was read, from another slip for one.
+  const writtenQuery = useInfiniteQuery({
+    ...businessPartnerSearchQueryOptions(
+      written,
+      auctionHouse,
+      activeOnly ? true : undefined,
+    ),
+    enabled: creatable && written !== "",
+  });
   const options = uniqueOptions(
     optionsQuery.data?.pages.flatMap((page) => page.content) ?? [],
   );
@@ -75,12 +109,36 @@ export function BusinessPartnerSelect({
     : value
       ? fallbackOption(value)
       : null;
-  const selectOptions = options.map(toOption);
+  const suggested = uniqueOptions([
+    ...(writtenQuery.data?.pages.flatMap((page) => page.content) ?? []).filter(
+      (partner) => isSameName(partner.name, written),
+    ),
+    ...suggestions.map((candidate) => ({
+      id: Number(candidate.id),
+      name: candidate.name,
+      active: true,
+    })),
+  ]);
+  const selectOptions = keyword.trim()
+    ? options.map(toOption)
+    : withSuggestedGroup(
+        suggested.map(toOption),
+        options.map(toOption),
+        `다른 ${label}`,
+      );
+  const nameToCreate =
+    creatable && !optionsQuery.isError && !writtenQuery.isError
+      ? nameToRegister(
+          keyword,
+          written,
+          [...suggested, ...options].map((partner) => partner.name),
+        )
+      : null;
   const hasError =
     optionsQuery.isError || (value !== "" && selectedQuery.isError);
 
   function handleChange(option: SingleValue<PartnerSelectOption>) {
-    if (option) {
+    if (option?.partner) {
       queryClient.setQueryData(
         businessPartnerOptionQueryOptions(option.partner.id).queryKey,
         option.partner,
@@ -113,8 +171,26 @@ export function BusinessPartnerSelect({
         className="min-w-0 space-y-1"
       >
         {layout === "row" ? null : labelElement}
-        <Select<PartnerSelectOption, false>
-          components={{ Input: ReviewSelectInput }}
+        <CreatableSelect<PartnerSelectOption, false>
+          components={{
+            Input: ReviewSelectInput,
+            Group: SuggestedGroup,
+            MenuList: CreatableMenuList,
+          }}
+          // The server searches, by the other names of a partner too.
+          filterOption={null}
+          isValidNewOption={() => nameToCreate !== null}
+          formatCreateLabel={() => `+ “${nameToCreate}” 새로 등록`}
+          getNewOptionData={(_, optionLabel) => ({
+            value: "new",
+            label: String(optionLabel),
+            partner: null,
+            __isNew__: true,
+          })}
+          onCreateOption={() => {
+            setNewName(nameToCreate);
+            setKeyword("");
+          }}
           required={required}
           inputId={id}
           aria-describedby={`${id}-review`}
@@ -122,8 +198,14 @@ export function BusinessPartnerSelect({
           inputValue={keyword}
           isClearable
           isDisabled={disabled}
-          isLoading={optionsQuery.isFetching || selectedQuery.isFetching}
-          isOptionDisabled={(option) => activeOnly && !option.partner.active}
+          isLoading={
+            optionsQuery.isFetching ||
+            selectedQuery.isFetching ||
+            writtenQuery.isFetching
+          }
+          isOptionDisabled={(option) =>
+            activeOnly && option.partner?.active === false
+          }
           loadingMessage={() => `${label} 검색 중`}
           menuPosition="fixed"
           noOptionsMessage={() =>
@@ -132,9 +214,17 @@ export function BusinessPartnerSelect({
               : "검색 결과가 없습니다."
           }
           options={selectOptions}
-          placeholder={activeOnly ? `${label} 검색` : "전체"}
+          placeholder={
+            written
+              ? `사진에는 “${written}”`
+              : activeOnly
+                ? `${label} 검색`
+                : "전체"
+          }
           styles={{
             ...selectStyles,
+            ...suggestedGroupStyles,
+            ...(written ? { placeholder: writtenPlaceholder } : {}),
             ...(review
               ? {
                   control: (
@@ -181,6 +271,17 @@ export function BusinessPartnerSelect({
           </p>
         ) : null}
       </ReviewField>
+      {newName !== null ? (
+        <BusinessPartnerQuickCreateDialog
+          name={newName}
+          auctionHouse={auctionHouse === true}
+          onClose={() => setNewName(null)}
+          onCreated={(partner) => {
+            setNewName(null);
+            handleChange(toOption(partner));
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -205,6 +306,17 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
   return Array.from(
     new Map(options.map((option) => [option.id, option])).values(),
   );
+}
+
+function writtenPlaceholder(base: CSSObjectWithLabel) {
+  return {
+    ...selectStyles.placeholder(base),
+    color: "#78350f",
+    fontWeight: 600,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap" as const,
+  };
 }
 
 const selectStyles = {
@@ -249,7 +361,11 @@ const selectStyles = {
   }),
   option: (
     base: CSSObjectWithLabel,
-    state: { isSelected: boolean; isFocused: boolean },
+    state: {
+      isSelected: boolean;
+      isFocused: boolean;
+      data: PartnerSelectOption;
+    },
   ) => ({
     ...base,
     backgroundColor: state.isSelected
@@ -257,7 +373,7 @@ const selectStyles = {
       : state.isFocused
         ? "#f3f9f3"
         : "#ffffff",
-    color: "#17251b",
+    color: state.data.__isNew__ ? "#10783a" : "#17251b",
     fontSize: 14,
     padding: "8px 12px",
   }),

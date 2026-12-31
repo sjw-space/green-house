@@ -74,6 +74,7 @@ export function withRecognizedSalesSlip(
     saleDate: validDate ? date! : form.saleDate,
     partnerId: partnerId ?? form.partnerId,
     partnerCandidates: toCandidates(result.partnerCandidates),
+    writtenPartnerName: result.rawPartnerName ?? undefined,
     sharedQuantities: sharedQuantities.map(({ id, quantity }) => ({
       id,
       quantity,
