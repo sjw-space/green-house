@@ -19,6 +19,7 @@ public interface SalesSlipRepositoryCustom {
       String salesStatus,
       String keyword,
       List<Long> matchingPartnerIds,
+      List<Long> matchingVarietyIds,
       Pageable pageable,
       SalesType salesType);
 }

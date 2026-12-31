@@ -12,6 +12,9 @@ public interface VarietyRepositoryCustom {
   /** Every variety with its alias, active ones first, then by name. */
   List<VarietySearchNameProjection> findSearchNames();
 
+  /** Every variety whose name or alias contains the keyword, inactive ones included. */
+  List<Long> findIdsByNameContaining(String keyword);
+
   List<String> findDistinctGenera();
 
   List<VarietyNameProjection> findActiveNames();

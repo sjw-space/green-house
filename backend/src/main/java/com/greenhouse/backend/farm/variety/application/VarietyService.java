@@ -82,6 +82,15 @@ public class VarietyService implements VarietySearchApi {
 
   @Override
   @Transactional(readOnly = true)
+  public List<Long> findIdsByNameContaining(String keyword) {
+    String normalizedKeyword = normalize(keyword);
+    return normalizedKeyword == null
+        ? List.of()
+        : varietyRepository.findIdsByNameContaining(normalizedKeyword);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public List<String> findActiveNamesWithLinkedGroups() {
     return varietyRepository.findActiveNamesWithLinkedGroups();
   }

@@ -11,6 +11,9 @@ public interface VarietySearchApi {
   /** 식별자 검증용 일괄 조회. 비활성 품종도 포함하며 최대 500개만 허용한다. */
   List<Option> findOptionsByIds(Set<Long> ids);
 
+  /** 이름이나 별칭에 검색어가 들어간 품종의 ID 전체. 과거 기록을 찾을 수 있도록 비활성 품종도 포함한다. */
+  List<Long> findIdsByNameContaining(String keyword);
+
   /** 세션 초기 참고용 전체 이름. 활성 품종 중 수량과 무관하게 연결된 난 묶음이 있는 이름을 중복 제거한다. */
   List<String> findActiveNamesWithLinkedGroups();
 

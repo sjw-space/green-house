@@ -95,8 +95,17 @@ class SalesAuctionBoundaryPostgresE2ETest extends WorkE2ETestBase {
 
   @Test
   void salesSearchKeepsContactFieldsAndLiteralWildcards() {
+    jdbc.update("UPDATE sales_slips SET internal_memo = 'Internal Note' WHERE id = ?", slipId);
     for (String term :
-        List.of("owner needle", "010-5555", "alpha%_", Long.toString(slipId), "Slip Memo")) {
+        List.of(
+            "owner needle",
+            "010-5555",
+            "alpha%_",
+            Long.toString(slipId),
+            "Slip Memo",
+            "Internal Note",
+            "Item Memo",
+            "snow white")) {
       assertThat(sales.getSalesSlipPage(null, null, null, null, null, term, 0, 10).totalElements())
           .as(term)
           .isEqualTo(1);

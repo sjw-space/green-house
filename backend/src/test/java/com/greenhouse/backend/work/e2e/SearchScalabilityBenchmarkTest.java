@@ -109,10 +109,10 @@ class SearchScalabilityBenchmarkTest extends WorkE2ETestBase {
       long salesParameters = QueryShapeCapture.maxParameters(capture.stop());
       assertThat(page.totalElements()).isEqualTo(count);
       assertThat(page.content()).hasSize(1);
-      // Partner search batches + document/partner lookup + Direct prices,
+      // Partner search batches + Variety search + document/partner lookup + Direct prices,
       // confirmed payment allocations and reconciliation evidence for this one-row page.
       // The last page already shows the total, so no count query runs.
-      assertThat(salesQueries).isEqualTo(count / 500 + 6);
+      assertThat(salesQueries).isEqualTo(count / 500 + 7);
       assertThat(salesParameters).isLessThanOrEqualTo(500);
       for (int spaces : List.of(1, 20)) {
         String words = "word ".repeat(spaces - 1);
