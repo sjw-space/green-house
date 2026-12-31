@@ -226,10 +226,12 @@ function DialogContent({
         }}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-[1001] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-white shadow-xl focus:outline-none",
+          // Centred by margins. Under `translate` the fixed menus of `react-select` would be placed
+          // from this window, not the screen.
+          "fixed inset-0 z-[1001] m-auto h-fit w-[calc(100%-2rem)] bg-white shadow-xl focus:outline-none",
           className,
           (phoneScreen || phoneSheet) &&
-            "max-lg:flex max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:flex-col max-lg:overflow-hidden max-lg:border-0 max-lg:p-0",
+            "max-lg:flex max-lg:w-full max-lg:max-w-none max-lg:flex-col max-lg:overflow-hidden max-lg:border-0 max-lg:p-0",
           phoneScreen &&
             "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:rounded-none max-lg:shadow-none",
           phoneSheet &&

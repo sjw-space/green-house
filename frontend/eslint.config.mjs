@@ -109,6 +109,23 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    name: "greenhouse/windows-without-translate",
+    files: ["src/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "Literal[value=/(^|[\\s:])-?translate-/]",
+          "TemplateElement[value.raw=/(^|[\\s:])-?translate-/]",
+        ].map((classNames) => ({
+          selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.object.name="DialogPrimitive"][name.property.name="Content"]) ${classNames}`,
+          message:
+            "Place windows by inset and margin: under translate the fixed menus of react-select open away from their field.",
+        })),
+      ],
+    },
+  },
+  {
     name: "greenhouse/intentionally-unused",
     rules: {
       // A leading underscore marks a value kept on purpose (e.g. a deprecated prop).

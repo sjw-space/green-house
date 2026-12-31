@@ -673,7 +673,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
   - 아래 시트(`phoneSheet`, 휴대폰 전용이면 `SheetContent title`): 하나를 고르거나 한두 칸을 입력하는 창. 오른쪽 위 `✕`로 닫는다.
   - 가운데 창(둘 다 없음): 예·아니요만 묻는 확인 창.
   - 본문은 `DialogBody`, 단추는 아래에 붙는 `DialogActions`(시트는 `SheetActions`)에 넣는다. PC용 머리글과 닫기만 하는 단추는 `max-lg:hidden`으로 숨긴다. `‹`·`✕`·바깥 누름은 뒤로가기와 같은 함수를 쓰므로 화면에서 따로 처리하지 않는다.
-- `react-select`가 있는 창은 `translate`로 가운데 맞추지 않고 `inset`·`margin`과 `translate-none`으로 맞춘다. `transform`이 있는 창 안에서는 `position: fixed` 목록이 엉뚱한 곳에 열린다. 창 안의 팝오버는 공통 `popover`를 쓰면 창 안에 그려지고 Esc가 팝오버만 닫는다. 도움말은 `InfoPopover`로 넣는다.
+- 공통 창(`DialogContent`)은 `translate`가 아니라 여백으로 가운데 맞춘다. `translate`나 `transform`이 있는 창 안에서는 `react-select`의 `position: fixed` 목록이 화면이 아니라 창을 기준으로 놓여 엉뚱한 곳에 열린다. 화면별 `className`에도 `translate-*`를 넣지 않고, 한쪽에 붙이는 창은 `right-auto m-0`처럼 위치와 여백으로 맞춘다. 창 안의 팝오버는 공통 `popover`를 쓰면 창 안에 그려지고 Esc가 팝오버만 닫는다. 도움말은 `InfoPopover`로 넣는다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount한다. 서버는 user agent로 짐작한 화면을 먼저 그리고(`guessMobileLayout`), 브라우저가 실제 폭으로 바로잡는다. 짐작할 수 없는 안드로이드 태블릿은 값이 정해지기 전(null)이므로 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
 - 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다. 작업 등록이 여기에 해당하며, 세로로 든 태블릿에서는 쓸 수 있도록 이 구분만 768px(Tailwind `md`)을 기준으로 한다.

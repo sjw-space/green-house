@@ -60,9 +60,7 @@ export function DialogFrame({
       onOpenChange={(open) => !open && !saving && onClose()}
     >
       <DialogContent
-        // Centred by margins: under `translate` the fixed menus of its selects would be placed from
-        // this window, not the screen.
-        className={`inset-0 m-auto flex h-fit max-h-[calc(100dvh-2rem)] translate-none flex-col rounded-md ${width}`}
+        className={`flex max-h-[calc(100dvh-2rem)] flex-col rounded-md ${width}`}
         {...(phoneBack
           ? { phoneScreen: { title, back: phoneBack } }
           : { phoneSheet: { title } })}

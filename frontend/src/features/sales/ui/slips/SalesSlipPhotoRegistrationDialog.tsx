@@ -97,15 +97,6 @@ function DesktopPhotoRegistration({
         showCloseButton={false}
         aria-describedby={undefined}
         className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
-        style={{
-          top: "1rem",
-          bottom: "1rem",
-          left: "1rem",
-          right: "1rem",
-          margin: "auto",
-          transform: "none",
-          translate: "none",
-        }}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           requestClose();
