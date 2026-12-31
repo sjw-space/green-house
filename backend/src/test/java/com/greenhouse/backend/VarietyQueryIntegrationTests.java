@@ -139,7 +139,7 @@ class VarietyQueryIntegrationTests extends AbstractBackendIntegrationTest {
         .extracting(VarietySearchApi.Option::id)
         .containsExactly(name.getId(), alias.getId());
     assertThat(searchOptions("AI-NAME", null, 10)).isEmpty();
-    assertThat(varietyRepository.search("AI-NAME", null, null, PageRequest.of(0, 10)))
+    assertThat(varietyRepository.search("AI-NAME", null, null, null, PageRequest.of(0, 10)))
         .extracting(Variety::getId)
         .containsExactly(name.getId());
   }

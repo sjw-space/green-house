@@ -187,6 +187,7 @@ public class VarietyMergeService {
   private static Pair pair(List<Variety> found, Long keptId, Long mergedId) {
     if (found.size() != 2) throw new NotFoundException("품종을 찾을 수 없습니다.");
     var byId = found.stream().collect(Collectors.toMap(Variety::getId, Function.identity()));
+    found.forEach(Variety::requireCultivar);
     return new Pair(byId.get(keptId), byId.get(mergedId));
   }
 

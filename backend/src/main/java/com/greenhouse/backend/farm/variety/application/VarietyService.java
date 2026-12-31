@@ -9,14 +9,17 @@ import com.greenhouse.backend.common.search.NameIndex;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationDetails;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSources;
 import com.greenhouse.backend.farm.api.orchid.mutation.UpdateOrchidGroupMutationCommand;
+import com.greenhouse.backend.farm.api.variety.VarietyKind;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi.Option;
 import com.greenhouse.backend.farm.inbound.repository.InboundRecordRepository;
 import com.greenhouse.backend.farm.mutation.engine.OrchidGroupMutationEngine;
 import com.greenhouse.backend.farm.orchid.repository.OrchidGroupRepository;
+import com.greenhouse.backend.farm.spi.variety.VarietySalesItems;
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.greenhouse.backend.farm.variety.repository.VarietyMergeRepository;
 import com.greenhouse.backend.farm.variety.repository.VarietyRepository;
+import com.greenhouse.backend.farm.variety.repository.VarietySearchNameProjection;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyConnectedOrchidGroupResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyCreateRequest;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyGeneraResponse;
@@ -48,6 +51,10 @@ public class VarietyService implements VarietySearchApi {
 
   private final InboundRecordRepository inboundRecordRepository;
 
+  private final VarietySalesItems salesItems;
+
+  private final VarietyCodes codes;
+
   private final VarietyResponseAssembler responseAssembler;
 
   private final VarietyAuditSupport auditSupport;
@@ -60,11 +67,11 @@ public class VarietyService implements VarietySearchApi {
   @Transactional(readOnly = true)
   public NameIndex<Option> openNameIndex() {
     return new NameIndex<>(
-        varietyRepository.findSearchNames().stream()
+        usedNames().stream()
             .map(
                 v ->
                     new NameIndex.Entry<>(
-                        new Option(v.id(), v.name(), v.genus(), v.active()),
+                        new Option(v.id(), v.name(), v.genus(), v.active(), v.kind()),
                         v.name(),
                         v.alias() == null ? List.of() : List.of(v.alias().split(","))))
             .toList());
@@ -76,7 +83,7 @@ public class VarietyService implements VarietySearchApi {
     if (ids.size() > 500) throw new IllegalArgumentException("품종은 한 번에 최대 500개까지 확인할 수 있습니다.");
     if (ids.isEmpty()) return List.of();
     return varietyRepository.findAllById(ids).stream()
-        .map(v -> new Option(v.getId(), v.getName(), v.getGenus(), v.isActive()))
+        .map(v -> new Option(v.getId(), v.getName(), v.getGenus(), v.isActive(), v.getKind()))
         .toList();
   }
 
@@ -104,18 +111,34 @@ public class VarietyService implements VarietySearchApi {
   @Override
   @Transactional(readOnly = true)
   public List<String> findRegisteredNames() {
-    return varietyRepository.findDistinctNames();
+    return usedNames().stream().map(VarietySearchNameProjection::name).distinct().toList();
+  }
+
+  /** Slip-only entries that no slip uses would only make a written name ambiguous. */
+  private List<VarietySearchNameProjection> usedNames() {
+    var names = varietyRepository.findSearchNames();
+    var slipOnly =
+        names.stream()
+            .filter(name -> name.kind().slipOnly())
+            .map(VarietySearchNameProjection::id)
+            .toList();
+    if (slipOnly.isEmpty()) return names;
+    var used = salesItems.countByVarietyIds(slipOnly).keySet();
+    return names.stream()
+        .filter(name -> !name.kind().slipOnly() || used.contains(name.id()))
+        .toList();
   }
 
   @Transactional(readOnly = true)
   public PageResponse<VarietyResponse> getVarieties(
-      String keyword, String genus, Boolean active, int page, int size) {
+      String keyword, String genus, Boolean active, Boolean unnamed, int page, int size) {
     PageRequests.validate(page, size);
     var result =
         varietyRepository.search(
             normalize(keyword) == null ? "" : normalize(keyword),
             normalize(genus) == null ? "" : normalize(genus),
             active,
+            unnamed,
             PageRequest.of(
                 page,
                 size,
@@ -135,61 +158,90 @@ public class VarietyService implements VarietySearchApi {
         varietyRepository.findActiveNames().stream()
             .map(variety -> new VarietyNameResponse(variety.id(), variety.genus(), variety.name()))
             .toList();
-    return new VarietyGeneraResponse(varietyRepository.findDistinctGenera(), varieties);
+    var slipVarieties =
+        usedNames().stream()
+            .filter(name -> name.kind().slipOnly())
+            .map(name -> new VarietyNameResponse(name.id(), name.genus(), name.name()))
+            .toList();
+    return new VarietyGeneraResponse(
+        varietyRepository.findDistinctGenera(), varieties, slipVarieties);
   }
 
   public VarietyResponse create(VarietyCreateRequest request) {
-    String genus = normalizeRequired(request.genus());
-    String name = normalizeRequired(request.name());
-    validateUniqueVariety(genus, name, null);
-    var variety =
-        new Variety(
-            nextCode(),
-            genus,
-            name,
-            normalize(request.alias()),
-            normalize(request.defaultPotSize()),
-            normalizeColor(request.color()),
-            true,
-            normalize(request.description()),
-            normalize(request.memo()));
-    Variety saved = varietyRepository.save(variety);
+    Variety saved =
+        varietyRepository.save(
+            Boolean.TRUE.equals(request.unnamed()) ? unnamed(request) : named(request));
     auditSupport.record(AuditAction.CREATED, saved, null, auditSupport.snapshot(saved));
     return responseAssembler.assemble(saved);
   }
 
+  private Variety named(VarietyCreateRequest request) {
+    String genus = normalizeRequired(request.genus());
+    String name = normalizeRequired(request.name());
+    Variety.requireCultivarName(genus, name);
+    validateUniqueVariety(genus, name, null);
+    return new Variety(
+        codes.next(),
+        genus,
+        name,
+        normalize(request.alias()),
+        normalize(request.defaultPotSize()),
+        normalizeColor(request.color()),
+        true,
+        normalize(request.description()),
+        normalize(request.memo()));
+  }
+
+  private Variety unnamed(VarietyCreateRequest request) {
+    return Variety.unnamed(
+        codes.next(),
+        normalizeRequired(request.genus()),
+        varietyRepository.nextUnnamedNumber(),
+        normalize(request.alias()),
+        normalize(request.defaultPotSize()),
+        normalizeColor(request.color()),
+        normalize(request.description()),
+        normalize(request.memo()));
+  }
+
   public Variety resolveInboundVariety(Long varietyId, InboundVarietyInput newVariety) {
     if (varietyId != null) {
-      return varietyRepository
-          .findById(varietyId)
-          .orElseThrow(() -> new NotFoundException("품종을 찾을 수 없습니다."));
+      var variety = findVariety(varietyId);
+      variety.requireCultivar();
+      return variety;
     }
     if (newVariety == null) {
       throw new IllegalArgumentException("품종을 선택하거나 새 품종을 입력해야 합니다.");
     }
     String genus = normalizeRequired(newVariety.genus());
     String name = normalizeRequired(newVariety.name());
-    return varietyRepository
-        .findByGenusAndName(genus, name)
-        .orElseGet(
-            () ->
-                varietyRepository.save(
-                    new Variety(
-                        nextCode(),
-                        genus,
-                        name,
-                        null,
-                        normalize(newVariety.defaultPotSize()),
-                        true,
-                        null,
-                        normalize(newVariety.memo()))));
+    var registered = varietyRepository.findByGenusAndName(genus, name);
+    if (registered.isPresent()) {
+      registered.get().requireCultivar();
+      return registered.get();
+    }
+    Variety.requireCultivarName(genus, name);
+    return varietyRepository.save(
+        new Variety(
+            codes.next(),
+            genus,
+            name,
+            null,
+            normalize(newVariety.defaultPotSize()),
+            true,
+            null,
+            normalize(newVariety.memo())));
   }
 
   public VarietyResponse update(Long varietyId, VarietyUpdateRequest request) {
-    var variety = findVariety(varietyId);
+    var variety = findCultivar(varietyId);
     Map<String, Object> before = auditSupport.snapshot(variety);
     String genus = normalizeRequired(request.genus());
     String name = normalizeRequired(request.name());
+    boolean renamed = !name.equals(variety.getName());
+    // A variety that is still unnamed keeps its number when only the genus is corrected.
+    if (renamed || (!genus.equals(variety.getGenus()) && variety.getKind() != VarietyKind.UNNAMED))
+      Variety.requireCultivarName(genus, name);
     validateUniqueVariety(genus, name, varietyId);
     variety.update(
         genus,
@@ -238,7 +290,7 @@ public class VarietyService implements VarietySearchApi {
   }
 
   public VarietyResponse deactivate(Long varietyId) {
-    var variety = findVariety(varietyId);
+    var variety = findCultivar(varietyId);
     Map<String, Object> before = auditSupport.snapshot(variety);
     variety.deactivate();
     auditSupport.record(AuditAction.DEACTIVATED, variety, before, auditSupport.snapshot(variety));
@@ -246,7 +298,7 @@ public class VarietyService implements VarietySearchApi {
   }
 
   public void delete(Long varietyId) {
-    var variety = findVariety(varietyId);
+    var variety = findCultivar(varietyId);
     Map<String, Object> before = auditSupport.snapshot(variety);
     if (orchidGroupRepository.existsByVarietyId(varietyId)
         || inboundRecordRepository.existsByVarietyId(varietyId)) {
@@ -270,8 +322,10 @@ public class VarietyService implements VarietySearchApi {
         .orElseThrow(() -> new NotFoundException("품종을 찾을 수 없습니다."));
   }
 
-  private String nextCode() {
-    return "VAR-%04d".formatted(varietyRepository.nextCodeValue());
+  private Variety findCultivar(Long varietyId) {
+    var variety = findVariety(varietyId);
+    variety.requireCultivar();
+    return variety;
   }
 
   private String normalize(String value) {

@@ -1098,6 +1098,11 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: unnamed
+        in: query
+        required: false
+        schema:
+          type: boolean
       - name: page
         in: query
         required: false
@@ -1161,6 +1166,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseVarietyResponse'
+  /api/varieties/slip-names:
+    get:
+      tags:
+      - variety-controller
+      operationId: getSlipVarieties
+      parameters:
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListSlipVarietyResponse'
+    post:
+      tags:
+      - variety-controller
+      operationId: useSlipVariety
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlipVarietyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSlipVarietyResponse'
   /api/sales-slips:
     get:
       tags:
@@ -8403,12 +8443,19 @@ components:
           maxLength: 2000
           minLength: 0
         name:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: unnamed가 true이면 쓰지 않는다.
           maxLength: 150
           minLength: 0
+        unnamed:
+          type:
+          - boolean
+          - 'null'
+          description: 아직 이름이 없는 품종. 이름 대신 번호를 매긴다.
       required:
       - genus
-      - name
     ApiResponseVarietyResponse:
       type: object
       properties:
@@ -8458,6 +8505,8 @@ components:
         totalQuantity:
           type: integer
           format: int64
+        unnamed:
+          type: boolean
         updatedAt:
           type: string
           format: date-time
@@ -8475,6 +8524,56 @@ components:
           minLength: 0
       required:
       - mergedVarietyId
+    SlipVarietyRequest:
+      type: object
+      properties:
+        genus:
+          type: string
+          maxLength: 100
+          minLength: 0
+        kind:
+          type: string
+          enum:
+          - NAMED
+          - UNNAMED
+          - SLIP_NAMELESS
+          - SLIP_GENUS
+          - SLIP_MIXED
+      required:
+      - genus
+      - kind
+    ApiResponseSlipVarietyResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SlipVarietyResponse'
+        message:
+          type: string
+    SlipVarietyResponse:
+      type: object
+      properties:
+        genus:
+          type: string
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 아직 쓴 적이 없으면 null. 고르면 POST로 id를 받는다.
+        kind:
+          type: string
+          enum:
+          - NAMED
+          - UNNAMED
+          - SLIP_NAMELESS
+          - SLIP_GENUS
+          - SLIP_MIXED
+        name:
+          type: string
+      required:
+      - genus
+      - kind
+      - name
     SalesSlipCorrectionInput:
       type: object
       description: 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다.
@@ -12730,6 +12829,15 @@ components:
         salesItemCount:
           type: integer
           format: int64
+    ApiResponseListSlipVarietyResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlipVarietyResponse'
+        message:
+          type: string
     ApiResponseVarietyGeneraResponse:
       type: object
       properties:
@@ -12744,6 +12852,10 @@ components:
           type: array
           items:
             type: string
+        slipVarieties:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyNameResponse'
         varieties:
           type: array
           items:

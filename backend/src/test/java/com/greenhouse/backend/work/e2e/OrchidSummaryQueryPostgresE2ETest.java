@@ -60,7 +60,7 @@ class OrchidSummaryQueryPostgresE2ETest extends WorkE2ETestBase {
     var fixture = transactions.execute(tx -> seed(count));
     var stats = emf.unwrap(SessionFactory.class).getStatistics();
     stats.clear();
-    var page = varieties.getVarieties("SUMMARY_" + count + "_", null, null, 0, 10);
+    var page = varieties.getVarieties("SUMMARY_" + count + "_", null, null, null, 0, 10);
     var varietyMetrics = metrics();
     stats.clear();
     var groups = derived.getGroups(fixture.firstVariety(), 7, PotSizeCode.POT_3, null, null, null);

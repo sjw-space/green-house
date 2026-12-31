@@ -108,9 +108,8 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
       return replay.get();
     }
     Variety variety = findVariety(command.details().varietyId());
-    if (!variety.isActive()) {
-      throw new IllegalArgumentException("비활성 품종으로 난 묶음을 생성할 수 없습니다.");
-    }
+    variety.requireCultivar();
+    requireActive(variety);
     OrchidGroupMutationDetails details = command.details();
     orchidPlacementPolicy.validatePlacement(
         bedZone, details.startPosition(), details.endPosition(), null);
@@ -276,6 +275,8 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
     requireBaseline(group);
     findZoneForUpdate(group.getBedZone().getId());
     Variety variety = findVariety(command.details().varietyId());
+    // A group from before the slip-only entries were set apart can still be edited as it is.
+    if (!variety.getId().equals(group.getVariety().getId())) variety.requireCultivar();
     OrchidGroupMutationDetails details = command.details();
     orchidPlacementPolicy.validatePlacement(
         group.getBedZone(), details.startPosition(), details.endPosition(), group.getId());
@@ -328,6 +329,7 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
     }
     groups.values().forEach(this::requireBaseline);
     Variety variety = findVariety(command.varietyId());
+    variety.requireCultivar();
     List<OrchidGroupMutationRecorder.Change> changes = new ArrayList<>();
     for (Long groupId : command.orchidGroupIds()) {
       OrchidGroup group = groups.get(groupId);

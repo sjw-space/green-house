@@ -651,6 +651,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/varieties/slip-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSlipVarieties"];
+        put?: never;
+        post: operations["useSlipVariety"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-slips": {
         parameters: {
             query?: never;
@@ -4295,7 +4311,10 @@ export interface components {
             description?: string;
             genus: string;
             memo?: string;
-            name: string;
+            /** @description unnamed가 true이면 쓰지 않는다. */
+            name?: string | null;
+            /** @description 아직 이름이 없는 품종. 이름 대신 번호를 매긴다. */
+            unnamed?: boolean | null;
         };
         ApiResponseVarietyResponse: {
             data?: components["schemas"]["VarietyResponse"];
@@ -4325,6 +4344,7 @@ export interface components {
             saleableQuantity?: number;
             /** Format: int64 */
             totalQuantity?: number;
+            unnamed?: boolean;
             /** Format: date-time */
             updatedAt?: string;
         };
@@ -4333,6 +4353,26 @@ export interface components {
             /** Format: int64 */
             mergedVarietyId: number;
             reason?: string;
+        };
+        SlipVarietyRequest: {
+            genus: string;
+            /** @enum {string} */
+            kind: "NAMED" | "UNNAMED" | "SLIP_NAMELESS" | "SLIP_GENUS" | "SLIP_MIXED";
+        };
+        ApiResponseSlipVarietyResponse: {
+            data?: components["schemas"]["SlipVarietyResponse"];
+            message?: string;
+        };
+        SlipVarietyResponse: {
+            genus: string;
+            /**
+             * Format: int64
+             * @description 아직 쓴 적이 없으면 null. 고르면 POST로 id를 받는다.
+             */
+            id?: number | null;
+            /** @enum {string} */
+            kind: "NAMED" | "UNNAMED" | "SLIP_NAMELESS" | "SLIP_GENUS" | "SLIP_MIXED";
+            name: string;
         };
         /** @description 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다. */
         SalesSlipCorrectionInput: {
@@ -6305,12 +6345,17 @@ export interface components {
             /** Format: int64 */
             salesItemCount?: number;
         };
+        ApiResponseListSlipVarietyResponse: {
+            data?: components["schemas"]["SlipVarietyResponse"][];
+            message?: string;
+        };
         ApiResponseVarietyGeneraResponse: {
             data?: components["schemas"]["VarietyGeneraResponse"];
             message?: string;
         };
         VarietyGeneraResponse: {
             genera?: string[];
+            slipVarieties?: components["schemas"]["VarietyNameResponse"][];
             varieties?: components["schemas"]["VarietyNameResponse"][];
         };
         VarietyNameResponse: {
@@ -9529,6 +9574,7 @@ export interface operations {
                 keyword?: string;
                 genus?: string;
                 active?: boolean;
+                unnamed?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -9595,6 +9641,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseVarietyResponse"];
+                };
+            };
+        };
+    };
+    getSlipVarieties: {
+        parameters: {
+            query?: {
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListSlipVarietyResponse"];
+                };
+            };
+        };
+    };
+    useSlipVariety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipVarietyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSlipVarietyResponse"];
                 };
             };
         };

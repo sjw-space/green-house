@@ -2,8 +2,11 @@ package com.greenhouse.backend.farm.variety.web;
 
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.api.PageResponse;
+import com.greenhouse.backend.farm.variety.application.SlipVarietyService;
 import com.greenhouse.backend.farm.variety.application.VarietyMergeService;
 import com.greenhouse.backend.farm.variety.application.VarietyService;
+import com.greenhouse.backend.farm.variety.web.dto.SlipVarietyRequest;
+import com.greenhouse.backend.farm.variety.web.dto.SlipVarietyResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyConnectedOrchidGroupResponse;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyCreateRequest;
 import com.greenhouse.backend.farm.variety.web.dto.VarietyGeneraResponse;
@@ -35,20 +38,36 @@ public class VarietyController {
 
   private final VarietyService varietyService;
   private final VarietyMergeService varietyMergeService;
+  private final SlipVarietyService slipVarietyService;
 
   @GetMapping
   public ApiResponse<PageResponse<VarietyResponse>> getVarieties(
       @RequestParam(required = false) String keyword,
       @RequestParam(required = false) String genus,
       @RequestParam(required = false) Boolean active,
+      @RequestParam(required = false) Boolean unnamed,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "10") int size) {
-    return ApiResponse.ok(varietyService.getVarieties(keyword, genus, active, page, size));
+    return ApiResponse.ok(varietyService.getVarieties(keyword, genus, active, unnamed, page, size));
   }
 
   @GetMapping("/genera")
   public ApiResponse<VarietyGeneraResponse> getGenera() {
     return ApiResponse.ok(varietyService.getGenera());
+  }
+
+  /** Entries for slip lines that cannot name one cultivar. Without a keyword, the usual ones. */
+  @GetMapping("/slip-names")
+  public ApiResponse<List<SlipVarietyResponse>> getSlipVarieties(
+      @RequestParam(required = false) String keyword) {
+    return ApiResponse.ok(slipVarietyService.search(keyword));
+  }
+
+  /** Gives the chosen entry an id. Asking again returns the same one. */
+  @PostMapping("/slip-names")
+  public ApiResponse<SlipVarietyResponse> useSlipVariety(
+      @Valid @RequestBody SlipVarietyRequest request) {
+    return ApiResponse.ok(slipVarietyService.use(request));
   }
 
   @GetMapping("/{varietyId}")

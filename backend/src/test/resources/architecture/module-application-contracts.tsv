@@ -534,6 +534,11 @@ METHOD	com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource
 # Auction review recognizes printed cultivar names even when the cultivar has no candidate lot.
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findRegisteredNames()
 
+# Sales performance ranks cultivars ahead of slip-only entries that name no single cultivar.
+METHOD	com.greenhouse.backend.farm.api.variety.VarietyKind.slipOnly()
+METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.kind()
+TYPE	com.greenhouse.backend.farm.api.variety.VarietyKind
+
 # AI read tools: bounded master searches and value-only candidate verification.
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.genus()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.id()
