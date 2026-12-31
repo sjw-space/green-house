@@ -91,6 +91,19 @@ export function selectProfile(profileId: string) {
   );
 }
 
+/** Renames the profile in use; the server refuses a name another profile has. */
+export function renameProfile(displayName: string) {
+  return requestApi<AuthenticatedUser>(
+    "/auth/profile/name",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName }),
+    },
+    "이름을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  );
+}
+
 /** Server components read the signed-in user with the incoming request's cookies. */
 export function getRequestUser() {
   return requestApi<AuthenticatedUser | null>("/auth/me");

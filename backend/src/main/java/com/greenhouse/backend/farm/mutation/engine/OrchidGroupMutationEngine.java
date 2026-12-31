@@ -24,6 +24,7 @@ import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationType;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationWriter;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupQuantityMutationItem;
 import com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupStateSnapshot;
+import com.greenhouse.backend.farm.api.orchid.mutation.ReassignOrchidGroupVarietyMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReconcileOrchidGroupMutationCommand;
 import com.greenhouse.backend.farm.api.orchid.mutation.RelatedOrchidGroupMutations;
 import com.greenhouse.backend.farm.api.orchid.mutation.ReleaseOrchidGroupReservationsMutationCommand;
@@ -107,9 +108,8 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
       return replay.get();
     }
     Variety variety = findVariety(command.details().varietyId());
-    if (!variety.isActive()) {
-      throw new IllegalArgumentException("비활성 품종으로 난 묶음을 생성할 수 없습니다.");
-    }
+    variety.requireCultivar();
+    requireActive(variety);
     OrchidGroupMutationDetails details = command.details();
     orchidPlacementPolicy.validatePlacement(
         bedZone, details.startPosition(), details.endPosition(), null);
@@ -275,6 +275,8 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
     requireBaseline(group);
     findZoneForUpdate(group.getBedZone().getId());
     Variety variety = findVariety(command.details().varietyId());
+    // A group from before the slip-only entries were set apart can still be edited as it is.
+    if (!variety.getId().equals(group.getVariety().getId())) variety.requireCultivar();
     OrchidGroupMutationDetails details = command.details();
     orchidPlacementPolicy.validatePlacement(
         group.getBedZone(), details.startPosition(), details.endPosition(), group.getId());
@@ -308,6 +310,45 @@ public class OrchidGroupMutationEngine implements OrchidGroupMutationWriter {
         revisionBefore,
         beforeState,
         afterState);
+  }
+
+  /** Quantity and placement stay as they are, so emptied and closed groups are accepted too. */
+  public OrchidGroupMutationResult reassignVariety(
+      ReassignOrchidGroupVarietyMutationCommand command) {
+    String fingerprint = commandFingerprint.calculate(command);
+    var replay = replayResolver.findExisting(command.source(), fingerprint);
+    if (replay.isPresent()) {
+      return replay.get();
+    }
+
+    Map<Long, OrchidGroup> groups =
+        findGroupsForUpdate(command.orchidGroupIds(), "품종을 바꿀 난 묶음을 모두 찾을 수 없습니다.");
+    replay = replayResolver.findExisting(command.source(), fingerprint);
+    if (replay.isPresent()) {
+      return replay.get();
+    }
+    groups.values().forEach(this::requireBaseline);
+    Variety variety = findVariety(command.varietyId());
+    variety.requireCultivar();
+    List<OrchidGroupMutationRecorder.Change> changes = new ArrayList<>();
+    for (Long groupId : command.orchidGroupIds()) {
+      OrchidGroup group = groups.get(groupId);
+      long revisionBefore = group.getStateRevision();
+      OrchidGroupStateSnapshot before = OrchidGroupStateSnapshotFactory.from(group);
+      group.assignVariety(variety);
+      OrchidGroupStateSnapshot after = OrchidGroupStateSnapshotFactory.from(group);
+      requireStateChange(before, after);
+      group.advanceStateRevision();
+      changes.add(new OrchidGroupMutationRecorder.Change(groupId, revisionBefore, before, after));
+    }
+    OrchidGroupMutation mutation =
+        recorder.start(
+            OrchidGroupMutationType.UPDATE_DETAILS,
+            command.source(),
+            fingerprint,
+            command.effectiveBusinessDate(),
+            command.reason());
+    return recorder.changed(mutation, changes);
   }
 
   public OrchidGroupMutationResult move(MoveOrchidGroupMutationCommand command) {

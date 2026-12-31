@@ -98,8 +98,7 @@ export function SalesSlipPrintDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        // Dialogs are centred with translate, which the print rules in globals.css do not undo.
-        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:h-auto print:translate-none"
+        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:h-auto"
         overlayClassName="z-[1000] bg-black/35"
         phoneScreen={{
           title: previewTitle,

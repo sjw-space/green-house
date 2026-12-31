@@ -14,7 +14,6 @@ import type { SalesSlip, SalesSlipItem } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable } from "@/shared/ui/DataTable";
 import { SalesSlipCorrectionDialog } from "./SalesSlipCorrectionDialog";
-import { SalesSlipInternalMemo } from "./SalesSlipInternalMemo";
 import { SalesSlipPrintDialog } from "./SalesSlipPrintDialog";
 import {
   DetailCard,
@@ -323,7 +322,6 @@ type SalesSlipDetailProps = {
   onCancelSalesSlip: (salesSlipId: number) => Promise<void>;
   onEditSalesSlip: (salesSlipId: number) => void;
   onCompleteSalesSlip: (salesSlipId: number) => Promise<void>;
-  onInternalMemoSaved: (salesSlip: SalesSlip) => void;
   onCorrected: (salesSlip: SalesSlip) => void;
   /** 다른 사람이 바꾼 전표를 다시 읽는다. */
   onRefresh: () => void;
@@ -349,7 +347,6 @@ function SalesSlipLoadedDetail({
   onCancelSalesSlip,
   onEditSalesSlip,
   onCompleteSalesSlip,
-  onInternalMemoSaved,
   onCorrected,
   onRefresh,
 }: Omit<SalesSlipDetailProps, "salesSlip"> & { salesSlip: SalesSlip }) {
@@ -490,10 +487,15 @@ function SalesSlipLoadedDetail({
         />
 
         {itemView.infoError}
-        <DetailNote label="메모" hint="인쇄됨" value={salesSlip.memo} />
-        <SalesSlipInternalMemo
-          salesSlip={salesSlip}
-          onSaved={onInternalMemoSaved}
+        <DetailNote
+          label="메모"
+          info="인쇄물에 함께 나옵니다."
+          value={salesSlip.memo}
+        />
+        <DetailNote
+          label="내부 메모"
+          info="인쇄되지 않습니다."
+          value={salesSlip.internalMemo}
         />
         {canCorrect ? (
           <p className="border-b border-border-subtle px-3 py-2 text-xs text-muted-foreground md:hidden">

@@ -17,22 +17,17 @@ import type {
 import { BusinessPartnerSelect } from "../common/BusinessPartnerSelect";
 import { SelectField, TextField } from "../common/FormFields";
 import {
-  ReviewBadge,
   ReviewField,
+  useActiveReview,
   type InputReview,
 } from "../common/InputReview";
 import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
 import {
-  SalesFormReviewNotes,
-  SalesItemReviewNotes,
-  SalesNameCandidates,
-  type SalesReviewActions,
-} from "./SalesSlipReviewNotes";
-import {
-  needsExplicitConfirm,
-  salesReviewCount,
+  salesReviewGroupOf,
+  salesReviewTarget,
+  salesVarietyKey,
 } from "../../lib/salesPhotoReviews";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
@@ -63,7 +58,7 @@ export function SalesSlipCreateForm({
   onSalesTypeChange,
   onRecordingModeChange,
   onUpdateItem,
-  reviewActions,
+  onConfirmReview,
 }: {
   embedded?: boolean;
   readOnly?: boolean;
@@ -107,50 +102,45 @@ export function SalesSlipCreateForm({
     field: keyof SalesItemForm,
     value: string,
   ) => void;
-  reviewActions?: SalesReviewActions;
+  onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
 }) {
-  const onConfirmReview = reviewActions?.confirm;
   const reviewId = useId();
-  function reviewFor(
-    field: SalesReviewField,
-    indices?: number[],
-  ): InputReview | undefined {
-    const reviews = (
-      indices === undefined
-        ? [form.fieldReviews?.[field]]
-        : indices.map((index) => form.items[index]?.fieldReviews?.[field])
-    ).filter((review) => review != null);
-    const reason = [...new Set(reviews.map((review) => review.reason))].join(
-      " · ",
-    );
-    return reason && onConfirmReview
+  function reviewFor(field: SalesReviewField): InputReview | undefined {
+    const group = salesReviewGroupOf(form.fieldReviews, field);
+    return group && onConfirmReview
       ? {
-          reason,
-          explicit: reviews.some((review) =>
-            needsExplicitConfirm(review.cause),
-          ),
-          onConfirm: () => onConfirmReview(field, indices),
+          reason: group.reasons.join(" · "),
+          target: salesReviewTarget(field),
+          onConfirm: () =>
+            group.fields.forEach((name) => onConfirmReview(name)),
         }
       : undefined;
   }
+  /** Rows of one variety share its field, so their marks are shown and settled as one. */
   function varietyReview(indices: number[]): InputReview | undefined {
-    const name = reviewFor("ITEM_NAME", indices);
-    const genus = reviewFor("GENUS", indices);
-    const reason = [
-      ...new Set([name?.reason, genus?.reason].filter(Boolean)),
-    ].join(" · ");
-    return reason
+    const groups = indices.flatMap((index) => {
+      const group = salesReviewGroupOf(
+        form.items[index]?.fieldReviews,
+        "ITEM_NAME",
+        "GENUS",
+      );
+      return group ? [{ index, group }] : [];
+    });
+    return groups.length && onConfirmReview
       ? {
-          reason,
-          explicit: name?.explicit || genus?.explicit,
-          onConfirm: () => {
-            name?.onConfirm();
-            genus?.onConfirm();
-          },
+          reason: [
+            ...new Set(groups.flatMap(({ group }) => group.reasons)),
+          ].join(" · "),
+          target: salesReviewTarget("ITEM_NAME", indices[0]),
+          onConfirm: () =>
+            groups.forEach(({ index, group }) =>
+              group.fields.forEach((name) => onConfirmReview(name, [index])),
+            ),
         }
       : undefined;
   }
-  const reviewCount = salesReviewCount(form);
+  const typeReview = reviewFor("SALES_TYPE");
+  const typeActive = useActiveReview(typeReview);
   const openerRef = useRef<HTMLElement | null>(
     typeof document !== "undefined" &&
       document.activeElement instanceof HTMLElement
@@ -167,10 +157,7 @@ export function SalesSlipCreateForm({
     }
   >();
   form.items.forEach((item, index) => {
-    const key =
-      form.recordOnly && !item.itemName
-        ? `record-${index}`
-        : JSON.stringify([item.varietyId, item.genus, item.itemName]);
+    const key = salesVarietyKey(form, item, index);
     const group = itemGroups.get(key);
     if (group) group.rows.push({ item, index });
     else
@@ -243,56 +230,47 @@ export function SalesSlipCreateForm({
               "max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:pb-0",
           )}
         >
-          {onConfirmReview && reviewCount > 0 ? (
-            <p
-              role="status"
-              className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-            >
-              확인 필요 {reviewCount}개 · 표시된 입력을 누르면 사유가 보이고
-              표시가 해제됩니다. 고쳐 쓴 값, 계산이 맞지 않는 값, 함께 적힌
-              수량은 확인 버튼을 눌러야 해제됩니다.
-            </p>
-          ) : null}
-          <ReviewField
-            id={`${reviewId}-type`}
-            review={reviewFor("SALES_TYPE")}
+          <fieldset
             disabled={inputsDisabled || mode === "edit"}
+            data-review-target={typeReview?.target}
+            aria-describedby={typeReview ? `${reviewId}-type` : undefined}
+            className={cn(
+              "min-w-0 rounded-md border bg-white p-4 max-lg:p-3",
+              typeReview ? "border-amber-500" : "border-[#cfe0d2]",
+              typeActive &&
+                "outline-3 outline-offset-2 outline-amber-400/60 outline-solid",
+            )}
           >
-            <fieldset
-              id={`${reviewId}-type-control`}
-              tabIndex={-1}
-              disabled={inputsDisabled || mode === "edit"}
-              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
-            >
-              <legend className="sr-only" aria-describedby={`${reviewId}-type`}>
-                판매 유형
-              </legend>
-              <h3 className="mb-3 text-sm font-bold text-[#26352b]">
-                판매 유형 선택
-                {reviewFor("SALES_TYPE") ? <ReviewBadge /> : null}
-              </h3>
-              <div className="flex flex-wrap gap-2 max-lg:flex-nowrap">
-                <TypeButton
-                  active={form.salesType === "DIRECT"}
-                  disabled={inputsDisabled || mode === "edit"}
-                  label="일반 판매"
-                  onClick={() => {
-                    onSalesTypeChange("DIRECT");
-                    onConfirmReview?.("SALES_TYPE");
-                  }}
-                />
-                <TypeButton
-                  active={form.salesType === "AUCTION"}
-                  disabled={inputsDisabled || mode === "edit"}
-                  label="경매 판매"
-                  onClick={() => {
-                    onSalesTypeChange("AUCTION");
-                    onConfirmReview?.("SALES_TYPE");
-                  }}
-                />
-              </div>
-            </fieldset>
-          </ReviewField>
+            <legend className="sr-only">판매 유형</legend>
+            <h3 className="mb-3 text-sm font-bold text-[#26352b]">
+              판매 유형 선택
+            </h3>
+            <div className="flex flex-wrap gap-2 max-lg:flex-nowrap">
+              <TypeButton
+                active={form.salesType === "DIRECT"}
+                disabled={inputsDisabled || mode === "edit"}
+                label="일반 판매"
+                onClick={() => {
+                  onSalesTypeChange("DIRECT");
+                  onConfirmReview?.("SALES_TYPE");
+                }}
+              />
+              <TypeButton
+                active={form.salesType === "AUCTION"}
+                disabled={inputsDisabled || mode === "edit"}
+                label="경매 판매"
+                onClick={() => {
+                  onSalesTypeChange("AUCTION");
+                  onConfirmReview?.("SALES_TYPE");
+                }}
+              />
+            </div>
+            {typeReview ? (
+              <span id={`${reviewId}-type`} className="sr-only">
+                확인 필요 · {typeReview.reason}
+              </span>
+            ) : null}
+          </fieldset>
           {mode === "create" ? (
             <fieldset
               disabled={inputsDisabled}
@@ -329,24 +307,6 @@ export function SalesSlipCreateForm({
               <h3 className="text-sm font-bold text-[#26352b]">기본 정보</h3>
               <span className="text-xs text-muted-foreground">* 필수 입력</span>
             </div>
-            {reviewActions ? (
-              <div className="mb-3 empty:hidden">
-                <SalesFormReviewNotes
-                  form={form}
-                  disabled={inputsDisabled}
-                  actions={reviewActions}
-                />
-              </div>
-            ) : null}
-            {!form.partnerId ? (
-              <SalesNameCandidates
-                candidates={form.partnerCandidates}
-                label="거래처 후보"
-                disabled={inputsDisabled}
-                className="mb-3"
-                onSelect={(candidate) => onChange("partnerId", candidate.id)}
-              />
-            ) : null}
             <div className="grid gap-3 md:grid-cols-3">
               <TextField
                 label={form.salesType === "AUCTION" ? "출하일" : "판매일"}
@@ -363,6 +323,9 @@ export function SalesSlipCreateForm({
                 onChange={(value) => onChange("partnerId", value)}
                 auctionHouse={form.salesType === "AUCTION"}
                 activeOnly
+                creatable
+                writtenName={form.writtenPartnerName}
+                suggestions={form.partnerCandidates}
                 required
                 disabled={inputsDisabled}
                 review={reviewFor("PARTNER")}
@@ -399,28 +362,20 @@ export function SalesSlipCreateForm({
               </p>
             ) : null}
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <div>
-                <TextField
-                  label="메모"
-                  review={reviewFor("SLIP_MEMO")}
-                  value={form.memo}
-                  onChange={(value) => onChange("memo", value)}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  인쇄물에 함께 나옵니다
-                </p>
-              </div>
-              <div className="rounded-md bg-warning-soft/50 p-3">
-                <TextField
-                  label="내부 메모"
-                  maxLength={1000}
-                  value={form.internalMemo}
-                  onChange={(value) => onChange("internalMemo", value)}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  인쇄되지 않습니다. 사진과 다르게 입력한 이유 등을 적어두세요
-                </p>
-              </div>
+              <TextField
+                label="메모"
+                info="인쇄물에 함께 나옵니다."
+                review={reviewFor("SLIP_MEMO")}
+                value={form.memo}
+                onChange={(value) => onChange("memo", value)}
+              />
+              <TextField
+                label="내부 메모"
+                info="인쇄되지 않습니다. 사진과 다르게 입력한 이유 등을 적어두세요."
+                maxLength={1000}
+                value={form.internalMemo}
+                onChange={(value) => onChange("internalMemo", value)}
+              />
             </div>
           </fieldset>
           <fieldset
@@ -532,6 +487,7 @@ export function SalesSlipCreateForm({
                           varietyId={group.varietyId}
                           name={group.itemName}
                           genus={group.genus}
+                          suggestions={group.rows[0].item.varietyCandidates}
                           disabled={inputsDisabled}
                           onSelect={(variety) => {
                             group.rows.forEach(({ index }) =>
@@ -549,7 +505,6 @@ export function SalesSlipCreateForm({
                           review={varietyReview(
                             group.rows.map((row) => row.index),
                           )}
-                          disabled={inputsDisabled}
                         >
                           <h3
                             id={`${reviewId}-variety-control-${group.rows[0].index}`}
@@ -564,11 +519,6 @@ export function SalesSlipCreateForm({
                           >
                             {group.itemName || "난 묶음을 선택하세요"}
                             {group.genus ? ` / ${group.genus}` : ""}
-                            {varietyReview(
-                              group.rows.map((row) => row.index),
-                            ) ? (
-                              <ReviewBadge />
-                            ) : null}
                           </h3>
                           <p className="mt-1 text-xs text-muted-foreground">
                             선택된 난 묶음 {allocations.size}개 · 판매 가능{" "}
@@ -608,19 +558,6 @@ export function SalesSlipCreateForm({
                         ) : null}
                       </div>
                     </div>
-                    {form.recordOnly && !group.varietyId ? (
-                      <SalesNameCandidates
-                        candidates={group.rows[0].item.varietyCandidates}
-                        label={`${group.itemName || "품종"} 후보`}
-                        disabled={inputsDisabled}
-                        className="mb-3"
-                        onSelect={(candidate) =>
-                          group.rows.forEach(({ index }) =>
-                            selectVariety(index, candidate),
-                          )
-                        }
-                      />
-                    ) : null}
                     <div className="space-y-4">
                       {group.rows.map(({ item, index }) => (
                         <SalesSlipItemEditor
@@ -642,17 +579,6 @@ export function SalesSlipCreateForm({
                           onChange={onUpdateItem}
                           onRemove={onRemoveItem}
                           onConfirmReview={onConfirmReview}
-                          notes={
-                            reviewActions ? (
-                              <SalesItemReviewNotes
-                                form={form}
-                                item={item}
-                                index={index}
-                                disabled={inputsDisabled}
-                                actions={reviewActions}
-                              />
-                            ) : null
-                          }
                         />
                       ))}
                     </div>
@@ -762,8 +688,7 @@ export function SalesSlipCreateForm({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        // Centred 1rem from the edges, as tall as its content.
-        className="inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] max-w-6xl translate-x-0 translate-y-0 flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
+        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
         phoneScreen={
           mode === "edit"
             ? { title: "전표 수정", back: "전표 상세" }

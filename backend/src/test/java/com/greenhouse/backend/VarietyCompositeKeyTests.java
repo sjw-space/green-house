@@ -52,7 +52,7 @@ class VarietyCompositeKeyTests {
   void savesColorAsAnOptionalNormalizedHexValue() {
     var created =
         varietyService.create(
-            new VarietyCreateRequest("카틀레야", "색상 품종", null, null, "#aBcDeF", null, null));
+            new VarietyCreateRequest("카틀레야", "색상 품종", null, null, null, "#aBcDeF", null, null));
 
     assertThat(created.color()).isEqualTo("#ABCDEF");
 
@@ -64,7 +64,7 @@ class VarietyCompositeKeyTests {
   }
 
   private VarietyCreateRequest createRequest(String genus, String name) {
-    return new VarietyCreateRequest(genus, name, null, null, null, null, null);
+    return new VarietyCreateRequest(genus, name, null, null, null, null, null, null);
   }
 
   private VarietyUpdateRequest updateRequest(String genus, String name) {

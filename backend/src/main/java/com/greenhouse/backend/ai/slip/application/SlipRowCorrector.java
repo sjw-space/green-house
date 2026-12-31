@@ -35,6 +35,10 @@ final class SlipRowCorrector {
     String genus;
     Long varietyId;
     String spec;
+
+    /** Traits read in the grade cell that go to the memo. */
+    List<String> traits = List.of();
+
     Integer unit;
     Integer boxes;
     Integer quantity;
@@ -82,9 +86,11 @@ final class SlipRowCorrector {
       var row = new Row(rows.size(), item);
       var above = rows.isEmpty() ? null : rows.getLast();
       rows.add(row);
-      normalizeNotation(row);
+      separateGradeCell(row);
       resolveDitto(row, above);
     }
+    // A ditto mark repeats what the row above says, so notation is unified only after copying it.
+    rows.forEach(this::unifyGrade);
     result.bundles().forEach(this::allocate);
     for (var row : rows) {
       if (row.cancelled()) {
@@ -105,7 +111,7 @@ final class SlipRowCorrector {
     return List.copyOf(sharedQuantities);
   }
 
-  private void normalizeNotation(Row row) {
+  private void separateGradeCell(Row row) {
     if (row.spec == null) return;
     String inches = INCH.matcher(row.spec).replaceAll("\"");
     if (!inches.equals(row.spec)) {
@@ -124,6 +130,18 @@ final class SlipRowCorrector {
     if (row.boxes == null) corrected(row, BOXES, null, Rule.NOTATION, row.spec.strip());
     row.spec = null;
     row.boxes = written;
+  }
+
+  private void unifyGrade(Row row) {
+    if (row.spec == null) return;
+    var unified = SlipSpecNotation.of(row.spec);
+    row.traits = unified.notes();
+    if (Objects.equals(unified.spec(), row.spec)) return;
+    String basis = "규격 표기 통일";
+    if (!row.traits.isEmpty()) basis = "규격 칸의 특성을 메모로 옮김";
+    else if (unified.spec() == null) basis = "규격 없음 표시";
+    corrected(row, GRADE, row.spec, Rule.NOTATION, basis);
+    row.spec = unified.spec();
   }
 
   private void resolveDitto(Row row, Row above) {

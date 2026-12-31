@@ -1,10 +1,13 @@
 package com.greenhouse.backend.sales.auction.web;
 
 import com.greenhouse.backend.common.api.ApiResponse;
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.sales.auction.application.AuctionArrivalCommand;
 import com.greenhouse.backend.sales.auction.application.AuctionFollowUpCommand;
 import com.greenhouse.backend.sales.auction.application.AuctionFollowUpService;
+import com.greenhouse.backend.sales.auction.application.AuctionLotSourceService;
+import com.greenhouse.backend.sales.auction.application.AuctionLotSourceService.AuctionLotSources;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService.BatchDirection;
 import com.greenhouse.backend.sales.auction.application.AuctionMatchingWorkspaceService.MatchingAuctionBatch;
@@ -51,6 +54,7 @@ public class AuctionTrackingController {
   private final AuctionFollowUpService followUpService;
   private final AuctionMatchingWorkspaceService workspace;
   private final CollectedAuctionReviewService collectedReview;
+  private final AuctionLotSourceService sources;
 
   @GetMapping("/auction-matching/entry")
   public ApiResponse<MatchingEntry> matchingEntry(
@@ -171,9 +175,21 @@ public class AuctionTrackingController {
     return ApiResponse.ok(trackingService.getLot(id));
   }
 
+  @GetMapping("/auction-lots/{id}/position")
+  @Operation(summary = "조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회")
+  public ApiResponse<ListPosition> getLotPosition(@PathVariable Long id) {
+    return ApiResponse.ok(trackingService.getLotPosition(id));
+  }
+
   @GetMapping("/auction-lots/{id}/timeline")
   public ApiResponse<AuctionLotResponse> getTimeline(@PathVariable Long id) {
     return ApiResponse.ok(trackingService.getLot(id));
+  }
+
+  @GetMapping("/auction-lots/{id}/sources")
+  @Operation(summary = "출하 품목의 전표와 회차별 경매 결과지 조회")
+  public ApiResponse<AuctionLotSources> getSources(@PathVariable long id) {
+    return ApiResponse.ok(sources.sources(id));
   }
 
   @GetMapping("/auction-tracking/summary")

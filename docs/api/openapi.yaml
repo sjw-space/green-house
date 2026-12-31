@@ -260,6 +260,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
+  /api/auth/profile/name:
+    put:
+      tags:
+      - auth-controller
+      operationId: renameProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auction-matching-rules:
     get:
       tags:
@@ -1080,6 +1098,11 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: unnamed
+        in: query
+        required: false
+        schema:
+          type: boolean
       - name: page
         in: query
         required: false
@@ -1118,6 +1141,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseVarietyResponse'
+  /api/varieties/{varietyId}/merge:
+    post:
+      tags:
+      - variety-controller
+      operationId: mergeVariety
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VarietyMergeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietyResponse'
+  /api/varieties/slip-names:
+    get:
+      tags:
+      - variety-controller
+      operationId: getSlipVarieties
+      parameters:
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListSlipVarietyResponse'
+    post:
+      tags:
+      - variety-controller
+      operationId: useSlipVariety
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlipVarietyRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSlipVarietyResponse'
   /api/sales-slips:
     get:
       tags:
@@ -3709,6 +3792,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseListVarietyConnectedOrchidGroupResponse'
+  /api/varieties/{varietyId}/merges:
+    get:
+      tags:
+      - variety-controller
+      operationId: getVarietyMerges
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListVarietyMergeResponse'
+  /api/varieties/{varietyId}/merge-preview:
+    get:
+      tags:
+      - variety-controller
+      operationId: previewVarietyMerge
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: otherVarietyId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietyMergePreviewResponse'
   /api/varieties/genera:
     get:
       tags:
@@ -3769,6 +3896,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
+  /api/sales-slips/{salesSlipId}/position:
+    get:
+      tags:
+      - sales-controller
+      summary: 조건 없는 전표 목록에서 전표의 위치(0부터) 조회
+      operationId: getSalesSlipPosition
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListPosition'
   /api/sales-slips/{salesSlipId}/correction:
     get:
       tags:
@@ -5601,6 +5748,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuctionLotResponse'
+  /api/auction-lots/{id}/sources:
+    get:
+      tags:
+      - auction-tracking-controller
+      summary: 출하 품목의 전표와 회차별 경매 결과지 조회
+      operationId: getSources
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuctionLotSources'
+  /api/auction-lots/{id}/position:
+    get:
+      tags:
+      - auction-tracking-controller
+      summary: 조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회
+      operationId: getLotPosition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListPosition'
   /api/auction-lots/{id}/matching-context:
     get:
       tags:
@@ -5620,6 +5807,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseMatchingContext'
+  /api/analytics/varieties/{varietyId}/sales-stats:
+    get:
+      tags:
+      - analytics-controller
+      operationId: getVarietySalesStats
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: spec
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionDateBasis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SHIPMENT
+          - AUCTION
+      - name: auctionAmount
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GROSS
+          - NET_OF_COMMISSION
+      - name: salesType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+      - name: partnerId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietySalesStatsResponse'
   /api/analytics/sales-performance:
     get:
       tags:
@@ -5646,8 +5899,8 @@ paths:
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
       - name: auctionDateBasis
@@ -6681,6 +6934,15 @@ components:
           - DEMO
         username:
           type: string
+    ProfileNameRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - displayName
     HouseRuleSettings:
       type: object
       properties:
@@ -8199,7 +8461,7 @@ components:
       properties:
         alias:
           type: string
-          maxLength: 150
+          maxLength: 500
           minLength: 0
         color:
           type: string
@@ -8221,12 +8483,19 @@ components:
           maxLength: 2000
           minLength: 0
         name:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: unnamed가 true이면 쓰지 않는다.
           maxLength: 150
           minLength: 0
+        unnamed:
+          type:
+          - boolean
+          - 'null'
+          description: 아직 이름이 없는 품종. 이름 대신 번호를 매긴다.
       required:
       - genus
-      - name
     ApiResponseVarietyResponse:
       type: object
       properties:
@@ -8276,9 +8545,75 @@ components:
         totalQuantity:
           type: integer
           format: int64
+        unnamed:
+          type: boolean
         updatedAt:
           type: string
           format: date-time
+    VarietyMergeRequest:
+      type: object
+      properties:
+        genusMismatchConfirmed:
+          type: boolean
+        mergedVarietyId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - mergedVarietyId
+    SlipVarietyRequest:
+      type: object
+      properties:
+        genus:
+          type: string
+          maxLength: 100
+          minLength: 0
+        kind:
+          type: string
+          enum:
+          - NAMED
+          - UNNAMED
+          - SLIP_NAMELESS
+          - SLIP_GENUS
+          - SLIP_MIXED
+      required:
+      - genus
+      - kind
+    ApiResponseSlipVarietyResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/SlipVarietyResponse'
+        message:
+          type: string
+    SlipVarietyResponse:
+      type: object
+      properties:
+        genus:
+          type: string
+        id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 아직 쓴 적이 없으면 null. 고르면 POST로 id를 받는다.
+        kind:
+          type: string
+          enum:
+          - NAMED
+          - UNNAMED
+          - SLIP_NAMELESS
+          - SLIP_GENUS
+          - SLIP_MIXED
+        name:
+          type: string
+      required:
+      - genus
+      - kind
+      - name
     SalesSlipCorrectionInput:
       type: object
       description: 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다.
@@ -8287,12 +8622,26 @@ components:
           type: integer
           format: int32
           description: 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
+        internalMemo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되지 않는 메모. 없으면 지운다. 정정 이력에 남기지 않는다
+          maxLength: 1000
+          minLength: 0
         items:
           type: array
           items:
             $ref: '#/components/schemas/SalesSlipCorrectionItemInput'
           maxItems: 200
           minItems: 1
+        memo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되는 전표 메모. 없으면 지운다
+          maxLength: 1000
+          minLength: 0
         saleDate:
           type: string
           format: date
@@ -8315,6 +8664,13 @@ components:
           - 'null'
           format: int64
           description: 기존 품목 ID. 없으면 새 품목
+        memo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되는 품목 메모. 없으면 지운다
+          maxLength: 1000
+          minLength: 0
         quantity:
           type: integer
           format: int32
@@ -8381,18 +8737,20 @@ components:
           type: string
           enum:
           - SALE_DATE
+          - SLIP_MEMO
           - VARIETY
           - SPEC
           - UNIT
           - BOXES
           - QUANTITY
           - UNIT_PRICE
+          - ITEM_MEMO
         itemId:
           type:
           - integer
           - 'null'
           format: int64
-          description: 전표 자체의 값(판매일)이면 null
+          description: 전표 자체의 값(판매일·메모)이면 null
         itemName:
           type:
           - string
@@ -8507,7 +8865,7 @@ components:
       properties:
         blockers:
           type: array
-          description: 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다
+          description: 비어 있지 않으면 이 정정을 저장할 수 없고 나머지 값은 비어 있다
           items:
             type: string
             enum:
@@ -8523,6 +8881,7 @@ components:
         effect:
           type: 'null'
           $ref: '#/components/schemas/SalesSlipCorrectionEffect'
+          description: 메모만 바뀌면 null
         issues:
           type: array
           description: 이대로는 저장할 수 없는 이유
@@ -11445,7 +11804,7 @@ components:
       properties:
         alias:
           type: string
-          maxLength: 150
+          maxLength: 500
           minLength: 0
         color:
           type: string
@@ -12425,6 +12784,100 @@ components:
           format: int32
         status:
           type: string
+    ApiResponseListVarietyMergeResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyMergeResponse'
+        message:
+          type: string
+    VarietyMergeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        inboundRecordCount:
+          type: integer
+          format: int32
+        keptName:
+          type: string
+        mergedAt:
+          type: string
+          format: date-time
+        mergedBy:
+          type: string
+        mergedCode:
+          type: string
+        mergedGenus:
+          type: string
+        mergedName:
+          type: string
+        orchidGroupCount:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        salesItemCount:
+          type: integer
+          format: int32
+    ApiResponseVarietyMergePreviewResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VarietyMergePreviewResponse'
+        message:
+          type: string
+    VarietyMergePreviewResponse:
+      type: object
+      properties:
+        genusDiffers:
+          type: boolean
+        varieties:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyMergeSide'
+    VarietyMergeSide:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        defaultPotSize:
+          type: string
+        genus:
+          type: string
+        id:
+          type: integer
+          format: int64
+        inboundRecordCount:
+          type: integer
+          format: int64
+        keepable:
+          type: boolean
+        name:
+          type: string
+        orchidGroupCount:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+        salesItemCount:
+          type: integer
+          format: int64
+    ApiResponseListSlipVarietyResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlipVarietyResponse'
+        message:
+          type: string
     ApiResponseVarietyGeneraResponse:
       type: object
       properties:
@@ -12439,6 +12892,10 @@ components:
           type: array
           items:
             type: string
+        slipVarieties:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyNameResponse'
         varieties:
           type: array
           items:
@@ -12508,6 +12965,19 @@ components:
             $ref: '#/components/schemas/SalesSlipResponse'
         message:
           type: string
+    ApiResponseListPosition:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ListPosition'
+        message:
+          type: string
+    ListPosition:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int64
     ApiResponsePageResponseSalesSlipCorrectionRecordResponse:
       type: object
       properties:
@@ -12627,7 +13097,7 @@ components:
           - DIRECT_SALE
         blockers:
           type: array
-          description: 비어 있지 않으면 전표 전체를 정정할 수 없다
+          description: 비어 있지 않으면 날짜와 품목 값을 정정할 수 없다
           items:
             type: string
             enum:
@@ -12655,6 +13125,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SalesSlipCorrectionItemState'
+        memoCorrectable:
+          type: boolean
+          description: 전표 메모와 품목 메모를 고칠 수 있는지. 다른 값이 막혀도 완료된 전표면 고칠 수 있다
     ApiResponsePhotoContent:
       type: object
       properties:
@@ -15245,6 +15718,19 @@ components:
           $ref: '#/components/schemas/MatchingAuctionBatch'
         message:
           type: string
+    AuctionSheetPosition:
+      type: object
+      properties:
+        documentId:
+          type: string
+          description: 결과지 문서
+        page:
+          type: integer
+          format: int32
+        row:
+          type: integer
+          format: int32
+          description: 그 쪽에서 위부터 센 결과 줄
     MatchingAuctionBatch:
       type: object
       properties:
@@ -15304,6 +15790,10 @@ components:
           format: int64
         selectable:
           type: boolean
+        sheet:
+          type: 'null'
+          $ref: '#/components/schemas/AuctionSheetPosition'
+          description: 결과지에서의 위치. 직접 추가한 줄은 null
         state:
           type: string
           enum:
@@ -15425,6 +15915,73 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponseAuctionLotSources:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AuctionLotSources'
+        message:
+          type: string
+    AuctionAttemptSource:
+      type: object
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          description: 수집 결과와 연결된 결과 행
+          items:
+            $ref: '#/components/schemas/AuctionLineSource'
+        sheets:
+          type: array
+          description: 그 회차의 결과지. 연결된 결과가 없으면 같은 경매일·경매장의 결과지이고, 받은 결과지가 없으면 비어 있다
+          items:
+            $ref: '#/components/schemas/AuctionSheet'
+    AuctionLineSource:
+      type: object
+      properties:
+        auctionNumber:
+          type: string
+        lineId:
+          type: integer
+          format: int64
+        position:
+          type: 'null'
+          $ref: '#/components/schemas/AuctionSheetPosition'
+          description: 결과지에서의 위치. 직접 추가한 줄은 null
+        resultId:
+          type: integer
+          format: int64
+    AuctionLotSources:
+      type: object
+      properties:
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuctionAttemptSource'
+        auctionHouseId:
+          type: integer
+          format: int64
+        slipId:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 출하 품목이 적힌 판매 전표. 전표 없는 출하는 null
+    AuctionSheet:
+      type: object
+      properties:
+        documentId:
+          type: string
+        page:
+          type: integer
+          format: int32
+          description: 먼저 볼 쪽
+        resultId:
+          type: integer
+          format: int64
+          description: 결과지 사진을 여는 수집 결과
     ApiResponseMatchingContext:
       type: object
       properties:
@@ -15512,6 +16069,219 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponseVarietySalesStatsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VarietySalesStatsResponse'
+        message:
+          type: string
+    VarietyAuctionHouse:
+      type: object
+      properties:
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+        summary:
+          $ref: '#/components/schemas/VarietyAuctionSummary'
+    VarietyAuctionRound:
+      type: object
+      properties:
+        averageUnitPrice:
+          type: integer
+          format: int64
+        round:
+          type: integer
+          format: int32
+        soldOutLotCount:
+          type: integer
+          format: int64
+        soldQuantity:
+          type: integer
+          format: int64
+    VarietyAuctionStats:
+      type: object
+      properties:
+        houses:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAuctionHouse'
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAuctionRound'
+        total:
+          $ref: '#/components/schemas/VarietyAuctionSummary'
+    VarietyAuctionSummary:
+      type: object
+      properties:
+        averageDaysToSellOut:
+          type: number
+        failedLotCount:
+          type: integer
+          format: int64
+        failedRoundCount:
+          type: integer
+          format: int64
+        firstRoundSoldOutLotCount:
+          type: integer
+          format: int64
+        lotCount:
+          type: integer
+          format: int64
+        partiallySoldRoundCount:
+          type: integer
+          format: int64
+        resultLotCount:
+          type: integer
+          format: int64
+        soldOutLotCount:
+          type: integer
+          format: int64
+        unconfirmedFailureRoundCount:
+          type: integer
+          format: int64
+    VarietyPartnerOption:
+      type: object
+      properties:
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+    VarietyPartnerPrice:
+      type: object
+      properties:
+        averageUnitPrice:
+          type: integer
+          format: int64
+        maxUnitPrice:
+          type: integer
+          format: int64
+        minUnitPrice:
+          type: integer
+          format: int64
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+        salesType:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+    VarietyPriceSummary:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        auctionAverageUnitPrice:
+          type: integer
+          format: int64
+        auctionQuantity:
+          type: integer
+          format: int64
+        averageUnitPrice:
+          type: integer
+          format: int64
+        directAverageUnitPrice:
+          type: integer
+          format: int64
+        directQuantity:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+    VarietyPriceWeek:
+      type: object
+      properties:
+        auctionAverageUnitPrice:
+          type: integer
+          format: int64
+        auctionQuantity:
+          type: integer
+          format: int64
+        directAverageUnitPrice:
+          type: integer
+          format: int64
+        directQuantity:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+        weekStart:
+          type: string
+          format: date
+    VarietySalesStatsResponse:
+      type: object
+      properties:
+        auction:
+          $ref: '#/components/schemas/VarietyAuctionStats'
+        auctionAmount:
+          type: string
+          enum:
+          - GROSS
+          - NET_OF_COMMISSION
+        auctionCommissionRate:
+          type: number
+        auctionDateBasis:
+          type: string
+          enum:
+          - SHIPMENT
+          - AUCTION
+        genus:
+          type: string
+        partnerOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPartnerOption'
+        partners:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPartnerPrice'
+        price:
+          $ref: '#/components/schemas/VarietyPriceSummary'
+        range:
+          $ref: '#/components/schemas/VarietyStatsRange'
+        specOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietySpecOption'
+        varietyId:
+          type: integer
+          format: int64
+        varietyName:
+          type: string
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPriceWeek'
+    VarietySpecOption:
+      type: object
+      properties:
+        spec:
+          type: string
+    VarietyStatsRange:
+      type: object
+      properties:
+        businessDate:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
     ApiResponseSalesPerformanceResponse:
       type: object
       properties:
@@ -15546,17 +16316,13 @@ components:
           enum:
           - SHIPMENT
           - AUCTION
-        genusSubtotals:
-          type: array
-          items:
-            $ref: '#/components/schemas/SalesPerformanceRow'
         groupBy:
           type: string
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
         range:
@@ -15569,6 +16335,10 @@ components:
           $ref: '#/components/schemas/SalesPerformanceTotal'
         truncated:
           type: boolean
+        varietySubtotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceRow'
     SalesPerformanceRow:
       type: object
       properties:

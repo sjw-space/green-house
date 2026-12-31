@@ -116,7 +116,7 @@ test("confirms an inferred failure and updates the timeline without a reload", a
   await expect(trigger).toBeFocused();
 
   await trigger.click();
-  await expect(dialog).toContainText("30분이 실제로 유찰됐는지");
+  await expect(dialog).toContainText("유찰 추정 30분을 확인해");
   await dialog.getByRole("button", { name: "실제 유찰로 확인" }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByText("30분 · 유찰", { exact: true })).toBeVisible();
@@ -142,7 +142,7 @@ test("decision, partial physical arrival, blocked compensation and cancellation 
   await chooseFarmReturn(page);
   const unsoldEvent = page
     .getByRole("listitem")
-    .filter({ hasText: "1차 경매" });
+    .filter({ hasText: "1차 유찰" });
   const placementButton = unsoldEvent.getByRole("button", {
     name: "농장 반환",
     exact: true,
@@ -171,7 +171,7 @@ test("decision, partial physical arrival, blocked compensation and cancellation 
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByText("농장 반환", { exact: true }),
   ).toBeVisible();
   const dialog = await fillArrival(page);
@@ -252,7 +252,7 @@ test("an acknowledged arrival with a lost response replays the original input af
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByText("농장 반환", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "이전 요청 다시 확인" }).click();
@@ -281,6 +281,22 @@ test("an acknowledged arrival with a lost response replays the original input af
   expect(arrivals[1].body).toEqual(arrivals[0].body);
 });
 
+test("a failing photo lookup does not hold up saving a decision", async ({
+  page,
+}) => {
+  await page.route("**/api/auction-lots/42/sources", (route) =>
+    route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR" } } }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "유찰 처리", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "유찰 잔량 처리 방법 선택" });
+  await dialog.getByRole("radio", { name: "농장 반환" }).check();
+  await dialog.getByLabel("결정 사유").fill("유찰품 농장 반환");
+  await dialog.getByRole("button", { name: "처리 방법 저장" }).click();
+  // Retries of the lookup alone would take seven seconds.
+  await expect(dialog).not.toBeVisible({ timeout: 4000 });
+});
+
 test("follow-up is opened from the current unsold event, excluding older and inferred events", async ({
   page,
   request,
@@ -288,7 +304,7 @@ test("follow-up is opened from the current unsold event, excluding older and inf
   await expect(
     page.getByRole("button", { name: "처리 방법 선택", exact: true }),
   ).toHaveCount(0);
-  const event = page.getByRole("listitem").filter({ hasText: "1차 경매" });
+  const event = page.getByRole("listitem").filter({ hasText: "1차 유찰" });
   await expect(
     event.getByRole("button", { name: "유찰 처리", exact: true }),
   ).toBeEnabled();
@@ -320,10 +336,12 @@ test("follow-up is opened from the current unsold event, excluding older and inf
   await expect(
     page
       .getByRole("listitem")
-      .filter({ hasText: "1차 경매" })
+      .filter({ hasText: "1차 유찰" })
       .getByRole("button", { name: "유찰 처리" }),
   ).toHaveCount(0);
-  const latest = page.getByRole("listitem").filter({ hasText: "2차 경매" });
+  const latest = page
+    .getByRole("listitem")
+    .filter({ hasText: "2차 부분 낙찰" });
   await expect(latest.getByRole("button", { name: "유찰 처리" })).toBeEnabled();
   await latest.getByRole("button", { name: "유찰 처리" }).click();
   await expect(
@@ -405,4 +423,108 @@ test("record-only arrival needs no Farm fields and cancellation restores the pen
   expect(arrival.body).toMatchObject({ quantity: 10, recordOnly: true });
   expect(arrival.body.details).toBeUndefined();
   expect(arrival.body.bedZoneId).toBeUndefined();
+});
+
+const expiredWithoutFailure = {
+  shippedQuantity: 120,
+  soldQuantity: 90,
+  followUpAttemptId: null,
+  attempts: [
+    {
+      id: 420,
+      auctionDate: "2026-10-07",
+      attemptNo: 1,
+      attemptStatus: "SOLD",
+      resultLines: [{ id: 421, quantity: 90, unitPrice: 100, amount: 9000 }],
+    },
+  ],
+  openReviews: [
+    {
+      id: 77,
+      reviewType: "WINDOW_EXPIRED",
+      reason: "경매 기간 만료 반환 추정",
+      openedAt: "2026-10-08T00:00:00",
+      windowEndDate: "2026-10-07",
+    },
+  ],
+  availableActions: ["DECIDE_FOLLOW_UP", "DISMISS_REVIEW"],
+};
+
+test("a remainder without an unsold auction is closed from the expired review", async ({
+  page,
+  request,
+}) => {
+  await expect(
+    page.getByRole("button", { name: "잔량 처리", exact: true }),
+  ).toHaveCount(0);
+  await control(request, { lotOverride: expiredWithoutFailure });
+  await page.reload();
+  const review = page
+    .getByRole("listitem")
+    .filter({ hasText: "경매 기간 만료 · 30분 남음" });
+  await expect(review).toContainText("반환 또는 정산 누락 여부 확인");
+  await expect(review).not.toContainText("반환 추정");
+  await expect(review.getByRole("button", { name: "검토 닫기" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "유찰 처리", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("경매장 처리", { exact: true })).toHaveCount(0);
+
+  const trigger = review.getByRole("button", { name: "잔량 처리" });
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", {
+    name: "잔량 처리 방법 선택",
+    exact: true,
+  });
+  await expect(dialog).toContainText("남은 30분 전체에");
+  await dialog.getByRole("radio", { name: "경매장 처리" }).check();
+  await dialog.getByLabel("결정 사유").fill("경매장 수량 오기로 미정산 종결");
+  await dialog.getByRole("button", { name: "처리 방법 저장" }).click();
+  await expect(dialog).not.toBeVisible();
+
+  await expect(review).toHaveCount(0);
+  await expect(
+    page.getByText("경매장 처리", { exact: true }).locator(".."),
+  ).toContainText("30분");
+  await expect(
+    page.getByRole("button", { name: "잔량 처리", exact: true }),
+  ).toHaveCount(0);
+  const {
+    data: { calls },
+  } = await control(request, {});
+  expect(calls).toHaveLength(1);
+  expect(calls[0].body).toMatchObject({
+    method: "AUCTION_DISPOSAL",
+    reason: "경매장 수량 오기로 미정산 종결",
+  });
+});
+
+test("a farm return chosen from the expired review still records its arrival", async ({
+  page,
+  request,
+}) => {
+  await control(request, { lotOverride: expiredWithoutFailure });
+  await page.reload();
+  await page.getByRole("button", { name: "잔량 처리", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "잔량 처리 방법 선택" });
+  await dialog.getByRole("radio", { name: "농장 반환" }).check();
+  await dialog.getByLabel("결정 사유").fill("농장 반환");
+  await dialog.getByRole("button", { name: "처리 방법 저장" }).click();
+  await expect(dialog).not.toBeVisible();
+
+  const remainder = page
+    .getByRole("listitem")
+    .filter({ hasText: "잔량 처리 · 농장 반환" });
+  await expect(
+    remainder.getByRole("button", { name: "잔량 처리" }),
+  ).toBeEnabled();
+  await remainder.getByRole("button", { name: "농장 반환" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "농장 반환", exact: true })
+      .getByRole("button", { name: "실제 도착 등록" }),
+  ).toBeEnabled();
 });

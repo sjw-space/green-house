@@ -84,3 +84,46 @@ export function resizedPreview({
     },
   };
 }
+
+/**
+ * A place inside `area` where the preview does not cover `field`, if there is one. Above or below
+ * comes first: beside it, the preview would cover the other fields of the same row.
+ */
+export function positionClearOf(
+  position: Point,
+  preview: Size,
+  field: Point & Size,
+  area: Size,
+): Point {
+  const gap = 12;
+  const { x, y } = position;
+  if (
+    x >= field.x + field.width ||
+    x + preview.width <= field.x ||
+    y >= field.y + field.height ||
+    y + preview.height <= field.y
+  )
+    return position;
+  const nearestFirst = (a: Point, b: Point) =>
+    Math.abs(a.x - x) +
+    Math.abs(a.y - y) -
+    (Math.abs(b.x - x) + Math.abs(b.y - y));
+  return (
+    [
+      ...[
+        { x, y: field.y - gap - preview.height },
+        { x, y: field.y + field.height + gap },
+      ].sort(nearestFirst),
+      ...[
+        { x: field.x - gap - preview.width, y },
+        { x: field.x + field.width + gap, y },
+      ].sort(nearestFirst),
+    ].find(
+      (at) =>
+        at.x >= MARGIN &&
+        at.y >= MARGIN &&
+        at.x + preview.width <= area.width - MARGIN &&
+        at.y + preview.height <= area.height - MARGIN,
+    ) ?? position
+  );
+}

@@ -124,7 +124,7 @@ test("expiry opens the review filter with the server severity", () => {
     },
     renderers,
   );
-  assert.equal(view.detail, "출하 품목 4건 · 반환 여부 검토 필요");
+  assert.equal(view.detail, "출하 품목 4건 · 반환·정산 누락 확인");
   assert.equal(view.tone, "warning");
   assert.equal(view.href, "/sales/auction?reviewOnly=true");
 });

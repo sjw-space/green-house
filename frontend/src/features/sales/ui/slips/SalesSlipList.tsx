@@ -109,6 +109,7 @@ export function SalesSlipList({
       selectedRowId={
         selectedSalesSlipId == null ? null : String(selectedSalesSlipId)
       }
+      scrollToSelected
       settingsKey={"sales.slips"}
       pageList
       title="전표 목록"

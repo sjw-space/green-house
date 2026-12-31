@@ -30,11 +30,18 @@ public class AuthService {
 
   private final AuthProfiles profiles;
 
+  private final ProfileNames profileNames;
+
+  private final LoginAttemptLimiter loginAttempts;
+
   public AuthenticatedUserResponse login(
       String username, String password, HttpServletRequest request, HttpServletResponse response) {
+    String client = request.getRemoteAddr();
+    loginAttempts.begin(client);
     Authentication authentication =
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(username, password));
+    loginAttempts.succeeded(client);
     store(authentication, request.getSession(true), response);
     return toResponse(authentication);
   }
@@ -45,7 +52,7 @@ public class AuthService {
   }
 
   public List<AuthProfileResponse> profiles() {
-    return profiles.all().stream()
+    return profileNames.all().stream()
         .map(profile -> new AuthProfileResponse(profile.id(), profile.displayName()))
         .toList();
   }
@@ -68,6 +75,15 @@ public class AuthService {
     request.changeSessionId();
     store(authentication, session, response);
     return toResponse(authentication);
+  }
+
+  /** Renames the profile this session acts as; there is no way to rename another one. */
+  public AuthenticatedUserResponse renameProfile(
+      Authentication authentication, String displayName) {
+    if (!(authentication instanceof ProfileAuthenticationToken chosen))
+      throw new ConflictException("PROFILE_UNAVAILABLE", "프로필을 고른 뒤 이름을 바꿀 수 있습니다.");
+    profileNames.rename(chosen.getName(), displayName);
+    return toResponse(chosen);
   }
 
   public void logout(HttpServletRequest request, HttpServletResponse response) {
@@ -102,7 +118,7 @@ public class AuthService {
             .orElse(AuthRole.WORKER);
     if (authentication instanceof ProfileAuthenticationToken chosen) {
       return new AuthenticatedUserResponse(
-          chosen.getName(), chosen.profile().displayName(), role, false);
+          chosen.getName(), profileNames.of(chosen.profile()), role, false);
     }
     boolean profileRequired = profiles.enabled() && role != AuthRole.DEMO;
     return new AuthenticatedUserResponse(authentication.getName(), null, role, profileRequired);

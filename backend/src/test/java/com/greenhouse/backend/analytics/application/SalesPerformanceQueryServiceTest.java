@@ -2,6 +2,7 @@ package com.greenhouse.backend.analytics.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import com.greenhouse.backend.analytics.domain.SalesPerformanceGroupBy;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse.SalesPerformanceRow;
 import com.greenhouse.backend.analytics.dto.SalesPerformanceResponse.SalesPerformanceSalesTypeTotal;
+import com.greenhouse.backend.farm.api.variety.VarietyKind;
 import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionDateBasis;
@@ -91,7 +93,7 @@ class SalesPerformanceQueryServiceTest {
     assertThat(result.total().amount()).isEqualTo(4_000);
     assertThat(result.total().slipCount()).isEqualTo(2);
     assertThat(result.truncated()).isFalse();
-    assertThat(result.genusSubtotals()).isEmpty();
+    assertThat(result.varietySubtotals()).isEmpty();
   }
 
   @Test
@@ -127,24 +129,90 @@ class SalesPerformanceQueryServiceTest {
   }
 
   @Test
-  void ordersGenusSpecRowsByGenusAmountThenSpecOrder() {
+  void slipOnlyEntriesFollowTheCultivarsWhateverTheirAmount() {
     when(salesPerformance.collect(any()))
         .thenReturn(
             List.of(
-                fact(1L, "카틀레야", "상", 100),
-                fact(2L, "카틀레야", "2", 100),
-                fact(3L, "카틀레야", null, 100),
-                fact(4L, "덴드로비움", "3", 1_000),
-                fact(5L, null, "1", 5_000)));
+                fact(1L, 10L, "가속", "상", 100),
+                fact(2L, 11L, "가속", "상", 9_000),
+                fact(3L, 12L, "나속", "상", 300),
+                fact(4L, null, null, "상", 20_000)));
+    when(varieties.findOptionsByIds(any()))
+        .thenReturn(
+            List.of(
+                new VarietySearchApi.Option(10L, "저녁놀", "가속", true),
+                new VarietySearchApi.Option(11L, "혼합", "가속", true, VarietyKind.SLIP_MIXED),
+                new VarietySearchApi.Option(12L, "무명-1", "나속", true, VarietyKind.UNNAMED)));
 
-    var result = service.getSalesPerformance(criteria(SalesPerformanceGroupBy.GENUS_SPEC, null));
+    for (var groupBy :
+        List.of(SalesPerformanceGroupBy.VARIETY, SalesPerformanceGroupBy.VARIETY_SPEC)) {
+      var result = service.getSalesPerformance(criteria(groupBy, null));
+      assertThat(result.rows())
+          .extracting(SalesPerformanceRow::varietyName)
+          .containsExactly("무명-1", "저녁놀", "혼합", null);
+      assertThat(result.total().amount()).isEqualTo(29_400);
+    }
+  }
+
+  @Test
+  void ordersVarietySpecRowsByVarietyAmountThenSpecOrder() {
+    when(salesPerformance.collect(any()))
+        .thenReturn(
+            List.of(
+                fact(1L, 10L, "카틀레야", "상", 100),
+                fact(2L, 10L, "카틀레야", "2", 100),
+                fact(2L, 10L, "카틀레야", null, 100),
+                fact(4L, 20L, "덴드로비움", "3", 1_000),
+                fact(5L, null, null, "1", 5_000)));
+    when(varieties.findOptionsByIds(any()))
+        .thenReturn(
+            List.of(
+                new VarietySearchApi.Option(10L, "A", "카틀레야", true),
+                new VarietySearchApi.Option(20L, "B", "덴드로비움", false)));
+
+    var result = service.getSalesPerformance(criteria(SalesPerformanceGroupBy.VARIETY_SPEC, null));
 
     assertThat(result.rows())
-        .extracting(row -> row.genus() + "/" + row.spec())
-        .containsExactly("덴드로비움/3대", "카틀레야/2송이", "카틀레야/상", "카틀레야/null", "null/1대");
-    assertThat(result.genusSubtotals())
-        .extracting(row -> row.genus() + "/" + row.amount() + "/" + row.slipCount())
-        .containsExactly("덴드로비움/1000/1", "카틀레야/300/3", "null/5000/1");
+        .extracting(row -> row.varietyName() + "/" + row.genus() + "/" + row.spec())
+        .containsExactly("B/덴드로비움/3대", "A/카틀레야/2송이", "A/카틀레야/상", "A/카틀레야/null", "null/null/1대");
+    assertThat(result.varietySubtotals())
+        .extracting(
+            row ->
+                row.varietyId()
+                    + "/"
+                    + row.genus()
+                    + "/"
+                    + row.spec()
+                    + "/"
+                    + row.amount()
+                    + "/"
+                    + row.quantity()
+                    + "/"
+                    + row.slipCount())
+        .containsExactly(
+            "20/덴드로비움/null/1000/1/1", "10/카틀레야/null/300/3/2", "null/null/null/5000/1/1");
+  }
+
+  @Test
+  void keepsVarietySubtotalsWithinReturnedRowsButCountsTruncatedSpecs() {
+    var facts = new ArrayList<Fact>();
+    // The largest variety fills all rows but one of its specs is cut off with the other variety.
+    LongStream.rangeClosed(1, SalesPerformanceQueryService.MAX_ROWS + 1)
+        .forEach(id -> facts.add(fact(id, 10L, "덴드로비움", String.valueOf(id), 10)));
+    facts.add(fact(9_999L, 20L, "덴드로비움", "1", 1));
+    when(salesPerformance.collect(any())).thenReturn(facts);
+    when(varieties.findOptionsByIds(any()))
+        .thenReturn(
+            List.of(
+                new VarietySearchApi.Option(10L, "A", "덴드로비움", true),
+                new VarietySearchApi.Option(20L, "B", "덴드로비움", true)));
+
+    var result = service.getSalesPerformance(criteria(SalesPerformanceGroupBy.VARIETY_SPEC, null));
+
+    assertThat(result.truncated()).isTrue();
+    assertThat(result.varietySubtotals())
+        .extracting(SalesPerformanceRow::varietyId, SalesPerformanceRow::amount)
+        .containsExactly(tuple(10L, (SalesPerformanceQueryService.MAX_ROWS + 1) * 10L));
   }
 
   @Test
@@ -250,13 +318,14 @@ class SalesPerformanceQueryServiceTest {
         quantity);
   }
 
-  private static Fact fact(Long documentId, String genus, String spec, long amount) {
+  private static Fact fact(
+      Long documentId, Long varietyId, String genus, String spec, long amount) {
     return new Fact(
         documentId,
         SalesType.DIRECT,
         LocalDate.of(2026, 3, 2),
         7L,
-        null,
+        varietyId,
         genus,
         SalesSpecGrade.of(genus, spec),
         amount,

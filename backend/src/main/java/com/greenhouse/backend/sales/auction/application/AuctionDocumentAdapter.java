@@ -1,15 +1,21 @@
 package com.greenhouse.backend.sales.auction.application;
 
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem;
+import com.greenhouse.backend.sales.auction.domain.AuctionRoundPolicy;
+import com.greenhouse.backend.sales.auction.repository.AuctionAttemptRepository;
 import com.greenhouse.backend.sales.auction.repository.AuctionResultLineRepository;
+import com.greenhouse.backend.sales.auction.repository.AuctionShipmentLotRepository;
 import com.greenhouse.backend.sales.document.spi.AuctionDocumentPort;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +29,8 @@ public class AuctionDocumentAdapter implements AuctionDocumentPort {
   private final AuctionDataReader reader;
   private final AuctionProceedsReader proceeds;
   private final AuctionResultLineRepository resultLines;
+  private final AuctionAttemptRepository attempts;
+  private final AuctionShipmentLotRepository lots;
 
   public CreatedShipment create(LocalDate date, Long partnerId, List<LotDraft> drafts) {
     return creator.create(date, partnerId, drafts);
@@ -83,6 +91,25 @@ public class AuctionDocumentAdapter implements AuctionDocumentPort {
 
   public List<LotResult> findLotResultsByAuctionDate(LocalDate from, LocalDate to) {
     return toLotResults(resultLines.sumResultsByAuctionDate(from, to));
+  }
+
+  public Map<Long, List<SalesPerformanceApi.AuctionRound>> findRoundsByLotIds(
+      Collection<Long> lotIds) {
+    var ids = List.copyOf(new HashSet<>(lotIds));
+    var rounds = new HashMap<Long, List<SalesPerformanceApi.AuctionRound>>();
+    for (int offset = 0; offset < ids.size(); offset += IN_CHUNK) {
+      var chunk = ids.subList(offset, Math.min(offset + IN_CHUNK, ids.size()));
+      var attemptsByLot =
+          attempts.findAllWithResultLinesByLotIdIn(chunk).stream()
+              .collect(Collectors.groupingBy(attempt -> attempt.getShipmentLot().getId()));
+      if (attemptsByLot.isEmpty()) continue;
+      for (var lot : lots.findShippedQuantitiesByIdIn(attemptsByLot.keySet())) {
+        var lotRounds =
+            AuctionRoundPolicy.rounds(lot.getShippedQuantity(), attemptsByLot.get(lot.getLotId()));
+        if (!lotRounds.isEmpty()) rounds.put(lot.getLotId(), lotRounds);
+      }
+    }
+    return Map.copyOf(rounds);
   }
 
   private static List<LotResult> toLotResults(List<Object[]> rows) {

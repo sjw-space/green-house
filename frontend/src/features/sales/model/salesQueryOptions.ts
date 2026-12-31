@@ -1,9 +1,13 @@
 import type { PaymentTargetType } from "@/entities/farm/types";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
+  getAuctionFollowUp,
+  getAuctionLotPosition,
   getAuctionLots,
+  getAuctionLotSources,
   getAuctionProceeds,
   getAuctionProceedsPage,
+  getAuctionSheetPage,
   getAuctionTrackingSummary,
   getBusinessPartnerPage,
   getBusinessPartnerOptions,
@@ -11,7 +15,9 @@ import {
   getTargetPaymentHistoryPage,
   getSalesSlip,
   getSalesSlipPage,
+  getSalesSlipPosition,
 } from "../api/salesApi";
+import type { AuctionSheetRef } from "../lib/auctionSheet";
 import type {
   SalesRouteState,
   ProceedsRouteState,
@@ -29,6 +35,15 @@ export function salesSlipPageQueryOptions(
   return queryOptions({
     queryKey: salesQueryKeys.slips.page(state.filters, state.page, state.size),
     queryFn: () => getSalesSlipPage(state.filters, state.page, state.size),
+  });
+}
+
+/** The list waits for the position, so a failed lookup falls back to the first page at once. */
+export function salesSlipPositionQueryOptions(salesSlipId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.slips.position(salesSlipId),
+    queryFn: ({ signal }) => getSalesSlipPosition(salesSlipId, signal),
+    retry: false,
   });
 }
 
@@ -80,6 +95,16 @@ export function businessPartnerOptionQueryOptions(id: number) {
   });
 }
 
+/** Every auction house by name, the ones no longer used included. */
+export function auctionHousesQueryOptions() {
+  return queryOptions({
+    queryKey: salesQueryKeys.partners.auctionHouses,
+    queryFn: ({ signal }) =>
+      getBusinessPartnerOptions("", 0, true, undefined, signal, 100),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function businessPartnerSearchQueryOptions(
   keyword = "",
   auctionHouse?: boolean,
@@ -116,6 +141,21 @@ export function auctionLotPageQueryOptions(
       state.size,
     ),
     queryFn: () => getAuctionLots(state.filters, state.page, state.size),
+  });
+}
+
+export function auctionLotPositionQueryOptions(lotId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.auction.position(lotId),
+    queryFn: ({ signal }) => getAuctionLotPosition(lotId, signal),
+    retry: false,
+  });
+}
+
+export function auctionFollowUpQueryOptions(lotId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.auction.followUp(lotId),
+    queryFn: ({ signal }) => getAuctionFollowUp(lotId, signal),
   });
 }
 
@@ -156,5 +196,32 @@ export function targetPaymentHistoryPageQueryOptions(
     ),
     queryFn: ({ signal }) =>
       getTargetPaymentHistoryPage(targetType, targetId, page, size, signal),
+  });
+}
+
+/** The slip a lot was shipped on and the result sheet of each of its auctions. */
+export function auctionLotSourcesQueryOptions(lotId: number) {
+  return queryOptions({
+    queryKey: salesQueryKeys.auction.sources(lotId),
+    queryFn: ({ signal }) => getAuctionLotSources(lotId, signal),
+    // Saving a lot waits for its queries; the photos must not hold that up with retries.
+    retry: false,
+  });
+}
+
+/** A page of a result sheet never changes once received. */
+export function auctionSheetPageQueryOptions(
+  sheet: AuctionSheetRef | undefined,
+  page: number,
+) {
+  return queryOptions({
+    queryKey: salesQueryKeys.collectedResults.sheetPage(
+      sheet?.documentId,
+      page,
+    ),
+    queryFn: ({ signal }) => getAuctionSheetPage(sheet!.resultId, page, signal),
+    enabled: sheet != null,
+    staleTime: Infinity,
+    retry: false,
   });
 }

@@ -29,6 +29,7 @@ green-house/
 - 선택 이력은 동·다이·구역·난 묶음 범위별 페이지 API로 조회한다. 요약은 첫 20건만 사용하고 난 묶음 상세는 10건 단위로 조회한다. 선택 키·상세 페이지별 메모리 캐시와 진행 요청 공유·취소를 적용하고, 캐러셀 이동 상태는 선택 상태와 분리해 단순 스와이프가 이력 조회를 유발하지 않게 한다.
 - 입고 관리와 작업 관리가 공통으로 사용하는 포트 실행·농장 배치 UI는 `entities/farm/ui`에 두고 저장 API는 각 `features/*`에서 연결한다.
 - 판매와 inventory의 서버 페이지 목록은 TanStack Query로 관리한다. 두 기능 모두 URL을 조회 조건의 단일 기준으로 사용하고 서버와 클라이언트가 같은 파서와 query option을 공유한다. 판매 전표의 상세 선택도 `slipId` URL 상태로 관리해 deep link와 브라우저 탐색을 지원하며 상세 서버 상태를 local state에 복제하지 않는다. 서버 컴포넌트는 현재 URL 조건을 prefetch해 hydration하며, 공통 URL 페이지 훅은 검색 초안과 URL 변경만 담당한다.
+- 전표·출하 품목 하나로 가는 링크는 `page` 없이 식별자만 넣는다. 목록은 `useListWithRequestedRow`가 그 행의 위치를 먼저 읽어 해당 페이지만 조회하고 찾은 페이지를 URL에 쓴다. `page`가 있으면 목록을 먼저 읽고, 행이 그 페이지에 없을 때만 위치를 조회한다. 목록에서 행을 고를 때는 현재 `page`를 함께 써서 위치 조회를 만들지 않는다. 위치는 조건 없는 목록 기준이므로 필터가 있으면 페이지를 옮기지 않는다. 위치 쿼리의 정렬 조건은 목록 쿼리의 정렬과 함께 바꾼다.
 - 경매 추적의 선택 lot와 도착 이력 페이지는 URL에 유지하며 단건 lot·후속 결정·도착 이력은 Query cache에서 조회한다. 후속 처리·도착·취소 입력과 다이얼로그 열림은 Local UI state다. 서버 capability로 처리 가능 여부를 판단하고 응답 미확인 요청은 키와 원래 입력을 sessionStorage에 함께 보존한다. 완료 접수의 최초 응답은 현재 상태로 덮어쓰지 않고 조회를 다시 읽으며 Farm 효과가 있는 변경은 배치 cache도 무효화한다.
 - 경매 대금은 페이지·선택 상세를 각각 Query cache로 관리한다. 페이지와 상세 선택은 URL에 유지하고, 입금 후 응답으로 상세 cache를 갱신하며 관련 페이지를 무효화한다. 전체 배열을 클라이언트에서 자르거나 합산하지 않는다.
 - 판매 전표·정산 상세의 입금 이력도 대상·유형·페이지별 Query cache를 사용한다. 이력의 열림·페이지는 URL에 두고 대상 선택이 바뀌면 초기화한다. 입금 성공 후 서버가 반환한 잔액을 다음 입력 기본값으로 사용하고 해당 대상의 이력을 갱신한다. 이력 조회 실패는 입금 결과와 구분해 재조회할 수 있게 한다.
@@ -87,6 +88,7 @@ notification
 - 공통 응답
 - MVC 예외 응답과 인증·데모 filter의 실패는 같은 `ErrorResponse`를 사용한다. filter는 공통 JSON writer로 직렬화한다.
 - 예외 advice는 `GlobalExceptionHandler`와 모듈 범위 advice가 먼저 처리하고, `FallbackExceptionHandler`가 가장 낮은 순서로 남은 예외만 `500 / INTERNAL_ERROR`로 변환한다. 인증·인가와 Spring MVC 표준 예외는 다시 던져 기존 resolver의 status를 유지한다. 새 advice는 `GlobalExceptionHandler.ORDER` 이하의 순서를 명시한다.
+- 업무 코드의 `IllegalArgumentException`은 사용자에게 보일 문구를 담아 던진다. 라이브러리가 던진 같은 예외는 `GlobalExceptionHandler`가 발생 위치로 구분해 문구를 응답에 넣지 않고 경고 로그로 남긴다. 입력 검증 문구는 `ValidationMessages_ko.properties`와 고정 locale(`ko`)로 정한다.
 - 다른 모듈이 참조하는 시스템 작업 유형 code는 `work.api.operation.SystemWorkTypeCode` 값으로 사용한다. 작업 유형의 내부 동작 정의(`WorkTypeDefinition`)는 Work 모듈 밖에 노출하지 않는다.
 - 페이지 목록 응답은 `PageResponse<T>`로 통일한다. 입력 처리는 `PageRequests`를 사용하되 기존 API의 엄격한 검증(잘못된 값은 400)과 범위 보정(페이지 0 이상·크기 1~100)을 유지한다. 둘을 임의로 같은 정책으로 바꾸지 않는다.
 - 예외 처리
@@ -232,8 +234,10 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 데모 인증 주체, 변경 API 제한, 요청 횟수·본문 크기 제한
 - `auth`가 데모 필터를 조립하며 `demo`는 `auth` 타입을 참조하지 않아 모듈 순환을 만들지 않는다.
 - 로그인·로그아웃의 세션 lifecycle은 AuthService, 쿠키 생성·갱신·만료는 한 writer가 담당한다.
-- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다.
+- 기본 계정은 application의 계정 조회 Bean이 없는 경우에만 자동 구성한다. 다른 `UserDetailsService`를 등록해도 로그인·세션 유스케이스를 변경하지 않는다. 알려진 기본 비밀번호의 기동 거부도 이 자동 구성이 맡는다.
+- 로그인 시도 제한은 AuthService가 비밀번호 확인 전에 접속 주소별로 적용하며 프로세스 메모리에 둔다. 정책은 [인증](features/authentication.md#로그인-시도-제한)을 따른다.
 - 프로필을 쓰면 세션의 인증 주체를 프로필로 바꿔 업무 모듈이 사용자 이름만 읽어도 사람별로 기록되게 한다. 요청 밖 작업이 사용자 존재를 확인할 때는 `common`의 `SignInDirectory`(auth 구현)를 쓴다.
+- 프로필의 존재와 id는 설정이, 바뀐 표시 이름은 DB가 기준이다. 세션에는 이름을 확정해 두지 않고 응답할 때 읽는다. 이름 변경 감사를 위해 `auth → audit` 의존을 둔다.
 - Demo filter는 요청 전달과 오류 응답만 조율하고, 차단 경로 판정과 UTC 기준 요청 횟수 집계는 분리한다. Clock은 Auth 조립 지점에서 주입한다.
 - `demo → common` 의존은 공통 오류 직렬화에 사용한다. 요청 제한은 기존처럼 프로세스·클라이언트별로 유지한다.
 
@@ -251,7 +255,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 ### dashboard / analytics
 
 - 대시보드 운영 요약(`/api/dashboard/overview`)
-- 판매 실적 조회(`/api/analytics/sales-performance`)
+- 판매 실적 조회(`/api/analytics/sales-performance`), 품종 판매 통계(`/api/analytics/varieties/{varietyId}/sales-stats`)
 - 분석 기간의 기본 종료일은 주입된 Clock의 농장 업무일이며 서버 기본 시간대를 사용하지 않는다.
 
 ## 4. 계층 구조
@@ -387,6 +391,8 @@ Farm의 즉시 작업 이력 생성과 작업 단건 조회는 Work 공개 API�
 
 Farm의 취소·보정 사용 여부 확장 계약은 `farm/spi/orchid`, 차단 결과 값은 `farm/api/orchid`에 둔다. Sales가 기존 구현으로 이 SPI를 직접 구현하며, 입고·판매·작업 검사 순서와 제외 대상 의미를 유지한다.
 
+품종 합치기는 Farm의 품종 application이 최상위 트랜잭션을 가진다. 전표 품목의 품종 연결 변경과 경매 매칭 규칙의 이름 변경은 Farm이 소유한 `farm/spi/variety`를 Sales의 Document·Auction이 구현한다. 잠금은 품종(ID 순) → 전표 → 입고 기록 → 난 묶음 순서이며, 난 묶음은 Mutation Engine 명령으로만 바꾼다. 마지막에 합쳐진 품종 행을 삭제해, 그사이 다른 트랜잭션이 추가한 참조가 있으면 외래키 위반으로 전체를 되돌리고 `409 / VARIETY_MERGE_CHANGED`로 알린다. 품종을 외래키로 참조하는 표를 새로 만들면 합치기에서도 옮긴다.
+
 `farm/api/orchid`에는 조회·현재 상태·사용 여부 계약을 둔다. Mutation의 공개 Writer·명령·입력 항목·출처·실행 결과·Entry enum·과거 상태 snapshot은 `farm/api/orchid/mutation`에 둔다. sealed 부모와 명령은 같은 패키지에 두고 Mutation 내부는 평평하게 유지한다.
 
 Mutation 계약은 실행 명령을 `Command`, 개별 입력 항목을 `Item`, 공유 입력 속성을 `Details`, 실행 결과를 `Result`, 실행 출처를 `Source`로 구분한다. 구조 변경 입력은 원본·결과 역할에 맞춰 `SourceItem`·`ResultItem`으로 짝을 이룬다. 역할별 접미사를 디렉터리 구분으로 확대하지 않는다.
@@ -511,7 +517,7 @@ Farm 원장 대사는 Work 공개 조회 API와 결과 값을 직접 사용한�
 
 - root 목록과 collection을 한 쿼리에 억지로 합치지 않는다. 페이지 또는 제한된 root ID를 먼저 조회하고 연관 데이터를 `IN` 쿼리로 읽어 application 계층에서 조립한다.
 - index 변경은 실제 Repository SQL과 다른 건수·선택도의 PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)`로 근거를 남긴다. query count·Entity 적재 상한과 DB scan·상관 subquery의 반복 횟수는 별도로 검증한다. 작은 fixture의 순차 scan을 실패로 취급하거나 planner의 특정 node·index 이름·실행 시간을 정답으로 고정하지 않는다. 조회 개선과 함께 쓰기/WAL·저장 공간·migration 잠금 비용을 확인한다.
-- 거래처 이름·대표자·연락처 검색은 Partner가 scalar ID를 500건씩 keyset 조회하고 Sales·Auction은 식별자 조건을 자기 검색에 결합한다. 경매의 이름 전체/각 공백 경계/경매장 일치 조건은 중복 제거한 32개 조건씩 묶어 조회하며 조건별 DB 일치 값을 반환한다. 전체 matching ID를 사용해 최종 페이지와 전체 건수를 계산하고 과거 검색의 비활성 거래처·문구/공백·LIKE escape 의미를 유지한다. 검색어와 경매장 조건이 없으면 추가 거래처 검색은 하지 않는다. Sales·Auction의 500개 초과 ID 조건과 Work history의 범위 ID 조건은 소유 Repository 안에서 Long 배열 하나를 바인딩해 `= ANY`로 처리한다. 다른 모듈 테이블을 SQL로 join하지 않는다. 전체 ID 집합과 배열의 전송/메모리 크기, 검색어의 경계 조건 수는 여전히 증가하며 임의 상한으로 결과를 자르지 않는다. 분할 검색은 단일 DB snapshot을 보장하지 않는다.
+- 거래처 이름·대표자·연락처 검색은 Partner가 scalar ID를 500건씩 keyset 조회하고 Sales·Auction은 식별자 조건을 자기 검색에 결합한다. 경매의 이름 전체/각 공백 경계/경매장 일치 조건은 중복 제거한 32개 조건씩 묶어 조회하며 조건별 DB 일치 값을 반환한다. 전체 matching ID를 사용해 최종 페이지와 전체 건수를 계산하고 과거 검색의 비활성 거래처·문구/공백·LIKE escape 의미를 유지한다. 검색어와 경매장 조건이 없으면 추가 거래처 검색은 하지 않는다. Sales·Auction의 500개 초과 ID 조건과 Work history의 범위 ID 조건은 소유 Repository 안에서 Long 배열 하나를 바인딩해 `= ANY`로 처리한다. 전표 검색의 품종 조건도 같은 방식으로 Farm 공개 조회 계약에서 이름·별칭이 일치하는 품종 ID를 받아 전표 품목의 저장된 품종명 조건과 결합한다. 다른 모듈 테이블을 SQL로 join하지 않는다. 전체 ID 집합과 배열의 전송/메모리 크기, 검색어의 경계 조건 수는 여전히 증가하며 임의 상한으로 결과를 자르지 않는다. 분할 검색은 단일 DB snapshot을 보장하지 않는다.
 - Partner 전체 표시 값, Farm의 읽기용 계보/collection 상세 참조와 Work 최신 날짜 입력은 ID 중복을 제거하고 500개씩 조회한다. Work history는 전체 범위에 대해 root page/count를 계산한 뒤 페이지 작업의 대상/효과를 읽는다. 범위 ID를 여러 개의 독립 페이지로 나눠 total이나 정렬을 합성하지 않는다. Farm 쓰기의 상세 로딩·잠금 경로는 읽기용 분할 helper와 구분한다.
 - 출하 선택지는 Auction이 최신 후보 ID를 페이지로 제공하고 Sales가 자기 전표에 연결된 ID를 제외한다. 미사용 200건을 채우거나 후보가 끝날 때까지 확인한 뒤 선택된 출하·lot만 일괄 조회한다. 다른 모듈의 Entity를 JPQL 하위 쿼리에 직접 넣지 않는다.
 - Farm 구조 조회는 동·다이·구역을 읽은 뒤 다이 ID로 난 묶음과 참조를 일괄 조회해 조립한다. 맵은 필요한 값만 JPQL projection으로 읽고 전체 난 묶음 상세 DTO나 Entity graph를 만들지 않는다. 저장소 projection은 Farm application 안에서 응답으로 변환하며 외부 계약으로 노출하지 않는다.
@@ -522,8 +528,8 @@ Farm 원장 대사는 Work 공개 조회 API와 결과 값을 직접 사용한�
 - 입금 이벤트는 유형 필터를 적용한 뒤 서버 페이지로 조회한다. 원본 입금의 식별자만 필요한 연결 이벤트 응답에서는 원본 Entity 전체를 fetch하지 않는다. 호환 전체 목록은 모든 유형을 포함해 최신 500개 이벤트로 제한한다.
 - 목록·옵션·분석 조회에는 pagination, 날짜 범위 또는 명시적 최대 건수 중 하나를 둔다. 장기 누적 테이블의 무제한 `findAll`을 API 경로에 사용하지 않는다.
 - 거래처 관리 목록과 선택지는 같은 검색 조건·정렬·페이지 조회를 사용하되 선택지 응답에는 식별자·이름·활성 여부만 전달한다. 현재 선택은 검색 결과와 별도로 단건 조회해 페이지 밖이나 비활성 거래처도 표시한다. 호환 활성 목록은 이름 검색과 기존 응답을 유지하고 500건으로 제한한다.
-- 판매 실적은 Sales Document의 `SalesPerformanceApi`가 완료 전표의 원천 값(전표·날짜·거래처·품종·속·정규화 규격·금액·수량)을 제공한다. Document는 일반 판매의 가격 조정·반품 증감과 반품 수량을 Direct 소유 port로, 경매 결과의 출하 품목·경매일별 낙찰금·낙찰 수량을 Auction 소유 port로 일괄 조회하며 다른 기능의 테이블을 직접 읽지 않는다. 조회 SQL 수는 전표 수와 무관하게 고정한다(IN 500개 단위).
-- Analytics는 기간 검증, 묶기·정렬·200행 상한, 수수료 추정, 평균 단가, 현재 품종·거래처 이름 조회(500개 ID 단위)를 담당한다. 화면 문구(미기재, 판매 유형 이름)는 응답에 넣지 않고 프론트가 표시한다.
+- 판매 실적은 Sales Document의 `SalesPerformanceApi`가 완료 전표의 원천 값(전표·날짜·거래처·품종·속·정규화 규격·금액·수량)을 제공한다. Document는 일반 판매의 가격 조정·반품 증감과 반품 수량을 Direct 소유 port로, 경매 결과의 출하 품목·경매일별 낙찰금·낙찰 수량을 Auction 소유 port로 일괄 조회하며 다른 기능의 테이블을 직접 읽지 않는다. 조회 SQL 수는 전표 수와 무관하게 고정한다(IN 500개 단위). 품종 판매 통계의 경매 회차도 같은 API가 제공하며, 회차 결과 판정은 Auction의 `AuctionRoundPolicy` 한 곳에 둔다.
+- Analytics는 기간 검증, 묶기·정렬·500행 상한, 수수료 추정, 평균 단가, 현재 품종·거래처 이름 조회(500개 ID 단위)를 담당한다. 화면 문구(미기재, 판매 유형 이름)는 응답에 넣지 않고 프론트가 표시한다.
 - 분석의 최상위 application 트랜잭션은 읽기 전용 `REPEATABLE_READ`를 사용한다. 여러 소유 모듈을 조회하는 동안 매출·현재 이름이 서로 다른 시점으로 섞이지 않게 한다. 쓰기 유스케이스의 트랜잭션·잠금 순서는 바꾸지 않는다.
 - 같은 조건의 전체 합계와 분포를 함께 반환할 때는 같은 집계 값을 재사용한다. 최근 기록이나 일부 행에 적용한 상한을 전체 합계에 적용하지 않는다.
 - DB 집계로 표현 가능한 값을 전체 Entity 조회 후 Java에서 다시 집계하지 않는다. 다만 데이터량이 작고 규칙 표현이 더 명확한 경우에는 측정 근거를 남기고 단순 구현을 유지할 수 있다.
@@ -668,6 +674,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
   - 아래 시트(`phoneSheet`, 휴대폰 전용이면 `SheetContent title`): 하나를 고르거나 한두 칸을 입력하는 창. 오른쪽 위 `✕`로 닫는다.
   - 가운데 창(둘 다 없음): 예·아니요만 묻는 확인 창.
   - 본문은 `DialogBody`, 단추는 아래에 붙는 `DialogActions`(시트는 `SheetActions`)에 넣는다. PC용 머리글과 닫기만 하는 단추는 `max-lg:hidden`으로 숨긴다. `‹`·`✕`·바깥 누름은 뒤로가기와 같은 함수를 쓰므로 화면에서 따로 처리하지 않는다.
+- 공통 창(`DialogContent`)은 `translate`가 아니라 여백으로 가운데 맞춘다. `translate`나 `transform`이 있는 창 안에서는 `react-select`의 `position: fixed` 목록이 화면이 아니라 창을 기준으로 놓여 엉뚱한 곳에 열린다. 화면별 `className`에도 `translate-*`를 넣지 않고, 한쪽에 붙이는 창은 `right-auto m-0`처럼 위치와 여백으로 맞춘다. 창 안의 팝오버는 공통 `popover`를 쓰면 창 안에 그려지고 Esc가 팝오버만 닫는다. 도움말은 `InfoPopover`로 넣는다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount한다. 서버는 user agent로 짐작한 화면을 먼저 그리고(`guessMobileLayout`), 브라우저가 실제 폭으로 바로잡는다. 짐작할 수 없는 안드로이드 태블릿은 값이 정해지기 전(null)이므로 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
 - 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다. 작업 등록이 여기에 해당하며, 세로로 든 태블릿에서는 쓸 수 있도록 이 구분만 768px(Tailwind `md`)을 기준으로 한다.
@@ -750,7 +757,7 @@ cd backend
 - 전후 비교가 필요하면 각 대상 커밋에서 `clean workE2eTest workBenchmark`를 실행하고 생성된
   `results.json`을 각각 `before.json`, `after.json`으로 별도 보관한다.
 - `FarmQueryPostgresE2ETest`는 다이 1·10·50개와 다이별 복수 구역에서 전체 구조·맵 SQL 3회, 다이·구역 목록 SQL 2회와 맵의 난 묶음·품종 Entity 로딩 0건을 검증한다. Work 정형 상세는 보정 0·1·10·50건에서 SQL 4회로 고정한다.
-- 거래처 검색 경계를 거치는 판매 검색은 1·10·50행에서 SQL 4회, 품종과 경매장 이름에 걸친 경매 문구 검색은 6회 이내다. 기존 3회·5회에 scalar 검색이 추가되며 경매의 다중 검색은 일괄 처리해 행별 반복 조회를 피한다. 검색 없는 경매 페이지의 기존 5회 상한은 유지한다.
+- 거래처 검색 경계를 거치는 판매 검색은 1·10·50행에서 품종 ID 조회를 포함해 SQL 7회, 품종과 경매장 이름에 걸친 경매 문구 검색은 6회 이내다. 경매의 다중 검색은 일괄 처리해 행별 반복 조회를 피한다. 검색 없는 경매 페이지의 기존 5회 상한은 유지한다.
 - 판매 쓰기는 거래처 선조회·선잠금을 추가하며 이전 전표 잠금 뒤의 중복 거래처 잠금은 제거한다. 품목 1·8개에서 조회 수가 동일한 회귀를 유지한다. 수정·취소·입금에는 기존보다 고정 조회 1회, 상태 변경과 변경 없는 요청에는 2회가 추가된다. 조회 상한의 변경은 이 잠금 순서 전환을 반영하며 품목별 조회 증가는 허용하지 않는다.
 - `CoreQueryRegressionTest`는 기본 테스트에서 농장 viewport 3회, 경매 lot 페이지 5회 이내를 검증한다. 일반 판매 전표 상세는 서로 다른 난 묶음 배분 1·10·50개에서 SQL 8회로 고정되며, 배분·스냅샷·현재 Farm 값·거래처·서버 판정 액션을 일괄 조회한다.
 - 사용자 그룹 목록은 1·10·50개에서 SQL 3회, 난 묶음별 소속 그룹 조회는 5회 이내인지 검증한다. 보관·탈퇴 제외와 소속 순서도 함께 확인한다.

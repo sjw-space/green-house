@@ -15,13 +15,17 @@ import { formatShortDate } from "@/shared/lib/dateFormat";
 import { FormField } from "@/shared/ui/FormField";
 import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
+import { InfoPopover } from "@/shared/ui/InfoPopover";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import {
   emptySlipCorrectionRow,
+  isMemoChange,
   isStaleSlip,
   itemLabel,
   keptRows,
+  onlyInternalMemoChanged,
   saleDateLabel,
+  slipChangeLine,
   slipBlockerCards,
   slipCorrectionDraft,
   slipCorrectionInput,
@@ -31,6 +35,7 @@ import {
   type SlipCorrectionInput,
   type SlipCorrectionRow,
 } from "../../lib/slipCorrection";
+import type { BlockerCard } from "../../lib/collectedConnection";
 import {
   BlockerCards,
   Change,
@@ -39,6 +44,7 @@ import {
   DialogFrame,
   ReasonField,
 } from "../common/CorrectionDialogParts";
+import { slipVarietyTexts } from "@/entities/farm/slipVariety";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
 import { useSalesSlipPhoto } from "./SalesSlipPhotoPreview";
 import { SalesSlipPhotoViewer } from "./SalesSlipPhotoViewer";
@@ -46,6 +52,7 @@ import {
   correctSalesSlip,
   slipCorrectionPreviewOptions,
   slipCorrectionStateOptions,
+  updateSlipInternalMemo,
   type SlipCorrectionPreview,
 } from "./salesSlipCorrectionQueries";
 
@@ -59,7 +66,7 @@ type Props = {
 };
 type State = components["schemas"]["SalesSlipCorrectionStateResponse"];
 
-/** 완료한 전표의 정정. 막힌 전표면 이유와 먼저 할 일을 보여준다. */
+/** 완료한 전표의 정정. 값이 막힌 전표는 이유를 보여주고 메모만 고친다. */
 export function SalesSlipCorrectionDialog({ salesSlip, ...props }: Props) {
   // The values the person started from. A newer slip arriving behind the window must not pass
   // for them: the server refuses the older count instead.
@@ -70,7 +77,8 @@ export function SalesSlipCorrectionDialog({ salesSlip, ...props }: Props) {
       ? [STALE_SLIP_CARD]
       : slipBlockerCards(state.data.blockers)
     : [];
-  if (!state.data || cards.length)
+  const stale = cards[0] === STALE_SLIP_CARD;
+  if (!state.data || stale || !state.data.memoCorrectable)
     return (
       <DialogFrame
         eyebrow={
@@ -95,6 +103,7 @@ export function SalesSlipCorrectionDialog({ salesSlip, ...props }: Props) {
     <CorrectionForm
       salesSlip={opened}
       state={state.data}
+      blockers={cards}
       onRejected={() => void state.refetch()}
       {...props}
     />
@@ -108,12 +117,18 @@ function eyebrow(slip: SalesSlip) {
 function CorrectionForm({
   salesSlip,
   state,
+  blockers,
   onSaved,
   onRejected,
   onRefresh,
   onClose,
   onRestoreFocus,
-}: Props & { state: State; onRejected: () => void }) {
+}: Props & {
+  state: State;
+  /** Why the date and the items cannot be corrected. The memos still can. */
+  blockers: BlockerCard[];
+  onRejected: () => void;
+}) {
   const formId = useId();
   const addedRows = useRef(0);
   const auction = salesSlip.salesType === "AUCTION";
@@ -122,22 +137,30 @@ function CorrectionForm({
   const [reason, setReason] = useState("");
   const input = slipCorrectionInput(draft, salesSlip);
   const changed = JSON.stringify(draft) !== JSON.stringify(original);
+  const onlyInternalMemo = onlyInternalMemoChanged(draft, original);
+  const corrected = changed && !onlyInternalMemo;
+  const memosOnly = blockers.length > 0;
   const preview = useQuery({
-    ...slipCorrectionPreviewOptions(salesSlip.id, changed ? input : undefined),
+    ...slipCorrectionPreviewOptions(
+      salesSlip.id,
+      corrected ? input : undefined,
+    ),
     placeholderData: keepPreviousData,
   });
   const save = useMutation({
     mutationFn: (correction: SlipCorrectionInput) =>
-      correctSalesSlip(salesSlip.id, { correction, reason: reason.trim() }),
+      onlyInternalMemo
+        ? updateSlipInternalMemo(salesSlip.id, correction.internalMemo ?? null)
+        : correctSalesSlip(salesSlip.id, { correction, reason: reason.trim() }),
     onSuccess: onSaved,
     onError: () => {
       onRejected();
-      void preview.refetch();
+      if (corrected) void preview.refetch();
     },
   });
   const { info, hasPhoto, photo } = useSalesSlipPhoto(salesSlip.id, true);
 
-  const answered = changed && input != null ? preview.data : undefined;
+  const answered = corrected && input != null ? preview.data : undefined;
   const cards = [save.error, preview.error].some(isStaleSlip)
     ? [STALE_SLIP_CARD]
     : slipBlockerCards(answered?.blockers);
@@ -162,9 +185,11 @@ function CorrectionForm({
     issues.length === 0 &&
     (answered.changes?.length ?? 0) > 0;
 
+  const savable = onlyInternalMemo || (checked && reason.trim() !== "");
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (input && checked && reason.trim()) save.mutate(input);
+    if (input && savable) save.mutate(input);
   }
   function updateRow(key: string, values: Partial<SlipCorrectionRow>) {
     setDraft((current) => ({
@@ -197,7 +222,9 @@ function CorrectionForm({
       form
       width={showPhoto ? "max-w-7xl" : "max-w-4xl"}
       phoneBack="전표 상세"
-      footerNote={auction ? "연결된 수량보다 적게는 못 줄입니다" : undefined}
+      footerNote={
+        auction && !memosOnly ? "연결된 수량보다 적게는 못 줄입니다" : undefined
+      }
       saving={save.isPending}
       onClose={onClose}
       onRestoreFocus={onRestoreFocus}
@@ -205,7 +232,7 @@ function CorrectionForm({
         <Button
           type="submit"
           form={formId}
-          disabled={!checked || !reason.trim() || save.isPending}
+          disabled={!savable || !input || save.isPending}
         >
           정정 저장
         </Button>
@@ -237,13 +264,30 @@ function CorrectionForm({
           </div>
         )}
         <form id={formId} className="min-w-0 space-y-4" onSubmit={submit}>
-          {!auction && (
+          {memosOnly && (
+            <section
+              aria-label="고칠 수 없는 값"
+              className="space-y-2 rounded-md bg-muted px-3.5 py-3"
+            >
+              <h3 className="text-sm font-bold">
+                지금은 메모만 고칠 수 있습니다
+              </h3>
+              <ul className="space-y-1.5 text-sm">
+                {blockers.map(({ key, label, text }) => (
+                  <li key={key}>
+                    <strong className="font-semibold">{label}</strong> · {text}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!auction && !memosOnly && (
             <p className="rounded-md bg-info-soft px-3.5 py-3 text-sm font-semibold text-info">
               입력을 잘못한 것을 고칠 때 씁니다. 실제로 값을 깎았거나
               돌려받았다면 가격 조정이나 반품을 쓰세요.
             </p>
           )}
-          <div className="grid max-w-xl grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <FormField
               label={saleDateLabel(salesSlip.salesType)}
               required
@@ -257,7 +301,7 @@ function CorrectionForm({
                 type="date"
                 required
                 className={`${correctionInput} ${dateChanged ? changedInput : ""} disabled:bg-muted`}
-                disabled={state.dateLock != null}
+                disabled={memosOnly || state.dateLock != null}
                 value={draft.saleDate}
                 onChange={(event) =>
                   setDraft({ ...draft, saleDate: event.target.value })
@@ -270,18 +314,33 @@ function CorrectionForm({
                 {salesSlip.partner.name}
               </p>
             </div>
+            <MemoInput
+              label="메모"
+              info="인쇄물에 함께 나옵니다."
+              before={original.memo}
+              value={draft.memo}
+              onChange={(memo) => setDraft({ ...draft, memo })}
+            />
+            <MemoInput
+              label="내부 메모"
+              info="인쇄되지 않습니다. 정정 이력에도 남지 않고, 이것만 고칠 때는 사유가 필요 없습니다."
+              before={original.internalMemo}
+              value={draft.internalMemo}
+              onChange={(internalMemo) => setDraft({ ...draft, internalMemo })}
+            />
           </div>
           <CorrectionTable
             salesSlip={salesSlip}
             state={state}
             original={original.rows}
             rows={draft.rows}
+            valuesLocked={memosOnly}
             canRemove={keptRows(draft).length > 1}
             amounts={answered?.effect?.amounts ?? []}
             onUpdate={updateRow}
             onRemove={removeRow}
           />
-          {auction && state.addLock == null && (
+          {auction && !memosOnly && state.addLock == null && (
             <Button type="button" variant="outline" onClick={addRow}>
               품목 추가
             </Button>
@@ -294,10 +353,11 @@ function CorrectionForm({
           <ReasonField
             label="정정 사유"
             hint="정정 이력에 남습니다. 인쇄되지 않습니다."
+            required={!onlyInternalMemo}
             value={reason}
             onChange={setReason}
           />
-          {!changed ? null : input == null ? (
+          {!corrected ? null : input == null ? (
             <p className="text-sm text-muted-foreground">
               {auction ? "품종과 수량을" : "수량과 단가를"} 모두 바르게 입력하면
               바뀌는 내용을 볼 수 있습니다.
@@ -320,7 +380,7 @@ function CorrectionForm({
           )}
           <InlineError>
             {save.error?.message ??
-              (changed && input ? preview.error?.message : undefined)}
+              (corrected && input ? preview.error?.message : undefined)}
           </InlineError>
         </form>
       </div>
@@ -332,7 +392,42 @@ const changedInput = "border-warning bg-white";
 
 function Before({ children }: { children: ReactNode }) {
   return (
-    <span className="text-xs font-semibold text-warning">이전 {children}</span>
+    <span className="block text-xs font-semibold break-words text-warning">
+      이전 {children}
+    </span>
+  );
+}
+
+function MemoInput({
+  label,
+  info,
+  before,
+  value,
+  onChange,
+}: {
+  label: string;
+  info: string;
+  before: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const changed = before !== value;
+  return (
+    <div className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-foreground-subtle">
+      <div className="flex items-center gap-0.5">
+        <label htmlFor={id}>{label}</label>
+        <InfoPopover label={label}>{info}</InfoPopover>
+      </div>
+      <input
+        id={id}
+        className={`${correctionInput} ${changed ? changedInput : ""}`}
+        maxLength={1000}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {changed && <Before>{before || "없음"}</Before>}
+    </div>
   );
 }
 
@@ -349,6 +444,7 @@ function CorrectionTable({
   state,
   original,
   rows,
+  valuesLocked,
   canRemove,
   amounts,
   onUpdate,
@@ -358,6 +454,8 @@ function CorrectionTable({
   state: State;
   original: SlipCorrectionRow[];
   rows: SlipCorrectionRow[];
+  /** Only the memos can be corrected. */
+  valuesLocked: boolean;
   canRemove: boolean;
   amounts: components["schemas"]["SalesSlipCorrectionItemAmount"][];
   onUpdate: (key: string, values: Partial<SlipCorrectionRow>) => void;
@@ -377,7 +475,7 @@ function CorrectionTable({
   const head = "px-1.5 py-2 text-left text-xs font-semibold";
   return (
     <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full min-w-[42rem] text-sm">
+      <table className="w-full min-w-[50rem] text-sm">
         <thead className="border-b border-border bg-muted text-muted-foreground">
           <tr>
             <th className={`${head} pl-3`}>품종</th>
@@ -390,6 +488,7 @@ function CorrectionTable({
                 {numberFields[field].name}
               </th>
             ))}
+            <th className={`${head} w-36`}>메모</th>
             {auction ? (
               <>
                 <th className={`${head} w-16 text-right`}>연결됨</th>
@@ -414,7 +513,7 @@ function CorrectionTable({
             const linked = lock?.linkedQuantity ?? 0;
             const cell = "px-1.5 py-2 align-top";
             const text = (
-              field: "spec" | NumberField,
+              field: "spec" | "memo" | NumberField,
               props: ComponentProps<"input">,
             ) => {
               const changed = before != null && before[field] !== row[field];
@@ -431,7 +530,7 @@ function CorrectionTable({
                   />
                   {changed && !row.removed && (
                     <Before>
-                      {field === "spec" || !before[field]
+                      {field === "spec" || field === "memo" || !before[field]
                         ? before[field] || "없음"
                         : Number(before[field]).toLocaleString("ko-KR")}
                     </Before>
@@ -451,7 +550,7 @@ function CorrectionTable({
                 }`}
               >
                 <td className={`${cell} pl-3`}>
-                  {row.removed || lock?.varietyLock != null ? (
+                  {row.removed || valuesLocked || lock?.varietyLock != null ? (
                     <span
                       className={`flex min-h-10 items-center font-semibold ${row.removed ? "text-muted-foreground line-through" : ""}`}
                     >
@@ -483,7 +582,8 @@ function CorrectionTable({
                   {text("spec", {
                     "aria-label": `${name} 규격`,
                     maxLength: 100,
-                    disabled: row.removed || lock?.specLock != null,
+                    disabled:
+                      row.removed || valuesLocked || lock?.specLock != null,
                   })}
                 </td>
                 {fields.map((field) => {
@@ -499,11 +599,20 @@ function CorrectionTable({
                         required: needed && !row.removed,
                         disabled:
                           row.removed ||
+                          valuesLocked ||
                           (field === "quantity" && lock?.quantityLock != null),
                       })}
                     </td>
                   );
                 })}
+                <td className={cell}>
+                  {text("memo", {
+                    "aria-label": `${name} 메모`,
+                    maxLength: 1000,
+                    placeholder: slipVarietyTexts(row.itemName, row.genus)
+                      ?.memoExample,
+                  })}
+                </td>
                 {auction ? (
                   <>
                     <td
@@ -532,7 +641,7 @@ function CorrectionTable({
                             )}
                             {linked > 0 ? (
                               <StatusBadge tone="gray">연결 있음</StatusBadge>
-                            ) : lock?.removeLock == null ? (
+                            ) : !valuesLocked && lock?.removeLock == null ? (
                               <Button
                                 type="button"
                                 size="sm"
@@ -601,13 +710,28 @@ function Effects({
   salesSlip: SalesSlip;
   preview: SlipCorrectionPreview;
 }) {
-  const effect = preview.effect;
-  if (!effect || !preview.changes?.length)
+  if (!preview.changes?.length)
     return <Unchanged name="고친 값" value="없음" />;
+  const memos = preview.changes.filter(isMemoChange).map((change) => {
+    const { name, before, after } = slipChangeLine(change, salesSlip.salesType);
+    return (
+      <Change
+        key={`${change.itemId}-${name}`}
+        name={name}
+        before={before}
+        after={after}
+        text
+      />
+    );
+  });
+  // Only memos changed, so no quantity or amount does.
+  const effect = preview.effect;
+  if (!effect) return memos;
   const auction = salesSlip.salesType === "AUCTION";
   const receivable = effect.receivableChange ?? 0;
   return (
     <>
+      {memos}
       {effect.quantityBefore !== effect.quantityAfter && (
         <Change
           name={auction ? "출하 수량 합계" : "판매 수량 합계"}

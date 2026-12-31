@@ -14,11 +14,13 @@ import {
 } from "../lib/salesUrlFilters";
 import {
   auctionLotPageQueryOptions,
+  auctionLotPositionQueryOptions,
   auctionSummaryQueryOptions,
 } from "./salesQueryOptions";
 import { salesQueryKeys } from "./salesQueryKeys";
 import type { AuctionQuantityAdjustmentPayload } from "../api/types";
 import { useAuctionResultEntry } from "./useAuctionResultEntry";
+import { useListWithRequestedRow } from "./useListWithRequestedRow";
 
 export function useAuctionTracking({
   routeState,
@@ -26,7 +28,16 @@ export function useAuctionTracking({
   routeState: AuctionRouteState;
 }) {
   const queryClient = useQueryClient();
-  const lotsQuery = useQuery(auctionLotPageQueryOptions(routeState));
+  const {
+    list: lotsQuery,
+    page,
+    loading: listLoading,
+  } = useListWithRequestedRow({
+    routeState,
+    selectedId: routeState.selectedLotId,
+    listQuery: (page) => auctionLotPageQueryOptions({ ...routeState, page }),
+    positionQuery: auctionLotPositionQueryOptions,
+  });
   const summaryQuery = useQuery(auctionSummaryQueryOptions());
   const listState = useUrlPagedListState({
     emptyFilters: createInitialAuctionFilters,
@@ -39,18 +50,19 @@ export function useAuctionTracking({
   const setSelectedId = (id: number) =>
     writeUrlParams((params) => {
       params.set("lotId", String(id));
+      params.set("page", String(page));
       params.delete("arrivalPage");
     }, "push");
   const selectFromList = (id: number) =>
     writeUrlParams((params) => {
       params.set("lotId", String(id));
+      params.set("page", String(page));
       params.delete("arrivalPage");
       openMobileDetailParam(params);
     }, "push");
   const resultEntry = useAuctionResultEntry();
   const pageResult =
-    lotsQuery.data ??
-    createEmptyPage<AuctionLot>(routeState.size, routeState.page);
+    lotsQuery.data ?? createEmptyPage<AuctionLot>(routeState.size, page);
   const summary = summaryQuery.data ?? createEmptyAuctionSummary();
   const selectedId =
     routeState.selectedLotId ?? pageResult.content[0]?.id ?? null;
@@ -109,7 +121,7 @@ export function useAuctionTracking({
 
   return {
     lots: pageResult.content,
-    page: routeState.page,
+    page,
     pageSize: routeState.size,
     totalElements: pageResult.totalElements,
     totalPages: Math.max(1, pageResult.totalPages),
@@ -117,7 +129,7 @@ export function useAuctionTracking({
     filters: listState.filters,
     selectedLot,
     loading: lotsQuery.isFetching || summaryQuery.isFetching || mutationPending,
-    listLoading: lotsQuery.isFetching,
+    listLoading,
     error: error == null ? null : toMessage(error),
     updateFilter: listState.updateFilter,
     search: listState.search,

@@ -76,6 +76,7 @@ function VarietyDialogForm({
   const [form, setForm] = useState<VarietyPayload>({
     genus: "",
     name: "",
+    unnamed: false,
     alias: "",
     defaultPotSize: "",
     color: null,
@@ -90,10 +91,12 @@ function VarietyDialogForm({
       onSubmit={(event) => {
         event.preventDefault();
         const genus = form.genus.trim();
-        const name = form.name.trim();
+        const name = form.unnamed ? "" : form.name.trim();
 
-        if (!genus || !name) {
-          setFormError("속과 품종명을 입력해주세요.");
+        if (!genus || (!name && !form.unnamed)) {
+          setFormError(
+            form.unnamed ? "속을 입력해주세요." : "속과 품종명을 입력해주세요.",
+          );
           return;
         }
 
@@ -104,6 +107,7 @@ function VarietyDialogForm({
       <VarietyCreatableFields
         genus={form.genus}
         name={form.name}
+        unnamed={form.unnamed}
         varieties={varieties}
         onGenusChange={(value) =>
           setForm((current) => ({ ...current, genus: value }))
@@ -112,6 +116,20 @@ function VarietyDialogForm({
           setForm((current) => ({ ...current, name: value }))
         }
       />
+      <label className="flex min-h-8 items-center gap-2 text-sm font-medium max-lg:min-h-11 md:col-span-2">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-primary"
+          checked={form.unnamed}
+          onChange={(event) =>
+            setForm((current) => ({
+              ...current,
+              unnamed: event.target.checked,
+            }))
+          }
+        />
+        아직 이름이 없음 (번호 자동)
+      </label>
       <FormField label="별칭">
         <Input
           className="h-9"

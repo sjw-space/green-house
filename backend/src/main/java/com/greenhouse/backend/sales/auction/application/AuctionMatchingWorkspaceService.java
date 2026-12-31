@@ -14,6 +14,7 @@ import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRep
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.WorkspaceConnection;
 import com.greenhouse.backend.sales.auction.repository.CollectedAuctionResultRepository.WorkspaceRow;
 import com.greenhouse.backend.sales.document.api.AuctionDocumentAmountApi;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -81,7 +82,9 @@ public class AuctionMatchingWorkspaceService {
       Long saleAmount,
       LocalDate printedShipmentDate,
       MatchingResultState state,
-      boolean selectable) {}
+      boolean selectable,
+      @Schema(nullable = true, description = "결과지에서의 위치. 직접 추가한 줄은 null")
+          AuctionSheetPosition sheet) {}
 
   public record MatchingAuctionGroup(
       LocalDate auctionDate, int linkedCount, List<MatchingResult> results) {}
@@ -398,7 +401,8 @@ public class AuctionMatchingWorkspaceService {
         values.saleAmount(),
         values.shipmentDate(),
         state,
-        AuctionMatchingSelectionPolicy.resultSelectable(state));
+        AuctionMatchingSelectionPolicy.resultSelectable(state),
+        AuctionSheetPosition.of(current));
   }
 
   static MatchingResultState state(

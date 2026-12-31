@@ -144,10 +144,10 @@ class PushPostgresE2ETest extends WorkE2ETestBase {
         });
     assertThat(muted.findTypesOf("user-a")).containsExactly("AUCTION_WINDOW_EXPIRED");
 
+    // A day ahead: pushes queued during quiet hours only become due in the morning.
     var due =
         tx.execute(
-            status ->
-                deliveries.findDue(LocalDateTime.now().plusMinutes(1), PageRequest.ofSize(10)));
+            status -> deliveries.findDue(LocalDateTime.now().plusDays(1), PageRequest.ofSize(10)));
     assertThat(due)
         .extracting(d -> d.subscription().getUsername(), PushDue::muted)
         .containsExactlyInAnyOrder(tuple("user-a", true), tuple("user-b", false));

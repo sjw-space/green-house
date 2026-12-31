@@ -43,17 +43,20 @@ import type {
 } from "./types";
 import { requestJson } from "./salesRequest";
 
+type ListPosition = Required<components["schemas"]["ListPosition"]>;
+
 export function getBusinessPartnerOptions(
   keyword: string,
   page: number,
   auctionHouse?: boolean,
   active?: boolean,
   signal?: AbortSignal,
+  size = 10,
 ) {
   const params = new URLSearchParams({
     keyword,
     page: String(page),
-    size: "10",
+    size: String(size),
   });
   if (auctionHouse != null) params.set("auctionHouse", String(auctionHouse));
   if (active != null) params.set("active", String(active));
@@ -106,6 +109,16 @@ export function getSalesSlipPage(
   params.set("page", String(page));
   params.set("size", String(size));
   return fetchApi<SalesSlipPage>(`/sales-slips/page?${params}`);
+}
+
+/** Where the slip is in the unfiltered list. */
+export function getSalesSlipPosition(
+  salesSlipId: number,
+  signal?: AbortSignal,
+) {
+  return fetchApi<ListPosition>(`/sales-slips/${salesSlipId}/position`, {
+    signal,
+  });
 }
 
 export function getSalesSlip(salesSlipId: number) {
@@ -161,6 +174,11 @@ export function getAuctionLots(
   params.set("size", String(size));
   const query = params.size > 0 ? `?${params}` : "";
   return fetchApi<AuctionLotPage>(`/auction-lots${query}`);
+}
+
+/** Where the lot is in the unfiltered list. */
+export function getAuctionLotPosition(lotId: number, signal?: AbortSignal) {
+  return fetchApi<ListPosition>(`/auction-lots/${lotId}/position`, { signal });
 }
 
 export function getAuctionTrackingSummary() {
@@ -402,6 +420,26 @@ export function getAuctionLot(lotId: number, signal?: AbortSignal) {
   return fetchApi<AuctionLot>(`/auction-lots/${lotId}`, { signal });
 }
 
+export function getAuctionLotSources(lotId: number, signal?: AbortSignal) {
+  return fetchApi<import("./types").AuctionLotSources>(
+    `/auction-lots/${lotId}/sources`,
+    { signal },
+  );
+}
+
+/** One page of the result sheet a collected result is printed on. */
+export function getAuctionSheetPage(
+  resultId: number,
+  page: number,
+  signal?: AbortSignal,
+) {
+  return requestApi<import("./types").AuctionSheetPage>(
+    `/auction-results/${resultId}/source-image?page=${page}`,
+    { signal },
+    "경매 결과지 사진을 불러오지 못했습니다.",
+  );
+}
+
 export function getAuctionFollowUp(lotId: number, signal?: AbortSignal) {
   return fetchApi<import("./types").AuctionFollowUp>(
     `/auction-lots/${lotId}/follow-up`,
@@ -494,6 +532,31 @@ export function getSalesRecordedVarieties(
       import("@/entities/farm/types").VarietyOption
     >
   >(`/varieties?${params}`, { signal });
+}
+
+export type SlipVariety =
+  import("@/shared/api/generated/openapi").components["schemas"]["SlipVarietyResponse"];
+
+/** Entries for lines that cannot name one variety. Without a keyword, the usual ones. */
+export function getSlipVarieties(keyword: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ keyword });
+  return fetchApi<SlipVariety[]>(`/varieties/slip-names?${params}`, { signal });
+}
+
+/** Such an entry gets its id when it is first chosen. */
+export function registerSlipVariety({
+  genus,
+  kind,
+}: Pick<SlipVariety, "genus" | "kind">) {
+  return requestJson<SlipVariety>(
+    "/varieties/slip-names",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ genus, kind }),
+    },
+    "품종을 고르지 못했습니다.",
+  );
 }
 
 // Commercial changes keep original document items, stock and actual cash history intact.

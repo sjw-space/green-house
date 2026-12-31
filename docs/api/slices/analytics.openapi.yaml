@@ -6,6 +6,72 @@ servers:
 - url: http://localhost:8080
   description: Generated server url
 paths:
+  /api/analytics/varieties/{varietyId}/sales-stats:
+    get:
+      tags:
+      - analytics-controller
+      operationId: getVarietySalesStats
+      parameters:
+      - name: varietyId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: spec
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: auctionDateBasis
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SHIPMENT
+          - AUCTION
+      - name: auctionAmount
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GROSS
+          - NET_OF_COMMISSION
+      - name: salesType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+      - name: partnerId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVarietySalesStatsResponse'
   /api/analytics/sales-performance:
     get:
       tags:
@@ -32,8 +98,8 @@ paths:
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
       - name: auctionDateBasis
@@ -93,6 +159,13 @@ components:
           $ref: '#/components/schemas/SalesPerformanceResponse'
         message:
           type: string
+    ApiResponseVarietySalesStatsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/VarietySalesStatsResponse'
+        message:
+          type: string
     SalesPerformanceRange:
       type: object
       properties:
@@ -120,17 +193,13 @@ components:
           enum:
           - SHIPMENT
           - AUCTION
-        genusSubtotals:
-          type: array
-          items:
-            $ref: '#/components/schemas/SalesPerformanceRow'
         groupBy:
           type: string
           enum:
           - MONTH
           - VARIETY
+          - VARIETY_SPEC
           - GENUS
-          - GENUS_SPEC
           - PARTNER
           - SALES_TYPE
         range:
@@ -143,6 +212,10 @@ components:
           $ref: '#/components/schemas/SalesPerformanceTotal'
         truncated:
           type: boolean
+        varietySubtotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesPerformanceRow'
     SalesPerformanceRow:
       type: object
       properties:
@@ -217,3 +290,209 @@ components:
         slipCount:
           type: integer
           format: int64
+    VarietyAuctionHouse:
+      type: object
+      properties:
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+        summary:
+          $ref: '#/components/schemas/VarietyAuctionSummary'
+    VarietyAuctionRound:
+      type: object
+      properties:
+        averageUnitPrice:
+          type: integer
+          format: int64
+        round:
+          type: integer
+          format: int32
+        soldOutLotCount:
+          type: integer
+          format: int64
+        soldQuantity:
+          type: integer
+          format: int64
+    VarietyAuctionStats:
+      type: object
+      properties:
+        houses:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAuctionHouse'
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyAuctionRound'
+        total:
+          $ref: '#/components/schemas/VarietyAuctionSummary'
+    VarietyAuctionSummary:
+      type: object
+      properties:
+        averageDaysToSellOut:
+          type: number
+        failedLotCount:
+          type: integer
+          format: int64
+        failedRoundCount:
+          type: integer
+          format: int64
+        firstRoundSoldOutLotCount:
+          type: integer
+          format: int64
+        lotCount:
+          type: integer
+          format: int64
+        partiallySoldRoundCount:
+          type: integer
+          format: int64
+        resultLotCount:
+          type: integer
+          format: int64
+        soldOutLotCount:
+          type: integer
+          format: int64
+        unconfirmedFailureRoundCount:
+          type: integer
+          format: int64
+    VarietyPartnerOption:
+      type: object
+      properties:
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+    VarietyPartnerPrice:
+      type: object
+      properties:
+        averageUnitPrice:
+          type: integer
+          format: int64
+        maxUnitPrice:
+          type: integer
+          format: int64
+        minUnitPrice:
+          type: integer
+          format: int64
+        partnerId:
+          type: integer
+          format: int64
+        partnerName:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+        salesType:
+          type: string
+          enum:
+          - DIRECT
+          - AUCTION
+    VarietyPriceSummary:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        auctionAverageUnitPrice:
+          type: integer
+          format: int64
+        auctionQuantity:
+          type: integer
+          format: int64
+        averageUnitPrice:
+          type: integer
+          format: int64
+        directAverageUnitPrice:
+          type: integer
+          format: int64
+        directQuantity:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+    VarietyPriceWeek:
+      type: object
+      properties:
+        auctionAverageUnitPrice:
+          type: integer
+          format: int64
+        auctionQuantity:
+          type: integer
+          format: int64
+        directAverageUnitPrice:
+          type: integer
+          format: int64
+        directQuantity:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+        weekStart:
+          type: string
+          format: date
+    VarietySalesStatsResponse:
+      type: object
+      properties:
+        auction:
+          $ref: '#/components/schemas/VarietyAuctionStats'
+        auctionAmount:
+          type: string
+          enum:
+          - GROSS
+          - NET_OF_COMMISSION
+        auctionCommissionRate:
+          type: number
+        auctionDateBasis:
+          type: string
+          enum:
+          - SHIPMENT
+          - AUCTION
+        genus:
+          type: string
+        partnerOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPartnerOption'
+        partners:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPartnerPrice'
+        price:
+          $ref: '#/components/schemas/VarietyPriceSummary'
+        range:
+          $ref: '#/components/schemas/VarietyStatsRange'
+        specOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietySpecOption'
+        varietyId:
+          type: integer
+          format: int64
+        varietyName:
+          type: string
+        weeks:
+          type: array
+          items:
+            $ref: '#/components/schemas/VarietyPriceWeek'
+    VarietySpecOption:
+      type: object
+      properties:
+        spec:
+          type: string
+    VarietyStatsRange:
+      type: object
+      properties:
+        businessDate:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date

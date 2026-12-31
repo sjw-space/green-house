@@ -16,6 +16,7 @@ export type MaterialFilterState = {
 export type VarietyFilterState = {
   genus: string;
   keyword: string;
+  name: "UNNAMED" | "";
   status: InventoryStatus | "";
 };
 
@@ -30,6 +31,8 @@ export interface Variety {
   code: string;
   genus: string;
   name: string;
+  /** Kept under a number until it gets a name. */
+  unnamed: boolean;
   alias: string;
   potSize: string;
   color: string | null;
@@ -51,6 +54,46 @@ export type VarietyLookup = {
   varieties: Variety[];
 };
 
+export type VarietyMergeSide = {
+  id: number;
+  code: string;
+  genus: string;
+  name: string;
+  defaultPotSize: string | null;
+  active: boolean;
+  orchidGroupCount: number;
+  quantity: number;
+  salesItemCount: number;
+  inboundRecordCount: number;
+  keepable: boolean;
+};
+
+export type VarietyMergePreview = {
+  /** The opened variety, then the other one. */
+  varieties: [VarietyMergeSide, VarietyMergeSide];
+  genusDiffers: boolean;
+};
+
+export type VarietyMergePayload = {
+  mergedVarietyId: number;
+  reason: string;
+  genusMismatchConfirmed: boolean;
+};
+
+export type VarietyMergeRecord = {
+  id: number;
+  keptName: string;
+  mergedCode: string;
+  mergedGenus: string;
+  mergedName: string;
+  orchidGroupCount: number;
+  salesItemCount: number;
+  inboundRecordCount: number;
+  reason: string | null;
+  mergedBy: string | null;
+  mergedAt: string;
+};
+
 export interface ConnectedOrchidGroup {
   id: number;
   location: string;
@@ -62,6 +105,8 @@ export interface ConnectedOrchidGroup {
 export interface VarietyPayload {
   genus: string;
   name: string;
+  /** Registers it under the next number instead of a name. */
+  unnamed?: boolean;
   alias: string;
   defaultPotSize: string;
   color: string | null;

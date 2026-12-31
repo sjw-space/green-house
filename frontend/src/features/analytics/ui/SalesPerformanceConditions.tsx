@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { FilterSelect } from "@/shared/ui/FilterControls";
 import {
@@ -23,6 +23,7 @@ import {
   SALES_TYPE_LABELS,
 } from "../lib/salesPerformanceView";
 import type { SalesPerformanceFilterOptions } from "../model/types";
+import { PeriodForm } from "./PeriodForm";
 
 const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "THIS_MONTH", label: "이번 달" },
@@ -30,7 +31,7 @@ const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "LAST_12_MONTHS", label: "최근 12개월" },
 ];
 
-/** 조건 막대. 입력 중인 기간·필터는 지역 상태이고 적용하면 URL로 넘긴다. URL이 바뀌면 key로 다시 만든다. */
+/** 조건 막대. 입력 중인 필터는 지역 상태이고 적용하면 URL로 넘긴다. URL이 바뀌면 key로 다시 만든다. */
 export function SalesPerformanceConditions({
   state,
   preset,
@@ -52,20 +53,11 @@ export function SalesPerformanceConditions({
   onChange: (state: SalesPerformanceRouteState) => void;
   onPresetChange: (preset: PeriodPreset) => void;
 }) {
-  const [from, setFrom] = useState(appliedFrom);
-  const [to, setTo] = useState(appliedTo);
   const [filters, setFilters] = useState<SalesPerformanceFilters>(
     pickFilters(state),
   );
-  const invalidPeriod = Boolean(from && to && from > to);
   const auctionDisabled = state.salesType === "DIRECT";
   const rate = formatRate(commissionRate);
-
-  function applyPeriod(event: FormEvent) {
-    event.preventDefault();
-    if (!from || !to || invalidPeriod) return;
-    onChange({ ...state, from, to });
-  }
 
   function applyFilters(next: SalesPerformanceFilters) {
     onChange({ ...state, ...next });
@@ -80,52 +72,12 @@ export function SalesPerformanceConditions({
 
   const periodControls = (
     <div className="flex flex-wrap items-center gap-2">
-      <form className="flex items-center gap-2" onSubmit={applyPeriod}>
-        <span className="text-xs font-semibold text-foreground-subtle">
-          기간
-        </span>
-        <div
-          className={cn(
-            "flex h-8 items-center gap-1 rounded-md border bg-white px-2 text-sm",
-            invalidPeriod ? "border-destructive" : "border-input",
-          )}
-        >
-          <input
-            aria-label="시작일"
-            aria-invalid={invalidPeriod || undefined}
-            className="w-[7.5rem] bg-transparent tabular-nums outline-none"
-            max={to || undefined}
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-          <span aria-hidden="true" className="text-muted-foreground">
-            ~
-          </span>
-          <input
-            aria-label="종료일"
-            aria-invalid={invalidPeriod || undefined}
-            className="w-[7.5rem] bg-transparent tabular-nums outline-none"
-            min={from || undefined}
-            type="date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-          />
-        </div>
-        <button
-          className="h-8 rounded-md bg-primary px-4 text-xs font-semibold text-white disabled:opacity-60"
-          disabled={
-            loading ||
-            invalidPeriod ||
-            !from ||
-            !to ||
-            (from === appliedFrom && to === appliedTo)
-          }
-          type="submit"
-        >
-          조회
-        </button>
-      </form>
+      <PeriodForm
+        appliedFrom={appliedFrom}
+        appliedTo={appliedTo}
+        loading={loading}
+        onApply={(from, to) => onChange({ ...state, from, to })}
+      />
       <SegmentedControl
         label="빠른 기간"
         value={preset ?? ("" as PeriodPreset)}

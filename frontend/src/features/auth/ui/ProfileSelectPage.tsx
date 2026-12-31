@@ -7,6 +7,7 @@ import { UserRound } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getProfiles, selectProfile } from "../api/authApi";
 import { profileToReuse, safeNextPath } from "../lib/profileChoice";
+import { authQueryKeys } from "../model/authQueryKeys";
 import { rememberProfile, rememberedProfile } from "../model/rememberedProfile";
 
 /**
@@ -26,7 +27,7 @@ export function ProfileSelectPage({
   const switching = searchParams.get("switch") === "1";
   const next = safeNextPath(searchParams.get("next"));
   const profiles = useQuery({
-    queryKey: ["auth", "profiles"],
+    queryKey: authQueryKeys.profiles,
     queryFn: getProfiles,
   });
   const [pendingId, setPendingId] = useState<string | null>(null);

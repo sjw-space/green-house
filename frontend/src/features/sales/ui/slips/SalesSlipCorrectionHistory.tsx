@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SalesSlip } from "@/entities/farm/types";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
-import { slipChangeLine } from "../../lib/slipCorrection";
+import { isMemoChange, slipChangeLine } from "../../lib/slipCorrection";
 import { Change } from "../common/CorrectionDialogParts";
 import { slipCorrectionHistoryOptions } from "./salesSlipCorrectionQueries";
 
@@ -74,6 +74,7 @@ export function SalesSlipCorrectionHistory({
                     name={name}
                     before={before}
                     after={after}
+                    text={isMemoChange(change)}
                   />
                 );
               })}

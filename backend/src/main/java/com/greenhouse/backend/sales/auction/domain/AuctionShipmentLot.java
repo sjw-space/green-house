@@ -529,6 +529,10 @@ public class AuctionShipmentLot extends BaseEntity {
     this.boxes = boxes;
   }
 
+  public void correctMemo(String memo) {
+    this.memo = memo;
+  }
+
   /** An auction held on or before the shipment day cannot have left this lot unsold. */
   void followShipmentDate(LocalDate date) {
     requireNoRecordedResult();

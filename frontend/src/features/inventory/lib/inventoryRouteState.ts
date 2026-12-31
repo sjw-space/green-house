@@ -70,6 +70,7 @@ export function readVarietyRouteState(
     filters: {
       genus: normalizeAll(params.get("varietyGenus")),
       keyword: params.get("varietyKeyword") ?? "",
+      name: readEnum(params.get("varietyName"), ["UNNAMED"]),
       status: readEnum(params.get("varietyStatus"), ["ACTIVE", "INACTIVE"]),
     },
     page: readPage(params.get("page")),

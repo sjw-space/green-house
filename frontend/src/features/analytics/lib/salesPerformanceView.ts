@@ -25,8 +25,8 @@ export type ChartMetric = "AMOUNT" | "QUANTITY" | "AVERAGE_UNIT_PRICE";
 export const GROUP_BY_LABELS: Record<SalesPerformanceGroupBy, string> = {
   MONTH: "월",
   VARIETY: "품종",
+  VARIETY_SPEC: "품종+규격",
   GENUS: "속",
-  GENUS_SPEC: "속+규격",
   PARTNER: "거래처",
   SALES_TYPE: "판매 유형",
 };
@@ -43,13 +43,14 @@ export const CHART_METRIC_LABELS: Record<ChartMetric, string> = {
 };
 
 export const UNSPECIFIED_LABEL = "미기재";
+export const UNLINKED_VARIETY_LABEL = "품종 미연결";
 
 const GROUP_NOTES: Record<SalesPerformanceGroupBy, string> = {
   MONTH: "",
-  VARIETY: "품종 이름은 현재 품종 관리 이름입니다.",
+  VARIETY: "품종을 누르면 판매 통계",
+  VARIETY_SPEC:
+    "품종은 매출 순 · 같은 글자 등급도 품종마다 뜻이 다릅니다 · 이름을 누르면 판매 통계",
   GENUS: "",
-  GENUS_SPEC:
-    "속은 매출 순, 규격은 숫자 → 대·상·중·하 → 보·소 순 · 단위 없는 숫자는 카틀레야=송이, 그 외=대",
   PARTNER: "",
   SALES_TYPE: "",
 };
@@ -84,11 +85,11 @@ export function rowLabel(
     case "MONTH":
       return monthLabel(row.month ?? "", spansYears);
     case "VARIETY":
-      return row.varietyName || "품종 미연결";
+      return row.varietyName || UNLINKED_VARIETY_LABEL;
     case "GENUS":
       return genusLabel(row.genus);
-    case "GENUS_SPEC":
-      return specLabel(row.spec);
+    case "VARIETY_SPEC":
+      return `${row.varietyName || UNLINKED_VARIETY_LABEL} ${specLabel(row.spec)}`;
     case "PARTNER":
       return row.partnerName || "거래처 미확인";
     case "SALES_TYPE":
@@ -113,10 +114,10 @@ export function isUnspecifiedRow(
   switch (groupBy) {
     case "VARIETY":
       return !row.varietyName;
+    case "VARIETY_SPEC":
+      return !row.spec;
     case "GENUS":
       return !row.genus;
-    case "GENUS_SPEC":
-      return !row.spec;
     case "PARTNER":
       return !row.partnerName;
     default:
@@ -156,34 +157,47 @@ export function rankedRows<Row extends SalesPerformanceViewRow>(
     .map(({ row }) => row);
 }
 
-export type GenusSection<Row extends SalesPerformanceViewRow> = {
+export type VarietySection<Row extends SalesPerformanceViewRow> = {
+  varietyId: number | null;
+  varietyName: string | null;
   genus: string | null;
   subtotal: Row | null;
   rows: Row[];
+  /** 규격이 하나뿐이라 소계와 규격 행이 같다. 화면은 한 줄로 합친다. */
+  single: boolean;
 };
 
-/** 속+규격 행을 응답 순서대로 속별로 묶고 서버 소계를 붙인다. */
-export function groupRowsByGenus<Row extends SalesPerformanceViewRow>(
+/** 품종+규격 행을 응답 순서대로 품종별로 묶고 서버 소계를 붙인다. */
+export function groupRowsByVariety<Row extends SalesPerformanceViewRow>(
   rows: readonly Row[],
   subtotals: readonly Row[],
-): GenusSection<Row>[] {
-  const sections: GenusSection<Row>[] = [];
+): VarietySection<Row>[] {
+  const subtotalByVariety = new Map(
+    subtotals.map((subtotal) => [subtotal.varietyId ?? null, subtotal]),
+  );
+  const sections = new Map<number | null, VarietySection<Row>>();
   for (const row of rows) {
-    const genus = row.genus ?? null;
-    let section = sections.find((candidate) => candidate.genus === genus);
-    if (!section) {
-      section = {
-        genus,
-        subtotal:
-          subtotals.find((subtotal) => (subtotal.genus ?? null) === genus) ??
-          null,
-        rows: [],
-      };
-      sections.push(section);
+    const varietyId = row.varietyId ?? null;
+    const section = sections.get(varietyId);
+    if (section) {
+      section.rows.push(row);
+      section.single = false;
+      continue;
     }
-    section.rows.push(row);
+    const subtotal = subtotalByVariety.get(varietyId) ?? null;
+    sections.set(varietyId, {
+      varietyId,
+      varietyName: row.varietyName ?? null,
+      genus: row.genus ?? null,
+      subtotal,
+      rows: [row],
+      // 행이 잘려 규격 하나만 온 품종은 소계가 더 크므로 합치지 않는다.
+      single:
+        subtotal === null ||
+        (subtotal.amount === row.amount && subtotal.quantity === row.quantity),
+    });
   }
-  return sections;
+  return [...sections.values()];
 }
 
 export function shareOf(amount: number | undefined, total: number) {

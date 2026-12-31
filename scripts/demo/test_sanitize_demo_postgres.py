@@ -227,8 +227,21 @@ class SanitizationPostgresTest(unittest.TestCase):
                         connection.execute(schema_check)
             connection.execute(schema_check)
             connection.execute("""
-                INSERT INTO varieties (id, code, genus, name, is_active, created_at, updated_at)
-                VALUES (9001, 'VAR-DEMO-TEST', '개인속이름', '개인품종이름', true, now(), now());
+                INSERT INTO varieties (id, code, genus, name, kind, is_active, created_at, updated_at)
+                VALUES (9001, 'VAR-DEMO-TEST', '개인속이름', '개인품종이름', 'NAMED', true, now(), now()),
+                       (9002, 'VAR-DEMO-NUMBER', '개인속이름', '무명-1', 'UNNAMED', true, now(), now()),
+                       (9003, 'VAR-DEMO-GENUS', '개인속이름', '개인속이름', 'SLIP_GENUS', true, now(), now()),
+                       (9004, 'VAR-DEMO-MIXED', '개인속이름', '혼합', 'SLIP_MIXED', true, now(), now()),
+                       (9005, 'VAR-DEMO-MIXED2', '다른속이름', '혼합', 'SLIP_MIXED', true, now(), now());
+                INSERT INTO variety_merges (id, variety_id, kept_genus, kept_name, merged_variety_id, merged_code,
+                    merged_genus, merged_name, orchid_group_count, sales_item_count, inbound_record_count,
+                    reason, merged_by, merged_at)
+                VALUES (9001, 9001, '개인속이름', '개인품종이름', 9000, 'VAR-DEMO-MERGED', '개인속이름',
+                        '개인옛품종이름', 1, 0, 0, '개인합침사유', '개인작업자', now());
+                INSERT INTO variety_merge_targets (merge_id, target_type, target_id)
+                VALUES (9001, 'ORCHID_GROUP', 9001);
+                INSERT INTO auth_profile_names (profile_id, display_name, updated_at)
+                VALUES ('person-a', '개인프로필이름', now());
                 -- Matching rules version 1 names real varieties (production: V47 seed).
                 UPDATE auction_matching_rules
                    SET rules = jsonb_set(rules, '{varietyAliases}', rules -> 'varietyAliases'
@@ -451,6 +464,11 @@ class SanitizationPostgresTest(unittest.TestCase):
                            "FROM sales_slip_items item JOIN varieties variety ON variety.id=item.variety_id WHERE item.id=9101")
             variety_id, genus, item_name, unit, master_genus, master_name = cursor.fetchone()
             self.assertEqual((variety_id, genus, item_name, unit), (9001, master_genus, master_name, 7))
+            cursor.execute("SELECT genus, name FROM varieties WHERE id BETWEEN 9002 AND 9005 ORDER BY id")
+            number, genus_only, *mixed = cursor.fetchall()
+            self.assertEqual(number[1], '무명-1')
+            self.assertEqual(genus_only[0], genus_only[1])
+            self.assertEqual({name for _, name in mixed}, {'혼합'})
             cursor.execute("SELECT variety_id FROM sales_slip_items WHERE id=9102")
             self.assertIsNone(cursor.fetchone()[0])
             cursor.execute("SELECT quantity FROM orchid_groups WHERE id=348")

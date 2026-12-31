@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { UserRound } from "lucide-react";
-import { getCurrentUser, type AuthenticatedUser } from "../api/authApi";
+import type { AuthenticatedUser } from "../api/authApi";
+import { useCurrentUser } from "../model/useCurrentUser";
 import { LogoutButton } from "./LogoutButton";
 
 function getRoleLabel(role: AuthenticatedUser["role"]) {
@@ -25,21 +25,7 @@ export function SessionUserPanel({
   /** drawer: the phone menu, with buttons large enough to tap. */
   variant?: "sidebar" | "drawer";
 }) {
-  const [user, setUser] = useState<AuthenticatedUser | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    getCurrentUser().then((currentUser) => {
-      if (mounted) {
-        setUser(currentUser);
-      }
-    });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const { data: user } = useCurrentUser();
 
   if (variant === "drawer") {
     return (

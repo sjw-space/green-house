@@ -1,6 +1,17 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
 import type { AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
 import {
@@ -9,6 +20,7 @@ import {
 } from "../../api/salesApi";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { salesQueryKeys } from "../../model/salesQueryKeys";
+import { auctionFollowUpQueryOptions } from "../../model/salesQueryOptions";
 import {
   auctionAttemptStatusLabel,
   followUpLabels,
@@ -37,7 +49,12 @@ import { AuctionFollowUpPanel } from "./AuctionFollowUpPanel";
 import { AuctionMatchingDialog } from "./auction-matching/AuctionMatchingDialog";
 import { Button } from "@/shared/ui/primitives/button";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
+import { cn } from "@/shared/lib/cn";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import {
+  useAuctionLotPapers,
+  type AuctionTimelineRow,
+} from "./useAuctionLotPapers";
 
 type InferredFailure = {
   lotId: number;
@@ -98,9 +115,14 @@ export function AuctionLotDetail({
   onAddResult,
   arrivalPage,
   onAdjust,
+  openRow,
+  onOpenRow,
 }: {
   lot: AuctionLot | null;
   loading: boolean;
+  /** The timeline row whose photo is open. */
+  openRow?: AuctionTimelineRow;
+  onOpenRow: (row: AuctionTimelineRow, button: HTMLButtonElement) => void;
   onAddResult: (
     lotId: number,
     payload: AuctionResultFormPayload,
@@ -122,6 +144,7 @@ export function AuctionLotDetail({
     const trigger = failureTrigger.current;
     (trigger?.isConnected ? trigger : timelineHeading.current)?.focus();
   }
+  const papers = useAuctionLotPapers(lot?.id ?? null);
   const client = useQueryClient();
   const confirmation = useMutation({
     mutationFn: ({
@@ -158,6 +181,14 @@ export function AuctionLotDetail({
   const pendingFailure = firstDecidableFailure(currentLot);
   const canAdjustQuantity =
     currentLot.availableActions.includes("ADJUST_QUANTITY");
+  // Nothing went unsold, so no auction in the timeline can carry the decision.
+  const remainderWithoutFailure = currentLot.followUpAttemptId == null;
+  const decideInReview =
+    remainderWithoutFailure &&
+    currentLot.availableActions.includes("DECIDE_FOLLOW_UP") &&
+    currentLot.openReviews.some(
+      ({ reviewType }) => reviewType === "WINDOW_EXPIRED",
+    );
   const soldResultLines = currentLot.attempts
     .flatMap((attempt) => attempt.resultLines)
     .filter((line) => line.amount > 0);
@@ -184,33 +215,7 @@ export function AuctionLotDetail({
               <AuctionLotReviewBadge count={currentLot.openReviews.length} />
             </span>
           }
-          summary={
-            <DetailStats
-              items={[
-                {
-                  label: "낙찰",
-                  value: currentLot.soldQuantity.toLocaleString(),
-                  unit: "분",
-                  sub: `/ 출하 ${currentLot.shippedQuantity.toLocaleString()}분`,
-                  emphasis: "primary",
-                  ratio: {
-                    value: currentLot.soldQuantity,
-                    total: currentLot.shippedQuantity,
-                  },
-                },
-                {
-                  label: "대기",
-                  value: currentLot.waitingQuantity.toLocaleString(),
-                  unit: "분",
-                },
-                {
-                  label: "반환",
-                  value: currentLot.returnedQuantity.toLocaleString(),
-                  unit: "분",
-                },
-              ]}
-            />
-          }
+          summary={<AuctionLotStats lot={currentLot} />}
           primaryAction={
             <DetailActionButton
               icon={Plus}
@@ -234,94 +239,250 @@ export function AuctionLotDetail({
           }
         />
 
-        <AuctionLotReviewPanel lot={currentLot} />
-
-        {pendingFailure ? (
-          // Phones open this lot from a notification; the line to confirm sits far down the
-          // timeline, so the choice is offered first.
-          <div className="mx-3 mt-3 flex items-center gap-3 rounded-md border-2 border-warning bg-warning-soft px-3 py-2.5 lg:hidden">
-            <p className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">
-                {formatShortDate(pendingFailure.auctionDate)} 경매
-              </span>
-              의 유찰 추정 {pendingFailure.quantity.toLocaleString()}분을 확인해
-              주세요.
-            </p>
-            <Button
-              type="button"
-              size="lg"
-              className="shrink-0 px-4"
-              onClick={(event) => {
-                failureTrigger.current = event.currentTarget;
-                confirmation.reset();
-                setFailureTarget({
-                  lotId: currentLot.id,
-                  lineId: pendingFailure.lineId,
-                });
-              }}
-            >
-              유찰 확인
-            </Button>
-          </div>
-        ) : null}
-
         <AuctionFollowUpPanel lot={currentLot} arrivalPage={arrivalPage}>
           {({ openDecision, openReturn, decisionBlocked, selectedMethod }) => (
-            <div className="grid gap-3 px-3 py-2">
-              <div>
-                <h3
-                  ref={timelineHeading}
-                  tabIndex={-1}
-                  className="mb-2 text-sm font-bold"
-                >
-                  경매 진행 타임라인
-                </h3>
-                <ol className="space-y-2 border-l-2 border-[#dce9da] pl-4">
-                  <TimelineItem
-                    date={currentLot.shipmentDate}
-                    title={`경매장 출하 ${currentLot.shippedQuantity.toLocaleString()}분`}
-                    description={`${currentLot.boxes == null ? "상자 수 미지정" : `${currentLot.boxes.toLocaleString()}상자`} · 출하등급 ${currentLot.shipmentGrade || "미지정"}`}
-                  />
-                  {currentLot.attempts.map((attempt) => {
-                    const attemptSoldQuantity = attempt.resultLines
-                      .filter((line) => line.amount > 0)
-                      .reduce((sum, line) => sum + line.quantity, 0);
-                    const attemptTitle =
-                      attempt.attemptStatus === "RETURN_INFERRED"
-                        ? "반환 추정"
-                        : `${attempt.attemptNo}차 경매 · ${auctionAttemptStatusLabel(attempt.attemptStatus)}`;
+            <>
+              <AuctionLotReviewPanel
+                lot={currentLot}
+                decisionBlocked={decisionBlocked}
+                onDecideRemainder={decideInReview ? openDecision : undefined}
+              />
 
-                    return (
-                      <TimelineItem
-                        key={attempt.id}
-                        date={attempt.auctionDate}
-                        alert={attempt.attemptStatus === "RETURN_INFERRED"}
-                        title={
-                          <span className="inline-flex items-center gap-2">
-                            <span>{attemptTitle}</span>
-                            {attemptSoldQuantity > 0 ? (
-                              <span className="text-[11px] font-medium text-primary">
-                                {attemptSoldQuantity.toLocaleString()}분 낙찰
-                              </span>
-                            ) : null}
-                          </span>
-                        }
-                        actions={
-                          currentLot.followUpAttemptId === attempt.id ? (
+              {pendingFailure ? (
+                // Phones open this lot from a notification; the line to confirm sits far down the
+                // timeline, so the choice is offered first.
+                <div className="mx-3 mt-3 flex items-center gap-3 rounded-md border-2 border-warning bg-warning-soft px-3 py-2.5 lg:hidden">
+                  <p className="min-w-0 flex-1 text-sm">
+                    <span className="font-semibold">
+                      {formatShortDate(pendingFailure.auctionDate)} 경매
+                    </span>
+                    의 유찰 추정 {pendingFailure.quantity.toLocaleString()}분을
+                    확인해 주세요.
+                  </p>
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="shrink-0 px-4"
+                    onClick={(event) => {
+                      failureTrigger.current = event.currentTarget;
+                      confirmation.reset();
+                      setFailureTarget({
+                        lotId: currentLot.id,
+                        lineId: pendingFailure.lineId,
+                      });
+                    }}
+                  >
+                    유찰 확인
+                  </Button>
+                </div>
+              ) : null}
+
+              <div className="grid gap-3 px-3 py-2">
+                <div>
+                  <h3
+                    ref={timelineHeading}
+                    tabIndex={-1}
+                    className="mb-2 text-sm font-bold"
+                  >
+                    경매 진행 타임라인
+                  </h3>
+                  <ol className="space-y-0.5 border-l-2 border-[#dce9da] pl-3">
+                    <TimelineItem
+                      date={currentLot.shipmentDate}
+                      title={`출하 ${currentLot.shippedQuantity.toLocaleString()}분`}
+                      summary={[
+                        papers.slipId == null ? null : `전표 #${papers.slipId}`,
+                        currentLot.boxes == null
+                          ? "상자 수 미지정"
+                          : `${currentLot.boxes.toLocaleString()}상자`,
+                        currentLot.shipmentGrade || "등급 미지정",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      photo={
+                        papers.slipPhoto
+                          ? {
+                              open: openRow === "slip",
+                              onToggle: (button) => onOpenRow("slip", button),
+                            }
+                          : undefined
+                      }
+                    />
+                    {currentLot.attempts.map((attempt) => {
+                      const inferredReturn =
+                        attempt.attemptStatus === "RETURN_INFERRED";
+                      const sold = attempt.resultLines.filter(
+                        (line) => line.amount > 0,
+                      );
+                      const unsold = attempt.resultLines.filter(
+                        (line) => line.amount <= 0,
+                      );
+                      const source = papers.attempts.get(attempt.id);
+                      const auctionNumbers = new Map(
+                        source?.lines.map((line) => [
+                          line.lineId,
+                          line.auctionNumber,
+                        ]),
+                      );
+                      const unsoldLines = unsold.map((line) => (
+                        <span
+                          key={line.id}
+                          className="block font-semibold text-[#945300]"
+                        >
+                          {line.quantity.toLocaleString()}분 ·{" "}
+                          {inferredReturn
+                            ? "반환"
+                            : line.inferredFailure &&
+                                line.inferredFailureConfirmedAt == null
+                              ? "유찰 추정"
+                              : "유찰"}
+                        </span>
+                      ));
+                      const decidable = attempt.resultLines.filter(
+                        (line) =>
+                          line.failureConfirmationAllowed ||
+                          line.failureDismissalAllowed,
+                      );
+                      const followUp =
+                        currentLot.followUpAttemptId === attempt.id;
+
+                      return (
+                        <TimelineItem
+                          key={attempt.id}
+                          date={attempt.auctionDate}
+                          alert={inferredReturn}
+                          title={
+                            inferredReturn
+                              ? "반환 추정"
+                              : `${attempt.attemptNo}차 ${auctionAttemptStatusLabel(attempt.attemptStatus)}`
+                          }
+                          summary={
+                            sold.length > 0 ? (
+                              <strong className="text-primary-strong">
+                                {sold
+                                  .reduce((sum, line) => sum + line.quantity, 0)
+                                  .toLocaleString()}
+                                분 낙찰
+                              </strong>
+                            ) : unsold.length > 0 ? (
+                              unsoldLines
+                            ) : (
+                              attempt.failedReason || "결과 없음"
+                            )
+                          }
+                          photo={
+                            source?.sheets.length
+                              ? {
+                                  open: openRow === attempt.id,
+                                  onToggle: (button) =>
+                                    onOpenRow(attempt.id, button),
+                                }
+                              : undefined
+                          }
+                          actions={
+                            decidable.length > 0 || followUp ? (
+                              <>
+                                {decidable.map((line) => (
+                                  <Button
+                                    key={line.id}
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 max-lg:h-10"
+                                    onClick={(event) => {
+                                      failureTrigger.current =
+                                        event.currentTarget;
+                                      confirmation.reset();
+                                      setFailureTarget({
+                                        lotId: currentLot.id,
+                                        lineId: line.id,
+                                      });
+                                    }}
+                                  >
+                                    유찰 확인
+                                  </Button>
+                                ))}
+                                {followUp && (
+                                  <>
+                                    {selectedMethod === "FARM_RETURN" ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 max-lg:h-10"
+                                        onClick={openReturn}
+                                      >
+                                        농장 반환
+                                      </Button>
+                                    ) : selectedMethod ? (
+                                      <span className="text-xs font-semibold text-[#5c6960]">
+                                        {followUpLabels[selectedMethod]}
+                                      </span>
+                                    ) : null}
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 max-lg:h-10"
+                                      disabled={decisionBlocked}
+                                      onClick={openDecision}
+                                    >
+                                      유찰 처리
+                                    </Button>
+                                  </>
+                                )}
+                              </>
+                            ) : null
+                          }
+                        >
+                          {sold.length > 0 && (
                             <>
-                              {selectedMethod === "FARM_RETURN" ? (
-                                <button
-                                  type="button"
-                                  className="rounded-md border border-[#b8d8be] bg-secondary px-3 py-1 text-xs font-semibold text-[#246b38] max-lg:h-10"
-                                  onClick={openReturn}
-                                >
-                                  농장 반환
-                                </button>
-                              ) : selectedMethod ? (
-                                <span className="text-xs font-semibold text-[#5c6960]">
-                                  {followUpLabels[selectedMethod]}
-                                </span>
-                              ) : null}
+                              <span className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] gap-x-4 gap-y-0.5 tabular-nums">
+                                {sold.map((line) => (
+                                  <Fragment key={line.id}>
+                                    <span className="truncate text-muted-foreground">
+                                      {auctionNumbers.get(line.id) ??
+                                        "번호 없음"}
+                                    </span>
+                                    <span className="text-right">
+                                      {line.quantity.toLocaleString()}분
+                                    </span>
+                                    <span className="text-right">
+                                      {line.unitPrice.toLocaleString()}원
+                                    </span>
+                                    <span className="text-right font-semibold text-foreground">
+                                      {line.amount.toLocaleString()}원
+                                    </span>
+                                  </Fragment>
+                                ))}
+                              </span>
+                              {unsoldLines}
+                            </>
+                          )}
+                        </TimelineItem>
+                      );
+                    })}
+                    {remainderWithoutFailure &&
+                    selectedMethod &&
+                    (selectedMethod === "FARM_RETURN" ||
+                      currentLot.waitingQuantity > 0) ? (
+                      <TimelineItem
+                        title={`잔량 처리 · ${followUpLabels[selectedMethod]}`}
+                        summary={`남은 수량 ${currentLot.waitingQuantity.toLocaleString()}분`}
+                        actions={
+                          <>
+                            {selectedMethod === "FARM_RETURN" ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 max-lg:h-10"
+                                onClick={openReturn}
+                              >
+                                농장 반환
+                              </Button>
+                            ) : null}
+                            {decideInReview ? null : (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -330,77 +491,22 @@ export function AuctionLotDetail({
                                 disabled={decisionBlocked}
                                 onClick={openDecision}
                               >
-                                유찰 처리
+                                잔량 처리
                               </Button>
-                            </>
-                          ) : null
-                        }
-                        description={
-                          <>
-                            {attempt.resultLines.length > 0 ? (
-                              <ul className="space-y-1">
-                                {attempt.resultLines.map((line) => (
-                                  <li
-                                    key={line.id}
-                                    className="flex flex-wrap items-center gap-2"
-                                  >
-                                    <span className="text-[#98a29a]">•</span>
-                                    <span>
-                                      {line.quantity.toLocaleString()}분 ·{" "}
-                                      {line.amount > 0 ? (
-                                        <>
-                                          단가 {line.unitPrice.toLocaleString()}
-                                          원 · 총액{" "}
-                                          {line.amount.toLocaleString()}원
-                                        </>
-                                      ) : attempt.attemptStatus ===
-                                        "RETURN_INFERRED" ? (
-                                        "반환"
-                                      ) : line.inferredFailure &&
-                                        line.inferredFailureConfirmedAt ==
-                                          null ? (
-                                        "유찰 추정"
-                                      ) : (
-                                        "유찰"
-                                      )}
-                                    </span>
-                                    {(line.failureConfirmationAllowed ||
-                                      line.failureDismissalAllowed) && (
-                                      <button
-                                        type="button"
-                                        className="rounded-md border border-[#b8d8be] bg-white px-2 py-1 text-xs font-semibold text-[#246b38] max-lg:h-10 max-lg:px-3"
-                                        onClick={(event) => {
-                                          failureTrigger.current =
-                                            event.currentTarget;
-                                          confirmation.reset();
-                                          setFailureTarget({
-                                            lotId: currentLot.id,
-                                            lineId: line.id,
-                                          });
-                                        }}
-                                      >
-                                        유찰 확인
-                                      </button>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              attempt.failedReason || "결과 없음"
                             )}
                           </>
                         }
                       />
-                    );
-                  })}
-                  {/* TODO: 내부 상태·수량 변경 이력의 표시 방식은 보류. 저장된 이력은 유지한다. */}
-                </ol>
-                <div className="mt-3 flex justify-end gap-8 border-t border-[#e5e9e3] pt-3">
-                  <Money label="낙찰금액" value={soldAmount} />
-                  <Money label="평균 단가" value={averageUnitPrice} />
+                    ) : null}
+                    {/* TODO: 내부 상태·수량 변경 이력의 표시 방식은 보류. 저장된 이력은 유지한다. */}
+                  </ol>
+                  <div className="mt-3 flex justify-end gap-8 border-t border-[#e5e9e3] pt-3">
+                    <Money label="낙찰금액" value={soldAmount} />
+                    <Money label="평균 단가" value={averageUnitPrice} />
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
         </AuctionFollowUpPanel>
       </DetailCard>
@@ -568,6 +674,44 @@ export function AuctionLotDetail({
   );
 }
 
+function AuctionLotStats({ lot }: { lot: AuctionLot }) {
+  const disposedQuantity =
+    useQuery(auctionFollowUpQueryOptions(lot.id)).data?.disposedQuantity ?? 0;
+  return (
+    <DetailStats
+      items={[
+        {
+          label: "낙찰",
+          value: lot.soldQuantity.toLocaleString(),
+          unit: "분",
+          sub: `/ 출하 ${lot.shippedQuantity.toLocaleString()}분`,
+          emphasis: "primary",
+          ratio: { value: lot.soldQuantity, total: lot.shippedQuantity },
+        },
+        {
+          label: "대기",
+          value: lot.waitingQuantity.toLocaleString(),
+          unit: "분",
+        },
+        {
+          label: "반환",
+          value: lot.returnedQuantity.toLocaleString(),
+          unit: "분",
+        },
+        ...(disposedQuantity > 0
+          ? [
+              {
+                label: followUpLabels.AUCTION_DISPOSAL,
+                value: disposedQuantity.toLocaleString(),
+                unit: "분",
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
 function Money({ label, value }: { label: string; value: number }) {
   return (
     <div className="min-w-24 text-right">
@@ -577,32 +721,86 @@ function Money({ label, value }: { label: string; value: number }) {
   );
 }
 
+/** One line of the timeline. With a photo, the line itself is the button that shows it. */
 function TimelineItem({
   date,
   title,
-  description,
+  summary,
+  children,
   alert = false,
+  photo,
   actions,
 }: {
-  date: string;
-  title: ReactNode;
-  description: ReactNode;
+  date?: string;
+  title: string;
+  summary: ReactNode;
+  children?: ReactNode;
   alert?: boolean;
+  photo?: { open: boolean; onToggle: (button: HTMLButtonElement) => void };
   actions?: ReactNode;
 }) {
+  const Chevron = photo?.open ? ChevronLeft : ChevronRight;
+  const content = (
+    <>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
+        <strong>{title}</strong>
+        {date ? (
+          <time dateTime={date} className="text-xs text-muted-foreground">
+            {formatShortDate(date)}
+          </time>
+        ) : null}
+        <span className="ml-auto flex items-center gap-1.5 text-right text-xs text-foreground-subtle tabular-nums">
+          <span>{summary}</span>
+          {photo ? (
+            <Chevron
+              aria-hidden="true"
+              className={cn(
+                "size-4 shrink-0",
+                photo.open ? "text-primary" : "text-muted-foreground",
+              )}
+            />
+          ) : (
+            // Keeps the figures of rows with and without a photo in one column.
+            <span aria-hidden="true" className="w-4 shrink-0" />
+          )}
+        </span>
+      </span>
+      {children ? (
+        <span className="mt-1 block space-y-0.5 pr-[22px] text-xs text-foreground-subtle">
+          {children}
+        </span>
+      ) : null}
+      {photo ? <span className="sr-only">사진 보기</span> : null}
+    </>
+  );
+  const rowClass = "block w-full rounded-md px-2.5 py-2 text-left";
   return (
     <li
-      className={`relative rounded-md border border-[#e5e9e3] px-3 py-2 before:absolute before:top-4 before:-left-[23px] before:h-2.5 before:w-2.5 before:rounded-full ${alert ? "before:bg-[#dc2626]" : "before:bg-primary"}`}
+      className={cn(
+        "relative rounded-md before:absolute before:top-3.5 before:-left-[18px] before:size-2.5 before:rounded-full",
+        alert ? "before:bg-[#dc2626]" : "before:bg-primary",
+        photo?.open && "bg-success-soft",
+      )}
     >
-      <div className="flex flex-wrap justify-between gap-2">
-        <strong className="text-sm">{title}</strong>
-        <time className="text-xs text-muted-foreground">
-          {formatShortDate(date)}
-        </time>
-      </div>
-      <div className="mt-1 text-xs text-[#5c6960]">{description}</div>
+      {photo ? (
+        <button
+          type="button"
+          aria-pressed={photo.open}
+          title="사진 보기"
+          className={cn(
+            rowClass,
+            "focus-visible:outline-2 focus-visible:outline-primary",
+            !photo.open && "hover:bg-muted",
+          )}
+          onClick={(event) => photo.onToggle(event.currentTarget)}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className={rowClass}>{content}</div>
+      )}
       {actions ? (
-        <div className="mt-2 flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-2.5 pb-2">
           {actions}
         </div>
       ) : null}

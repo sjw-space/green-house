@@ -92,6 +92,62 @@ class SlipExtractionServiceTest {
   }
 
   @Test
+  void movesGradeCellTraitsToTheMemoAndJoinsThePotSizeBesideTheName() {
+    var varieties = RegisteredNames.varieties(new VarietySearchApi.Option(1L, "가람 핑크", "속", true));
+    var partners = RegisteredNames.partners();
+    var tools = new AgentToolGateway(varieties, partners, Clock.systemUTC(), 5, 120);
+    try (var factory = Validation.buildDefaultValidatorFactory();
+        var scope = tools.open("r", "worker")) {
+      var service =
+          new SlipExtractionService(
+              mock(AgentRuntimePort.class),
+              tools,
+              factory.getValidator(),
+              (ids, asOf) -> List.of(),
+              0);
+      var items =
+          Stream.of(
+                  new String[] {"가람핑크", "(실생)", "종료"},
+                  new String[] {"가람핑크", "실생", "실생"},
+                  new String[] {"가람핑크(小)", "4대", null},
+                  new String[] {"가람핑크(진핑크)", "2대이상(노랑끈)", null})
+              .map(
+                  cell ->
+                      new SlipModelResult.Item(
+                          cell[0], null, null, cell[1], null, null, null, 7, 100, 700L, cell[2],
+                          null, null))
+              .toList();
+      var result =
+          service.validate(
+              "r",
+              new SlipModelResult(
+                  "DIRECT", null, null, null, null, items, null, List.of(), 90, 1024, 1, List.of()),
+              scope);
+      assertThat(result.items())
+          .extracting(SlipExtractionResult.Item::spec, SlipExtractionResult.Item::memo)
+          .containsExactly(
+              tuple(null, "종료, 실생"),
+              tuple(null, "실생"),
+              tuple("소 4", null),
+              tuple("2대~", "노랑끈, 진핑크"));
+      assertThat(result.corrections())
+          .contains(
+              new SlipCorrection(
+                  SlipFieldReview.Field.GRADE,
+                  2,
+                  "4대",
+                  SlipCorrection.Rule.NOTATION,
+                  "품종명 옆 큰 분·작은 분 표시"),
+              new SlipCorrection(
+                  SlipFieldReview.Field.ITEM_MEMO,
+                  0,
+                  "종료",
+                  SlipCorrection.Rule.NOTATION,
+                  "규격 칸의 특성"));
+    }
+  }
+
+  @Test
   void linksExactNamesOnItsOwnAndOffersCandidatesForTheRest() {
     var varieties =
         RegisteredNames.varieties(

@@ -2,7 +2,11 @@ import {
   dehydrate,
   HydrationBoundary,
   QueryClient,
+  type FetchQueryOptions,
+  type QueryKey,
 } from "@tanstack/react-query";
+import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
+import { opensOnRowPage, pageOfPosition } from "./lib/requestedListPage";
 import {
   createServerSearchParamReader,
   readAuctionRouteState,
@@ -10,9 +14,11 @@ import {
   readCreateSlip,
   readSalesRouteState,
   readProceedsRouteState,
+  type SelectableRouteState,
 } from "./lib/salesRouteParams";
 import {
   auctionLotPageQueryOptions,
+  auctionLotPositionQueryOptions,
   auctionProceedsPageQueryOptions,
   auctionProceedsDetailQueryOptions,
   auctionSummaryQueryOptions,
@@ -20,6 +26,7 @@ import {
   businessPartnerPageQueryOptions,
   salesSlipDetailQueryOptions,
   salesSlipPageQueryOptions,
+  salesSlipPositionQueryOptions,
 } from "./model/salesQueryOptions";
 import type { SalesTab } from "./model/types";
 import { SalesAuctionResultsPage } from "./ui/SalesAuctionResultsPage";
@@ -28,6 +35,36 @@ import { SalesPartnersPage } from "./ui/SalesPartnersPage";
 import { SalesSettlementPage } from "./ui/SalesSettlementPage";
 import { SalesPaymentsPage } from "./ui/SalesPaymentsPage";
 import { SalesSlipsPage } from "./ui/SalesSlipsPage";
+
+/** The page of the URL, or the one holding the row when a link names the row alone. */
+async function listPageToOpen<
+  Filters extends Record<string, string | boolean>,
+  Key extends QueryKey,
+>(
+  queryClient: QueryClient,
+  routeState: SelectableRouteState<Filters>,
+  selectedId: number | null,
+  positionQuery: (
+    id: number,
+  ) => FetchQueryOptions<
+    { position: number },
+    Error,
+    { position: number },
+    Key
+  >,
+) {
+  const { pageInUrl, page, size } = routeState;
+  const filtered = hasFilterConditions(routeState.filters);
+  if (
+    selectedId == null ||
+    !opensOnRowPage({ selectedId, pageInUrl, filtered })
+  )
+    return page;
+  const query = positionQuery(selectedId);
+  await queryClient.prefetchQuery(query);
+  const found = queryClient.getQueryData<{ position: number }>(query.queryKey);
+  return found ? pageOfPosition(found.position, size) : page;
+}
 
 export async function SalesRoutePage({
   activeTab,
@@ -43,7 +80,16 @@ export async function SalesRoutePage({
     case "slips": {
       const routeState = readSalesRouteState(reader);
       await Promise.all([
-        queryClient.prefetchQuery(salesSlipPageQueryOptions(routeState)),
+        listPageToOpen(
+          queryClient,
+          routeState,
+          routeState.selectedSlipId,
+          salesSlipPositionQueryOptions,
+        ).then((page) =>
+          queryClient.prefetchQuery(
+            salesSlipPageQueryOptions({ ...routeState, page }),
+          ),
+        ),
         queryClient.prefetchQuery(businessPartnerOptionsQueryOptions()),
         ...(routeState.selectedSlipId == null
           ? []
@@ -60,9 +106,17 @@ export async function SalesRoutePage({
       );
     }
     case "auction": {
+      const routeState = readAuctionRouteState(reader);
       await Promise.all([
-        queryClient.prefetchQuery(
-          auctionLotPageQueryOptions(readAuctionRouteState(reader)),
+        listPageToOpen(
+          queryClient,
+          routeState,
+          routeState.selectedLotId,
+          auctionLotPositionQueryOptions,
+        ).then((page) =>
+          queryClient.prefetchQuery(
+            auctionLotPageQueryOptions({ ...routeState, page }),
+          ),
         ),
         queryClient.prefetchQuery(auctionSummaryQueryOptions()),
       ]);

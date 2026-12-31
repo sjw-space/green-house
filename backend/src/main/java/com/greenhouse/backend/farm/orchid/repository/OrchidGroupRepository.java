@@ -243,6 +243,10 @@ public interface OrchidGroupRepository extends JpaRepository<OrchidGroup, Long> 
 
   boolean existsByVarietyId(Long varietyId);
 
+  /** Every group of the variety, emptied ones included. */
+  @Query("select g.id from OrchidGroup g where g.variety.id = :varietyId order by g.id")
+  List<Long> findIdsByVarietyId(@Param("varietyId") Long varietyId);
+
   List<OrchidGroup> findByVarietyIsNull();
 
   List<OrchidGroup> findByBedZoneIdAndQuantityGreaterThanOrderBySortOrderAsc(

@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +31,19 @@ public interface SalesSlipRepository
 
   @Query("select slip.partnerId from SalesSlip slip where slip.id = :id")
   Optional<Long> findPartnerId(@Param("id") Long id);
+
+  /**
+   * How many slips the unfiltered list shows before this one, in the order of {@link #searchPage}.
+   * The first date condition repeats the second so the date index bounds the count.
+   */
+  @Query(
+      """
+      select (select count(ahead.id) from SalesSlip ahead
+              where ahead.saleDate >= slip.saleDate
+                and (ahead.saleDate > slip.saleDate or ahead.id > slip.id))
+      from SalesSlip slip where slip.id = :id
+      """)
+  Optional<Long> findListPosition(@Param("id") Long id);
 
   @Query(
       "select s from SalesSlip s where s.partnerId = :partnerId and s.salesType = com.greenhouse.backend.sales.api.document.SalesType.DIRECT and s.salesStatus <> '취소' and (:keyword = '' or cast(s.id as string) = :keyword)")
@@ -118,6 +132,38 @@ public interface SalesSlipRepository
 
     Long getItemCount();
   }
+
+  @Query(
+      """
+      select item.varietyId as varietyId, count(item) as itemCount from SalesSlipItem item
+      where item.varietyId in :varietyIds group by item.varietyId
+      """)
+  List<VarietyItemCount> countItemsByVarietyIds(Collection<Long> varietyIds);
+
+  interface VarietyItemCount {
+    Long getVarietyId();
+
+    Long getItemCount();
+  }
+
+  /** Row locks only; no slip is loaded, so none is written back. */
+  @Query(
+      value =
+          """
+          select slip.id from sales_slips slip
+          where slip.id in (select item.sales_slip_id from sales_slip_items item
+                            where item.variety_id = :varietyId)
+          order by slip.id for update
+          """,
+      nativeQuery = true)
+  List<Long> lockSlipsOfVariety(Long varietyId);
+
+  @Query("select item.id from SalesSlipItem item where item.varietyId = :varietyId")
+  List<Long> findItemIdsByVarietyId(Long varietyId);
+
+  @Modifying(flushAutomatically = true)
+  @Query("update SalesSlipItem item set item.varietyId = :toId where item.varietyId = :fromId")
+  int reassignVariety(Long fromId, Long toId);
 
   @Query("select count(item) from SalesSlipItem item")
   long countItems();

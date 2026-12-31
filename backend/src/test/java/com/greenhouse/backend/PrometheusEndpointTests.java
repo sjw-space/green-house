@@ -18,7 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @ActiveProfiles("test")
-@TestPropertySource(properties = "app.auth.enabled=true")
+@TestPropertySource(properties = {"app.auth.enabled=true", "app.environment=dev"})
 class PrometheusEndpointTests {
 
   @Autowired MockMvc mockMvc;

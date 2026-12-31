@@ -162,6 +162,11 @@ public class SalesSlipItem {
     this.varietyId = varietyId;
   }
 
+  /** Leaves the amounts alone, so it is safe where they must not be written again. */
+  public void correctMemo(String memo) {
+    this.memo = memo;
+  }
+
   public void addAllocation(SalesSlipItemAllocation allocation) {
     allocation.setSalesSlipItem(this);
     this.allocations.add(allocation);

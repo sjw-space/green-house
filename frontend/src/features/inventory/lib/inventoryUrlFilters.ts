@@ -14,6 +14,7 @@ export const MATERIAL_FILTER_KEYS = [
 export const VARIETY_FILTER_KEYS = [
   "varietyGenus",
   "varietyKeyword",
+  "varietyName",
   "varietyStatus",
 ] as const;
 
@@ -36,6 +37,7 @@ export function createEmptyVarietyFilters(): VarietyFilterState {
   return {
     genus: "",
     keyword: "",
+    name: "",
     status: "",
   };
 }
@@ -64,6 +66,7 @@ export function writeVarietyFilterParams(
 ) {
   setParam(params, "varietyGenus", filters.genus);
   setParam(params, "varietyKeyword", filters.keyword);
+  setParam(params, "varietyName", filters.name);
   setParam(params, "varietyStatus", filters.status);
   params.delete("varietySale");
 }

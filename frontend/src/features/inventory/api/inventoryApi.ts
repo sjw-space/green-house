@@ -11,6 +11,9 @@ import type {
   Material,
   MaterialPayload,
   Variety,
+  VarietyMergePayload,
+  VarietyMergePreview,
+  VarietyMergeRecord,
   VarietyPayload,
 } from "../model/types";
 
@@ -19,6 +22,7 @@ type VarietyResponse = {
   code: string;
   genus: string;
   name: string;
+  unnamed: boolean;
   alias: string | null;
   defaultPotSize: string | null;
   color: string | null;
@@ -102,6 +106,7 @@ type VarietyQuery = {
   keyword?: string;
   genus?: string;
   active?: boolean;
+  unnamed?: boolean;
   page?: number;
   size?: number;
 };
@@ -202,6 +207,28 @@ export function deleteVariety(varietyId: number) {
     },
     "품종을 삭제하지 못했습니다.",
   );
+}
+
+export function getVarietyMergePreview(varietyId: number, otherId: number) {
+  return fetchApi<VarietyMergePreview>(
+    `/varieties/${varietyId}/merge-preview${toQueryString({ otherVarietyId: otherId })}`,
+  );
+}
+
+export function getVarietyMerges(varietyId: number) {
+  return fetchApi<VarietyMergeRecord[]>(`/varieties/${varietyId}/merges`);
+}
+
+export function mergeVariety(varietyId: number, payload: VarietyMergePayload) {
+  return requestJson<VarietyResponse>(
+    `/varieties/${varietyId}/merge`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "품종을 합치지 못했습니다.",
+  ).then(toVariety);
 }
 
 export function getMaterials(query: MaterialQuery = {}) {
@@ -364,6 +391,7 @@ function toVariety(item: VarietyResponse): Variety {
     code: item.code,
     genus: item.genus,
     name: item.name,
+    unnamed: item.unnamed,
     alias: item.alias ?? "",
     potSize: item.defaultPotSize ?? "",
     color: item.color,
@@ -387,6 +415,7 @@ function toVarietyName(item: VarietyNameResponse): Variety {
     code: "",
     genus: item.genus,
     name: item.name,
+    unnamed: false,
     alias: "",
     potSize: "",
     color: null,

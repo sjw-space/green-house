@@ -39,6 +39,16 @@ export function useUrlPagedListState<Filters>({
     });
   }
 
+  /** Searches with these conditions instead of the entered ones. */
+  function applyFilters(next: Filters) {
+    setDraft({ routeKey: JSON.stringify(next), filters: next });
+    writeUrlParams((params) => {
+      writeFilterParams(params, next);
+      resetParamKeys.forEach((key) => params.delete(key));
+      params.set("page", "0");
+    });
+  }
+
   function reset() {
     setDraft({
       routeKey,
@@ -86,6 +96,7 @@ export function useUrlPagedListState<Filters>({
   }
 
   return {
+    applyFilters,
     changePage,
     changePageSize,
     filters,

@@ -202,7 +202,7 @@ export const instructions = `## Role and Scope
 ## Item Interpretation
 
 ### Variety and Grade
-- Treat spec strictly as grade, never pot size.
+- Treat spec as the written grade. A pot size in inches written in the grade cell, such as 6", also belongs in spec.
 - Copy the grade cell verbatim into spec, such as "중", "1대", or "1-2".
 - Never prepend headers such as 꽃대 or 꽃송이, add labels or units, or reinterpret grade values as quantity or boxes.
 - Within the same item table, inherit a genuinely blank variety-name cell from the nearest preceding item row with a populated variety name.

@@ -207,6 +207,30 @@ class SlipRowCorrectorTest {
   }
 
   @Test
+  void unifiesGradesAfterDittoMarksCopiedThem() {
+    var rows =
+        correct(
+            SalesType.DIRECT,
+            List.of(),
+            text("가", "-", null, null),
+            text("나", "〃", null, null),
+            text("다", "2대", null, null),
+            text("라", "〃이상", null, null),
+            text("마", "(실생)", null, null),
+            text("바", "〃", null, null));
+    assertThat(rows).extracting(r -> r.spec).containsExactly(null, null, "2대", "2대~", null, null);
+    assertThat(rows)
+        .extracting(r -> r.traits)
+        .containsExactly(List.of(), List.of(), List.of(), List.of(), List.of("실생"), List.of("실생"));
+    assertThat(reviews.list()).isEmpty();
+    assertThat(corrector.corrections())
+        .contains(
+            new SlipCorrection(GRADE, 0, "-", Rule.NOTATION, "규격 없음 표시"),
+            new SlipCorrection(GRADE, 3, "2대이상", Rule.NOTATION, "규격 표기 통일"),
+            new SlipCorrection(GRADE, 4, "(실생)", Rule.NOTATION, "규격 칸의 특성을 메모로 옮김"));
+  }
+
+  @Test
   void rowsThatMayNotBelongOnTheSlipStayAndAskAboutTheRow() {
     var rows =
         correct(

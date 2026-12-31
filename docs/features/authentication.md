@@ -14,7 +14,7 @@
 
 ## 기본 계정
 
-운영 배포 시 아래 환경변수로 반드시 변경.
+운영 배포 시 아래 환경변수로 반드시 변경. `APP_ENV`가 `dev`가 아닌데 두 비밀번호 중 하나라도 비어 있거나 기본값(`admin`·`worker`·Secret 템플릿의 `change-me`)이면 backend가 시작하지 않는다. 데모 모드와 `AUTH_ENABLED=false`는 이 검사를 하지 않는다.
 
 ```text
 ADMIN_USERNAME
@@ -39,6 +39,9 @@ AUTH_PROFILES=<id>:<표시 이름>, ... (쉼표 또는 줄바꿈으로 구분)
 ```
 
 - id는 영문 소문자·숫자·`.`·`_`·`-` 1~30자다. 기록은 id로 남으므로 표시 이름만 바꾸면 기록이 이어지고, id를 바꾸면 이전 id의 읽음·구독·설정은 이어지지 않는다.
+- 표시 이름은 각자 설정 `프로필` 탭에서 바꾼다. 지금 고른 프로필의 이름만 바꿀 수 있고, 저장하면 다시 로그인하지 않아도 바로 보인다. 프로필에 비밀번호가 없으므로 다른 프로필을 골라 그 이름을 바꾸는 것까지 막지는 않는다.
+- 앱에서 바꾼 이름은 DB(`auth_profile_names`)에 두고 `AUTH_PROFILES`의 이름보다 우선한다. 한 번 바꾼 뒤에는 `AUTH_PROFILES`의 이름을 고쳐도 화면에 반영되지 않는다. 프로필의 추가·삭제와 id는 `AUTH_PROFILES`로만 정한다.
+- 화면에서 사람을 이름으로만 구별하므로 다른 프로필이 쓰는 이름으로는 바꿀 수 없다(`409 PROFILE_NAME_TAKEN`). 설정에서 뺀 프로필의 이름은 다시 쓸 수 있다. 이름 변경은 감사 기록에 남는다.
 - 형식이 틀리면 backend가 시작하지 않는다. 오류에는 몇 번째 항목인지 나온다.
 - 비우면 프로필 없이 로그인한 계정이 사용자다(로컬 개발·테스트 기본).
 - 프로필에는 비밀번호와 역할이 없다. 고르면 세션의 사용자 이름이 프로필 id로 바뀌고 역할은 로그인한 계정의 것을 그대로 쓴다. 운영은 ADMIN 계정 하나로 로그인한다.
@@ -52,11 +55,21 @@ AUTH_PROFILES=<id>:<표시 이름>, ... (쉼표 또는 줄바꿈으로 구분)
 AUTH_ENABLED=true
 SESSION_TIMEOUT=7d
 SESSION_COOKIE_MAX_AGE=7d
+SESSION_COOKIE_SECURE=false
 AUTH_PROFILES=
 FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 ```
 
+`SESSION_COOKIE_SECURE=true`이면 세션 쿠키를 HTTPS로만 보낸다. 운영·스테이징 ConfigMap은 `true`, HTTP로 접속하는 로컬과 dev 클러스터는 `false`다.
+
 테스트 프로필은 기존 API 테스트 보호를 위해 `AUTH_ENABLED=false`.
+
+## 로그인 시도 제한
+
+- 같은 접속 주소에서 로그인 성공 없이 10분 안에 10회를 넘게 시도하면 `429 LOGIN_ATTEMPTS_EXCEEDED`와 `Retry-After`를 반환한다. 막힌 동안에는 맞는 비밀번호도 거절하고, 첫 시도부터 10분이 지나면 풀린다.
+- 계정이 아니라 접속 주소로 센다. 모두 공용 계정을 쓰므로 계정을 잠그면 외부인이 농장 전체의 로그인을 막을 수 있다. 이미 로그인한 세션은 영향받지 않는다.
+- 접속 주소는 Traefik이 붙이는 `X-Forwarded-For`에서 읽는다(운영 ConfigMap의 `SERVER_FORWARD_HEADERS_STRATEGY=framework`). 이 설정이 없으면 모든 접속이 proxy 주소 하나로 세어진다.
+- 횟수는 메모리에만 두므로 backend를 재시작하면 초기화된다. 제한이 시작될 때 접속 주소를 경고 로그로 남긴다.
 
 ## 데모 모드
 
@@ -72,6 +85,7 @@ FRONTEND_ORIGIN_PATTERNS=http://localhost:*,http://127.0.0.1:*
 
 - `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`: 인증 API
 - `GET /api/auth/profiles`, `PUT /api/auth/profile`: 로그인 필요. 프로필 목록과 이 세션의 프로필 선택
+- `PUT /api/auth/profile/name`: 프로필을 고른 세션만. 지금 고른 프로필의 표시 이름 변경
 - `/api/auth/context`: 인증 여부와 무관하게 농장 업무일자와 시간대를 제공하는 런타임 컨텍스트 API
 - `GET /api/work-types` (활성 목록): 로그인 필요. 작업 등록과 난 묶음 자리 이동이 사용한다.
 - 그 외 `/api/work-types/**`(`includeInactive=true` 조회, 메타데이터, 변경)와 `/api/auction-matching-rules`: `ADMIN` 전용

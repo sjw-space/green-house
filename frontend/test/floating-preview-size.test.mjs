@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_PREVIEW_WIDTH,
   clampPreviewWidth,
+  positionClearOf,
   resizedPreview,
 } from "../src/features/sales/lib/floatingPreviewSize.ts";
 
@@ -56,4 +57,26 @@ test("dragging past the visible area stops at its border", () => {
     area,
   });
   assert.ok(left.position.x >= 8);
+});
+
+test("the preview makes way for a covered field, above or below it first", () => {
+  const at = { x: 12, y: 412 };
+  const field = { x: 100, y: 500, width: 100, height: 60 };
+  assert.deepEqual(positionClearOf(at, size, { ...field, x: 500 }, area), at);
+  assert.deepEqual(positionClearOf(at, size, field, area), { x: 12, y: 112 });
+  // Too tall to fit above or below.
+  const high = { ...field, y: 300, height: 150 };
+  assert.deepEqual(positionClearOf({ x: 12, y: 200 }, size, high, area), {
+    x: 212,
+    y: 200,
+  });
+  // Nowhere to go: it stays where the person can drag it.
+  const small = { width: 370, height: 400 };
+  assert.deepEqual(
+    positionClearOf({ x: 8, y: 8 }, size, { ...field, y: 200 }, small),
+    {
+      x: 8,
+      y: 8,
+    },
+  );
 });

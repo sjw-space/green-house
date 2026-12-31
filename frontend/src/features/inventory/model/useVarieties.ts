@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  hashKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { createEmptyPage } from "@/shared/api/page";
 import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
@@ -6,7 +11,9 @@ import {
   createVariety,
   deactivateVariety,
   deleteVariety,
+  getVarietyMerges,
   getVarietyOrchidGroups,
+  mergeVariety,
   updateVariety,
 } from "../api/inventoryApi";
 import type { InventoryRouteState } from "../lib/inventoryRouteState";
@@ -20,7 +27,12 @@ import {
   varietyPageQueryOptions,
 } from "./inventoryQueryOptions";
 import { inventoryQueryKeys } from "./inventoryQueryKeys";
-import type { Variety, VarietyFilterState, VarietyPayload } from "./types";
+import type {
+  Variety,
+  VarietyFilterState,
+  VarietyMergePayload,
+  VarietyPayload,
+} from "./types";
 
 export function useVarieties({
   routeState,
@@ -49,10 +61,28 @@ export function useVarieties({
     enabled: selected != null,
   });
 
+  const mergesQuery = useQuery({
+    queryKey: inventoryQueryKeys.varieties.merges(selected?.id ?? 0),
+    queryFn: () => getVarietyMerges(selected?.id as number),
+    enabled: selected != null,
+  });
+
   async function invalidate() {
     await queryClient.invalidateQueries({
       queryKey: inventoryQueryKeys.varieties.all,
     });
+  }
+
+  /** Searches for a variety that the shown page does not have. */
+  function reveal(variety: Variety) {
+    const page = queryClient.getQueryData(
+      varietyPageQueryOptions(routeState).queryKey,
+    );
+    if (!page?.content.some((item) => item.id === variety.id))
+      listState.applyFilters({
+        ...createEmptyVarietyFilters(),
+        keyword: variety.name,
+      });
   }
 
   const createMutation = useMutation({
@@ -90,18 +120,45 @@ export function useVarieties({
     },
   });
 
+  const mergeMutation = useMutation({
+    mutationFn: ({
+      keptId,
+      payload,
+    }: {
+      keptId: number;
+      payload: VarietyMergePayload;
+    }) => mergeVariety(keptId, payload),
+    onSuccess: async (kept, { payload }) => {
+      setSelectedId(kept.id);
+      const gone = [
+        inventoryQueryKeys.varieties.groups(payload.mergedVarietyId),
+        inventoryQueryKeys.varieties.merges(payload.mergedVarietyId),
+      ].map(hashKey);
+      // Groups, slips, inbound records and matching rules now name the kept variety.
+      await queryClient.invalidateQueries({
+        predicate: (query) => !gone.includes(query.queryHash),
+      });
+      reveal(kept);
+    },
+  });
+
   return {
     ...listState,
-    resetPopupFilters: () => listState.removeFilters(["genus", "status"]),
+    resetPopupFilters: () =>
+      listState.removeFilters(["genus", "status", "name"]),
     query,
     pageData,
     selected,
     selectedId: selected?.id ?? null,
     lookup: lookupQuery.data ?? { genera: [], varieties: [] },
     connectedGroups: groupsQuery.data ?? [],
+    merges: mergesQuery.data ?? [],
     select: setSelectedId,
     create: async (payload: VarietyPayload) => {
-      await createMutation.mutateAsync(payload);
+      const created = await createMutation.mutateAsync(payload);
+      // The number it got is only known now.
+      if (created.unnamed) reveal(created);
+      else listState.changePage(0);
     },
     update: async (varietyId: number, payload: VarietyPayload) => {
       await updateMutation.mutateAsync({ varietyId, payload });
@@ -111,6 +168,10 @@ export function useVarieties({
     },
     remove: async (varietyId: number) => {
       await deleteMutation.mutateAsync(varietyId);
+    },
+    /** Its failure is shown in the merge window, not above the list. */
+    merge: async (keptId: number, payload: VarietyMergePayload) => {
+      await mergeMutation.mutateAsync({ keptId, payload });
     },
     loading:
       query.isFetching ||
@@ -123,6 +184,7 @@ export function useVarieties({
       query.error ??
         lookupQuery.error ??
         groupsQuery.error ??
+        mergesQuery.error ??
         createMutation.error ??
         updateMutation.error ??
         deactivateMutation.error ??

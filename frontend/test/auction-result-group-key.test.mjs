@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   auctionResultGroupKey,
   parseAuctionResultGroupKey,
-  requestedGroupPage,
   selectAuctionResultGroup,
 } from "../src/features/sales/lib/auctionResultGroupKey.ts";
 
@@ -85,21 +84,4 @@ test("a listed or missing request selects from the list", () => {
     }),
     first,
   );
-});
-
-test("the unfiltered list moves to the page holding a requested group", () => {
-  const base = {
-    listed: false,
-    filtered: false,
-    position: 26,
-    size: 20,
-    page: 0,
-  };
-  assert.equal(requestedGroupPage(base), 1);
-  assert.equal(requestedGroupPage({ ...base, position: 19 }), null);
-  // Already there (a stale position leaves the list alone instead of looping).
-  assert.equal(requestedGroupPage({ ...base, page: 1 }), null);
-  assert.equal(requestedGroupPage({ ...base, listed: true }), null);
-  assert.equal(requestedGroupPage({ ...base, filtered: true }), null);
-  assert.equal(requestedGroupPage({ ...base, position: undefined }), null);
 });

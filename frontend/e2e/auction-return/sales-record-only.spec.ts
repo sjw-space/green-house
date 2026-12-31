@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import type { CreateSalesSlipPayload } from "../../src/features/sales/api/types";
+import { openSlipForm } from "./slip-form";
 
 test.beforeEach(async ({ request, context }) => {
   await request.post("http://127.0.0.1:14100/__control", {
@@ -104,9 +105,8 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
       route.fulfill({ json: { data: created } }),
     );
     await page.goto("/sales/slips");
-    await page.getByRole("button", { name: "전표 작성", exact: true }).click();
-    const form = page.getByRole("dialog", { name: "전표 작성", exact: true });
-    await form.getByLabel("등록 방식").selectOption("RECORD_ONLY");
+    const form = await openSlipForm(page);
+    await form.getByRole("button", { name: /^기록만 등록/ }).click();
     if (salesType === "AUCTION")
       await form
         .getByRole("button", { name: "경매 판매", exact: true })
@@ -117,13 +117,13 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
       .click();
     await page.getByRole("listbox").getByRole("option").first().click();
     await form
-      .getByLabel(salesType === "AUCTION" ? "출하일" : "판매일", {
+      .getByRole("textbox", {
+        name: salesType === "AUCTION" ? "출하일" : "판매일",
         exact: true,
       })
       .fill("2026-09-01");
     const variety = form.getByRole("combobox", {
-      name: "품종명 / 속",
-      exact: true,
+      name: /^품종명 \/ 속/,
     });
     const search = salesType === "DIRECT" ? "미니" : "팔레";
     await variety.fill(search);
@@ -137,19 +137,22 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
     await expect(
       form.getByRole("textbox", { name: "속", exact: true }),
     ).toHaveCount(0);
-    await form.getByLabel("수량", { exact: true }).fill("150");
-    await form.getByLabel("단위", { exact: true }).fill("분");
+    await form
+      .getByRole("spinbutton", { name: "수량", exact: true })
+      .fill("150");
+    await form.getByLabel("단위", { exact: true }).fill("50");
     await form.getByLabel("상자 수", { exact: true }).fill("3");
-    if (salesType === "DIRECT")
-      await form.getByLabel("단가", { exact: true }).fill("2000");
-    else await expect(form.getByLabel("단가", { exact: true })).toHaveCount(0);
+    const unitPrice = form.getByRole("spinbutton", {
+      name: "단가",
+      exact: true,
+    });
+    if (salesType === "DIRECT") await unitPrice.fill("2000");
+    else await expect(unitPrice).toHaveCount(0);
     await expect(form.getByLabel("출고·출하")).toBeDisabled();
     await expect(form.getByText("난 묶음 선택", { exact: true })).toHaveCount(
       0,
     );
-    await expect(form.getByText("난 묶음 배분", { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(form.getByText(/^재고 배분 내역/)).toHaveCount(0);
     const save = form.getByRole("button", {
       name: salesType === "AUCTION" ? "경매 출하 전표 저장" : "판매 전표 저장",
       exact: true,
@@ -162,7 +165,7 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
     await expect(form).not.toBeVisible();
     await expect(page).toHaveURL(/slipId=99/);
     await expect(
-      page.getByText("난 묶음 연결 없음", { exact: true }),
+      page.getByRole("cell", { name: "난 묶음 연결 없음", exact: true }),
     ).toBeVisible();
     expect(requests).toHaveLength(2);
     expect(requests[0].key).toBeTruthy();

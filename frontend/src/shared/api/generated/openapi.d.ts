@@ -134,6 +134,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/profile/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["renameProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-matching-rules": {
         parameters: {
             query?: never;
@@ -613,6 +629,38 @@ export interface paths {
         get: operations["getVarieties"];
         put?: never;
         post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/varieties/{varietyId}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mergeVariety"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/varieties/slip-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSlipVarieties"];
+        put?: never;
+        post: operations["useSlipVariety"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1930,6 +1978,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/varieties/{varietyId}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getVarietyMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/varieties/{varietyId}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewVarietyMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/varieties/genera": {
         parameters: {
             query?: never;
@@ -1970,6 +2050,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getSalesSlipPrintData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-slips/{salesSlipId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조건 없는 전표 목록에서 전표의 위치(0부터) 조회 */
+        get: operations["getSalesSlipPosition"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3053,6 +3150,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auction-lots/{id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 출하 품목의 전표와 회차별 경매 결과지 조회 */
+        get: operations["getSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auction-lots/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조건 없는 출하 품목 목록에서 출하 품목의 위치(0부터) 조회 */
+        get: operations["getLotPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auction-lots/{id}/matching-context": {
         parameters: {
             query?: never;
@@ -3061,6 +3192,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["matchingContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analytics/varieties/{varietyId}/sales-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getVarietySalesStats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3589,6 +3736,9 @@ export interface components {
             /** @enum {string} */
             role?: "ADMIN" | "WORKER" | "DEMO";
             username?: string;
+        };
+        ProfileNameRequest: {
+            displayName: string;
         };
         HouseRuleSettings: {
             /** Format: int64 */
@@ -4195,7 +4345,10 @@ export interface components {
             description?: string;
             genus: string;
             memo?: string;
-            name: string;
+            /** @description unnamed가 true이면 쓰지 않는다. */
+            name?: string | null;
+            /** @description 아직 이름이 없는 품종. 이름 대신 번호를 매긴다. */
+            unnamed?: boolean | null;
         };
         ApiResponseVarietyResponse: {
             data?: components["schemas"]["VarietyResponse"];
@@ -4225,8 +4378,35 @@ export interface components {
             saleableQuantity?: number;
             /** Format: int64 */
             totalQuantity?: number;
+            unnamed?: boolean;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        VarietyMergeRequest: {
+            genusMismatchConfirmed?: boolean;
+            /** Format: int64 */
+            mergedVarietyId: number;
+            reason?: string;
+        };
+        SlipVarietyRequest: {
+            genus: string;
+            /** @enum {string} */
+            kind: "NAMED" | "UNNAMED" | "SLIP_NAMELESS" | "SLIP_GENUS" | "SLIP_MIXED";
+        };
+        ApiResponseSlipVarietyResponse: {
+            data?: components["schemas"]["SlipVarietyResponse"];
+            message?: string;
+        };
+        SlipVarietyResponse: {
+            genus: string;
+            /**
+             * Format: int64
+             * @description 아직 쓴 적이 없으면 null. 고르면 POST로 id를 받는다.
+             */
+            id?: number | null;
+            /** @enum {string} */
+            kind: "NAMED" | "UNNAMED" | "SLIP_NAMELESS" | "SLIP_GENUS" | "SLIP_MIXED";
+            name: string;
         };
         /** @description 정정한 뒤의 전표 값 전체. 목록에 없는 기존 품목은 빼는 것으로 본다. */
         SalesSlipCorrectionInput: {
@@ -4235,7 +4415,11 @@ export interface components {
              * @description 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
              */
             correctionCount: number;
+            /** @description 인쇄되지 않는 메모. 없으면 지운다. 정정 이력에 남기지 않는다 */
+            internalMemo?: string | null;
             items: components["schemas"]["SalesSlipCorrectionItemInput"][];
+            /** @description 인쇄되는 전표 메모. 없으면 지운다 */
+            memo?: string | null;
             /** Format: date */
             saleDate: string;
         };
@@ -4247,6 +4431,8 @@ export interface components {
              * @description 기존 품목 ID. 없으면 새 품목
              */
             itemId?: number | null;
+            /** @description 인쇄되는 품목 메모. 없으면 지운다 */
+            memo?: string | null;
             /** Format: int32 */
             quantity: number;
             spec?: string | null;
@@ -4275,10 +4461,10 @@ export interface components {
             after?: string | null;
             before?: string | null;
             /** @enum {string} */
-            field?: "SALE_DATE" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE";
+            field?: "SALE_DATE" | "SLIP_MEMO" | "VARIETY" | "SPEC" | "UNIT" | "BOXES" | "QUANTITY" | "UNIT_PRICE" | "ITEM_MEMO";
             /**
              * Format: int64
-             * @description 전표 자체의 값(판매일)이면 null
+             * @description 전표 자체의 값(판매일·메모)이면 null
              */
             itemId?: number | null;
             /** @description 정정 전 품종명. 추가한 품목은 추가한 이름 */
@@ -4340,9 +4526,10 @@ export interface components {
             itemId?: number;
         };
         SalesSlipCorrectionPreviewResponse: {
-            /** @description 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다 */
+            /** @description 비어 있지 않으면 이 정정을 저장할 수 없고 나머지 값은 비어 있다 */
             blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
             changes?: components["schemas"]["SalesSlipCorrectionChange"][];
+            /** @description 메모만 바뀌면 null */
             effect?: components["schemas"]["SalesSlipCorrectionEffect"];
             /** @description 이대로는 저장할 수 없는 이유 */
             issues?: components["schemas"]["SalesSlipCorrectionIssue"][];
@@ -6144,12 +6331,65 @@ export interface components {
             quantity?: number;
             status?: string;
         };
+        ApiResponseListVarietyMergeResponse: {
+            data?: components["schemas"]["VarietyMergeResponse"][];
+            message?: string;
+        };
+        VarietyMergeResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            inboundRecordCount?: number;
+            keptName?: string;
+            /** Format: date-time */
+            mergedAt?: string;
+            mergedBy?: string;
+            mergedCode?: string;
+            mergedGenus?: string;
+            mergedName?: string;
+            /** Format: int32 */
+            orchidGroupCount?: number;
+            reason?: string;
+            /** Format: int32 */
+            salesItemCount?: number;
+        };
+        ApiResponseVarietyMergePreviewResponse: {
+            data?: components["schemas"]["VarietyMergePreviewResponse"];
+            message?: string;
+        };
+        VarietyMergePreviewResponse: {
+            genusDiffers?: boolean;
+            varieties?: components["schemas"]["VarietyMergeSide"][];
+        };
+        VarietyMergeSide: {
+            active?: boolean;
+            code?: string;
+            defaultPotSize?: string;
+            genus?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            inboundRecordCount?: number;
+            keepable?: boolean;
+            name?: string;
+            /** Format: int64 */
+            orchidGroupCount?: number;
+            /** Format: int64 */
+            quantity?: number;
+            /** Format: int64 */
+            salesItemCount?: number;
+        };
+        ApiResponseListSlipVarietyResponse: {
+            data?: components["schemas"]["SlipVarietyResponse"][];
+            message?: string;
+        };
         ApiResponseVarietyGeneraResponse: {
             data?: components["schemas"]["VarietyGeneraResponse"];
             message?: string;
         };
         VarietyGeneraResponse: {
             genera?: string[];
+            slipVarieties?: components["schemas"]["VarietyNameResponse"][];
             varieties?: components["schemas"]["VarietyNameResponse"][];
         };
         VarietyNameResponse: {
@@ -6188,6 +6428,14 @@ export interface components {
         ApiResponseListSalesSlipResponse: {
             data?: components["schemas"]["SalesSlipResponse"][];
             message?: string;
+        };
+        ApiResponseListPosition: {
+            data?: components["schemas"]["ListPosition"];
+            message?: string;
+        };
+        ListPosition: {
+            /** Format: int64 */
+            position?: number;
         };
         ApiResponsePageResponseSalesSlipCorrectionRecordResponse: {
             data?: components["schemas"]["PageResponseSalesSlipCorrectionRecordResponse"];
@@ -6243,7 +6491,7 @@ export interface components {
              * @enum {string|null}
              */
             addLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
-            /** @description 비어 있지 않으면 전표 전체를 정정할 수 없다 */
+            /** @description 비어 있지 않으면 날짜와 품목 값을 정정할 수 없다 */
             blockers?: ("NOT_COMPLETED" | "PAYMENT_ALLOCATED" | "COMMERCIAL_CHANGE_ACTIVE" | "AMOUNT_REVIEW_REQUIRED" | "SHIPMENT_MISSING")[];
             /**
              * Format: int32
@@ -6256,6 +6504,8 @@ export interface components {
              */
             dateLock?: "RESULT_LINKED" | "FOLLOW_UP_SETTLED" | "HISTORY_RECORDED" | "STOCK_ALLOCATED" | "DIRECT_SALE" | null;
             items?: components["schemas"]["SalesSlipCorrectionItemState"][];
+            /** @description 전표 메모와 품목 메모를 고칠 수 있는지. 다른 값이 막혀도 완료된 전표면 고칠 수 있다 */
+            memoCorrectable?: boolean;
         };
         ApiResponsePhotoContent: {
             data?: components["schemas"]["PhotoContent"];
@@ -7640,6 +7890,17 @@ export interface components {
             data?: components["schemas"]["MatchingAuctionBatch"];
             message?: string;
         };
+        AuctionSheetPosition: {
+            /** @description 결과지 문서 */
+            documentId?: string;
+            /** Format: int32 */
+            page?: number;
+            /**
+             * Format: int32
+             * @description 그 쪽에서 위부터 센 결과 줄
+             */
+            row?: number;
+        };
         MatchingAuctionBatch: {
             auctionGroups?: components["schemas"]["MatchingAuctionGroup"][];
             connections?: components["schemas"]["MatchingRelation"][];
@@ -7671,6 +7932,8 @@ export interface components {
             /** Format: int64 */
             saleAmount?: number;
             selectable?: boolean;
+            /** @description 결과지에서의 위치. 직접 추가한 줄은 null */
+            sheet?: components["schemas"]["AuctionSheetPosition"];
             /** @enum {string} */
             state?: "UNLINKED" | "REVIEW_REQUIRED" | "FAILED" | "LINKED" | "CORRECTION_REQUIRED";
             /** Format: int64 */
@@ -7732,6 +7995,50 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ApiResponseAuctionLotSources: {
+            data?: components["schemas"]["AuctionLotSources"];
+            message?: string;
+        };
+        AuctionAttemptSource: {
+            /** Format: int64 */
+            attemptId?: number;
+            /** @description 수집 결과와 연결된 결과 행 */
+            lines?: components["schemas"]["AuctionLineSource"][];
+            /** @description 그 회차의 결과지. 연결된 결과가 없으면 같은 경매일·경매장의 결과지이고, 받은 결과지가 없으면 비어 있다 */
+            sheets?: components["schemas"]["AuctionSheet"][];
+        };
+        AuctionLineSource: {
+            auctionNumber?: string;
+            /** Format: int64 */
+            lineId?: number;
+            /** @description 결과지에서의 위치. 직접 추가한 줄은 null */
+            position?: components["schemas"]["AuctionSheetPosition"];
+            /** Format: int64 */
+            resultId?: number;
+        };
+        AuctionLotSources: {
+            attempts?: components["schemas"]["AuctionAttemptSource"][];
+            /** Format: int64 */
+            auctionHouseId?: number;
+            /**
+             * Format: int64
+             * @description 출하 품목이 적힌 판매 전표. 전표 없는 출하는 null
+             */
+            slipId?: number | null;
+        };
+        AuctionSheet: {
+            documentId?: string;
+            /**
+             * Format: int32
+             * @description 먼저 볼 쪽
+             */
+            page?: number;
+            /**
+             * Format: int64
+             * @description 결과지 사진을 여는 수집 결과
+             */
+            resultId?: number;
+        };
         ApiResponseMatchingContext: {
             data?: components["schemas"]["MatchingContext"];
             message?: string;
@@ -7781,6 +8088,129 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ApiResponseVarietySalesStatsResponse: {
+            data?: components["schemas"]["VarietySalesStatsResponse"];
+            message?: string;
+        };
+        VarietyAuctionHouse: {
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+            summary?: components["schemas"]["VarietyAuctionSummary"];
+        };
+        VarietyAuctionRound: {
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int32 */
+            round?: number;
+            /** Format: int64 */
+            soldOutLotCount?: number;
+            /** Format: int64 */
+            soldQuantity?: number;
+        };
+        VarietyAuctionStats: {
+            houses?: components["schemas"]["VarietyAuctionHouse"][];
+            rounds?: components["schemas"]["VarietyAuctionRound"][];
+            total?: components["schemas"]["VarietyAuctionSummary"];
+        };
+        VarietyAuctionSummary: {
+            averageDaysToSellOut?: number;
+            /** Format: int64 */
+            failedLotCount?: number;
+            /** Format: int64 */
+            failedRoundCount?: number;
+            /** Format: int64 */
+            firstRoundSoldOutLotCount?: number;
+            /** Format: int64 */
+            lotCount?: number;
+            /** Format: int64 */
+            partiallySoldRoundCount?: number;
+            /** Format: int64 */
+            resultLotCount?: number;
+            /** Format: int64 */
+            soldOutLotCount?: number;
+            /** Format: int64 */
+            unconfirmedFailureRoundCount?: number;
+        };
+        VarietyPartnerOption: {
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+        };
+        VarietyPartnerPrice: {
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int64 */
+            maxUnitPrice?: number;
+            /** Format: int64 */
+            minUnitPrice?: number;
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+            /** Format: int64 */
+            quantity?: number;
+            /** @enum {string} */
+            salesType?: "DIRECT" | "AUCTION";
+        };
+        VarietyPriceSummary: {
+            /** Format: int64 */
+            amount?: number;
+            /** Format: int64 */
+            auctionAverageUnitPrice?: number;
+            /** Format: int64 */
+            auctionQuantity?: number;
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int64 */
+            directAverageUnitPrice?: number;
+            /** Format: int64 */
+            directQuantity?: number;
+            /** Format: int64 */
+            quantity?: number;
+        };
+        VarietyPriceWeek: {
+            /** Format: int64 */
+            auctionAverageUnitPrice?: number;
+            /** Format: int64 */
+            auctionQuantity?: number;
+            /** Format: int64 */
+            directAverageUnitPrice?: number;
+            /** Format: int64 */
+            directQuantity?: number;
+            /** Format: int64 */
+            quantity?: number;
+            /** Format: date */
+            weekStart?: string;
+        };
+        VarietySalesStatsResponse: {
+            auction?: components["schemas"]["VarietyAuctionStats"];
+            /** @enum {string} */
+            auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+            auctionCommissionRate?: number;
+            /** @enum {string} */
+            auctionDateBasis?: "SHIPMENT" | "AUCTION";
+            genus?: string;
+            partnerOptions?: components["schemas"]["VarietyPartnerOption"][];
+            partners?: components["schemas"]["VarietyPartnerPrice"][];
+            price?: components["schemas"]["VarietyPriceSummary"];
+            range?: components["schemas"]["VarietyStatsRange"];
+            specOptions?: components["schemas"]["VarietySpecOption"][];
+            /** Format: int64 */
+            varietyId?: number;
+            varietyName?: string;
+            weeks?: components["schemas"]["VarietyPriceWeek"][];
+        };
+        VarietySpecOption: {
+            spec?: string;
+        };
+        VarietyStatsRange: {
+            /** Format: date */
+            businessDate?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+        };
         ApiResponseSalesPerformanceResponse: {
             data?: components["schemas"]["SalesPerformanceResponse"];
             message?: string;
@@ -7799,13 +8229,13 @@ export interface components {
             auctionCommissionRate?: number;
             /** @enum {string} */
             auctionDateBasis?: "SHIPMENT" | "AUCTION";
-            genusSubtotals?: components["schemas"]["SalesPerformanceRow"][];
             /** @enum {string} */
-            groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+            groupBy?: "MONTH" | "VARIETY" | "VARIETY_SPEC" | "GENUS" | "PARTNER" | "SALES_TYPE";
             range?: components["schemas"]["SalesPerformanceRange"];
             rows?: components["schemas"]["SalesPerformanceRow"][];
             total?: components["schemas"]["SalesPerformanceTotal"];
             truncated?: boolean;
+            varietySubtotals?: components["schemas"]["SalesPerformanceRow"][];
         };
         SalesPerformanceRow: {
             /** Format: int64 */
@@ -8305,6 +8735,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProfileSelectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuthenticatedUserResponse"];
+                };
+            };
+        };
+    };
+    renameProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileNameRequest"];
             };
         };
         responses: {
@@ -9162,6 +9616,7 @@ export interface operations {
                 keyword?: string;
                 genus?: string;
                 active?: boolean;
+                unnamed?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -9202,6 +9657,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseVarietyResponse"];
+                };
+            };
+        };
+    };
+    mergeVariety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VarietyMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietyResponse"];
+                };
+            };
+        };
+    };
+    getSlipVarieties: {
+        parameters: {
+            query?: {
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListSlipVarietyResponse"];
+                };
+            };
+        };
+    };
+    useSlipVariety: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipVarietyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSlipVarietyResponse"];
                 };
             };
         };
@@ -11747,6 +12274,52 @@ export interface operations {
             };
         };
     };
+    getVarietyMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListVarietyMergeResponse"];
+                };
+            };
+        };
+    };
+    previewVarietyMerge: {
+        parameters: {
+            query: {
+                otherVarietyId: number;
+            };
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietyMergePreviewResponse"];
+                };
+            };
+        };
+    };
     getGenera: {
         parameters: {
             query?: never;
@@ -11809,6 +12382,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseSalesSlipResponse"];
+                };
+            };
+        };
+    };
+    getSalesSlipPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesSlipId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPosition"];
                 };
             };
         };
@@ -13372,6 +13967,50 @@ export interface operations {
             };
         };
     };
+    getSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAuctionLotSources"];
+                };
+            };
+        };
+    };
+    getLotPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPosition"];
+                };
+            };
+        };
+    };
     matchingContext: {
         parameters: {
             query?: never;
@@ -13394,12 +14033,42 @@ export interface operations {
             };
         };
     };
+    getVarietySalesStats: {
+        parameters: {
+            query?: {
+                spec?: string;
+                from?: string;
+                to?: string;
+                auctionDateBasis?: "SHIPMENT" | "AUCTION";
+                auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+                salesType?: "DIRECT" | "AUCTION";
+                partnerId?: number;
+            };
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietySalesStatsResponse"];
+                };
+            };
+        };
+    };
     getSalesPerformance: {
         parameters: {
             query?: {
                 from?: string;
                 to?: string;
-                groupBy?: "MONTH" | "VARIETY" | "GENUS" | "GENUS_SPEC" | "PARTNER" | "SALES_TYPE";
+                groupBy?: "MONTH" | "VARIETY" | "VARIETY_SPEC" | "GENUS" | "PARTNER" | "SALES_TYPE";
                 auctionDateBasis?: "SHIPMENT" | "AUCTION";
                 auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
                 salesType?: "DIRECT" | "AUCTION";

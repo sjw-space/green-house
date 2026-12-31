@@ -150,7 +150,8 @@ export function AuctionFollowUpPanel({
           saving={state.saving}
           onClose={() => setDialog(null)}
           onReturnFocus={() => {
-            if (trigger && !trigger.disabled) trigger.focus();
+            // The decision can close the review that held the button.
+            if (trigger?.isConnected && !trigger.disabled) trigger.focus();
             else if (showReturnInfo) returnContentRef.current?.focus();
             else sectionRef.current?.focus();
           }}

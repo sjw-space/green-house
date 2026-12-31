@@ -65,6 +65,16 @@ public interface InboundRecordRepository extends JpaRepository<InboundRecord, Lo
 
   boolean existsByVarietyId(Long varietyId);
 
+  @Query("select record.id from InboundRecord record where record.variety.id = :varietyId")
+  List<Long> findIdsByVarietyId(@Param("varietyId") Long varietyId);
+
+  @Query(
+      """
+      select record.variety.id, count(record) from InboundRecord record
+      where record.variety.id in :varietyIds group by record.variety.id
+      """)
+  List<Object[]> countByVarietyIds(@Param("varietyIds") Collection<Long> varietyIds);
+
   @Query(
       """
 			select max(record.inboundDate)

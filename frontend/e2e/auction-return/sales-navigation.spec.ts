@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { installFarmSelectionFixture } from "./farm-selection-fixture";
+import { openSlipForm } from "./slip-form";
 
 test.beforeEach(async ({ request, context }) => {
   await request.post("http://127.0.0.1:14100/__control", {
@@ -49,12 +50,7 @@ test.skip("one sales menu keeps auction settlement and adds payments", async ({
 
 test("auction slip editor omits price and total fields", async ({ page }) => {
   await page.goto("/sales/slips");
-  await page.getByRole("button", { name: "전표 작성", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "전표 등록", exact: true })
-    .getByRole("button", { name: /^직접 입력/ })
-    .click();
-  const form = page.getByRole("dialog", { name: "전표 작성", exact: true });
+  const form = await openSlipForm(page);
   await expect(
     form.getByRole("spinbutton", { name: "단가", exact: true }),
   ).toBeVisible();
@@ -162,7 +158,7 @@ test("auction documents show the linked shipment item and open its details", asy
   for (const route of ["/sales/slips?slipId=13"]) {
     await page.goto(route);
     const row = page.getByRole("row").filter({ hasText: "호접란" });
-    await expect(row.getByText("재경매대기", { exact: true })).toBeVisible();
+    await expect(row.getByText("재경매 대기", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: /^낙찰 / }),
     ).toBeVisible();
@@ -190,13 +186,14 @@ test("auction documents show the linked shipment item and open its details", asy
       "0",
     );
     const link = row.getByRole("link", { name: "상세 보기", exact: true });
-    await expect(link).toHaveAttribute("href", "/sales/auction?lotId=42");
+    await expect(link).toHaveAttribute(
+      "href",
+      "/sales/auction?lotId=42&panel=detail",
+    );
     await link.click();
-    await expect(
-      page.getByText("출하 품목 #42", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(/^출하 품목 #42/)).toBeVisible();
     await page.goBack();
-    await expect(row.getByText("재경매대기", { exact: true })).toBeVisible();
+    await expect(row.getByText("재경매 대기", { exact: true })).toBeVisible();
   }
   await page.goto("/sales/slips?slipId=11");
   await expect(page.getByRole("columnheader", { name: /^낙찰 / })).toHaveCount(

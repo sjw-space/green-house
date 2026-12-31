@@ -16,6 +16,7 @@ CONSTRUCTOR	com.greenhouse.backend.farm.api.orchid.OrchidGroupUsage.<init>(java.
 CONSTRUCTOR	com.greenhouse.backend.farm.api.orchid.mutation.ReleaseOrchidGroupReservationsMutationCommand.<init>(com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource, java.util.List, java.time.LocalDate, java.lang.String)
 CONSTRUCTOR	com.greenhouse.backend.farm.api.orchid.mutation.ReserveOrchidGroupsMutationCommand.<init>(com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource, java.util.List, java.time.LocalDate, java.lang.String)
 CONSTRUCTOR	com.greenhouse.backend.farm.api.orchid.mutation.RestoreOutboundOrchidGroupsMutationCommand.<init>(com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource, java.util.List, com.greenhouse.backend.farm.api.orchid.mutation.RelatedOrchidGroupMutations, java.time.LocalDate, java.lang.String)
+CONSTRUCTOR	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound.<init>(java.time.LocalDate, com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRoundOutcome, long, long)
 CONSTRUCTOR	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query.<init>(java.time.LocalDate, java.time.LocalDate, com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionDateBasis, com.greenhouse.backend.sales.api.document.SalesType, java.lang.Long, java.lang.Long, java.lang.String)
 CONSTRUCTOR	com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem$AuctionLot.<init>(java.lang.String, java.lang.Integer, java.lang.Integer, java.lang.Integer)
 CONSTRUCTOR	com.greenhouse.backend.sales.api.partner.PartnerTextSearch.<init>(com.greenhouse.backend.sales.api.partner.PartnerTextMatch, java.lang.String)
@@ -153,6 +154,7 @@ METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.sh
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.sourceItemId()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotDraft.varietyName()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.lotId()
+METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.memoChanged()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.renamed()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$LotChange.values()
 METHOD	com.greenhouse.backend.sales.document.spi.AuctionDocumentPort$ShipmentCorrection.actor()
@@ -532,6 +534,11 @@ METHOD	com.greenhouse.backend.farm.api.orchid.mutation.OrchidGroupMutationSource
 # Auction review recognizes printed cultivar names even when the cultivar has no candidate lot.
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findRegisteredNames()
 
+# Sales performance ranks cultivars ahead of slip-only entries that name no single cultivar.
+METHOD	com.greenhouse.backend.farm.api.variety.VarietyKind.slipOnly()
+METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.kind()
+TYPE	com.greenhouse.backend.farm.api.variety.VarietyKind
+
 # AI read tools: bounded master searches and value-only candidate verification.
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.genus()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.id()
@@ -539,6 +546,7 @@ METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi$Option.name()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.openNameIndex()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findActiveNamesWithLinkedGroups()
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findGenera()
+METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findIdsByNameContaining(java.lang.String)
 METHOD	com.greenhouse.backend.farm.api.variety.VarietySearchApi.findOptionsByIds(java.util.Set)
 METHOD	com.greenhouse.backend.sales.api.document.SalesType.valueOf(java.lang.String)
 METHOD	com.greenhouse.backend.sales.api.partner.BusinessPartnerQueryApi$Option.active()
@@ -580,6 +588,14 @@ METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi$Outstanding.sli
 METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.countCompletedSlips(java.time.LocalDate, java.time.LocalDate)
 METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.countDraftSlips()
 METHOD	com.greenhouse.backend.sales.api.document.SalesMetricsApi.outstanding()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionLot.partnerId()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionLot.rounds()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionLot.shipmentDate()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionLot.spec()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound.amount()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound.auctionDate()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound.outcome()
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound.soldQuantity()
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.amount()
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.date()
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.documentId()
@@ -590,6 +606,7 @@ METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.salesT
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.spec()
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact.varietyId()
 METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi.collect(com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query)
+METHOD	com.greenhouse.backend.sales.api.document.SalesPerformanceApi.collectAuctionLots(com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query)
 METHOD	com.greenhouse.backend.sales.api.document.SalesSpecGrade.label()
 METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.inProgressCount()
 METHOD	com.greenhouse.backend.work.api.operation.WorkOperationMetricsApi$Board.latestCompletedWorkDate()
@@ -604,6 +621,9 @@ TYPE	com.greenhouse.backend.sales.api.auction.AuctionMetricsApi$Backlog
 TYPE	com.greenhouse.backend.sales.api.document.SalesMetricsApi$Outstanding
 TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi
 TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionDateBasis
+TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionLot
+TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRound
+TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$AuctionRoundOutcome
 TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Fact
 TYPE	com.greenhouse.backend.sales.api.document.SalesPerformanceApi$Query
 TYPE	com.greenhouse.backend.sales.api.document.SalesSpecGrade
@@ -651,7 +671,14 @@ TYPE	com.greenhouse.backend.notification.api.NotificationTargetReader
 TYPE	com.greenhouse.backend.notification.api.NotificationTargetState
 # Push delivery checks that a subscriber still signs in (account or profile) through the auth implementation.
 METHOD	com.greenhouse.backend.common.application.SignInDirectory.holds(java.lang.String, java.lang.String)
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.from()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.genus()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.stillUsed()
+METHOD	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName.to()
 TYPE	com.greenhouse.backend.common.application.SignInDirectory
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietyNameRules
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietyNameRules$MergedName
+TYPE	com.greenhouse.backend.farm.spi.variety.VarietySalesItems
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.count()
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.highest()
 METHOD	com.greenhouse.backend.sales.api.document.DirectPriceHistoryApi$PriceRange.lowest()

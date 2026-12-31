@@ -175,6 +175,9 @@ function usePhoneOutsideTap(
 const DialogClose = DialogPrimitive.Close;
 const DialogTrigger = DialogPrimitive.Trigger;
 
+/** The window a popover belongs to, so that it is drawn in it. See `PopoverContent`. */
+const DialogElementContext = React.createContext<HTMLElement | null>(null);
+
 /**
  * A window has one of three shapes on phones (below 1024px):
  * - `phoneScreen`: the whole screen, left with `‹ previous screen`. For several fields, or for
@@ -195,6 +198,8 @@ function DialogContent({
   onInput,
   onClick,
   onInteractOutside,
+  onEscapeKeyDown,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string;
@@ -205,6 +210,7 @@ function DialogContent({
   const { markEntered } = React.useContext(DialogControlsContext);
   const parentName = React.useContext(PhoneWindowNameContext);
   const phoneTitle = (phoneScreen ?? phoneSheet)?.title;
+  const [element, setElement] = React.useState<HTMLElement | null>(null);
   const handleInteractOutside = usePhoneOutsideTap(onInteractOutside);
   return (
     <DialogPrimitive.Portal>
@@ -213,18 +219,34 @@ function DialogContent({
         className={cn("fixed inset-0 z-[1000] bg-black/40", overlayClassName)}
       />
       <DialogPrimitive.Content
+        ref={(node) => {
+          setElement(node);
+          if (typeof ref === "function") ref(node);
+          else if (ref) ref.current = node;
+        }}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-[1001] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-white shadow-xl focus:outline-none",
+          // Centred by margins. Under `translate` the fixed menus of `react-select` would be placed
+          // from this window, not the screen.
+          "fixed inset-0 z-[1001] m-auto h-fit w-[calc(100%-2rem)] bg-white shadow-xl focus:outline-none",
           className,
           (phoneScreen || phoneSheet) &&
-            "max-lg:flex max-lg:w-full max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:flex-col max-lg:overflow-hidden max-lg:border-0 max-lg:p-0",
+            "max-lg:flex max-lg:w-full max-lg:max-w-none max-lg:flex-col max-lg:overflow-hidden max-lg:border-0 max-lg:p-0",
           phoneScreen &&
             "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:rounded-none max-lg:shadow-none",
           phoneSheet &&
             "max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:rounded-t-lg max-lg:rounded-b-none max-lg:shadow-[0_-8px_30px_rgba(0,0,0,0.2)]",
         )}
         onInteractOutside={handleInteractOutside}
+        onEscapeKeyDown={(event) => {
+          // Radix's popover does not share its stack of layers with the dialog, so both hear the
+          // key. The first press closes only the popover.
+          if (element?.querySelector("[data-popover][data-state='open']")) {
+            event.preventDefault();
+            return;
+          }
+          onEscapeKeyDown?.(event);
+        }}
         onInput={(event) => {
           markEntered();
           onInput?.(event);
@@ -245,7 +267,9 @@ function DialogContent({
         <PhoneWindowNameContext
           value={typeof phoneTitle === "string" ? phoneTitle : parentName}
         >
-          {children}
+          <DialogElementContext value={element}>
+            {children}
+          </DialogElementContext>
         </PhoneWindowNameContext>
         {showCloseButton ? (
           <DialogPrimitive.Close
@@ -357,6 +381,7 @@ export {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogElementContext,
   DialogFooter,
   DialogHeader,
   DialogTitle,

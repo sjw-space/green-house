@@ -12,6 +12,7 @@ import {
   reportNote,
   type ChartMetric,
 } from "../lib/salesPerformanceView";
+import type { OpenVarietyStats } from "../lib/varietyStatsRouteState";
 import type { SalesPerformance } from "../model/types";
 import { SalesPerformanceChart } from "./SalesPerformanceChart";
 import { SalesPerformanceTable } from "./SalesPerformanceTable";
@@ -21,15 +22,19 @@ export function SalesPerformanceReport({
   groupBy,
   chartMetric,
   loading,
+  returnedStatsKey,
   onChartMetricChange,
   onGroupByChange,
+  onOpenStats,
 }: {
   data: SalesPerformance;
   groupBy: SalesPerformanceGroupBy;
   chartMetric: ChartMetric;
   loading: boolean;
+  returnedStatsKey: string | null;
   onChartMetricChange: (metric: ChartMetric) => void;
   onGroupByChange: (groupBy: SalesPerformanceGroupBy) => void;
+  onOpenStats: OpenVarietyStats;
 }) {
   const note = reportNote(groupBy, data.auctionDateBasis);
   // 응답이 바뀐 groupBy를 따라오기 전에는 이전 응답을 이전 기준으로 그린다.
@@ -95,7 +100,12 @@ export function SalesPerformanceReport({
         />
         <div className="flex min-h-0 flex-col gap-1.5 px-3 pt-2 pb-3">
           <p className="text-xs text-muted-foreground">{note}</p>
-          <SalesPerformanceTable data={data} groupBy={shownGroupBy} />
+          <SalesPerformanceTable
+            data={data}
+            groupBy={shownGroupBy}
+            returnedStatsKey={returnedStatsKey}
+            onOpenStats={onOpenStats}
+          />
           {data.truncated ? (
             <p className="text-xs font-semibold text-warning">
               행이 많아 앞의 {data.rows?.length ?? 0}개만 표시합니다. 합계는

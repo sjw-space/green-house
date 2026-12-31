@@ -186,5 +186,6 @@
     "trayCount",
     "varietyId",
     "varietyName"
-  ]
+  ],
+  "com.greenhouse.backend.farm.api.orchid.mutation.ReassignOrchidGroupVarietyMutationCommand": ["source", "orchidGroupIds", "varietyId", "effectiveBusinessDate", "reason"]
 }

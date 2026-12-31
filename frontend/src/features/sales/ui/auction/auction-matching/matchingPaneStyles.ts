@@ -4,8 +4,9 @@ export const input =
   "h-8 min-w-0 grow rounded border border-border bg-white px-2.5 text-xs text-[#233127] outline-none placeholder:text-[#738077] focus-visible:border-primary";
 export const toolButton =
   "rounded border border-[#d7ded5] px-2.5 py-1.5 text-xs text-[#435047] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50";
-export const headCell = "px-2 py-2 text-left font-medium";
-export const cell = "px-2 py-1.5 tabular-nums";
+export const cell = "px-1.5 py-1.5 align-top leading-4 tabular-nums";
+/** Second line of a two-line cell. */
+export const subline = "block truncate text-[11px] leading-4 text-[#5c6960]";
 export const scrollPane =
   "min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable]";
 

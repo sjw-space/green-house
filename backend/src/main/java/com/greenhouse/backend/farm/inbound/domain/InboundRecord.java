@@ -107,6 +107,11 @@ public class InboundRecord extends BaseEntity {
     this.memo = memo;
   }
 
+  /** Follows a variety merge, whatever the status. */
+  public void reassignVariety(Variety variety) {
+    this.variety = variety;
+  }
+
   public void markPlaced() {
     this.status = InboundStatus.PLACED;
   }

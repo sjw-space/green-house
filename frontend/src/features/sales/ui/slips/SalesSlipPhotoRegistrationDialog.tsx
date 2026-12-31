@@ -7,6 +7,8 @@ import {
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
+import { cn } from "@/shared/lib/cn";
+import { ActiveReviewContext } from "../common/InputReview";
 import { SalesSlipFloatingPhoto } from "./SalesSlipFloatingPhoto";
 import {
   PhotoDocumentForm,
@@ -15,8 +17,10 @@ import {
   PhotoFileInputs,
   PhotoRegionEditorHost,
   PhotoRegistrationProgress,
+  PhotoReviewList,
   PhotoStatusBadge,
   photoDataUrl,
+  photoOperation,
 } from "./PhotoRegistrationParts";
 import {
   usePhotoRegistrationScreen,
@@ -66,6 +70,13 @@ function DesktopPhotoRegistration({
   } = screen;
   // Kept here so the chosen size survives scrolling and switching documents.
   const [previewWidth, setPreviewWidth] = useState<number>();
+  // The line of the list being looked at, on the document it belongs to.
+  const [reviewed, setReviewed] = useState<{ id: string; target: string }>();
+  const activeReview =
+    reviewed && reviewed.id === selected?.id ? reviewed.target : null;
+  function activateReview(target: string | null) {
+    setReviewed(target && selected ? { id: selected.id, target } : undefined);
+  }
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const photoAreaRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -86,15 +97,6 @@ function DesktopPhotoRegistration({
         showCloseButton={false}
         aria-describedby={undefined}
         className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
-        style={{
-          top: "1rem",
-          bottom: "1rem",
-          left: "1rem",
-          right: "1rem",
-          margin: "auto",
-          transform: "none",
-          translate: "none",
-        }}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           requestClose();
@@ -144,20 +146,18 @@ function DesktopPhotoRegistration({
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
               사진 추가
             </button>
-            <button
-              type="button"
-              className={primaryButtonClass}
-              disabled={!screen.canAutomaticInput}
-              onClick={screen.automaticInput}
-            >
-              {photos.busy === "prepare" || photos.busy === "read" ? (
-                <LoaderCircle
-                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : null}
-              자동 입력
-            </button>
+            {photoOperation(screen) ? (
+              <PhotoRegistrationProgress screen={screen} />
+            ) : (
+              <button
+                type="button"
+                className={primaryButtonClass}
+                disabled={!screen.canAutomaticInput}
+                onClick={screen.automaticInput}
+              >
+                자동 입력
+              </button>
+            )}
           </div>
           <p className="text-xs text-[#5c6a60]" role="status">
             원본 사진 {originals.length}/10장 · 전표 {documents.length}개 · 저장
@@ -177,53 +177,75 @@ function DesktopPhotoRegistration({
             </p>
           ) : null}
         </div>
-        <PhotoRegistrationProgress screen={screen} />
-        {photos.busy === "read" ? (
-          <p
-            role="note"
-            className="shrink-0 border-b border-[#dbe8dc] bg-white px-4 py-2 text-xs text-[#526158]"
-          >
-            입력을 마친 전표는 목록에서 먼저 확인할 수 있습니다. 편집과 저장은
-            자동 입력이 끝나면 가능합니다.
-          </p>
-        ) : null}
         {selected ? (
-          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)] lg:grid-rows-1">
+          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:grid-rows-1">
             <nav
               aria-label="등록할 전표 사진"
               className="flex gap-2 overflow-x-auto border-b border-[#dbe8dc] p-3 lg:block lg:space-y-2 lg:overflow-y-auto lg:border-r lg:border-b-0"
             >
               {photos.entries.map((entry) => {
+                const current = entry.id === selected.id;
                 return (
-                  <button
+                  <div
                     key={entry.id}
-                    type="button"
-                    aria-current={entry.id === selected.id ? "true" : undefined}
-                    disabled={blocking}
-                    className={`w-48 min-w-40 shrink-0 rounded-md border p-3 text-left ${entry.parentId ? "ml-4 lg:w-[calc(100%-1rem)]" : "lg:w-full"} ${entry.id === selected.id ? "border-primary bg-[#e8f6eb]" : "border-border bg-white"} disabled:opacity-60`}
-                    onClick={() => photos.setSelectedId(entry.id)}
+                    className={cn(
+                      "w-48 min-w-40 shrink-0 rounded-md border lg:w-auto",
+                      // The list of the selected document needs the whole width.
+                      entry.parentId && !current && "ml-4",
+                      current
+                        ? "border-primary bg-[#e8f6eb]"
+                        : "border-border bg-white",
+                    )}
                   >
-                    <span
-                      title={entry.photo.fileName}
-                      className="block truncate text-sm font-semibold text-foreground"
+                    <button
+                      type="button"
+                      aria-current={current ? "true" : undefined}
+                      disabled={blocking}
+                      className="block w-full rounded-md p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                      onClick={() => photos.setSelectedId(entry.id)}
                     >
-                      {entry.parentId
-                        ? "└ "
-                        : `${originals.findIndex((original) => original.id === entry.id) + 1}. `}
-                      {entry.photo.fileName}
-                    </span>
-                    <span className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {!entry.parentId ? (
-                        <span className="text-xs text-[#526158]">원본</span>
-                      ) : null}
-                      <PhotoStatusBadge screen={screen} entry={entry} />
-                    </span>
-                  </button>
+                      <span
+                        title={entry.photo.fileName}
+                        className="block truncate text-sm font-semibold text-foreground"
+                      >
+                        {entry.parentId
+                          ? "└ "
+                          : `${originals.findIndex((original) => original.id === entry.id) + 1}. `}
+                        {entry.photo.fileName}
+                      </span>
+                      <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {!entry.parentId ? (
+                          <span className="text-xs text-[#526158]">원본</span>
+                        ) : null}
+                        <PhotoStatusBadge screen={screen} entry={entry} />
+                      </span>
+                    </button>
+                    {current ? (
+                      <PhotoReviewList
+                        screen={screen}
+                        entry={entry}
+                        active={activeReview}
+                        onActivate={activateReview}
+                        followsForm
+                        className="px-2 pb-2"
+                      />
+                    ) : null}
+                  </div>
                 );
               })}
             </nav>
             <div className="relative min-h-0 min-w-0">
-              <div ref={detailScrollRef} className="h-full overflow-y-auto">
+              <div
+                ref={detailScrollRef}
+                className="h-full overflow-y-auto"
+                onFocusCapture={(event) =>
+                  activateReview(
+                    event.target
+                      .closest("[data-review-target]")
+                      ?.getAttribute("data-review-target") ?? null,
+                  )
+                }
+              >
                 <section
                   aria-label="선택한 전표 사진"
                   className="mx-5 mt-5 rounded-md border border-[#cfe0d2] bg-white p-4"
@@ -360,7 +382,9 @@ function DesktopPhotoRegistration({
 
                   <PhotoEntryNotes entry={selected} />
                 </section>
-                <PhotoDocumentForm screen={screen} entry={selected} />
+                <ActiveReviewContext value={activeReview}>
+                  <PhotoDocumentForm screen={screen} entry={selected} />
+                </ActiveReviewContext>
               </div>
               {selected.parentId ? (
                 <SalesSlipFloatingPhoto
@@ -370,6 +394,7 @@ function DesktopPhotoRegistration({
                   photoArea={photoAreaRef}
                   width={previewWidth}
                   onWidthChange={setPreviewWidth}
+                  avoid={activeReview}
                 />
               ) : null}
             </div>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  auctionReviewDescription,
   auctionReviewLabel,
   auctionStageLabel,
   auctionStageOptions,
@@ -22,10 +23,16 @@ test("unknown stage strings from slip summaries are shown as given", () => {
   assert.equal(auctionStageLabel("hasOwnProperty"), "hasOwnProperty");
 });
 
-test("an expired auction window reads as an inferred return", () => {
+test("an expired auction window asks about the remainder instead of guessing a return", () => {
+  const expired = {
+    reviewType: "WINDOW_EXPIRED",
+    reason: "경매 기간 만료 반환 추정",
+  };
+  assert.equal(auctionReviewLabel(expired), "경매 기간 만료");
+  assert.doesNotMatch(auctionReviewDescription(expired), /추정/);
   assert.equal(
-    auctionReviewLabel({ reviewType: "WINDOW_EXPIRED" }),
-    "반환 추정(경매 기간 만료)",
+    auctionReviewDescription({ reviewType: "MANUAL_REVIEW", reason: "이관" }),
+    "이관",
   );
   assert.equal(
     auctionReviewLabel({ reviewType: "QUANTITY_MISMATCH" }),

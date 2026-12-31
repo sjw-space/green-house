@@ -30,7 +30,8 @@ export type MatchingSessionOptions = {
   marketId: number;
   initialDate: string;
   initialGroup: string;
-  initialFocus: FocusedItem;
+  /** What the window was opened from; none after switching to another auction house. */
+  initialFocus?: FocusedItem;
   preferredShipment?: { id: number; key: string };
   maxSelections: number;
   onSavingChange: (saving: boolean) => void;
@@ -54,18 +55,17 @@ export function useMatchingSession({
 }: MatchingSessionOptions) {
   const client = useQueryClient();
   const initialKey = `${initialDate}/${initialGroup}`;
-  const [focus, setFocus] = useState<DatedFocus>({
-    ...initialFocus,
-    key: initialKey,
-  });
+  const [focus, setFocus] = useState<DatedFocus | undefined>(
+    initialFocus && { ...initialFocus, key: initialKey },
+  );
   const [target, setTarget] = useState<{ id: number; key: string } | null>(
-    initialFocus.type === "lot"
+    initialFocus?.type === "lot"
       ? { id: initialFocus.id, key: initialKey }
       : null,
   );
   const lotId = target?.id ?? null;
   const [initialResultId, setInitialResultId] = useState(
-    initialFocus.type === "result" ? initialFocus.id : undefined,
+    initialFocus?.type === "result" ? initialFocus.id : undefined,
   );
   const [picked, setPicked] = useState(() => new Map<number, PickedResult>());
   const [notice, setNotice] = useState("");
@@ -76,11 +76,11 @@ export function useMatchingSession({
   const shipmentWindow = useMatchingBatches(
     "lot",
     marketId,
-    initialFocus.type === "lot"
+    initialFocus?.type === "lot"
       ? initialKey
       : (preferredShipment?.key ?? `${initialDate}/`),
     lotViewport,
-    initialFocus.type === "lot"
+    initialFocus?.type === "lot"
       ? { id: initialFocus.id }
       : preferredShipment
         ? { id: preferredShipment.id }
@@ -89,17 +89,24 @@ export function useMatchingSession({
   const resultWindow = useMatchingBatches(
     "result",
     marketId,
-    initialFocus.type === "result" ? initialKey : `${initialDate}/`,
+    initialFocus?.type === "result" ? initialKey : `${initialDate}/`,
     resultViewport,
-    initialFocus.type === "result"
+    initialFocus?.type === "result"
       ? { id: initialFocus.id }
       : { groupAnchor: `${initialDate}/` },
   );
-  const focusInWindow = (
-    focus.type === "lot" ? shipmentWindow : resultWindow
-  ).cachedGroupKeys.includes(focus.key);
+  const focusInWindow =
+    !focus ||
+    (focus.type === "lot"
+      ? shipmentWindow
+      : resultWindow
+    ).cachedGroupKeys.includes(focus.key);
   const focusBatch = useQuery({
-    ...matchingBatchOptions(focus.type, marketId, focus.key),
+    ...matchingBatchOptions(
+      focus?.type ?? "lot",
+      marketId,
+      focus?.key ?? initialKey,
+    ),
     enabled: !focusInWindow,
   });
   const cachedShipmentGroups =
@@ -145,11 +152,10 @@ export function useMatchingSession({
     ...matchingBatchOptions("lot", marketId, target?.key ?? initialKey),
     enabled: target !== null && !targetInWindow,
   });
-  const currentLot = (
+  const currentShipment = (
     targetInWindow ? cachedShipmentGroups : targetBatch.data?.shipmentGroups
-  )
-    ?.flatMap((group) => group.lots ?? [])
-    .find((lot) => lot.lotId === lotId);
+  )?.find(({ lots }) => lots?.some((lot) => lot.lotId === lotId));
+  const currentLot = currentShipment?.lots?.find((lot) => lot.lotId === lotId);
   const results = [...picked.values()];
   const quantity = results.reduce(
     (total, { row }) => total + (row.quantity ?? 0),
@@ -203,24 +209,26 @@ export function useMatchingSession({
   }, [shipmentWindow.pages, resultWindow.pages, focusBatch.data]);
   const pickedIds = useMemo(() => new Set(picked.keys()), [picked]);
   const focusedEdges =
-    focus.type === "lot" ? byLot.get(focus.id) : links.get(focus.id);
+    focus && (focus.type === "lot" ? byLot : links).get(focus.id);
+  const connectedLots = new Set(
+    focusedEdges?.flatMap(({ lotId }) => (lotId == null ? [] : [lotId])),
+  );
+  const connectedResults = new Set(
+    focusedEdges?.flatMap(({ resultId }) =>
+      resultId == null ? [] : [resultId],
+    ),
+  );
   const highlightedLots = new Set(
-    focus.type === "lot"
-      ? [focus.id]
-      : focusedEdges?.flatMap(({ lotId }) => (lotId == null ? [] : [lotId])),
+    focus?.type === "lot" ? [focus.id] : connectedLots,
   );
   if (
-    focus.type === "result" &&
-    focus.id === initialFocus.id &&
+    focus?.type === "result" &&
+    focus.id === initialFocus?.id &&
     preferredShipment
   )
     highlightedLots.add(preferredShipment.id);
   const highlightedResults = new Set(
-    focus.type === "result"
-      ? [focus.id]
-      : focusedEdges?.flatMap(({ resultId }) =>
-          resultId == null ? [] : [resultId],
-        ),
+    focus?.type === "result" ? [focus.id] : connectedResults,
   );
 
   const lotDetailId = directId ?? lotId;
@@ -421,9 +429,12 @@ export function useMatchingSession({
     connections,
     links,
     byLot,
+    connectedLots,
+    connectedResults,
     highlightedLots,
     highlightedResults,
     currentLot,
+    currentShipment,
     lotDetail,
     shipmentWindow,
     resultWindow,

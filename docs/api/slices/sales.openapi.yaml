@@ -582,6 +582,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseSalesSlipResponse'
+  /api/sales-slips/{salesSlipId}/position:
+    get:
+      tags:
+      - sales-controller
+      summary: 조건 없는 전표 목록에서 전표의 위치(0부터) 조회
+      operationId: getSalesSlipPosition
+      parameters:
+      - name: salesSlipId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseListPosition'
   /api/sales-slips/{salesSlipId}/correction:
     get:
       tags:
@@ -911,6 +931,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuctionShipmentOptionResponse'
+        message:
+          type: string
+    ApiResponseListPosition:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ListPosition'
         message:
           type: string
     ApiResponseListSalesOrchidGroupSearchResponse:
@@ -1291,6 +1318,12 @@ components:
           - PRICE_ADJUSTMENT
           - RETURN
           - CANCEL
+    ListPosition:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int64
     Lot:
       type: object
       properties:
@@ -1654,18 +1687,20 @@ components:
           type: string
           enum:
           - SALE_DATE
+          - SLIP_MEMO
           - VARIETY
           - SPEC
           - UNIT
           - BOXES
           - QUANTITY
           - UNIT_PRICE
+          - ITEM_MEMO
         itemId:
           type:
           - integer
           - 'null'
           format: int64
-          description: 전표 자체의 값(판매일)이면 null
+          description: 전표 자체의 값(판매일·메모)이면 null
         itemName:
           type:
           - string
@@ -1730,12 +1765,26 @@ components:
           type: integer
           format: int32
           description: 화면이 읽은 정정 횟수. 그 사이 다른 정정이 있으면 409
+        internalMemo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되지 않는 메모. 없으면 지운다. 정정 이력에 남기지 않는다
+          maxLength: 1000
+          minLength: 0
         items:
           type: array
           items:
             $ref: '#/components/schemas/SalesSlipCorrectionItemInput'
           maxItems: 200
           minItems: 1
+        memo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되는 전표 메모. 없으면 지운다
+          maxLength: 1000
+          minLength: 0
         saleDate:
           type: string
           format: date
@@ -1811,6 +1860,13 @@ components:
           - 'null'
           format: int64
           description: 기존 품목 ID. 없으면 새 품목
+        memo:
+          type:
+          - string
+          - 'null'
+          description: 인쇄되는 품목 메모. 없으면 지운다
+          maxLength: 1000
+          minLength: 0
         quantity:
           type: integer
           format: int32
@@ -1898,7 +1954,7 @@ components:
       properties:
         blockers:
           type: array
-          description: 비어 있지 않으면 전표를 정정할 수 없고 나머지 값은 비어 있다
+          description: 비어 있지 않으면 이 정정을 저장할 수 없고 나머지 값은 비어 있다
           items:
             type: string
             enum:
@@ -1914,6 +1970,7 @@ components:
         effect:
           type: 'null'
           $ref: '#/components/schemas/SalesSlipCorrectionEffect'
+          description: 메모만 바뀌면 null
         issues:
           type: array
           description: 이대로는 저장할 수 없는 이유
@@ -1967,7 +2024,7 @@ components:
           - DIRECT_SALE
         blockers:
           type: array
-          description: 비어 있지 않으면 전표 전체를 정정할 수 없다
+          description: 비어 있지 않으면 날짜와 품목 값을 정정할 수 없다
           items:
             type: string
             enum:
@@ -1995,6 +2052,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SalesSlipCorrectionItemState'
+        memoCorrectable:
+          type: boolean
+          description: 전표 메모와 품목 메모를 고칠 수 있는지. 다른 값이 막혀도 완료된 전표면 고칠 수 있다
     SalesSlipCorrectionWaitingChange:
       type: object
       properties:

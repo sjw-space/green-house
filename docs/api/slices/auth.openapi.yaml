@@ -24,6 +24,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
+  /api/auth/profile/name:
+    put:
+      tags:
+      - auth-controller
+      operationId: renameProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuthenticatedUserResponse'
   /api/auth/logout:
     post:
       tags:
@@ -165,6 +183,15 @@ components:
       required:
       - password
       - username
+    ProfileNameRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - displayName
     ProfileSelectRequest:
       type: object
       properties:

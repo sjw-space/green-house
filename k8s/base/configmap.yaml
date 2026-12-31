@@ -14,6 +14,10 @@ data:
   JPA_DDL_AUTO: validate
   ORCHID_LEDGER_WRITER_VERSION: "2.0.0"
   AUTH_ENABLED: "true"
+  # The ingress serves HTTPS only. Traefik sets X-Forwarded-For itself, so sign-in attempts are
+  # counted per client address instead of per proxy.
+  SESSION_COOKIE_SECURE: "true"
+  SERVER_FORWARD_HEADERS_STRATEGY: framework
   SPRINGDOC_API_DOCS_ENABLED: "false"
   SPRINGDOC_SWAGGER_UI_ENABLED: "false"
   SALES_PHOTO_STORAGE_ROOT: /var/lib/greenhouse/slip-photos

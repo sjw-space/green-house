@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AuctionLot } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
@@ -13,13 +13,25 @@ import {
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
 import { dismissAuctionLotReview } from "../../api/salesApi";
-import { auctionReviewLabel } from "../../lib/auctionDisplay";
+import {
+  auctionReviewDescription,
+  auctionReviewLabel,
+} from "../../lib/auctionDisplay";
 import { salesQueryKeys } from "../../model/salesQueryKeys";
 
 type DismissTarget = { lotId: number; reviewId: number };
 
 /** 열린 검토 목록과 검토 닫기. 닫을 수 있는지는 lot의 availableActions로 판단한다. */
-export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
+export function AuctionLotReviewPanel({
+  lot,
+  decisionBlocked,
+  onDecideRemainder,
+}: {
+  lot: AuctionLot;
+  decisionBlocked: boolean;
+  /** 유찰 결과가 없어 타임라인에서 처리할 수 없는 잔량일 때만 넘긴다. */
+  onDecideRemainder?: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
   const [target, setTarget] = useState<DismissTarget | null>(null);
   const [reason, setReason] = useState("");
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -61,8 +73,13 @@ export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
             <div className="min-w-0">
               <strong className="block text-sm text-[#1f2a22]">
                 {auctionReviewLabel(item)}
+                {item.reviewType === "WINDOW_EXPIRED"
+                  ? ` · ${lot.waitingQuantity.toLocaleString()}분 남음`
+                  : ""}
               </strong>
-              <p className="mt-1 text-[#5c6960]">{item.reason}</p>
+              <p className="mt-1 text-[#5c6960]">
+                {auctionReviewDescription(item)}
+              </p>
               <p className="mt-1 text-[#738077]">
                 {formatShortDate(item.openedAt)} 열림
                 {item.windowEndDate
@@ -70,22 +87,36 @@ export function AuctionLotReviewPanel({ lot }: { lot: AuctionLot }) {
                   : ""}
               </p>
             </div>
-            {canDismiss && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 max-lg:h-10"
-                onClick={(event) => {
-                  trigger.current = event.currentTarget;
-                  dismissal.reset();
-                  setReason("");
-                  setTarget({ lotId: lot.id, reviewId: item.id });
-                }}
-              >
-                검토 닫기
-              </Button>
-            )}
+            <div className="flex gap-2">
+              {onDecideRemainder && item.reviewType === "WINDOW_EXPIRED" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 max-lg:h-10"
+                  disabled={decisionBlocked}
+                  onClick={onDecideRemainder}
+                >
+                  잔량 처리
+                </Button>
+              )}
+              {canDismiss && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 max-lg:h-10"
+                  onClick={(event) => {
+                    trigger.current = event.currentTarget;
+                    dismissal.reset();
+                    setReason("");
+                    setTarget({ lotId: lot.id, reviewId: item.id });
+                  }}
+                >
+                  검토 닫기
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>

@@ -1,4 +1,8 @@
 spring:
+  web:
+    # Validation messages reach the screen, so they do not follow the browser language.
+    locale: ko
+    locale-resolver: fixed
   servlet:
     multipart:
       max-file-size: 8MB
@@ -57,6 +61,7 @@ server:
         max-age: ${SESSION_COOKIE_MAX_AGE:7d}
         http-only: true
         same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
 
 app:
   ai:
@@ -69,6 +74,7 @@ app:
   auth:
     enabled: ${AUTH_ENABLED:true}
     session-timeout: ${SESSION_TIMEOUT:7d}
+    secure-cookie: ${SESSION_COOKIE_SECURE:false}
     admin-username: ${ADMIN_USERNAME:admin}
     admin-password: ${ADMIN_PASSWORD:admin}
     worker-username: ${WORKER_USERNAME:worker}

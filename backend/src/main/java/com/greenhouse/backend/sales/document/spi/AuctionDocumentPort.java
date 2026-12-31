@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.document.spi;
 
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,6 +46,12 @@ public interface AuctionDocumentPort {
   List<LotResult> findLotResultsByAuctionDate(LocalDate from, LocalDate to);
 
   /**
+   * Auction rounds by lot, in auction order and without cancelled inferences. Lots without a round
+   * are left out.
+   */
+  Map<Long, List<SalesPerformanceApi.AuctionRound>> findRoundsByLotIds(Collection<Long> lotIds);
+
+  /**
    * Gross amount and sold quantity of one lot on one auction date. Sold quantity counts only lines
    * with a positive amount.
    */
@@ -84,9 +91,10 @@ public interface AuctionDocumentPort {
 
   /**
    * @param renamed whether the variety or grade was corrected; otherwise the lot keeps its own
-   * @param values {@code sourceItemId} and {@code memo} are not used
+   * @param memoChanged whether the item memo was corrected; otherwise the lot keeps its own
+   * @param values {@code sourceItemId} is not used
    */
-  public record LotChange(Long lotId, boolean renamed, LotDraft values) {}
+  public record LotChange(Long lotId, boolean renamed, boolean memoChanged, LotDraft values) {}
 
   public record ShipmentCorrection(
       LocalDate shipmentDate,

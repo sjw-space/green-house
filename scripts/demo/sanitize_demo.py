@@ -31,7 +31,9 @@ SAFE_CODE = re.compile(r"^[A-Z][A-Z0-9_:-]{1,49}$")
 # Generic business terms that identify nobody. The same word is legitimately
 # used as a pseudo-variety, an auction grade and a matching-rule alias, so it
 # must not be treated as an original sensitive value.
-GENERIC_BUSINESS_TERMS = frozenset({"혼합"})
+GENERIC_BUSINESS_TERMS = frozenset({"무명", "혼합"})
+# Varieties that are kept under a number until they get a name.
+UNNAMED_VARIETY = re.compile(r"^무명-[0-9]+$")
 # Grade/spec columns are kept as-is in the demo. Their vocabulary ("1대",
 # "2송이", "실생") is product specification, not identity, so the same words
 # found in free text must not be treated as original sensitive values.
@@ -133,6 +135,8 @@ EXCLUDED_DEMO_TABLES = (
     "auction_collected_observations",
     "auction_collected_results",
     "auction_house_fax_senders",
+    # Names people chose for themselves; the demo has no profiles.
+    "auth_profile_names",
     # Notifications point at production results and job runs; the demo starts without them.
     "notification_events",
     "notification_reads",
@@ -144,6 +148,9 @@ EXCLUDED_DEMO_TABLES = (
     # Corrections keep typed names, prices and reasons as they were.
     "sales_slip_corrections",
     "sales_slip_photos",
+    # Merges keep the production name of a variety that is no longer registered.
+    "variety_merge_targets",
+    "variety_merges",
 )
 PRICE_JSON_FIELDS = {"unitPrice", "previousUnitPrice", "nextUnitPrice"}
 AMOUNT_JSON_FIELDS = {
@@ -169,6 +176,7 @@ SENSITIVE_JSON_FIELDS = {
     "note",
     "worker",
     "actorId",
+    "displayName",
     "depositorName",
     "ownerName",
     "phone",
@@ -323,6 +331,45 @@ def unique_catalog_mapping(
     offset = int(keyed_digest(key, "catalog-offset", str(len(rows))), 16) % len(catalog)
     rotated = list(catalog[offset:]) + list(catalog[:offset])
     return {row[0]: pair for row, pair in zip(ordered_rows, rotated)}
+
+
+def variety_master_mapping(
+    rows: Sequence[tuple[int, str, str, str]],
+    catalog: Sequence[CatalogPair],
+    key: str,
+) -> dict[int, CatalogPair]:
+    """Map each variety to a catalog pair that still fits its kind.
+
+    Entries that name no single cultivar keep the generic name slips use for them, and an
+    unnamed variety keeps its number. Only their genus is replaced.
+    """
+    named = [row[:3] for row in rows if row[3] == "NAMED"]
+    cultivars = [
+        pair
+        for pair in catalog
+        if pair.variety != pair.item
+        and pair.variety not in GENERIC_BUSINESS_TERMS
+        and not UNNAMED_VARIETY.fullmatch(pair.variety)
+    ]
+    mapping = unique_catalog_mapping(named, cultivars, key) if named else {}
+
+    items = sorted({pair.item for pair in catalog})
+    for kind in ("UNNAMED", "SLIP_NAMELESS", "SLIP_GENUS", "SLIP_MIXED"):
+        others = [row for row in rows if row[3] == kind]
+        # Names repeat across genera, so every entry of a kind needs its own genus. A number is
+        # unique by itself.
+        if kind != "UNNAMED" and len(others) > len(items):
+            raise SanitizationError(
+                f"Variety master has {len(others)} {kind} rows but catalog has only {len(items)} genera"
+            )
+        offset = int(keyed_digest(key, "variety-kind", kind), 16)
+        for index, (row_id, _, name, _) in enumerate(others):
+            item = items[(offset + index) % len(items)]
+            mapping[row_id] = CatalogPair(item, item if kind == "SLIP_GENUS" else name)
+    unknown = {row[3] for row in rows if row[0] not in mapping}
+    if unknown:
+        raise SanitizationError(f"Unknown variety kind: {', '.join(sorted(unknown))}")
+    return mapping
 
 
 def canonical_field(field: str) -> str:
@@ -587,6 +634,7 @@ def is_sensitive_candidate(value: str) -> bool:
         len(value) >= 2
         and not SAFE_CODE.fullmatch(value)
         and value not in GENERIC_BUSINESS_TERMS
+        and not UNNAMED_VARIETY.fullmatch(value)
     )
 
 
@@ -601,6 +649,7 @@ def catalog_without_original_varieties(
     """
     sources = (
         ("varieties", "name"),
+        ("variety_merges", "merged_name"),
         ("orchid_groups", "variety_name"),
         ("work_operation_targets", "variety_name_snapshot"),
         ("auction_shipment_lots", "variety_name"),
@@ -821,17 +870,17 @@ def transform_varieties(
     cursor: Any, key: str, catalog: Sequence[CatalogPair]
 ) -> dict[int, CatalogPair]:
     master_rows = [
-        (int(row_id), genus, name)
-        for row_id, genus, name in fetch_all(
-            cursor, "SELECT id, genus, name FROM varieties ORDER BY id"
+        (int(row_id), genus, name, kind)
+        for row_id, genus, name, kind in fetch_all(
+            cursor, "SELECT id, genus, name, kind FROM varieties ORDER BY id"
         )
     ]
-    master_mapping = unique_catalog_mapping(master_rows, catalog, key)
+    master_mapping = variety_master_mapping(master_rows, catalog, key)
 
     # Avoid transient collisions with the unique(genus, name) constraint.
     cursor.executemany(
         "UPDATE varieties SET genus=%s, name=%s, alias=NULL WHERE id=%s",
-        [(f"임시속-{row_id}", f"임시품종-{row_id}", row_id) for row_id, _, _ in master_rows],
+        [(f"임시속-{row_id}", f"임시품종-{row_id}", row_id) for row_id, *_ in master_rows],
     )
     cursor.executemany(
         "UPDATE varieties SET genus=%s, name=%s WHERE id=%s",

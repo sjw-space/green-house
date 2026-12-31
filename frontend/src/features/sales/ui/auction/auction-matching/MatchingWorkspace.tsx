@@ -1,38 +1,42 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { AuctionResultFormPayload } from "../../../api/types";
+import { cn } from "@/shared/lib/cn";
 import { AuctionResultDialog } from "../AuctionResultDialog";
 import { AuctionResultPane } from "./AuctionResultPane";
 import { MatchingActionBar } from "./MatchingActionBar";
 import { MatchingConnectionLayer } from "./MatchingConnectionLayer";
+import { MatchingPhotoPane, type PhotoSide } from "./MatchingPhotoPane";
 import { ShipmentLotPane } from "./ShipmentLotPane";
 import {
   shipmentKey,
   resultKey,
   type FocusedItem,
+  type MatchingResult,
 } from "./auctionMatchingQueries";
+import type { DatedRow } from "../../../lib/auctionSheet";
 import { useConnectionPositions } from "./useConnectionPositions";
 import { useMatchingSession } from "./useMatchingSession";
-import type { ConnectionBoundary } from "./connectionGeometry";
+import type { BoundaryTarget } from "./connectionGeometry";
 
 export function MatchingWorkspace({
   marketId,
-  market,
   initialDate,
   initialGroup,
   initialFocus,
   preferredShipment,
   maxSelections,
+  photoShown,
   onSavingChange,
   onManualResult,
   loading,
 }: {
   marketId: number;
-  market: string;
   initialDate: string;
   initialGroup: string;
-  initialFocus: FocusedItem;
+  initialFocus?: FocusedItem;
   preferredShipment?: { id: number; key: string };
   maxSelections: number;
+  photoShown: boolean;
   onSavingChange: (saving: boolean) => void;
   onManualResult: (
     lotId: number,
@@ -69,6 +73,15 @@ export function MatchingWorkspace({
     pending,
     directBusy,
   } = session;
+  // The photo follows the last choice: a lot shows its slip, a result row its sheet.
+  const [photoSide, setPhotoSide] = useState<PhotoSide>(
+    initialFocus?.type === "lot" ? "slip" : "sheet",
+  );
+  const [pressed, setPressed] = useState<DatedRow<MatchingResult>>();
+  function showSheet(row: MatchingResult, date: string) {
+    setPressed({ row, date });
+    setPhotoSide("sheet");
+  }
   const directTrigger = useRef<HTMLButtonElement>(null);
   const lines = useConnectionPositions(connections, target, picked, focus, {
     lot: {
@@ -83,7 +96,7 @@ export function MatchingWorkspace({
     },
   });
 
-  function jump(boundary: ConnectionBoundary) {
+  function jump(boundary: BoundaryTarget) {
     if (boundary.source === "selection") {
       if (boundary.side === "lot" && target?.id === boundary.targetId) {
         shipmentWindow.jump(target.key, target.id);
@@ -108,14 +121,21 @@ export function MatchingWorkspace({
 
   return (
     <>
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_clamp(28px,8vw,100px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-[720px]:grid-cols-1 max-[720px]:grid-rows-2 max-[720px]:gap-2">
+      <div
+        className={cn(
+          "grid min-h-0 grid-rows-[minmax(0,1fr)]",
+          photoShown
+            ? "grid-cols-[minmax(0,1fr)_34px_minmax(0,1fr)_minmax(0,1.85fr)]"
+            : "grid-cols-[minmax(0,1fr)_68px_minmax(0,1fr)]",
+        )}
+      >
         <ShipmentLotPane
           groups={session.shipmentGroups}
-          market={market}
           selectedId={lotId}
           viewport={lotViewport}
           navigation={shipmentWindow.navigation}
           highlighted={session.highlightedLots}
+          connected={session.connectedLots}
           boundaries={lines.boundaries.filter(({ side }) => side === "lot")}
           onJump={jump}
           onScroll={() => {
@@ -125,7 +145,11 @@ export function MatchingWorkspace({
           register={lines.register}
           pending={pending || directBusy}
           candidates={session.candidates}
-          onSelect={session.selectLot}
+          onSelect={(id, key) => {
+            session.selectLot(id, key);
+            setPressed(undefined);
+            setPhotoSide("slip");
+          }}
         />
         <MatchingConnectionLayer
           layerRef={lines.svg}
@@ -133,14 +157,17 @@ export function MatchingWorkspace({
         />
         <AuctionResultPane
           groups={session.auctionGroups}
-          market={market}
           selected={session.pickedIds}
-          focusedResultId={focus.type === "result" ? focus.id : undefined}
+          focusedResultId={focus?.type === "result" ? focus.id : undefined}
           links={links}
           viewport={resultViewport}
           navigation={resultWindow.navigation}
-          onFocus={(id, key) => setFocus({ type: "result", id, key })}
+          onFocus={(row, date, key) => {
+            setFocus({ type: "result", id: row.resultId!, key });
+            showSheet(row, date);
+          }}
           highlighted={session.highlightedResults}
+          connected={session.connectedResults}
           boundaries={lines.boundaries.filter(({ side }) => side === "result")}
           onJump={jump}
           onScroll={() => {
@@ -149,8 +176,20 @@ export function MatchingWorkspace({
           }}
           register={lines.register}
           canSelect={session.canSelect}
-          onToggle={session.toggleResult}
+          onToggle={(row, date, key) => {
+            session.toggleResult(row, date, key);
+            showSheet(row, date);
+          }}
         />
+        {photoShown && (
+          <MatchingPhotoPane
+            session={session}
+            side={photoSide}
+            onSideChange={setPhotoSide}
+            pressed={pressed}
+            initialDate={initialDate}
+          />
+        )}
       </div>
       <MatchingActionBar
         lot={session.currentLot}

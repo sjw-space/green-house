@@ -48,7 +48,7 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 | `partner.openapi.yaml` | 거래처, 정산 설정 |
 | `sales.openapi.yaml` | 판매 전표, 경매 판매 전표 |
 | `ai.openapi.yaml` | AI 전표 추출 (조회 전용) |
-| `analytics.openapi.yaml` | 판매 실적 |
+| `analytics.openapi.yaml` | 판매 실적, 품종 판매 통계 |
 | `auction.openapi.yaml` | 경매 lot, 결과 입력, 상태 변경, 후속 처리·반환 도착, 수량 보정, 경매 대금, 수집 팩스 조회 |
 | `payment.openapi.yaml` | 입금 확인, 거래처 잔액, 입금 이벤트 |
 
@@ -92,6 +92,8 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 결과 상세는 결과와 후보 LOT의 원문 규격을 보존하며 비교용 정규화 규격을 함께 제공한다. 인증된 `GET /api/auction-results/{id}/source-image`는 수집 결과의 원본 TIFF를 현재 행의 페이지에서 열고 PNG로 반환한다. 페이지를 지정해 문서의 다른 쪽을 볼 수 있다. 원본 저장소가 연결되지 않았거나 원본이 없으면 `404`를 반환한다.
 
 `GET /api/auction-lots/{id}/matching-context`는 진입 LOT의 출하일을 기준으로 같은 경매장의 전표 그룹, 경매 결과 그룹, 저장된 배분을 조회한다. 출하 전표는 출하일 전후 한 달, 경매 결과는 출하일부터 한 달 뒤까지 조회한다. `POST /api/auction-lots/{id}/matching-context/confirm`은 같은 기준 범위 안에서 선택한 단일 LOT와 복수 결과의 관측·정정 버전을 받는다. 선택 행의 전량을 경매일 순으로 한 트랜잭션에서 배분한다. 이미 같은 LOT에 전량 배분된 같은 관측은 재전송 시 다시 기록하지 않는다. 기존 `/api/auction-results/{id}/confirm`은 한 결과의 여러 LOT 배분에서 사용한다.
+
+`GET /api/auction-lots/{id}/sources`는 LOT가 적힌 판매 전표와 회차별 결과지를 반환한다. 연결된 결과가 없는 회차는 같은 경매일·경매장의 결과지를 준다. 사진은 결과지의 `resultId`와 `page`로 `GET /api/auction-results/{id}/source-image?page=`에서 읽는다. 대사 결과 행의 `sheet`도 같은 위치 값이며, 직접 추가한 줄은 null이다.
 
 통합 경매 대사는 `GET /api/auction-matching/entry`에 `lotId` 또는 `resultId` 하나를 보내 경매장과 진입 기준일을 확인한다. `GET /api/auction-matching/shipments`와 `GET /api/auction-matching/results`는 `marketId`와 `anchor`, `direction`으로 최대 10개 묶음을 조회한다. `anchor`는 날짜와 묶음 키를 슬래시로 잇는다. 이전·다음 조회는 범위의 첫·마지막 키를 제외하고 이어서 읽는다. 반대편 범위와 관계없이 불러온 행의 저장된 연결과 상대 날짜를 반환한다. `POST /api/auction-matching/confirm`은 작업 대상 LOT와 결과의 관측·정정 버전으로 확정한다. 같은 경매장·출하일과 실제 경매일 간격·현재 가능 수량을 기존 방식으로 검증한다.
 
@@ -153,10 +155,12 @@ CI에서는 `python3 scripts/generate_openapi.py --timeout 300`으로 실행한�
 오류 선택 기준은 다음과 같다.
 
 - 필수 값·형식·범위 오류는 `400 / VALIDATION_ERROR`다. 입금의 초과금액 등 기존 업무 검증도 이 계약을 유지한다.
+- `VALIDATION_ERROR`의 `details`는 화면에 그대로 보이므로 자바 클래스·메서드 이름이나 거절한 값을 담지 않는다. 입력 필드 오류는 `필드: 문구`이며 문구는 브라우저 언어와 무관하게 한국어다. 업무 코드가 던진 `IllegalArgumentException`은 그 문구를 담고, 라이브러리에서 난 것은 `details`를 비우고 원인을 경고 로그로 남긴다.
 - 같은 처리 범위·멱등 키에 다른 입력을 보낸 요청은 `409`다. Work·보정·실사·수동 입금은 `IDEMPOTENCY_KEY_REUSED`를 사용하며 판매/입고 생성·경매의 기존 도메인별 충돌 code도 유지한다. 서로 다른 대상/경로에서 키가 같다는 이유만으로 충돌시키지 않는다.
 - 새 업무의 현재 상태 충돌은 명시적인 도메인 code를 가진 `409`로 구별한다. 기존 업무의 모든 `IllegalArgumentException`을 일괄 변환하지 않는다. DB 잠금/버전 충돌은 `409 / CONCURRENT_MODIFICATION`, 제약 위반은 `409 / DATA_INTEGRITY_CONFLICT`이며 입력 비교로 확인한 키 충돌과 구분한다.
 - 난 묶음 생성 취소(`DELETE /api/orchid-groups/{id}`)가 연결 데이터로 막히면 `409 / ORCHID_GROUP_LINKED_TO_ACTIVE_WORK`(취소되지 않은 작업) 또는 `409 / ORCHID_GROUP_IN_USE_{INBOUND|WORK_OPERATION|SALES}`(사용처별)를 반환한다. 기존 `409 / CONFLICT`에서 code만 구체화됐다.
-- 처리 중 예상하지 못한 서버 오류는 `500 / INTERNAL_ERROR`이며 같은 `ErrorResponse` 형식을 사용한다. 클라이언트는 결과 미확정으로 보고 멱등 키가 있는 요청은 같은 키·입력으로 재전송한다. 인증·인가와 Spring MVC 표준 오류(404·405·415 등)는 기존 status를 유지한다.
+- 처리 중 예상하지 못한 서버 오류는 `500 / INTERNAL_ERROR`이며 같은 `ErrorResponse` 형식을 사용한다. 클라이언트는 결과 미확정으로 보고 멱등 키가 있는 요청은 같은 키·입력으로 재전송한다. 인증·인가와 Spring MVC 표준 오류(404·405·415 등)는 기존 status를 유지한다. 읽을 수 없는 JSON 본문의 `400`도 여기에 속하며, 공통 `ErrorResponse`가 아닌 Spring 기본 오류 본문을 반환한다.
+- 로그인 시도가 한도를 넘으면 `429 / LOGIN_ATTEMPTS_EXCEEDED`와 `Retry-After`(초)를 반환한다. 조건은 [인증](features/authentication.md#로그인-시도-제한)을 따른다.
 
 ## 5. 변경 체크리스트
 

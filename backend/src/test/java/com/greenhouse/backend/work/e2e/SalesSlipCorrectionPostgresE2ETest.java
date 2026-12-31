@@ -273,6 +273,9 @@ class SalesSlipCorrectionPostgresE2ETest extends WorkE2ETestBase {
     assertThat(changes.path("portions").get(0).path("quantity").asInt()).isEqualTo(4);
     assertThat(changes.path("history").path("totalElements").asInt()).isEqualTo(2);
 
+    var note = correction(slip).put("memo", "할인 전 메모");
+    assertThat(preview(slip, note).path("blockers")).isEmpty();
+
     var paid =
         post(
             "/api/sales-slips/" + slip + "/confirm-payment",
@@ -285,6 +288,51 @@ class SalesSlipCorrectionPostgresE2ETest extends WorkE2ETestBase {
         .isEqualTo("PAYMENT_ALLOCATED");
     assertBlocked(save(slip, blocked, "사유"));
     assertThat(receivable()).isEqualTo(3_000);
+
+    // Memos touch no money, so they can be corrected and the amounts stay as they are.
+    var state = get("/api/sales-slips/" + slip + "/correction").data();
+    assertThat(state.path("blockers").get(0).asText()).isEqualTo("PAYMENT_ALLOCATED");
+    assertThat(state.path("memoCorrectable").asBoolean()).isTrue();
+    var memos = correction(slip).put("memo", "고친 메모").put("internalMemo", "농장 메모");
+    edit(memos, 0).put("memo", " 고친 품목 메모 ");
+    var preview = preview(slip, memos);
+    assertThat(preview.path("blockers")).isEmpty();
+    assertThat(preview.path("effect").isNull()).isTrue();
+    // The internal memo is the farm's own note and is not part of the history.
+    assertThat(preview.path("changes").findValuesAsText("field"))
+        .containsExactly("SLIP_MEMO", "ITEM_MEMO");
+    var saved = save(slip, memos, "메모 오기");
+    assertThat(saved.status()).as(saved.body().toString()).isEqualTo(200);
+    assertThat(saved.data().path("memo").asText()).isEqualTo("고친 메모");
+    assertThat(saved.data().path("internalMemo").asText()).isEqualTo("농장 메모");
+    assertThat(saved.data().path("items").get(0).path("memo").asText()).isEqualTo("고친 품목 메모");
+    assertThat(saved.data().path("paidAmount").asInt()).isEqualTo(1_000);
+    assertThat(saved.data().path("remainingAmount").asInt()).isEqualTo(3_000);
+    assertThat(receivable()).isEqualTo(3_000);
+  }
+
+  @Test
+  void correctsTheMemosOfAnAuctionSlipAndItsLots() throws Exception {
+    long slip = auctionSlip(item(purple, "미니퍼플", 100, 25), item(white, "시험화이트", 30, 3));
+    link(result("10-1", 92, 1000), lot(items(slip).get(0)), 92);
+    var before = items(slip);
+    var correction = correction(slip).putNull("memo");
+    edit(correction, 0).put("memo", "꽃대 짧음");
+
+    var saved = save(slip, correction, "메모 누락");
+
+    assertThat(saved.status()).as(saved.body().toString()).isEqualTo(200);
+    assertThat(saved.data().path("memo").isNull()).isTrue();
+    assertThat(saved.data().path("items").get(0).path("auctionLot"))
+        .isEqualTo(before.get(0).path("auctionLot"));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT coalesce(memo, '-') FROM auction_shipment_lots ORDER BY id", String.class))
+        .containsExactly("꽃대 짧음", "-");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT changes -> 0 ->> 'before' FROM sales_slip_corrections", String.class))
+        .isEqualTo("인쇄 메모");
   }
 
   @Test
@@ -411,10 +459,12 @@ class SalesSlipCorrectionPostgresE2ETest extends WorkE2ETestBase {
     var correction = objectMapper.createObjectNode();
     correction.put("correctionCount", document.path("correctionCount").asInt());
     correction.put("saleDate", document.path("saleDate").asText());
+    correction.set("memo", document.path("memo"));
+    correction.set("internalMemo", document.path("internalMemo"));
     for (var item : document.path("items")) {
       var value = correction.withArray("items").addObject();
       value.set("itemId", item.path("id"));
-      for (var field : List.of("varietyId", "spec", "unit", "boxes", "quantity"))
+      for (var field : List.of("varietyId", "spec", "unit", "boxes", "quantity", "memo"))
         value.set(field, item.path(field));
     }
     return correction;

@@ -1,9 +1,12 @@
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { ChevronRight, CircleAlert, Info, Search } from "lucide-react";
+import { formatShortDate } from "@/shared/lib/dateFormat";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
 import { auctionStageLabel } from "../../lib/auctionDisplay";
+import { sheetRowsLabel, sheetsOf } from "../../lib/auctionSheet";
+import type { AuctionPaper } from "../auction/AuctionPaperPanel";
 import { resultStateLabels } from "../auction/auction-matching/AuctionResultPane";
 import { BatchControls } from "../auction/auction-matching/BatchControls";
 import {
@@ -21,12 +24,21 @@ import {
   type LotCandidateLabel,
 } from "../auction/auction-matching/matchingPaneStyles";
 import { useMatchingSession } from "../auction/auction-matching/useMatchingSession";
+import { MobileAuctionPaper } from "./MobileAuctionPaper";
 
 type Step = "lot" | "result";
 type Session = Omit<
   ReturnType<typeof useMatchingSession>,
   "lotViewport" | "resultViewport"
 >;
+
+type OpenedPaper = {
+  paper: AuctionPaper;
+  title: string;
+  detail: string;
+  rows?: string;
+};
+type OpenPaper = (paper: OpenedPaper, button: HTMLButtonElement) => void;
 
 const candidateTag: Record<LotCandidateLabel, string> = {
   후보: "bg-info-soft text-info",
@@ -42,7 +54,6 @@ const listCard =
  */
 export function MobileMatchingWorkspace({
   marketId,
-  market,
   initialDate,
   initialGroup,
   initialFocus,
@@ -51,10 +62,9 @@ export function MobileMatchingWorkspace({
   onSavingChange,
 }: {
   marketId: number;
-  market: string;
   initialDate: string;
   initialGroup: string;
-  initialFocus: FocusedItem;
+  initialFocus?: FocusedItem;
   preferredShipment?: { id: number; key: string };
   maxSelections: number;
   onSavingChange: (saving: boolean) => void;
@@ -71,6 +81,12 @@ export function MobileMatchingWorkspace({
     onConfirmed: () => setStep("lot"),
   });
   useBackLayer(step === "result", () => setStep("lot"));
+  const [opened, setOpened] = useState<OpenedPaper | null>(null);
+  const paperButton = useRef<HTMLButtonElement>(null);
+  const openPaper: OpenPaper = (paper, button) => {
+    paperButton.current = button;
+    setOpened(paper);
+  };
   const lot = session.currentLot;
   const count = session.picked.size;
 
@@ -102,15 +118,15 @@ export function MobileMatchingWorkspace({
       <div className="relative min-h-0 flex-1">
         <LotStep
           hidden={step !== "lot"}
-          market={market}
           session={session}
           viewport={lotViewport}
+          onOpenPaper={openPaper}
         />
         <ResultStep
           hidden={step !== "result"}
-          market={market}
           session={session}
           viewport={resultViewport}
+          onOpenPaper={openPaper}
         />
       </div>
       <MatchingFooter
@@ -118,6 +134,13 @@ export function MobileMatchingWorkspace({
         session={session}
         onNext={() => setStep("result")}
       />
+      {opened && (
+        <MobileAuctionPaper
+          {...opened}
+          onClose={() => setOpened(null)}
+          onRestoreFocus={() => paperButton.current?.focus()}
+        />
+      )}
     </div>
   );
 }
@@ -205,43 +228,79 @@ function ListToolbar({
   );
 }
 
+/**
+ * The heading of a slip or an auction date. With a photo, its name opens it, so it stays in
+ * view while the list below it scrolls.
+ */
 function GroupHeading({
   anchor,
   title,
   detail,
   count,
+  onOpenPhoto,
 }: {
   anchor: string;
   title: string;
-  detail: string;
+  detail?: string;
   count: string;
+  onOpenPhoto?: (button: HTMLButtonElement) => void;
 }) {
+  const name = (
+    <>
+      {title}
+      {detail && (
+        <span className="font-medium text-muted-foreground"> · {detail}</span>
+      )}
+    </>
+  );
   return (
-    <div
-      data-match-anchor={`group-${anchor}`}
-      className="flex items-baseline justify-between gap-2 px-0.5 pt-1"
-    >
-      <h3 className="min-w-0 truncate text-sm font-bold">
-        {title}{" "}
-        <span className="font-medium text-muted-foreground">· {detail}</span>
-      </h3>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {count}
-      </span>
-    </div>
+    <>
+      {/* The heading sticks, so the scroll position is measured at this mark instead. */}
+      <div
+        data-match-anchor={`group-${anchor}`}
+        aria-hidden="true"
+        className="-mb-[9px] h-px shrink-0"
+      />
+      <div className="sticky -top-1.5 z-10 -mx-1 flex min-h-10 items-center justify-between gap-2 bg-background px-1.5">
+        <h3 className="min-w-0 text-sm font-bold">
+          {onOpenPhoto ? (
+            <button
+              type="button"
+              className="flex h-10 max-w-full items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={(event) => onOpenPhoto(event.currentTarget)}
+            >
+              <span className="min-w-0 truncate underline decoration-border underline-offset-4">
+                {name}
+              </span>
+              <span className="sr-only">사진 보기</span>
+              <ChevronRight
+                size={16}
+                aria-hidden="true"
+                className="shrink-0 text-muted-foreground"
+              />
+            </button>
+          ) : (
+            <span className="block truncate">{name}</span>
+          )}
+        </h3>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {count}
+        </span>
+      </div>
+    </>
   );
 }
 
 function LotStep({
   hidden,
-  market,
   session,
   viewport,
+  onOpenPaper,
 }: {
   hidden: boolean;
-  market: string;
   session: Session;
   viewport: RefObject<HTMLDivElement | null>;
+  onOpenPaper: OpenPaper;
 }) {
   const [search, setSearch] = useState("");
   const [waitingOnly, setWaitingOnly] = useState(false);
@@ -304,8 +363,21 @@ function LotStep({
                     ? `출하 #${groupId}`
                     : `전표 #${group.slipId}`
                 }
-                detail={`${group.shipmentDate ?? ""} · ${market}`}
+                detail={group.shipmentDate}
                 count={`${group.processedCount ?? 0}/${group.total} 처리`}
+                onOpenPhoto={
+                  group.slipId == null
+                    ? undefined
+                    : (button) =>
+                        onOpenPaper(
+                          {
+                            paper: { kind: "slip", slipId: group.slipId! },
+                            title: `전표 #${group.slipId}`,
+                            detail: formatShortDate(group.shipmentDate),
+                          },
+                          button,
+                        )
+                }
               />
               {group.lots.map((lot) => {
                 const id = lot.lotId;
@@ -376,14 +448,14 @@ function LotStep({
 
 function ResultStep({
   hidden,
-  market,
   session,
   viewport,
+  onOpenPaper,
 }: {
   hidden: boolean;
-  market: string;
   session: Session;
   viewport: RefObject<HTMLDivElement | null>;
+  onOpenPaper: OpenPaper;
 }) {
   const [search, setSearch] = useState("");
   const [unlinkedOnly, setUnlinkedOnly] = useState(false);
@@ -434,6 +506,11 @@ function ResultStep({
         {shown.map((group) => {
           const date = group.auctionDate ?? "";
           const key = resultKey(date);
+          const checked = group.results.filter(
+            ({ resultId }) => resultId != null && picked.has(resultId),
+          );
+          // Opens where the checked rows are.
+          const sheets = sheetsOf([...checked, ...group.results]);
           return (
             <div
               key={key}
@@ -443,8 +520,24 @@ function ResultStep({
               <GroupHeading
                 anchor={key}
                 title={date}
-                detail={market}
                 count={`${group.linkedCount ?? 0}/${group.total} 연결`}
+                onOpenPhoto={
+                  sheets.length === 0
+                    ? undefined
+                    : (button) =>
+                        onOpenPaper(
+                          {
+                            paper: { kind: "sheet", sheets },
+                            title: "결과지",
+                            detail: formatShortDate(date),
+                            rows:
+                              sheetRowsLabel(
+                                checked.map(({ sheet }) => sheet),
+                              ) || undefined,
+                          },
+                          button,
+                        )
+                }
               />
               {group.results.map((row) => {
                 const id = row.resultId;

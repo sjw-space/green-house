@@ -1,10 +1,14 @@
 package com.greenhouse.backend.work.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.greenhouse.backend.farm.variety.domain.Variety;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionDateBasis;
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionLot;
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionRound;
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.AuctionRoundOutcome;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.Fact;
 import com.greenhouse.backend.sales.api.document.SalesPerformanceApi.Query;
 import com.greenhouse.backend.sales.api.document.SalesSpecGrade;
@@ -34,6 +38,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Tag("work-e2e")
@@ -200,14 +205,109 @@ class SalesPerformancePostgresE2ETest extends WorkE2ETestBase {
   }
 
   @Test
+  void auctionLotsAreSelectedByShipmentDateWithTheirRounds() {
+    var variety = variety("덴드로비움", "Round variety");
+    var house = partner("Round house", PartnerType.AUCTION_HOUSE);
+    auctionSlip(house, variety, FROM.minusDays(1), "2", List.of(line(FROM, 10, 1_000)));
+    auctionSlip(
+        house,
+        variety,
+        TO,
+        "2",
+        List.of(line(TO.plusDays(1), 10, 0), line(TO.plusDays(3), 10, 900)));
+    auctionSlip(house, variety, TO, "-", List.of());
+    entityManager.flush();
+    entityManager.clear();
+
+    // The auction date basis does not move a lot into or out of the period.
+    var lots =
+        performance.collectAuctionLots(
+            new Query(FROM, TO, AuctionDateBasis.AUCTION, null, null, variety.getId(), null));
+
+    assertThat(lots)
+        .extracting(AuctionLot::shipmentDate, AuctionLot::spec, AuctionLot::rounds)
+        .containsExactlyInAnyOrder(
+            tuple(
+                TO,
+                SalesSpecGrade.of("덴드로비움", "2대"),
+                List.of(
+                    new AuctionRound(TO.plusDays(1), AuctionRoundOutcome.FAILED, 0, 0),
+                    new AuctionRound(TO.plusDays(3), AuctionRoundOutcome.SOLD_OUT, 10, 900))),
+            tuple(TO, SalesSpecGrade.UNSPECIFIED, List.of()));
+    assertThat(
+            performance.collectAuctionLots(
+                new Query(
+                    FROM,
+                    TO,
+                    AuctionDateBasis.SHIPMENT,
+                    SalesType.DIRECT,
+                    null,
+                    variety.getId(),
+                    null)))
+        .isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 20})
+  void readsAuctionRoundsWithFixedQueryCount(int count) {
+    var variety = variety("덴드로비움", "Round count variety");
+    var house = partner("Round count house", PartnerType.AUCTION_HOUSE);
+    for (int index = 0; index < count; index++) {
+      auctionSlip(house, variety, FROM, "2", List.of(line(FROM, 5, 100), line(FROM, 5, 0)));
+    }
+    entityManager.flush();
+    entityManager.clear();
+    var statistics =
+        entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+    statistics.clear();
+
+    assertThat(performance.collectAuctionLots(query(AuctionDateBasis.SHIPMENT, null)))
+        .hasSize(count);
+    // Items, attempts with result lines, shipped quantities.
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3L);
+  }
+
+  // The HTTP request reads on its own connection, so the variety must be committed.
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void varietyStatsHttpContractBindsFiltersAndReportsMissingVariety() throws Exception {
+    var missing = get("/api/analytics/varieties/999999999/sales-stats");
+    assertThat(missing.status()).isEqualTo(404);
+
+    long varietyId =
+        jdbc.queryForObject(
+            "insert into varieties (code, genus, name, is_active, created_at, updated_at) values"
+                + " ('SP-HTTP', '덴드로비움', 'HTTP variety', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                + " returning id",
+            Long.class);
+    var ok =
+        get(
+            "/api/analytics/varieties/"
+                + varietyId
+                + "/sales-stats?from=2040-07-01&to=2040-07-31&spec=-&auctionDateBasis=AUCTION"
+                + "&auctionAmount=NET_OF_COMMISSION&salesType=AUCTION&partnerId=1");
+    assertThat(ok.status()).isEqualTo(200);
+    assertThat(ok.data().path("varietyId").asLong()).isEqualTo(varietyId);
+    assertThat(ok.data().path("auctionDateBasis").asText()).isEqualTo("AUCTION");
+    assertThat(ok.data().path("weeks").isArray()).isTrue();
+    assertThat(ok.data().path("auction").path("total").path("lotCount").asLong()).isZero();
+    assertThat(
+            get("/api/analytics/varieties/"
+                    + varietyId
+                    + "/sales-stats?from=2037-01-01&to=2040-01-02")
+                .status())
+        .isEqualTo(400);
+  }
+
+  @Test
   void httpContractBindsSingleValueFiltersAndRejectsInvalidValues() throws Exception {
     var ok =
         get(
-            "/api/analytics/sales-performance?from=2040-07-01&to=2040-07-31&groupBy=GENUS_SPEC"
+            "/api/analytics/sales-performance?from=2040-07-01&to=2040-07-31&groupBy=VARIETY_SPEC"
                 + "&auctionDateBasis=AUCTION&auctionAmount=NET_OF_COMMISSION&salesType=AUCTION"
                 + "&partnerId=1&varietyId=1&genus=%EC%B9%B4%ED%8B%80%EB%A0%88%EC%95%BC");
     assertThat(ok.status()).isEqualTo(200);
-    assertThat(ok.data().path("groupBy").asText()).isEqualTo("GENUS_SPEC");
+    assertThat(ok.data().path("groupBy").asText()).isEqualTo("VARIETY_SPEC");
     assertThat(ok.data().path("auctionDateBasis").asText()).isEqualTo("AUCTION");
     assertThat(ok.data().path("auctionCommissionRate").decimalValue()).isEqualByComparingTo("0.07");
     assertThat(ok.data().path("rows").isArray()).isTrue();

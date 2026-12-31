@@ -297,6 +297,53 @@ public class CollectedAuctionResultRepository {
         .list();
   }
 
+  /** A result line of a lot and the collected result linked to it. */
+  public record LotLine(long attemptId, long lineId, long resultId) {}
+
+  /** In the order of the sheet, so the first line is on the page to open first. */
+  public List<LotLine> lotLines(long lotId) {
+    return jdbc.sql(
+            """
+        SELECT l.auction_attempt_id, a.line_id, a.result_id
+        FROM auction_collected_allocations a
+        JOIN auction_result_lines l ON l.id = a.line_id
+        CROSS JOIN LATERAL (
+          SELECT page_number, row_number FROM auction_collected_observations o
+          WHERE o.result_id = a.result_id AND o.origin <> 'SUPPORTING'
+          ORDER BY o.origin = 'ENTERED', o.observed_at DESC, o.id DESC LIMIT 1
+        ) source
+        WHERE a.lot_id = :lot
+        ORDER BY source.page_number, source.row_number, a.line_id
+        """)
+        .param("lot", lotId)
+        .query((rs, index) -> new LotLine(rs.getLong(1), rs.getLong(2), rs.getLong(3)))
+        .list();
+  }
+
+  public record DaySheet(LocalDate auctionDate, String documentId, long resultId, int page) {}
+
+  /** The result sheets of a house by auction date, each with one of its results to open it by. */
+  public List<DaySheet> daySheets(long auctionHouseId, List<LocalDate> dates) {
+    if (dates.isEmpty()) return List.of();
+    return jdbc.sql(
+            CURRENT
+                + """
+        SELECT auction_date, document_id, min(id), min(page_number)
+        FROM current_rows
+        WHERE auction_house_id = :house AND auction_date IN (:dates)
+          AND NOT entered AND status <> 'EXCLUDED'
+        GROUP BY auction_date, document_id
+        ORDER BY auction_date, min(id)
+        """)
+        .param("house", auctionHouseId)
+        .param("dates", dates)
+        .query(
+            (rs, index) ->
+                new DaySheet(
+                    rs.getObject(1, LocalDate.class), rs.getString(2), rs.getLong(3), rs.getInt(4)))
+        .list();
+  }
+
   /** The auction house already linked to earlier observations of the same fax document. */
   public Optional<Long> documentHouse(String documentId) {
     var houses =

@@ -40,6 +40,19 @@ public interface AuctionShipmentLotRepository
 
   @Query(
       """
+      select lot.id as lotId, lot.shippedQuantity as shippedQuantity from AuctionShipmentLot lot
+      where lot.id in :ids
+      """)
+  List<LotShippedQuantityRow> findShippedQuantitiesByIdIn(@Param("ids") Collection<Long> ids);
+
+  interface LotShippedQuantityRow {
+    Long getLotId();
+
+    Integer getShippedQuantity();
+  }
+
+  @Query(
+      """
       select lot.id as lotId, lot.shipment.id as shipmentId from AuctionShipmentLot lot
       where lot.shipment.id in :shipmentIds
       """)
@@ -50,6 +63,19 @@ public interface AuctionShipmentLotRepository
 
     Long getShipmentId();
   }
+
+  /**
+   * How many lots the unfiltered list shows before this one, in the order of {@link #search}. The
+   * first date condition repeats the second so the date index bounds the count.
+   */
+  @Query(
+      """
+      select (select count(ahead.id) from AuctionShipmentLot ahead join ahead.shipment aheadShipment
+              where aheadShipment.shipmentDate >= shipment.shipmentDate
+                and (aheadShipment.shipmentDate > shipment.shipmentDate or ahead.id > lot.id))
+      from AuctionShipmentLot lot join lot.shipment shipment where lot.id = :id
+      """)
+  Optional<Long> findListPosition(@Param("id") Long id);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(

@@ -175,12 +175,15 @@ export function AppShell({
   children,
   demoMode,
   canManageOperations,
+  hasProfile,
   username,
   profileRequired,
 }: {
   children: React.ReactNode;
   demoMode: boolean;
   canManageOperations: boolean;
+  /** Acting as a profile, which has a name the person can change. */
+  hasProfile: boolean;
   /** Signed-in user (profile id with profiles); null on the login page and when authentication is off. */
   username: string | null;
   /** Signed in but no profile chosen; every screen waits on the profile page. */
@@ -205,6 +208,7 @@ export function AppShell({
   const navigationItems = getVisibleNavigation(NAVIGATION, {
     developmentMode: appEnvironment === "dev",
     canManageOperations,
+    hasProfile,
   });
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [compactDesktopHeader, setCompactDesktopHeader] = useState(false);

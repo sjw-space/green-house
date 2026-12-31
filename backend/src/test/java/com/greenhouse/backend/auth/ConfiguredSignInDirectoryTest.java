@@ -40,7 +40,7 @@ class ConfiguredSignInDirectoryTest {
 
   private ConfiguredSignInDirectory directory(String profiles) {
     var properties =
-        new AuthProperties(true, Duration.ofDays(7), "admin", "x", "worker", "x", profiles);
+        new AuthProperties(true, Duration.ofDays(7), false, "admin", "x", "worker", "x", profiles);
     return new ConfiguredSignInDirectory(
         new AuthProfiles(properties), factory.getBeanProvider(UserDetailsService.class));
   }

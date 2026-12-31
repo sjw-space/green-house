@@ -1,8 +1,10 @@
 package com.greenhouse.backend.sales.document.application;
 
+import com.greenhouse.backend.common.api.ListPosition;
 import com.greenhouse.backend.common.api.PageRequests;
 import com.greenhouse.backend.common.api.PageResponse;
 import com.greenhouse.backend.common.exception.NotFoundException;
+import com.greenhouse.backend.farm.api.variety.VarietySearchApi;
 import com.greenhouse.backend.sales.api.document.SalesDocumentQueryApi;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocument;
 import com.greenhouse.backend.sales.api.document.SalesSlipSummary;
@@ -40,6 +42,8 @@ public class SalesQueryService implements SalesDocumentQueryApi {
   private final SalesSlipRepository salesSlipRepository;
 
   private final BusinessPartnerQueryApi partnerReader;
+
+  private final VarietySearchApi varieties;
 
   private final SalesSlipItemAllocationRepository allocationRepository;
 
@@ -100,6 +104,9 @@ public class SalesQueryService implements SalesDocumentQueryApi {
                 ? List.of()
                 : partnerReader.findMatchingIds(
                     PartnerTextMatch.CONTACT_CONTAINS, normalizedKeyword.toLowerCase()),
+            normalizedKeyword == null
+                ? List.of()
+                : varieties.findIdsByNameContaining(normalizedKeyword),
             pageable,
             salesType);
     return PageResponse.from(responseAssembler.assemblePage(result));
@@ -112,6 +119,13 @@ public class SalesQueryService implements SalesDocumentQueryApi {
             .findWithDetailsById(salesSlipId)
             .orElseThrow(() -> new NotFoundException("판매 전표를 찾을 수 없습니다."));
     return assembleSalesSlips(List.of(salesSlip)).getFirst();
+  }
+
+  public ListPosition getSalesSlipPosition(Long salesSlipId) {
+    return salesSlipRepository
+        .findListPosition(salesSlipId)
+        .map(ListPosition::new)
+        .orElseThrow(() -> new NotFoundException("판매 전표를 찾을 수 없습니다."));
   }
 
   public List<AuctionShipmentOptionResponse> getAuctionShipmentOptions() {
