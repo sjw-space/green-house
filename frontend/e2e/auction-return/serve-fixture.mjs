@@ -91,6 +91,9 @@ const bed = {
 };
 let auctionDocumentSeed = false;
 let lotOverride = {};
+// How many lots the list shows before lot 42, and the list and position requests it answered.
+let lotsBefore = 0;
+let lotListReads = [];
 let summary,
   arrivals,
   calls,
@@ -101,6 +104,8 @@ let summary,
   allocationEvents;
 function reset() {
   lotOverride = {};
+  lotsBefore = 0;
+  lotListReads = [];
   auctionDocumentSeed = false;
   summary = {
     lotId: 42,
@@ -144,6 +149,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/__control") {
     if (body.reset) reset();
     if (body.lotOverride) lotOverride = body.lotOverride;
+    if (body.lotsBefore != null) lotsBefore = body.lotsBefore;
     if (body.auctionDocumentSeed) auctionDocumentSeed = true;
     if (body.allocationSeed)
       cashEvents = [
@@ -172,7 +178,7 @@ const server = http.createServer(async (req, res) => {
       ];
     if (body.loseNextResponse) fail = true;
     if (body.rejectCancel != null) rejectCancel = body.rejectCancel;
-    return send({ calls });
+    return send({ calls, lotListReads });
   }
   if (url.pathname === "/api/auth/context")
     return send({ businessDate: "2026-10-08", timeZone: "Asia/Seoul" });
@@ -325,6 +331,12 @@ const server = http.createServer(async (req, res) => {
     return send(
       slips.find((slip) => slip.id === Number(url.pathname.split("/").at(-1))),
     );
+  if (/^\/api\/sales-slips\/(11|13)\/position$/.test(url.pathname))
+    return send({
+      position: slips.findIndex(
+        (slip) => slip.id === Number(url.pathname.split("/").at(-2)),
+      ),
+    });
   if (url.pathname === "/api/auction-proceeds/page")
     return send(pageOf([proceeds]));
   if (url.pathname === "/api/auction-proceeds/12") return send(proceeds);
@@ -594,8 +606,29 @@ const server = http.createServer(async (req, res) => {
     }
     return send(result);
   }
-  if (url.pathname === "/api/auction-lots" && req.method === "GET")
-    return send(pageOf([lot]));
+  if (url.pathname === "/api/auction-lots" && req.method === "GET") {
+    if (!lotsBefore) return send(pageOf([lot]));
+    lotListReads.push(url.pathname + url.search);
+    const other = (id) => ({ ...lot, id, varietyName: `다른 품종 ${id}` });
+    const rows = [
+      ...Array.from({ length: lotsBefore }, (_, index) => other(1000 + index)),
+      lot,
+      ...Array.from({ length: 30 }, (_, index) => other(2000 + index)),
+    ];
+    const page = Number(url.searchParams.get("page"));
+    const size = Number(url.searchParams.get("size"));
+    return send({
+      content: rows.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalElements: rows.length,
+      totalPages: Math.ceil(rows.length / size),
+    });
+  }
+  if (url.pathname === "/api/auction-lots/42/position") {
+    lotListReads.push(url.pathname);
+    return send({ position: lotsBefore });
+  }
   if (url.pathname === "/api/auction-tracking/summary")
     return send({
       lotCount: 1,
@@ -616,6 +649,10 @@ const server = http.createServer(async (req, res) => {
       waitingQuantity: summary.pendingQuantity,
       ...lotOverride,
     });
+  if (lotsBefore && /^\/api\/auction-lots\/\d+$/.test(url.pathname)) {
+    const id = Number(url.pathname.split("/").at(-1));
+    return send({ ...lot, id, varietyName: `다른 품종 ${id}` });
+  }
   if (url.pathname === "/api/work-operations") return send(pageOf([], 0));
   if (url.pathname === "/api/work-operations/calendar") return send([]);
   if (url.pathname === "/api/houses")
