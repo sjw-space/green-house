@@ -8,6 +8,8 @@ public record AuctionGrade(int min, int max, String unit, String label) {
   private static final Set<String> LABELS = Set.of("특상", "특", "상", "중", "하");
   private static final Pattern NUMBER =
       Pattern.compile("([0-9]+)(송이|대)?(?:(~)([0-9]+)?(송이|대)?)?(이상)?");
+  // 대 3, 소 4: a large or small pot, then the count that results print.
+  private static final Pattern POT_SIZE = Pattern.compile("^[대소](?=[0-9])");
   private static final int OPEN = Integer.MAX_VALUE;
 
   public static AuctionGrade parse(String raw) {
@@ -17,7 +19,7 @@ public record AuctionGrade(int min, int max, String unit, String label) {
     if (LABELS.contains(label)) return new AuctionGrade(0, 0, null, label);
     if (value.equals("외대")) return new AuctionGrade(1, 1, "대", null);
     String numeric = value.replaceAll("\\s+", "").replace('–', '~').replace('-', '~');
-    var match = NUMBER.matcher(numeric);
+    var match = NUMBER.matcher(POT_SIZE.matcher(numeric).replaceFirst(""));
     if (!match.matches()) return null;
     try {
       int min = Integer.parseInt(match.group(1));
