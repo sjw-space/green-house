@@ -34,6 +34,7 @@ test("sales route state reads filters, paging, and create request", () => {
     },
     page: 2,
     size: 25,
+    pageInUrl: true,
     selectedSlipId: 42,
   });
   assert.equal(readCreateSlip(params), true);
@@ -151,6 +152,7 @@ test("partner and auction route state reject unsupported enum values", () => {
     },
     page: 0,
     size: 100,
+    pageInUrl: true,
   });
 });
 

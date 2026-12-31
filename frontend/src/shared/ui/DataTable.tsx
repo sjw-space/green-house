@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode, TouchEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -16,6 +16,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
 import { EmptyListState } from "./EmptyListState";
 import {
@@ -59,6 +60,8 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   pageSize?: number;
   pageSizeOptions?: number[];
   selectedRowId?: string | null;
+  /** Brings a row selected from elsewhere (a link, a moved page) into view once it is listed. */
+  scrollToSelected?: boolean;
   settingsKey: string;
   sorting?: SortingState;
   title: ReactNode;
@@ -101,6 +104,7 @@ export function DataTable<TData>({
   pageSize,
   pageSizeOptions = [10, 20, 50],
   selectedRowId,
+  scrollToSelected = false,
   settingsKey,
   sorting = [],
   title,
@@ -113,6 +117,8 @@ export function DataTable<TData>({
   pageList = false,
 }: DataTableProps<TData>) {
   const tableBodyRef = useRef<HTMLDivElement | null>(null);
+  // The selected row already brought into view: scrolling away from it afterwards is left alone.
+  const shownRowRef = useRef<string | null>(null);
   const resizeTouchRef = useRef<{ columnId: string; time: number } | null>(
     null,
   );
@@ -199,6 +205,23 @@ export function DataTable<TData>({
     restoredSettingsKey,
     settingsKey,
   ]);
+
+  useLayoutEffect(() => {
+    if (!scrollToSelected) return;
+    // Loading replaces the rows and with them the scroll position.
+    if (isLoading) shownRowRef.current = null;
+    if (!selectedRowId || shownRowRef.current === selectedRowId) return;
+    const row = tableBodyRef.current?.querySelector("tr[data-selected]");
+    if (!row) return;
+    shownRowRef.current = selectedRowId;
+    if (isRowHidden(row)) scrollToMiddle(row);
+  }, [data, isLoading, scrollToSelected, selectedRowId]);
+
+  function selectRow(row: Row<TData>) {
+    // A row picked here is in view already.
+    shownRowRef.current = row.id;
+    onRowClick?.(row.original);
+  }
 
   function handleResizeTouchStart(
     event: TouchEvent<HTMLButtonElement>,
@@ -526,7 +549,7 @@ export function DataTable<TData>({
                     key={row.id}
                     row={row}
                     selected={selectedRowId === row.id}
-                    onClick={onRowClick}
+                    onClick={onRowClick ? selectRow : undefined}
                   />
                 ))
             )}
@@ -561,14 +584,15 @@ function DataTableRow<TData>({
 }: {
   row: Row<TData>;
   selected: boolean;
-  onClick?: (row: TData) => void;
+  onClick?: (row: Row<TData>) => void;
 }) {
   return (
     <tr
+      data-selected={selected || undefined}
       className={`border-b border-border-subtle hover:bg-secondary ${
         selected ? "bg-success-soft" : ""
       } ${onClick ? "cursor-pointer" : ""}`}
-      onClick={() => onClick?.(row.original)}
+      onClick={() => onClick?.(row)}
     >
       {row.getVisibleCells().map((cell) => {
         const meta = cell.column.columnDef.meta;
@@ -601,6 +625,17 @@ function DataTableRow<TData>({
       })}
       <td className="border-b border-border-subtle" />
     </tr>
+  );
+}
+
+/** Whether part of the row is under the sticky header or below the visible rows. */
+function isRowHidden(row: Element) {
+  const table = row.closest("table");
+  const view = table?.parentElement?.getBoundingClientRect();
+  if (!table || !view) return false;
+  const { top, bottom } = row.getBoundingClientRect();
+  return (
+    top < view.top + (table.tHead?.offsetHeight ?? 0) || bottom > view.bottom
   );
 }
 

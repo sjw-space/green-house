@@ -31,9 +31,9 @@ import { businessPartnerOptionQueryOptions } from "../model/salesQueryOptions";
 import {
   auctionResultGroupKey,
   parseAuctionResultGroupKey,
-  requestedGroupPage,
   selectAuctionResultGroup,
 } from "../lib/auctionResultGroupKey";
+import { requestedListPage } from "../lib/requestedListPage";
 
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 const emptyGroupFilters = () => ({
@@ -234,7 +234,7 @@ export function SalesAuctionResultsPage() {
     enabled: requestedKey !== null && groups.isSuccess && !listedGroup,
   });
   // Move the list to the page that holds the requested group, so it is listed and selected.
-  const jumpPage = requestedGroupPage({
+  const jumpPage = requestedListPage({
     listed: listedGroup,
     filtered: Boolean(
       from || to || auctionHouseId || auctionNumber || reviewOnly,
@@ -389,6 +389,7 @@ export function SalesAuctionResultsPage() {
                 )
               }
               selectedRowId={selectedGroupKey}
+              scrollToSelected
               onRowClick={selectGroup}
               mobileCard={(group) => (
                 <>

@@ -15,11 +15,16 @@ export type SalesRouteState<Filters> = {
   size: number;
 };
 
-export type SalesSlipsRouteState = SalesRouteState<SalesFilterState> & {
+/** A list whose URL also names one row; links to a row leave the page out. */
+export type SelectableRouteState<Filters> = SalesRouteState<Filters> & {
+  pageInUrl: boolean;
+};
+
+export type SalesSlipsRouteState = SelectableRouteState<SalesFilterState> & {
   selectedSlipId: number | null;
 };
 
-export type AuctionRouteState = SalesRouteState<AuctionFilterState> & {
+export type AuctionRouteState = SelectableRouteState<AuctionFilterState> & {
   selectedLotId: number | null;
   arrivalPage: number;
 };
@@ -85,6 +90,7 @@ export function readSalesRouteState(
       Number.MAX_SAFE_INTEGER,
     ),
     size: readBoundedIntegerValue(params.get("size"), 10, 1, 100),
+    pageInUrl: params.get("page") != null,
     selectedSlipId: readOptionalPositiveInteger(params.get("slipId")),
   };
 }
@@ -143,6 +149,7 @@ export function readAuctionRouteState(
       Number.MAX_SAFE_INTEGER,
     ),
     size: readBoundedIntegerValue(params.get("size"), 20, 1, 100),
+    pageInUrl: params.get("page") != null,
   };
 }
 

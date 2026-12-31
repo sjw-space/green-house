@@ -44,12 +44,14 @@ import {
 import {
   salesSlipDetailQueryOptions,
   salesSlipPageQueryOptions,
+  salesSlipPositionQueryOptions,
 } from "./salesQueryOptions";
 import {
   invalidateCollectedAuctionReviews,
   salesQueryKeys,
 } from "./salesQueryKeys";
 import type { SalesSlipForm, SalesFilterState } from "./types";
+import { useListWithRequestedRow } from "./useListWithRequestedRow";
 
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 export function useSalesSlips({
@@ -62,7 +64,16 @@ export function useSalesSlips({
   const queryClient = useQueryClient();
   const writeUrlParams = useUrlSearchParamsWriter();
   const { businessDate } = useRuntimeContext();
-  const salesSlipQuery = useQuery(salesSlipPageQueryOptions(routeState));
+  const {
+    list: salesSlipQuery,
+    page: salesSlipPage,
+    loading: loadingSalesSlipPage,
+  } = useListWithRequestedRow({
+    routeState,
+    selectedId: routeState.selectedSlipId,
+    listQuery: (page) => salesSlipPageQueryOptions({ ...routeState, page }),
+    positionQuery: salesSlipPositionQueryOptions,
+  });
   const listState = useUrlPagedListState({
     emptyFilters: createInitialSalesFilters,
     filterKeys: SALES_FILTER_KEYS,
@@ -72,7 +83,7 @@ export function useSalesSlips({
   });
   const salesSlipPageData =
     salesSlipQuery.data ??
-    createEmptyPage<SalesSlipListItem>(routeState.size, routeState.page);
+    createEmptyPage<SalesSlipListItem>(routeState.size, salesSlipPage);
   const [salesForm, setSalesForm] = useState<SalesSlipForm>(() =>
     createInitialSalesForm(businessDate),
   );
@@ -96,10 +107,7 @@ export function useSalesSlips({
     [salesForm.items],
   );
   const salesSlipTotalPages = Math.max(1, salesSlipPageData.totalPages);
-  const visibleSalesSlipPage = Math.min(
-    routeState.page,
-    salesSlipTotalPages - 1,
-  );
+  const visibleSalesSlipPage = Math.min(salesSlipPage, salesSlipTotalPages - 1);
   const visibleSelectedSlipId =
     routeState.selectedSlipId != null
       ? routeState.selectedSlipId
@@ -113,10 +121,11 @@ export function useSalesSlips({
     (salesSlipId: number, historyMode: "replace" | "push") => {
       writeUrlParams((params) => {
         params.set("slipId", String(salesSlipId));
+        params.set("page", String(salesSlipPage));
         params.delete("paymentPage");
       }, historyMode);
     },
-    [writeUrlParams],
+    [salesSlipPage, writeUrlParams],
   );
 
   useEffect(() => {
@@ -170,7 +179,8 @@ export function useSalesSlips({
       writeUrlParams((params) => {
         params.set("slipId", String(salesSlip.id));
         params.delete("paymentPage");
-        params.set("page", "0");
+        // An edited slip is most likely still on its page; a new one is among the newest.
+        if (editingSlipId == null) params.set("page", "0");
       });
       setShowCreateSlip(false);
       setSalesForm((current) => resetSalesSlipFormAfterSave(current));
@@ -316,6 +326,7 @@ export function useSalesSlips({
   function selectSalesSlip(salesSlipId: number) {
     writeUrlParams((params) => {
       params.set("slipId", String(salesSlipId));
+      params.set("page", String(salesSlipPage));
       params.delete("paymentPage");
       openMobileDetailParam(params);
     }, "push");
@@ -330,7 +341,7 @@ export function useSalesSlips({
     selectedSalesSlipId: visibleSelectedSlipId,
     selectedSalesSlip: visibleSelectedSalesSlip,
     loadingSalesSlipDetail: salesSlipDetailQuery.isFetching,
-    loadingSalesSlipPage: salesSlipQuery.isFetching,
+    loadingSalesSlipPage,
     filters: listState.filters,
     setSalesTypeFilter: (salesType: SalesFilterState["salesType"]) =>
       listState.replaceFilters({
