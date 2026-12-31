@@ -4,9 +4,14 @@ import {
   toSalesPerformanceSearchParams,
   type SalesPerformanceRouteState,
 } from "../lib/salesPerformanceRouteState";
+import {
+  toVarietyStatsApiParams,
+  type VarietyStatsRouteState,
+} from "../lib/varietyStatsRouteState";
 import type {
   SalesPerformance,
   SalesPerformanceFilterOptions,
+  VarietyStats,
 } from "../model/types";
 
 type Schemas = components["schemas"];
@@ -21,6 +26,18 @@ export function getSalesPerformance(
   const query = toSalesPerformanceSearchParams(state).toString();
   return fetchApi<SalesPerformance>(
     `/analytics/sales-performance${query ? `?${query}` : ""}`,
+    { signal },
+  );
+}
+
+export function getVarietyStats(
+  stats: VarietyStatsRouteState,
+  list: SalesPerformanceRouteState,
+  signal?: AbortSignal,
+) {
+  const query = toVarietyStatsApiParams(stats, list).toString();
+  return fetchApi<VarietyStats>(
+    `/analytics/varieties/${stats.varietyId}/sales-stats${query ? `?${query}` : ""}`,
     { signal },
   );
 }

@@ -47,8 +47,9 @@ export const UNLINKED_VARIETY_LABEL = "품종 미연결";
 
 const GROUP_NOTES: Record<SalesPerformanceGroupBy, string> = {
   MONTH: "",
-  VARIETY: "품종 이름은 현재 품종 관리 이름입니다.",
-  VARIETY_SPEC: "품종은 매출 순 · 같은 글자 등급도 품종마다 뜻이 다릅니다",
+  VARIETY: "품종을 누르면 판매 통계",
+  VARIETY_SPEC:
+    "품종은 매출 순 · 같은 글자 등급도 품종마다 뜻이 다릅니다 · 이름을 누르면 판매 통계",
   GENUS: "",
   PARTNER: "",
   SALES_TYPE: "",

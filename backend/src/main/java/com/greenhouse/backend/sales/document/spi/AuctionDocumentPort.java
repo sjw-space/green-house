@@ -1,5 +1,6 @@
 package com.greenhouse.backend.sales.document.spi;
 
+import com.greenhouse.backend.sales.api.document.SalesPerformanceApi;
 import com.greenhouse.backend.sales.api.document.SalesSlipDocumentItem;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -43,6 +44,12 @@ public interface AuctionDocumentPort {
 
   /** Result totals whose auction date is in the period, grouped by lot and auction date. */
   List<LotResult> findLotResultsByAuctionDate(LocalDate from, LocalDate to);
+
+  /**
+   * Auction rounds by lot, in auction order and without cancelled inferences. Lots without a round
+   * are left out.
+   */
+  Map<Long, List<SalesPerformanceApi.AuctionRound>> findRoundsByLotIds(Collection<Long> lotIds);
 
   /**
    * Gross amount and sold quantity of one lot on one auction date. Sold quantity counts only lines

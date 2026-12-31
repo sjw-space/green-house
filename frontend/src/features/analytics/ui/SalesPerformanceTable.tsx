@@ -17,6 +17,11 @@ import {
   UNLINKED_VARIETY_LABEL,
   type VarietySection,
 } from "../lib/salesPerformanceView";
+import {
+  UNSPECIFIED_SPEC,
+  varietyStatsKey,
+  type OpenVarietyStats,
+} from "../lib/varietyStatsRouteState";
 import type { SalesPerformance, SalesPerformanceRow } from "../model/types";
 
 const NAME_HEADERS: Record<SalesPerformanceGroupBy, string> = {
@@ -27,9 +32,14 @@ const NAME_HEADERS: Record<SalesPerformanceGroupBy, string> = {
 export function SalesPerformanceTable({
   data,
   groupBy,
+  returnedStatsKey,
+  onOpenStats,
 }: {
   data: SalesPerformance;
   groupBy: SalesPerformanceGroupBy;
+  /** 통계에서 돌아왔을 때 초점과 스크롤을 되돌릴 행. */
+  returnedStatsKey: string | null;
+  onOpenStats: OpenVarietyStats;
 }) {
   const rows = data.rows ?? [];
   const from = data.range?.from ?? "";
@@ -107,6 +117,8 @@ export function SalesPerformanceTable({
                     color={colors.get(section.genus)}
                     section={section}
                     cells={cells}
+                    returnedStatsKey={returnedStatsKey}
+                    onOpenStats={onOpenStats}
                   />
                 ),
               )
@@ -121,7 +133,13 @@ export function SalesPerformanceTable({
                   >
                     {groupBy === "VARIETY" ? (
                       <>
-                        {rowLabel(row, groupBy)}
+                        <StatsLink
+                          varietyId={row.varietyId ?? null}
+                          returnedStatsKey={returnedStatsKey}
+                          onOpenStats={onOpenStats}
+                        >
+                          {rowLabel(row, groupBy)}
+                        </StatsLink>
                         <GenusNote genus={row.genus} />
                       </>
                     ) : (
@@ -146,12 +164,17 @@ function VarietyRows({
   color,
   section,
   cells,
+  returnedStatsKey,
+  onOpenStats,
 }: {
   color?: string;
   section: VarietySection<SalesPerformanceRow>;
   cells: (row: SalesPerformanceRow, emphasis?: boolean) => ReactNode;
+  returnedStatsKey: string | null;
+  onOpenStats: OpenVarietyStats;
 }) {
   const { varietyId, single, subtotal } = section;
+  const links = { varietyId, returnedStatsKey, onOpenStats };
   const onlySpec = single ? section.rows[0].spec : null;
   const heading = single ? section.rows[0] : subtotal;
 
@@ -169,8 +192,10 @@ function VarietyRows({
           <span aria-hidden="true" style={{ color }}>
             ●
           </span>{" "}
-          {section.varietyName || UNLINKED_VARIETY_LABEL}
-          {onlySpec ? ` ${onlySpec}` : null}
+          <StatsLink {...links}>
+            {section.varietyName || UNLINKED_VARIETY_LABEL}
+            {onlySpec ? ` ${onlySpec}` : null}
+          </StatsLink>
           <GenusNote genus={section.genus} />
         </th>
         {heading ? (
@@ -190,7 +215,9 @@ function VarietyRows({
                   !row.spec && "text-muted-foreground",
                 )}
               >
-                {specLabel(row.spec)}
+                <StatsLink {...links} spec={row.spec || UNSPECIFIED_SPEC}>
+                  {specLabel(row.spec)}
+                </StatsLink>
               </th>
               {cells(row)}
             </tr>
@@ -203,6 +230,33 @@ function GenusNote({ genus }: { genus?: string | null }) {
   return genus ? (
     <span className="ml-1 font-normal text-muted-foreground">{genus}</span>
   ) : null;
+}
+
+/** 누르면 판매 통계를 여는 이름. 품종 관리에 연결되지 않은 행은 글자로만 둔다. */
+function StatsLink({
+  varietyId,
+  spec = "",
+  returnedStatsKey,
+  onOpenStats,
+  children,
+}: {
+  varietyId: number | null;
+  spec?: string;
+  returnedStatsKey: string | null;
+  onOpenStats: OpenVarietyStats;
+  children: ReactNode;
+}) {
+  if (varietyId === null) return <>{children}</>;
+  return (
+    <button
+      type="button"
+      autoFocus={varietyStatsKey(varietyId, spec) === returnedStatsKey}
+      className="rounded-sm text-left underline decoration-input underline-offset-2 hover:text-primary-strong hover:decoration-current focus-visible:outline-2 focus-visible:outline-primary-strong"
+      onClick={() => onOpenStats(varietyId, spec)}
+    >
+      {children}
+    </button>
+  );
 }
 
 function ShareCell({

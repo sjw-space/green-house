@@ -3150,6 +3150,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analytics/varieties/{varietyId}/sales-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getVarietySalesStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analytics/sales-performance": {
         parameters: {
             query?: never;
@@ -7984,6 +8000,129 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ApiResponseVarietySalesStatsResponse: {
+            data?: components["schemas"]["VarietySalesStatsResponse"];
+            message?: string;
+        };
+        VarietyAuctionHouse: {
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+            summary?: components["schemas"]["VarietyAuctionSummary"];
+        };
+        VarietyAuctionRound: {
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int32 */
+            round?: number;
+            /** Format: int64 */
+            soldOutLotCount?: number;
+            /** Format: int64 */
+            soldQuantity?: number;
+        };
+        VarietyAuctionStats: {
+            houses?: components["schemas"]["VarietyAuctionHouse"][];
+            rounds?: components["schemas"]["VarietyAuctionRound"][];
+            total?: components["schemas"]["VarietyAuctionSummary"];
+        };
+        VarietyAuctionSummary: {
+            averageDaysToSellOut?: number;
+            /** Format: int64 */
+            failedLotCount?: number;
+            /** Format: int64 */
+            failedRoundCount?: number;
+            /** Format: int64 */
+            firstRoundSoldOutLotCount?: number;
+            /** Format: int64 */
+            lotCount?: number;
+            /** Format: int64 */
+            partiallySoldRoundCount?: number;
+            /** Format: int64 */
+            resultLotCount?: number;
+            /** Format: int64 */
+            soldOutLotCount?: number;
+            /** Format: int64 */
+            unconfirmedFailureRoundCount?: number;
+        };
+        VarietyPartnerOption: {
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+        };
+        VarietyPartnerPrice: {
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int64 */
+            maxUnitPrice?: number;
+            /** Format: int64 */
+            minUnitPrice?: number;
+            /** Format: int64 */
+            partnerId?: number;
+            partnerName?: string;
+            /** Format: int64 */
+            quantity?: number;
+            /** @enum {string} */
+            salesType?: "DIRECT" | "AUCTION";
+        };
+        VarietyPriceSummary: {
+            /** Format: int64 */
+            amount?: number;
+            /** Format: int64 */
+            auctionAverageUnitPrice?: number;
+            /** Format: int64 */
+            auctionQuantity?: number;
+            /** Format: int64 */
+            averageUnitPrice?: number;
+            /** Format: int64 */
+            directAverageUnitPrice?: number;
+            /** Format: int64 */
+            directQuantity?: number;
+            /** Format: int64 */
+            quantity?: number;
+        };
+        VarietyPriceWeek: {
+            /** Format: int64 */
+            auctionAverageUnitPrice?: number;
+            /** Format: int64 */
+            auctionQuantity?: number;
+            /** Format: int64 */
+            directAverageUnitPrice?: number;
+            /** Format: int64 */
+            directQuantity?: number;
+            /** Format: int64 */
+            quantity?: number;
+            /** Format: date */
+            weekStart?: string;
+        };
+        VarietySalesStatsResponse: {
+            auction?: components["schemas"]["VarietyAuctionStats"];
+            /** @enum {string} */
+            auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+            auctionCommissionRate?: number;
+            /** @enum {string} */
+            auctionDateBasis?: "SHIPMENT" | "AUCTION";
+            genus?: string;
+            partnerOptions?: components["schemas"]["VarietyPartnerOption"][];
+            partners?: components["schemas"]["VarietyPartnerPrice"][];
+            price?: components["schemas"]["VarietyPriceSummary"];
+            range?: components["schemas"]["VarietyStatsRange"];
+            specOptions?: components["schemas"]["VarietySpecOption"][];
+            /** Format: int64 */
+            varietyId?: number;
+            varietyName?: string;
+            weeks?: components["schemas"]["VarietyPriceWeek"][];
+        };
+        VarietySpecOption: {
+            spec?: string;
+        };
+        VarietyStatsRange: {
+            /** Format: date */
+            businessDate?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
         };
         ApiResponseSalesPerformanceResponse: {
             data?: components["schemas"]["SalesPerformanceResponse"];
@@ -13712,6 +13851,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseMatchingContext"];
+                };
+            };
+        };
+    };
+    getVarietySalesStats: {
+        parameters: {
+            query?: {
+                spec?: string;
+                from?: string;
+                to?: string;
+                auctionDateBasis?: "SHIPMENT" | "AUCTION";
+                auctionAmount?: "GROSS" | "NET_OF_COMMISSION";
+                salesType?: "DIRECT" | "AUCTION";
+                partnerId?: number;
+            };
+            header?: never;
+            path: {
+                varietyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVarietySalesStatsResponse"];
                 };
             };
         };

@@ -40,6 +40,19 @@ public interface AuctionShipmentLotRepository
 
   @Query(
       """
+      select lot.id as lotId, lot.shippedQuantity as shippedQuantity from AuctionShipmentLot lot
+      where lot.id in :ids
+      """)
+  List<LotShippedQuantityRow> findShippedQuantitiesByIdIn(@Param("ids") Collection<Long> ids);
+
+  interface LotShippedQuantityRow {
+    Long getLotId();
+
+    Integer getShippedQuantity();
+  }
+
+  @Query(
+      """
       select lot.id as lotId, lot.shipment.id as shipmentId from AuctionShipmentLot lot
       where lot.shipment.id in :shipmentIds
       """)

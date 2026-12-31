@@ -62,6 +62,29 @@ public class SalesPerformanceReader implements SalesPerformanceApi {
     return List.copyOf(facts);
   }
 
+  @Override
+  public List<AuctionLot> collectAuctionLots(Query query) {
+    if (query.salesType() == SalesType.DIRECT) return List.of();
+    var items =
+        itemQuery(query, SalesType.AUCTION, salesSlip.saleDate.between(query.from(), query.to()))
+            .stream()
+            .filter(item -> item.lotId() != null)
+            .toList();
+    if (items.isEmpty()) return List.of();
+    var rounds = auctions.findRoundsByLotIds(items.stream().map(ItemRow::lotId).toList());
+    return items.stream()
+        .map(
+            item ->
+                new AuctionLot(
+                    item.lotId(),
+                    item.saleDate(),
+                    item.partnerId(),
+                    item.varietyId(),
+                    SalesSpecGrade.of(genus(item), item.spec()),
+                    rounds.getOrDefault(item.lotId(), List.of())))
+        .toList();
+  }
+
   private List<Fact> directFacts(Query query) {
     var items =
         itemQuery(query, SalesType.DIRECT, salesSlip.saleDate.between(query.from(), query.to()));
@@ -171,7 +194,7 @@ public class SalesPerformanceReader implements SalesPerformanceApi {
 
   private static Fact fact(
       ItemRow item, SalesType salesType, LocalDate date, long amount, long quantity) {
-    String genus = item.genus() == null || item.genus().isBlank() ? null : item.genus().strip();
+    String genus = genus(item);
     return new Fact(
         item.documentId(),
         salesType,
@@ -182,6 +205,10 @@ public class SalesPerformanceReader implements SalesPerformanceApi {
         SalesSpecGrade.of(genus, item.spec()),
         amount,
         quantity);
+  }
+
+  private static String genus(ItemRow item) {
+    return item.genus() == null || item.genus().isBlank() ? null : item.genus().strip();
   }
 
   private static boolean hasValue(Fact fact) {

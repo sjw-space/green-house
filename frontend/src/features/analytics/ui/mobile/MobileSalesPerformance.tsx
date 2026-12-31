@@ -42,6 +42,11 @@ import {
   UNLINKED_VARIETY_LABEL,
   type ChartMetric,
 } from "../../lib/salesPerformanceView";
+import {
+  UNSPECIFIED_SPEC,
+  varietyStatsKey,
+  type OpenVarietyStats,
+} from "../../lib/varietyStatsRouteState";
 import type {
   SalesPerformance,
   SalesPerformanceFilterOptions,
@@ -444,7 +449,13 @@ function Report({
                 />
               </div>
             ) : null}
-            <RowList data={data} groupBy={groupBy} metric={chartMetric} />
+            <RowList
+              data={data}
+              groupBy={groupBy}
+              metric={chartMetric}
+              returnedStatsKey={screen.returnedStatsKey}
+              onOpenStats={screen.openStats}
+            />
           </>
         )}
         <p className="px-3 pt-1 pb-3 text-xs text-muted-foreground">
@@ -464,10 +475,14 @@ function RowList({
   data,
   groupBy,
   metric,
+  returnedStatsKey,
+  onOpenStats,
 }: {
   data: SalesPerformance;
   groupBy: SalesPerformanceGroupBy;
   metric: ChartMetric;
+  returnedStatsKey: string | null;
+  onOpenStats: OpenVarietyStats;
 }) {
   const rows = data.rows ?? [];
   const from = data.range?.from ?? "";
@@ -475,6 +490,14 @@ function RowList({
   const totalAmount = data.total?.amount ?? 0;
   const withYear = spansMultipleYears(from, to);
   const colors = genusColors(rows);
+
+  const statsOf = (varietyId: number | null | undefined, spec = "") =>
+    varietyId == null
+      ? undefined
+      : {
+          returned: varietyStatsKey(varietyId, spec) === returnedStatsKey,
+          onOpen: () => onOpenStats(varietyId, spec),
+        };
 
   if (groupBy === "VARIETY_SPEC") {
     return (
@@ -507,6 +530,7 @@ function RowList({
                     totalAmount,
                   )}
                   color={color}
+                  stats={statsOf(section.varietyId)}
                 />
                 {section.single ? null : (
                   <ul>
@@ -520,6 +544,10 @@ function RowList({
                         metric={metric}
                         share={shareOf(row.amount, totalAmount)}
                         color={color}
+                        stats={statsOf(
+                          section.varietyId,
+                          row.spec || UNSPECIFIED_SPEC,
+                        )}
                       />
                     ))}
                   </ul>
@@ -559,6 +587,7 @@ function RowList({
           color={
             groupBy === "GENUS" ? colors.get(row.genus ?? null) : undefined
           }
+          stats={groupBy === "VARIETY" ? statsOf(row.varietyId) : undefined}
         />
       ))}
     </List>
@@ -583,6 +612,7 @@ function RowItem({
   heading = false,
   indent = false,
   muted = false,
+  stats,
 }: {
   label: ReactNode;
   row: SalesPerformanceRow | null;
@@ -593,10 +623,12 @@ function RowItem({
   heading?: boolean;
   indent?: boolean;
   muted?: boolean;
+  /** Opens the sales statistics of the row; offered once the row is pressed. */
+  stats?: { returned: boolean; onOpen: () => void };
 }) {
   const Tag = heading ? "div" : "li";
   // The list rounds sales to 만 원; pressing a row spells the amount out.
-  const [exact, setExact] = useState(false);
+  const [exact, setExact] = useState(stats?.returned ?? false);
   const content = (
     <>
       <span className="flex items-baseline gap-2">
@@ -689,6 +721,16 @@ function RowItem({
       ) : (
         <div className="py-2.5">{content}</div>
       )}
+      {stats && exact ? (
+        <button
+          type="button"
+          autoFocus={stats.returned}
+          className="mb-2.5 h-11 w-full rounded-md border border-input bg-white text-sm font-semibold text-primary-strong"
+          onClick={stats.onOpen}
+        >
+          판매 통계 보기
+        </button>
+      ) : null}
     </Tag>
   );
 }

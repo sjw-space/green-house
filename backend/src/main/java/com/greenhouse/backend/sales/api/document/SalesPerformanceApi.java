@@ -13,6 +13,12 @@ public interface SalesPerformanceApi {
 
   List<Fact> collect(Query query);
 
+  /**
+   * 완료 경매 출하 전표의 출하 품목과 경매 회차. 기간은 {@link AuctionDateBasis}와 관계없이 전표 출하일로 고르고, 경매 결과가 아직 없는 품목도
+   * 돌려준다. {@code salesType}이 {@code DIRECT}이면 비어 있다.
+   */
+  List<AuctionLot> collectAuctionLots(Query query);
+
   enum AuctionDateBasis {
     /** 전표 출하일. */
     SHIPMENT,
@@ -39,4 +45,32 @@ public interface SalesPerformanceApi {
       SalesSpecGrade spec,
       long amount,
       long quantity) {}
+
+  /** 출하 품목 하나. {@code rounds}는 취소한 유찰 추정을 뺀 회차의 경매 순서다. */
+  record AuctionLot(
+      Long lotId,
+      LocalDate shipmentDate,
+      Long partnerId,
+      Long varietyId,
+      SalesSpecGrade spec,
+      List<AuctionRound> rounds) {
+    public AuctionLot {
+      rounds = List.copyOf(rounds);
+    }
+  }
+
+  /** 한 회차에 팔린 수량과 낙찰금. */
+  record AuctionRound(
+      LocalDate auctionDate, AuctionRoundOutcome outcome, long soldQuantity, long amount) {}
+
+  enum AuctionRoundOutcome {
+    /** 남은 수량이 이 회차에 모두 팔렸다. */
+    SOLD_OUT,
+    /** 일부만 팔리고 수량이 남았다. */
+    PARTIALLY_SOLD,
+    /** 하나도 팔리지 않았다(유찰). */
+    FAILED,
+    /** 결과를 알 수 없어 유찰로 추정했고 아직 확인하지 않았다. */
+    FAILURE_UNCONFIRMED
+  }
 }

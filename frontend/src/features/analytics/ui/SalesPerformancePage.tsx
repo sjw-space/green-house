@@ -6,6 +6,7 @@ import { MobileSalesPerformance } from "./mobile/MobileSalesPerformance";
 import { SalesPerformanceConditions } from "./SalesPerformanceConditions";
 import { SalesPerformanceReport } from "./SalesPerformanceReport";
 import { SalesPerformanceSummary } from "./SalesPerformanceSummary";
+import { VarietyStatsPage } from "./stats/VarietyStatsPage";
 import {
   useSalesPerformanceScreen,
   type SalesPerformanceScreen,
@@ -15,6 +16,15 @@ export function SalesPerformancePage() {
   // The chart value survives a tablet rotating across the phone breakpoint.
   const screen = useSalesPerformanceScreen();
   const mobile = useMobileLayout();
+  if (screen.stats)
+    return (
+      <VarietyStatsPage
+        list={screen.state}
+        stats={screen.stats}
+        onChange={screen.changeStats}
+        onClose={() => screen.navigate(screen.state)}
+      />
+    );
   if (mobile === null) return null;
   return mobile ? (
     <MobileSalesPerformance screen={screen} />
@@ -59,6 +69,8 @@ function DesktopSalesPerformance({
             loading={screen.loading}
             onChartMetricChange={screen.setChartMetric}
             onGroupByChange={(groupBy) => navigate({ ...state, groupBy })}
+            returnedStatsKey={screen.returnedStatsKey}
+            onOpenStats={screen.openStats}
           />
         </>
       ) : null}
