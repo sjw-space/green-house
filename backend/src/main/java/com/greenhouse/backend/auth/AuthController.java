@@ -4,6 +4,7 @@ import com.greenhouse.backend.auth.dto.ApplicationContextResponse;
 import com.greenhouse.backend.auth.dto.AuthProfileResponse;
 import com.greenhouse.backend.auth.dto.AuthenticatedUserResponse;
 import com.greenhouse.backend.auth.dto.LoginRequest;
+import com.greenhouse.backend.auth.dto.ProfileNameRequest;
 import com.greenhouse.backend.auth.dto.ProfileSelectRequest;
 import com.greenhouse.backend.common.api.ApiResponse;
 import com.greenhouse.backend.common.api.ErrorResponse;
@@ -70,6 +71,13 @@ public class AuthController {
       HttpServletRequest servletRequest,
       HttpServletResponse response) {
     return ApiResponse.ok(authService.selectProfile(request.profileId(), servletRequest, response));
+  }
+
+  /** Changes the display name of the profile in use. */
+  @PutMapping("/profile/name")
+  public ApiResponse<AuthenticatedUserResponse> renameProfile(
+      @Valid @RequestBody ProfileNameRequest request, Authentication authentication) {
+    return ApiResponse.ok(authService.renameProfile(authentication, request.displayName()));
   }
 
   @PostMapping("/logout")
