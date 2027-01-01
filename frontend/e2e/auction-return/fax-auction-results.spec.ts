@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { fact } from "./facts";
 
 async function mockMatchingBatches(
   page: Page,
@@ -197,16 +198,17 @@ for (const proposedCount of [0, 1]) {
     await expect(action).toBeFocused();
 
     await action.click();
-    await expect(
-      dialog.getByText(
-        `연결 예정 ${proposedCount}건 · 검토 필요 1건 · 미연결 전체 ${proposedCount + 1}건`,
-      ),
-    ).toBeVisible();
-    await dialog.getByRole("button", { name: "매칭 실행" }).click();
-    await expect(dialog.getByRole("status")).toHaveText(
-      `연결 완료 ${proposedCount}건 · 검토 필요 1건 · 미연결 1건`,
+    await expect(fact(dialog, "연결 예정")).toHaveText(`${proposedCount}건`);
+    await expect(fact(dialog, "검토 필요")).toHaveText("1건");
+    await expect(fact(dialog, "미연결 전체")).toHaveText(
+      `${proposedCount + 1}건`,
     );
-    await dialog.getByRole("button", { name: "닫기" }).click();
+    await dialog.getByRole("button", { name: "매칭 실행" }).click();
+    const done = dialog.getByRole("status");
+    await expect(fact(done, "연결 완료")).toHaveText(`${proposedCount}건`);
+    await expect(fact(done, "검토 필요")).toHaveText("1건");
+    await expect(fact(done, "미연결")).toHaveText("1건");
+    await dialog.getByRole("button", { name: "닫기", exact: true }).click();
     await expect(action).toBeFocused();
     const resultTable = page.getByRole("region", { name: "수집된 결과 행" });
     const status = resultTable.getByRole("group", { name: "연결 상태" });
