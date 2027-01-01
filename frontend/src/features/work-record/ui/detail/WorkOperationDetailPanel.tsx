@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DetailEmpty } from "@/shared/ui/DetailCard";
 import { TabError } from "@/shared/ui/TabLayout";
 import type { WorkOperationActions } from "../../model/operation/useWorkOperationActions";
 import { workHousesQueryOptions } from "../../model/workRecordQueryOptions";
@@ -28,7 +29,7 @@ export function WorkOperationDetailPanel({
 
   return (
     <>
-      <div className="min-h-0 overflow-auto">
+      <div className="flex min-h-0 min-w-0 flex-col">
         <TabError
           message={
             housesQuery.error instanceof Error
@@ -38,7 +39,6 @@ export function WorkOperationDetailPanel({
         />
         {actions.selected ? (
           <OperationResult
-            className="min-h-full"
             detailInitialTab={actions.detailInitialTab}
             detailSelectionKey={actions.detailSelectionKey}
             operation={actions.selected}
@@ -53,13 +53,9 @@ export function WorkOperationDetailPanel({
             onVoidSaved={actions.voidSaved}
           />
         ) : actions.detailLoading ? (
-          <div className="flex h-full min-h-40 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-[#5c6a60] shadow-sm mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none">
-            작업 상세를 불러오는 중입니다.
-          </div>
+          <DetailEmpty>작업 상세를 불러오는 중입니다.</DetailEmpty>
         ) : (
-          <div className="flex h-full min-h-40 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-[#5c6a60] shadow-sm mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none">
-            {emptyMessage}
-          </div>
+          <DetailEmpty>{emptyMessage}</DetailEmpty>
         )}
       </div>
 

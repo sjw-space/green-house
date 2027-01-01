@@ -6,7 +6,7 @@ import { formatShortDate } from "@/shared/lib/dateFormat";
 import { workOperationScopeLabel } from "../../lib/workOperationDisplay";
 import type { WorkOperationRelationSelection } from "../../lib/workOperationRelations";
 import { workOperationRelationsQueryOptions } from "../../model/workRecordQueryOptions";
-import { operationStatusLabel } from "../common/workOperationLabels";
+import { WorkStatusBadge } from "../common/WorkStatusBadge";
 
 export function WorkOperationRelationsCard({
   selection,
@@ -27,19 +27,19 @@ export function WorkOperationRelationsCard({
 
   return (
     <section
-      className="max-h-64 shrink-0 overflow-hidden rounded-md border border-border bg-white shadow-sm"
+      className="max-h-64 shrink-0 overflow-hidden rounded-md border border-border bg-white lg:rounded-none lg:border-b-0 lg:border-l-0 lg:border-t-border-strong"
       id="work-operation-relations"
     >
-      <header className="flex items-center justify-between border-b border-[#e7ebe5] bg-muted px-3 py-0.5">
+      <header className="flex items-center justify-between px-3 py-0.5 lg:h-9 lg:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="shrink-0 text-sm font-bold text-[#285b37]">{title}</h3>
-          <span className="min-w-0 truncate text-xs text-[#738077]">
+          <h3 className="shrink-0 text-sm font-semibold">{title}</h3>
+          <span className="min-w-0 truncate text-xs text-muted-foreground lg:text-meta">
             {selection.operationTitle}
           </span>
         </div>
         <button
           aria-label={`${title} 닫기`}
-          className="rounded p-1 text-[#5f6c63] hover:bg-accent"
+          className="rounded p-1 text-muted-foreground hover:bg-panel"
           type="button"
           onClick={onClose}
         >
@@ -55,8 +55,8 @@ export function WorkOperationRelationsCard({
         ) : !query.data.length ? (
           <Message>표시할 관련 작업이 없습니다.</Message>
         ) : (
-          <table className="w-full min-w-[44rem] table-fixed text-left text-xs">
-            <thead className="sticky top-0 bg-muted text-[#4b584f]">
+          <table className="w-full min-w-[44rem] table-fixed text-left text-xs tabular-nums lg:text-sm">
+            <thead className="sticky top-0 bg-white text-muted-foreground lg:text-meta">
               <tr>
                 <HeaderCell className="w-20">계획일</HeaderCell>
                 <HeaderCell>작업명</HeaderCell>
@@ -74,21 +74,19 @@ export function WorkOperationRelationsCard({
                 return (
                   <tr
                     aria-selected={isSelected}
-                    className={
-                      isSelected ? "bg-success-soft" : "hover:bg-muted"
-                    }
+                    className={isSelected ? "bg-accent" : "hover:bg-panel"}
                     key={operation.id}
                   >
                     <Cell>{formatShortDate(operation.plannedStartDate)}</Cell>
                     <Cell>
                       <div className="flex min-w-0 items-center gap-1">
                         {isReference ? (
-                          <span className="shrink-0 rounded bg-[#dcebdc] px-1 py-px text-[9px] font-bold text-[#397046]">
+                          <span className="shrink-0 rounded bg-secondary px-1 py-px text-[9px] font-semibold text-secondary-foreground lg:text-meta">
                             기준
                           </span>
                         ) : null}
                         <button
-                          className="min-w-0 flex-1 truncate text-left font-semibold text-[#1f3928] hover:underline"
+                          className="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
                           title={operation.title}
                           type="button"
                           onClick={() => onSelect(operation.id)}
@@ -103,7 +101,9 @@ export function WorkOperationRelationsCard({
                     <Cell className="text-right">
                       {operation.progress.progressPercent}%
                     </Cell>
-                    <Cell>{operationStatusLabel(operation.status)}</Cell>
+                    <Cell>
+                      <WorkStatusBadge status={operation.status} />
+                    </Cell>
                   </tr>
                 );
               })}
@@ -124,7 +124,7 @@ function HeaderCell({
 }) {
   return (
     <th
-      className={`border-r border-b border-[#e6ebe3] px-2.5 py-2 font-semibold last:border-r-0 ${className}`}
+      className={`border-b border-border-subtle px-2.5 py-1.5 font-normal lg:px-2 lg:first:pl-4 ${className}`}
     >
       {children}
     </th>
@@ -140,7 +140,7 @@ function Cell({
 }) {
   return (
     <td
-      className={`truncate border-r border-b border-border-subtle px-2.5 py-2 last:border-r-0 ${className}`}
+      className={`truncate border-b border-border-subtle px-2.5 py-2 lg:px-2 lg:first:pl-4 ${className}`}
     >
       {children}
     </td>
@@ -149,7 +149,7 @@ function Cell({
 
 function Message({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+    <p className="px-4 py-8 text-center text-sm text-muted-foreground">
       {children}
     </p>
   );

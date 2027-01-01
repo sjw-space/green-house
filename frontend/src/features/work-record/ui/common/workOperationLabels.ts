@@ -1,4 +1,5 @@
 import type { WorkOperation } from "@/entities/farm/types";
+import type { StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import { getWorkPlanGuidance } from "../../model/work-types/workTypeDefinition";
 
 export function workPlanGuidance(code?: string) {
@@ -15,6 +16,25 @@ export function operationStatusLabel(status: WorkOperation["status"]) {
     CANCELED: "취소",
     VOIDED: "취소",
   }[status];
+}
+
+export function operationStatusTone(
+  status: WorkOperation["status"],
+): StatusBadgeTone {
+  if (status === "PAUSED") return "orange";
+  if (status === "COMPLETED" || status === "STOPPED") return "green";
+  if (status === "CANCELED" || status === "VOIDED") return "gray";
+  return "blue";
+}
+
+export function targetStatusTone(
+  status: WorkOperation["targets"][number]["executionStatus"],
+): StatusBadgeTone {
+  if (status === "FAILED") return "red";
+  if (status === "PARTIALLY_COMPLETED") return "orange";
+  if (status === "COMPLETED") return "green";
+  if (status === "SKIPPED" || status === "CANCELED") return "gray";
+  return "blue";
 }
 
 export function targetStatusLabel(

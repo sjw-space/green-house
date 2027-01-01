@@ -1,5 +1,11 @@
 import { useState } from "react";
 import type { WorkOperation } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import {
+  DetailActionButton,
+  DetailCard,
+  DetailHeader,
+} from "@/shared/ui/DetailCard";
 import { useEditBack } from "@/shared/ui/useEditBack";
 import { getWorkExecutionKind } from "../../model/work-types/workTypeDefinition";
 import { WorkCompletionDateDialog } from "./WorkCompletionDateDialog";
@@ -7,9 +13,11 @@ import { WorkOperationDetails } from "./WorkOperationDetails";
 import { WorkOperationEndRemainingDialog } from "./WorkOperationEndRemainingDialog";
 import { WorkOperationVoidDialog } from "./WorkOperationVoidDialog";
 import { operationStatusLabel } from "../common/workOperationLabels";
+import { WorkStatusBadge } from "../common/WorkStatusBadge";
+import { plannedPeriod } from "../../lib/workOperationDisplay";
+import { WorkOperationHeadSummary } from "./WorkOperationHeadSummary";
 
 export function OperationResult({
-  className = "mt-4",
   detailInitialTab,
   detailSelectionKey,
   operation,
@@ -23,7 +31,6 @@ export function OperationResult({
   onSelectRelated,
   onVoidSaved,
 }: {
-  className?: string;
   detailInitialTab: "overview" | "graph";
   detailSelectionKey: number;
   operation: WorkOperation;
@@ -43,6 +50,7 @@ export function OperationResult({
   onSelectRelated: (id: number) => void;
   onVoidSaved: (operation: WorkOperation) => void;
 }) {
+  const mobile = useMobileLayout() === true;
   const [completionTargetId, setCompletionTargetId] = useState<
     number | "operation" | null
   >(null);
@@ -71,194 +79,262 @@ export function OperationResult({
     target.availableActions.includes("EXECUTE"),
   );
 
-  return (
-    <div
-      className={`${className} rounded-md border border-[#cfe0d2] bg-white p-4 mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:p-3`}
+  const can = (action: WorkOperation["availableActions"][number]) =>
+    operation.availableActions.includes(action);
+  const executeLabel = structureChange
+    ? `${operation.workType} 회차 등록`
+    : potting
+      ? "포트 작업 결과 입력"
+      : null;
+  const button = (
+    label: string,
+    onClick: () => void,
+    tone: "default" | "primary" | "danger" = "default",
+  ) => (
+    <DetailActionButton
+      key={label}
+      disabled={loading}
+      tone={tone}
+      onClick={onClick}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Phones: the action buttons go below the title instead of squeezing it. */}
-        <div
-          className={`min-w-0 flex-1 ${terminal ? "" : "max-lg:basis-full"}`}
+      {label}
+    </DetailActionButton>
+  );
+  const steps = [
+    executeLabel && firstExecutableTarget && onExecuteTarget
+      ? {
+          label: executeLabel,
+          onClick: () => onExecuteTarget(firstExecutableTarget),
+        }
+      : null,
+    can("COMPLETE")
+      ? {
+          label: "전체 완료",
+          onClick: () => setCompletionTargetId("operation"),
+        }
+      : null,
+    can("RESUME")
+      ? { label: "작업 재개", onClick: () => onOperationAction("resume") }
+      : null,
+    can("START")
+      ? { label: "작업 시작", onClick: () => onOperationAction("start") }
+      : null,
+  ].filter((step) => step !== null);
+  const [next, ...rest] = terminal ? [] : steps;
+  const nextStep = next ? button(next.label, next.onClick, "primary") : null;
+  const otherSteps = (
+    <>
+      {!terminal && can("PAUSE")
+        ? button("일시중지", () => onOperationAction("pause"))
+        : null}
+      {!terminal && can("END_REMAINING")
+        ? button("남은 작업 종료", () => setEndRemainingDialogOpen(true))
+        : null}
+      {rest.map((step) => button(step.label, step.onClick))}
+      {can("CANCEL")
+        ? button("작업 취소", () => setVoidDialogOpen(true), "danger")
+        : null}
+    </>
+  );
+  const titleView = editingTitle ? (
+    <form
+      className="relative max-w-lg lg:w-96 lg:max-w-full"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const title = titleDraft.trim();
+        if (!title || title === operation.title) {
+          setTitleDraft(operation.title);
+          setEditingTitle(false);
+          return;
+        }
+        try {
+          await onUpdateTitle(title);
+          setEditingTitle(false);
+        } catch {
+          // The page-level action error remains visible while editing continues.
+        }
+      }}
+    >
+      <input
+        aria-label="작업명"
+        autoFocus
+        className="h-9 w-full rounded-md border border-primary bg-white pr-24 pl-3 text-sm font-bold text-foreground ring-2 ring-primary/15 outline-none lg:block lg:h-8 lg:ring-0"
+        maxLength={150}
+        value={titleDraft}
+        onChange={(event) => setTitleDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            setTitleDraft(operation.title);
+            setEditingTitle(false);
+          }
+        }}
+      />
+      <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+        <button
+          className="rounded px-2 py-1 text-xs font-bold text-muted-foreground hover:bg-neutral-soft"
+          type="button"
+          onClick={() => {
+            setTitleDraft(operation.title);
+            setEditingTitle(false);
+          }}
         >
-          {editingTitle ? (
-            <form
-              className="relative max-w-lg"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const title = titleDraft.trim();
-                if (!title || title === operation.title) {
-                  setTitleDraft(operation.title);
-                  setEditingTitle(false);
-                  return;
-                }
-                try {
-                  await onUpdateTitle(title);
-                  setEditingTitle(false);
-                } catch {
-                  // The page-level action error remains visible while editing continues.
-                }
-              }}
-            >
-              <input
-                aria-label="작업명"
-                autoFocus
-                className="h-9 w-full rounded-md border border-primary bg-white pr-24 pl-3 text-sm font-bold text-foreground ring-2 ring-primary/15 outline-none"
-                maxLength={150}
-                value={titleDraft}
-                onChange={(event) => setTitleDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    setTitleDraft(operation.title);
-                    setEditingTitle(false);
-                  }
-                }}
-              />
-              <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
-                <button
-                  className="rounded px-2 py-1 text-xs font-bold text-muted-foreground hover:bg-neutral-soft"
-                  type="button"
-                  onClick={() => {
-                    setTitleDraft(operation.title);
-                    setEditingTitle(false);
-                  }}
-                >
-                  취소
-                </button>
-                <button
-                  className="rounded px-2 py-1 text-xs font-bold text-[#10783a] hover:bg-secondary disabled:text-[#9aa39c]"
-                  disabled={loading || !titleDraft.trim()}
-                  type="submit"
-                >
-                  확인
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              aria-label={`작업명 수정: ${operation.title}`}
-              className="max-w-full cursor-text rounded text-left font-bold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-60"
-              disabled={loading}
-              type="button"
-              onClick={() => {
-                setTitleDraft(operation.title);
-                setEditingTitle(true);
-              }}
-            >
-              {operation.title}
-            </button>
-          )}
-          <p className="mt-1 text-sm text-[#5c6a60] max-lg:hidden">
-            {operation.plannedStartDate}
-            {operation.plannedEndDate
-              ? ` ~ ${operation.plannedEndDate}`
-              : ""} · {operationStatusLabel(operation.status)}
-            {operation.actualEndAt
-              ? ` · ${completed ? "완료" : "종료"} ${operation.actualEndAt.slice(0, 10)}`
-              : ""}
-          </p>
-          <PhoneDates operation={operation} terminal={terminal} />
-        </div>
-        {terminal ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
-                completed
-                  ? "bg-[#e7f6eb] text-[#10783a]"
-                  : "bg-[#f2eeee] text-[#765f5a]"
-              }`}
-            >
-              {stopped
-                ? "종료됨"
-                : voided
-                  ? "취소됨"
-                  : completed
-                    ? "완료됨"
-                    : "취소됨"}
-            </span>
-            {operation.availableActions.includes("CANCEL") ? (
-              <StatusAction
-                label="작업 취소"
-                danger
-                disabled={loading}
-                onClick={() => setVoidDialogOpen(true)}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {operation.availableActions.includes("START") ? (
-              <StatusAction
-                label="작업 시작"
-                disabled={loading}
-                onClick={() => onOperationAction("start")}
-              />
-            ) : null}
-            {operation.availableActions.includes("PAUSE") ? (
-              <StatusAction
-                label="일시중지"
-                disabled={loading}
-                onClick={() => onOperationAction("pause")}
-              />
-            ) : null}
-            {operation.availableActions.includes("RESUME") ? (
-              <StatusAction
-                label="작업 재개"
-                disabled={loading}
-                onClick={() => onOperationAction("resume")}
-              />
-            ) : null}
-            {structureChange && firstExecutableTarget ? (
-              <StatusAction
-                label={`${operation.workType} 회차 등록`}
-                primary
-                disabled={loading || !onExecuteTarget}
-                onClick={() => onExecuteTarget?.(firstExecutableTarget)}
-              />
-            ) : null}
-            {potting && firstExecutableTarget ? (
-              <StatusAction
-                label="포트 작업 결과 입력"
-                primary
-                disabled={loading || !onExecuteTarget}
-                onClick={() => onExecuteTarget?.(firstExecutableTarget)}
-              />
-            ) : null}
-            {operation.availableActions.includes("COMPLETE") ? (
-              <StatusAction
-                label="전체 완료"
-                primary
-                disabled={loading}
-                onClick={() => setCompletionTargetId("operation")}
-              />
-            ) : null}
-            {operation.availableActions.includes("END_REMAINING") ? (
-              <StatusAction
-                label="남은 작업 종료"
-                disabled={loading}
-                onClick={() => setEndRemainingDialogOpen(true)}
-              />
-            ) : null}
-            {operation.availableActions.includes("CANCEL") ? (
-              <StatusAction
-                label="작업 취소"
-                danger
-                disabled={loading}
-                onClick={() => setVoidDialogOpen(true)}
-              />
-            ) : null}
-          </div>
-        )}
+          취소
+        </button>
+        <button
+          className="rounded px-2 py-1 text-xs font-bold text-primary-strong hover:bg-secondary disabled:text-muted-foreground"
+          disabled={loading || !titleDraft.trim()}
+          type="submit"
+        >
+          확인
+        </button>
       </div>
+    </form>
+  ) : (
+    <button
+      aria-label={`작업명 수정: ${operation.title}`}
+      className="max-w-full cursor-text rounded text-left font-bold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 lg:block lg:truncate lg:focus-visible:-outline-offset-2"
+      disabled={loading}
+      type="button"
+      onClick={() => {
+        setTitleDraft(operation.title);
+        setEditingTitle(true);
+      }}
+    >
+      {operation.title}
+    </button>
+  );
+
+  return (
+    <DetailCard className="p-3 lg:flex lg:flex-col lg:p-0">
+      {mobile ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Phones: the action buttons go below the title instead of squeezing it. */}
+          <div
+            className={`min-w-0 flex-1 ${terminal ? "" : "max-lg:basis-full"}`}
+          >
+            {titleView}
+            <PhoneDates operation={operation} terminal={terminal} />
+          </div>
+          {terminal ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                  completed
+                    ? "bg-success-soft text-accent-foreground"
+                    : "bg-neutral-soft text-muted-foreground"
+                }`}
+              >
+                {stopped
+                  ? "종료됨"
+                  : voided
+                    ? "취소됨"
+                    : completed
+                      ? "완료됨"
+                      : "취소됨"}
+              </span>
+              {operation.availableActions.includes("CANCEL") ? (
+                <StatusAction
+                  label="작업 취소"
+                  danger
+                  disabled={loading}
+                  onClick={() => setVoidDialogOpen(true)}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {operation.availableActions.includes("START") ? (
+                <StatusAction
+                  label="작업 시작"
+                  disabled={loading}
+                  onClick={() => onOperationAction("start")}
+                />
+              ) : null}
+              {operation.availableActions.includes("PAUSE") ? (
+                <StatusAction
+                  label="일시중지"
+                  disabled={loading}
+                  onClick={() => onOperationAction("pause")}
+                />
+              ) : null}
+              {operation.availableActions.includes("RESUME") ? (
+                <StatusAction
+                  label="작업 재개"
+                  disabled={loading}
+                  onClick={() => onOperationAction("resume")}
+                />
+              ) : null}
+              {structureChange && firstExecutableTarget ? (
+                <StatusAction
+                  label={`${operation.workType} 회차 등록`}
+                  primary
+                  disabled={loading || !onExecuteTarget}
+                  onClick={() => onExecuteTarget?.(firstExecutableTarget)}
+                />
+              ) : null}
+              {potting && firstExecutableTarget ? (
+                <StatusAction
+                  label="포트 작업 결과 입력"
+                  primary
+                  disabled={loading || !onExecuteTarget}
+                  onClick={() => onExecuteTarget?.(firstExecutableTarget)}
+                />
+              ) : null}
+              {operation.availableActions.includes("COMPLETE") ? (
+                <StatusAction
+                  label="전체 완료"
+                  primary
+                  disabled={loading}
+                  onClick={() => setCompletionTargetId("operation")}
+                />
+              ) : null}
+              {operation.availableActions.includes("END_REMAINING") ? (
+                <StatusAction
+                  label="남은 작업 종료"
+                  disabled={loading}
+                  onClick={() => setEndRemainingDialogOpen(true)}
+                />
+              ) : null}
+              {operation.availableActions.includes("CANCEL") ? (
+                <StatusAction
+                  label="작업 취소"
+                  danger
+                  disabled={loading}
+                  onClick={() => setVoidDialogOpen(true)}
+                />
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : (
+        <DetailHeader
+          meta={[
+            `작업 #${operation.id}`,
+            operation.workType,
+            plannedPeriod(operation),
+          ]}
+          title={titleView}
+          status={
+            editingTitle ? null : <WorkStatusBadge status={operation.status} />
+          }
+          summary={<WorkOperationHeadSummary operation={operation} />}
+          primaryAction={editingTitle ? null : nextStep}
+          actions={editingTitle ? null : otherSteps}
+        />
+      )}
 
       {voided || (canceled && operation.voidReason) ? (
-        <div className="mt-4 rounded-md border border-[#e1c9c2] bg-[#faf4f2] p-3 text-sm text-[#69483f]">
-          <p className="font-bold">
+        <div
+          data-detail-head
+          className="mt-4 rounded-md border border-border bg-muted p-3 text-sm text-foreground-subtle lg:mt-0 lg:rounded-none lg:border-0 lg:px-(--pane-x) lg:py-2"
+        >
+          <p className="font-semibold">
             이 작업은 취소되었으며 작업으로 인한 변경은 모두 복구되었습니다.
           </p>
-          <p className="mt-1">
-            {operation.voidedAt ? ` · ${operation.voidedAt.slice(0, 10)}` : ""}{" "}
-            사유 : {operation.voidReason ?? " 없음"}
+          <p className="mt-1 lg:mt-0">
+            {operation.voidedAt ? `${operation.voidedAt.slice(0, 10)} · ` : ""}
+            사유: {operation.voidReason ?? " 없음"}
           </p>
         </div>
       ) : null}
@@ -308,7 +384,7 @@ export function OperationResult({
           }}
         />
       ) : null}
-    </div>
+    </DetailCard>
   );
 }
 
@@ -324,9 +400,9 @@ function PhoneDates({
   const end = operation.plannedEndDate ?? start;
   const ended = operation.actualEndAt?.slice(0, 10);
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5c6a60] lg:hidden">
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground lg:hidden">
       {terminal ? null : (
-        <span className="rounded-full bg-border-subtle px-2 py-0.5 text-xs font-semibold text-[#435047]">
+        <span className="rounded-full bg-border-subtle px-2 py-0.5 text-xs font-semibold text-foreground-subtle">
           {operationStatusLabel(operation.status)}
         </span>
       )}
@@ -366,8 +442,8 @@ function StatusAction({
   const color = primary
     ? "border-primary bg-primary text-white"
     : danger
-      ? "border-[#e2b5aa] bg-white text-[#a33a24]"
-      : "border-input bg-white text-[#34503b]";
+      ? "border-destructive-border bg-white text-destructive"
+      : "border-input bg-white text-foreground-subtle";
 
   return (
     <button

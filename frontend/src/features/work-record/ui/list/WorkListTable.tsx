@@ -56,7 +56,7 @@ export function WorkListTable({
       relatedOperationIds={relatedOperationIds}
       selectedId={selectedId}
       settingsKey="workRecord.management"
-      title="작업 목록"
+      title="작업"
       toolbar={toolbar}
       totalElements={totalElements}
       totalPages={totalPages}

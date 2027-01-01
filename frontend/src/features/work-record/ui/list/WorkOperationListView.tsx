@@ -90,12 +90,13 @@ export function WorkOperationListView({
         <TabError message={error} />
 
         <TabSplit
+          flush
           mobileDetail
           resizeKey="work.list"
           selectionInUrl={false}
           columns="lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         >
-          <div className="flex min-h-0 flex-col gap-3">
+          <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-0">
             <div className="min-h-0 flex-1">
               <WorkListTable
                 hasAppliedFilters={

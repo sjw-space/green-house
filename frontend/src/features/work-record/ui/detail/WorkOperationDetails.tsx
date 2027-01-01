@@ -11,6 +11,12 @@ import {
 } from "@/entities/farm/workTypes";
 import { workOperationDetailsQueryOptions } from "../../model/workRecordQueryOptions";
 import type { WorkOperationDetail } from "../../model/types";
+import { DetailField, DetailFields } from "@/shared/ui/DetailCard";
+import { folderTabClass } from "@/shared/ui/FilterTabs";
+import {
+  operationTotals,
+  progressCounts,
+} from "../../lib/workOperationDisplay";
 import { operationStatusLabel } from "../common/workOperationLabels";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
 import { WorkOperationFlowGraph } from "./WorkOperationFlowGraph";
@@ -60,6 +66,7 @@ export function WorkOperationDetails({
   onSelectOperation: (id: number) => void;
   onSelectRelated: (id: number) => void;
 }) {
+  const mobile = useMobileLayout() === true;
   const appEnvironment = useAppEnvironment();
   const graphEnabled = appEnvironment === "dev";
   const visibleTabs = TABS.filter(
@@ -85,21 +92,25 @@ export function WorkOperationDetails({
   );
 
   return (
-    <section className="mt-4 overflow-hidden rounded-md border border-border bg-background">
+    <section className="mt-4 overflow-hidden rounded-md border border-border bg-background lg:mt-0 lg:rounded-none lg:border-0 lg:bg-white">
       <div
         aria-label="작업 상세 정보"
-        className="flex border-b border-border bg-white px-2"
+        className="flex border-b border-border bg-white px-2 lg:mx-(--pane-x) lg:gap-1 lg:border-input lg:px-0 lg:pt-2"
         role="tablist"
       >
         {visibleTabs.map((tab) => (
           <button
             aria-controls={`work-detail-${operation.id}-${tab.id}`}
             aria-selected={activeTab === tab.id}
-            className={`border-b-2 px-4 py-3 text-sm font-bold transition-colors max-lg:px-3 max-lg:whitespace-nowrap ${
-              activeTab === tab.id
-                ? "border-primary text-[#10783a]"
-                : "border-transparent text-neutral hover:text-foreground-subtle"
-            }`}
+            className={
+              mobile
+                ? `border-b-2 px-3 py-3 text-sm font-bold whitespace-nowrap transition-colors ${
+                    activeTab === tab.id
+                      ? "border-primary text-primary-strong"
+                      : "border-transparent text-neutral hover:text-foreground-subtle"
+                  }`
+                : folderTabClass(activeTab === tab.id)
+            }
             id={`work-detail-tab-${operation.id}-${tab.id}`}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -114,7 +125,7 @@ export function WorkOperationDetails({
 
       <div
         aria-labelledby={`work-detail-tab-${operation.id}-${activeTab}`}
-        className="p-4"
+        className="p-4 lg:px-(--pane-x) lg:py-3"
         id={`work-detail-${operation.id}-${activeTab}`}
         role="tabpanel"
       >
@@ -165,14 +176,7 @@ function OverviewTab({
 }) {
   // Wider screens list related work below the work list.
   const mobile = useMobileLayout() === true;
-  const orchidGroupCount = operation.targets.filter(
-    (target) => target.targetReferenceType === "ORCHID_GROUP",
-  ).length;
-  const inboundCount = operation.targets.length - orchidGroupCount;
-  const totalQuantity = operation.targets.reduce(
-    (sum, target) => sum + target.quantitySnapshot,
-    0,
-  );
+  const totals = operationTotals(operation);
   const sameDay = operation.plannedEndDate === operation.plannedStartDate;
   const period =
     operation.plannedEndDate && !(mobile && sameDay)
@@ -212,6 +216,8 @@ function OverviewTab({
       : []),
   ];
 
+  if (!mobile) return <WideOverview operation={operation} details={details} />;
+
   return (
     <div className="space-y-5">
       <div>
@@ -231,9 +237,9 @@ function OverviewTab({
       <div className="border-t border-border pt-4">
         <SectionTitle>대상 및 진행 요약</SectionTitle>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <SummaryValue label="난 묶음" value={`${orchidGroupCount}개`} />
-          <SummaryValue label="입고 대상" value={`${inboundCount}건`} />
-          <SummaryValue label="계획 수량" value={`${totalQuantity}분`} />
+          <SummaryValue label="난 묶음" value={`${totals.orchidGroups}개`} />
+          <SummaryValue label="입고 대상" value={`${totals.inbounds}건`} />
+          <SummaryValue label="계획 수량" value={`${totals.quantity}분`} />
           <SummaryValue
             label="진행률"
             value={`${operation.progress.progressPercent}%`}
@@ -245,6 +251,55 @@ function OverviewTab({
         <PhoneRelatedWork operation={operation} onSelect={onSelectRelated} />
       ) : null}
     </div>
+  );
+}
+
+/** The title block above already shows the type, state, period, figures and memo. */
+function WideOverview({
+  operation,
+  details,
+}: {
+  operation: WorkOperation;
+  details: Array<{ key: string; label: string; value: string }>;
+}) {
+  const { actualStartAt, actualEndAt, worker } = operation;
+  return (
+    <>
+      {actualStartAt || actualEndAt || worker ? (
+        <DetailFields
+          inset={false}
+          className="mb-3 border-b border-border-subtle pb-3"
+        >
+          <DetailField
+            label="실제 시작"
+            value={actualStartAt && formatDateTime(actualStartAt)}
+          />
+          <DetailField
+            label="실제 완료"
+            value={actualEndAt && formatDateTime(actualEndAt)}
+          />
+          <DetailField label="작업자" value={worker} />
+        </DetailFields>
+      ) : null}
+      {details.length > 0 ? (
+        <>
+          <SectionTitle>작업별 정보</SectionTitle>
+          <DetailFields inset={false} className="mt-2">
+            {details.map((item) => (
+              <DetailField
+                key={item.key}
+                label={item.label}
+                value={item.value}
+              />
+            ))}
+          </DetailFields>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          추가로 입력된 작업 정보가 없습니다.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -280,7 +335,7 @@ function ExecutionTab({
           {executions.length > 0 ? "실행 회차" : "완료 기록"}
         </SectionTitle>
         {dateCorrections.map((event) => (
-          <p key={event.id} className="mt-2 text-xs text-[#85550e]">
+          <p key={event.id} className="mt-2 text-xs text-warning lg:text-meta">
             작업일 {event.beforeWorkDate} → {event.afterWorkDate} ·{" "}
             {event.reason}
             {event.worker ? ` · ${event.worker}` : ""} ·{" "}
@@ -289,17 +344,17 @@ function ExecutionTab({
           </p>
         ))}
         {executions.length > 0 ? (
-          <ol className="mt-3 space-y-2">
+          <ol className="mt-3 space-y-2 lg:mt-1 lg:space-y-0 lg:divide-y lg:divide-border-subtle">
             {executions.map((execution, index) => (
               <li
-                className="rounded-md border border-border bg-white p-3"
+                className="rounded-md border border-border bg-white p-3 lg:rounded-none lg:border-x-0 lg:px-0 lg:first:border-t-0 lg:last:border-b-0"
                 key={execution.id}
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-bold text-foreground-subtle">
+                  <p className="text-sm font-bold text-foreground-subtle lg:font-semibold">
                     {index + 1}회차 · {resultTypeLabel(execution.resultType)}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground lg:text-meta">
                     {formatDateTime(execution.appliedAt)}
                     {execution.worker ? ` · ${execution.worker}` : ""}
                   </p>
@@ -342,7 +397,7 @@ function DetailList({
           <dt className="text-xs font-semibold text-muted-foreground">
             {item.label}
           </dt>
-          <dd className="mt-1 text-sm font-semibold break-words whitespace-pre-wrap text-[#26352b]">
+          <dd className="mt-1 text-sm font-semibold break-words whitespace-pre-wrap text-foreground">
             {item.value}
           </dd>
         </div>
@@ -355,7 +410,7 @@ function SummaryValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-white p-3 ring-1 ring-border">
       <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-bold text-[#26352b]">{value}</p>
+      <p className="mt-1 text-lg font-bold text-foreground">{value}</p>
     </div>
   );
 }
@@ -364,20 +419,7 @@ function ProgressSummary({ operation }: { operation: WorkOperation }) {
   return (
     <div className="mt-3 rounded-md bg-neutral-soft p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground-subtle">
-        <span>
-          완료 {operation.progress.completed} · 진행{" "}
-          {operation.progress.inProgress}
-          {operation.progress.partial > 0
-            ? ` · 부분 ${operation.progress.partial}`
-            : ""}
-          {` · 대기 ${operation.progress.pending}`}
-          {operation.progress.skipped > 0
-            ? ` · 건너뜀 ${operation.progress.skipped}`
-            : ""}
-          {operation.progress.failed > 0
-            ? ` · 실패 ${operation.progress.failed}`
-            : ""}
-        </span>
+        <span>{progressCounts(operation.progress)}</span>
         <span>{operation.progress.progressPercent}%</span>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-border">

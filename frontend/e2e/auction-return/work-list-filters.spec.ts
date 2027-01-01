@@ -143,7 +143,7 @@ test("management checkbox sits below the filter rows and applies, resets, and fo
     .poll(() => new URL(page.url()).searchParams.get("scope"))
     .toBe("ALL");
 
-  await page.getByRole("button", { name: "캘린더 보기", exact: true }).click();
+  await page.getByRole("button", { name: "달력 보기", exact: true }).click();
   await trigger.click();
   await checkbox.check();
   await apply.click();
