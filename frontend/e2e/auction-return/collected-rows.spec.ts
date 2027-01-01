@@ -320,3 +320,34 @@ test("phones only show excluded rows", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "제외 취소" })).toBeHidden();
   await expect(page.getByRole("button", { name: "줄 추가" })).toBeHidden();
 });
+
+test("every row of a day is listed at once and the one in the URL is brought into view", async ({
+  page,
+  context,
+}) => {
+  // The longest day so far had 68 rows.
+  const rows = [
+    readRow,
+    ...Array.from({ length: 66 }, (_, index) => ({
+      ...readRow,
+      resultId: 200 + index,
+      auctionNumber: `202-${index + 1}`,
+      rowNumber: index + 2,
+    })),
+    addedRow,
+  ];
+  const sizes = new Set<string | null>();
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/auction-results/rows")
+      sizes.add(url.searchParams.get("size"));
+  });
+  await openDay(page, context, () => rows);
+  const list = page.getByRole("region", { name: "수집된 결과 행" });
+  await expect(list.locator("tbody tr")).toHaveCount(68);
+  await expect(list.getByRole("button", { name: "다음" })).toHaveCount(0);
+  expect([...sizes]).toEqual(["100"]);
+
+  await page.goto("/sales/auction-results?row=91");
+  await expect(list.getByRole("cell", { name: "201-40" })).toBeInViewport();
+});

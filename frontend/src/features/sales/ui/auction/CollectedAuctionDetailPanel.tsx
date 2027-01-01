@@ -42,6 +42,7 @@ import {
 import {
   resultDocuments,
   resultStatusFilters,
+  truncatedRowsText,
   type CollectedAuctionDetailView,
   type ResultView,
 } from "./collectedAuctionDetailView";
@@ -231,12 +232,10 @@ type DetailPanelProps = {
   | "loading"
   | "error"
   | "status"
-  | "page"
-  | "hasNext"
+  | "truncated"
   | "onSelect"
   | "onClearRow"
   | "onStatusChange"
-  | "onPageChange"
 >;
 
 /**
@@ -361,14 +360,13 @@ function DesktopCollectedAuctionDetail({
     loading,
     error,
     status,
-    page,
-    hasNext,
+    truncated,
+    requested,
     view,
     documents,
     filters,
     onSelect,
     onStatusChange,
-    onPageChange,
     onViewChange,
     onOpenMatching,
     onChangeConnection,
@@ -462,6 +460,7 @@ function DesktopCollectedAuctionDetail({
                     isLoading={loading}
                     onRowClick={onSelect}
                     selectedRowId={selectedRowId}
+                    scrollToSelected={requested !== undefined}
                     settingsKey="sales.faxAuctionResultRows"
                     mobileCard={(row) => (
                       <>
@@ -496,31 +495,10 @@ function DesktopCollectedAuctionDetail({
                     남습니다.
                   </p>
                 )}
-                {(page > 0 || hasNext) && (
-                  <div
-                    className="flex shrink-0 items-center justify-end gap-1 border-t border-border-subtle px-(--pane-x) py-0.5 text-sm tabular-nums"
-                    aria-label="페이지 이동"
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={page === 0 || loading}
-                      onClick={() => onPageChange(page - 1)}
-                    >
-                      이전
-                    </Button>
-                    <span>{page + 1}쪽</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={!hasNext || loading}
-                      onClick={() => onPageChange(page + 1)}
-                    >
-                      다음
-                    </Button>
-                  </div>
+                {truncated && (
+                  <p className="shrink-0 px-(--pane-x) py-1.5 text-meta text-muted-foreground">
+                    {truncatedRowsText}
+                  </p>
                 )}
               </div>
             )}

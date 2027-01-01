@@ -23,6 +23,7 @@ import {
   type Group,
   type ResultFilter,
 } from "./auction/collectedAuctionDisplay";
+import { RESULT_ROW_LIMIT } from "./auction/collectedAuctionDetailView";
 import { CollectedAuctionAutoMatch } from "./auction/CollectedAuctionAutoMatch";
 import { TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { formatShortDate } from "@/shared/lib/dateFormat";
@@ -45,10 +46,9 @@ const emptyGroupFilters = () => ({
 });
 type GroupFilters = ReturnType<typeof emptyGroupFilters>;
 const groupFilterKeys = Object.keys(emptyGroupFilters());
-const groupDetailParams = ["group", "row", "rowPage", "status"];
+const groupDetailParams = ["group", "row", "status"];
 const groupPageSizes = [10, 20, 50];
 const defaultGroupPageSize = 20;
-const resultRowPageSize = 30;
 
 function writeGroupFilters(params: URLSearchParams, filters: GroupFilters) {
   for (const [key, value] of Object.entries(filters)) {
@@ -196,7 +196,6 @@ export function SalesAuctionResultsPage() {
   const size = groupPageSizes.includes(requestedSize)
     ? requestedSize
     : defaultGroupPageSize;
-  const rowPage = pageNumber(params.get("rowPage"));
   const statusParam = params.get("status");
   const status =
     statusParam === "MATCH_PENDING" ||
@@ -285,11 +284,11 @@ export function SalesAuctionResultsPage() {
     auctionHouseId: selected?.auctionHouseId ?? "",
     auctionNumber,
     status,
-    page: rowPage,
-    size: resultRowPageSize,
+    page: 0,
+    size: RESULT_ROW_LIMIT,
   });
   const rows = useQuery({
-    queryKey: salesQueryKeys.collectedResults.rowPage(
+    queryKey: salesQueryKeys.collectedResults.rowList(
       selectedGroupKey,
       detailQuery,
     ),
@@ -302,15 +301,15 @@ export function SalesAuctionResultsPage() {
     refetchInterval: 30_000,
   });
 
-  // The original sheets stay reachable from an empty status tab or a later page.
+  // The original sheets stay reachable from an empty status tab.
   const documentQuery = groupQueryString({
     auctionDate: selected?.auctionDate ?? "",
     auctionHouseId: selected?.auctionHouseId ?? "",
     page: 0,
-    size: resultRowPageSize,
+    size: RESULT_ROW_LIMIT,
   });
   const documentRows = useQuery({
-    queryKey: salesQueryKeys.collectedResults.rowPage(
+    queryKey: salesQueryKeys.collectedResults.rowList(
       selectedGroupKey,
       documentQuery,
     ),
@@ -334,7 +333,7 @@ export function SalesAuctionResultsPage() {
   function selectGroup(group: Group) {
     write((next) => {
       next.set("group", groupKey(group));
-      for (const name of ["row", "rowPage", "status"]) next.delete(name);
+      for (const name of ["row", "status"]) next.delete(name);
       openMobileDetailParam(next);
     }, "push");
   }
@@ -344,19 +343,14 @@ export function SalesAuctionResultsPage() {
     write((next) => {
       if (value) next.set("status", value);
       else next.delete("status");
-      next.delete("rowPage");
       next.delete("row");
     }, "push");
   }
 
-  /** 직접 추가한 줄은 목록 끝에 붙으므로 마지막 쪽에서 고른다. */
+  /** 직접 추가한 줄은 목록 끝에 붙는다. 상태 탭에 가려지지 않게 전체에서 고른다. */
   function selectAddedRow(resultId: number) {
-    const before =
-      (selected?.resultCount ?? 0) + (selected?.excludedCount ?? 0);
     write((next) => {
       next.delete("status");
-      if (auctionNumber) next.delete("rowPage");
-      else next.set("rowPage", String(Math.floor(before / resultRowPageSize)));
       next.set("row", String(resultId));
     }, "push");
   }
@@ -530,8 +524,7 @@ export function SalesAuctionResultsPage() {
             loading={rows.isPending}
             error={rows.error?.message}
             status={status}
-            page={rowPage}
-            hasNext={rows.data?.hasNext}
+            truncated={rows.data?.hasNext}
             onStatusChange={selectStatus}
             onRowAdded={selectAddedRow}
             onSelect={(row) =>
@@ -545,12 +538,6 @@ export function SalesAuctionResultsPage() {
               )
             }
             onClearRow={() => write((url) => url.delete("row"))}
-            onPageChange={(value) =>
-              write((url) => {
-                url.set("rowPage", String(value));
-                url.delete("row");
-              }, "push")
-            }
           />
         </TabSplit>
       </TabLayout>

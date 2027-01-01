@@ -3,6 +3,10 @@ import type { Group, Result, ResultFilter } from "./collectedAuctionDisplay";
 
 export type ResultView = "rows" | "source";
 
+/** 한 경매의 결과는 결과지 몇 장이라 쪽을 나누지 않고 한 번에 받는다. API가 받는 최대치다. */
+export const RESULT_ROW_LIMIT = 100;
+export const truncatedRowsText = `결과가 많아 앞의 ${RESULT_ROW_LIMIT}건만 보입니다. 상태를 고르거나 경매번호로 찾아 주세요.`;
+
 export type ResultStatusFilter = { value: ResultFilter; count?: number };
 
 /** 경매 결과 상세의 PC 화면과 휴대폰 화면이 함께 받는 값. */
@@ -18,8 +22,8 @@ export type CollectedAuctionDetailView = {
   loading: boolean;
   error?: string;
   status: ResultFilter;
-  page: number;
-  hasNext?: boolean;
+  /** 한 번에 받는 수(`RESULT_ROW_LIMIT`)보다 결과 행이 많아 뒤쪽이 빠졌는지. */
+  truncated?: boolean;
   view: ResultView;
   /** 결과지(팩스 문서)별 결과 행. 상태 탭을 바꿔도 묶음의 결과지가 그대로 남는다. */
   documents: ReadonlyMap<string, Result[]>;
@@ -28,7 +32,6 @@ export type CollectedAuctionDetailView = {
   /** URL에서 결과 행 선택을 지운다(기록을 남기지 않음). */
   onClearRow: () => void;
   onStatusChange: (value: ResultFilter) => void;
-  onPageChange: (value: number) => void;
   onViewChange: (value: ResultView) => void;
   onOpenMatching: (
     trigger: HTMLButtonElement,

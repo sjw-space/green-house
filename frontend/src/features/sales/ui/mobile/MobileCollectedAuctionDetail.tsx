@@ -11,7 +11,10 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { OpenConnectionTask } from "../auction/CollectedAuctionConnectionDialog";
 import { CollectedAuctionReview } from "../auction/CollectedAuctionReview";
 import { CollectedAuctionSourcePanel } from "../auction/CollectedAuctionSourcePanel";
-import type { CollectedAuctionDetailView } from "../auction/collectedAuctionDetailView";
+import {
+  truncatedRowsText,
+  type CollectedAuctionDetailView,
+} from "../auction/collectedAuctionDetailView";
 import {
   gradeLabel,
   label,
@@ -295,7 +298,7 @@ function ResultRows({
   rowsRef: RefObject<HTMLDivElement | null>;
   onOpenRow: (row: Result) => void;
 }) {
-  const { rows, loading, error, page, hasNext, onPageChange } = detail;
+  const { rows, loading, error, truncated } = detail;
   return (
     <div
       ref={rowsRef}
@@ -328,31 +331,8 @@ function ResultRows({
           ))}
         </ul>
       )}
-      {(page > 0 || hasNext) && (
-        <nav
-          aria-label="결과 행 페이지"
-          className="flex items-center justify-between gap-2"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 min-w-20"
-            disabled={page === 0 || loading}
-            onClick={() => onPageChange(page - 1)}
-          >
-            이전
-          </Button>
-          <span className="text-sm tabular-nums">{page + 1}쪽</span>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 min-w-20"
-            disabled={!hasNext || loading}
-            onClick={() => onPageChange(page + 1)}
-          >
-            다음
-          </Button>
-        </nav>
+      {truncated && (
+        <p className="text-sm text-muted-foreground">{truncatedRowsText}</p>
       )}
     </div>
   );
