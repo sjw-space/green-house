@@ -86,19 +86,18 @@ export function MaterialView({
       {
         accessorKey: "code",
         header: "자재코드",
-        size: 110,
-        meta: { cellClassName: "font-semibold text-[#16793a]" },
+        size: 88,
       },
-      { accessorKey: "category", header: "종류", size: 90 },
+      { accessorKey: "category", header: "종류", size: 56 },
       {
         accessorKey: "name",
         header: "자재명",
-        size: 180,
+        size: 168,
         meta: { cellClassName: "font-semibold" },
       },
-      { accessorKey: "manufacturer", header: "제조사", size: 130 },
-      { accessorKey: "specification", header: "규격/용량", size: 140 },
-      { accessorKey: "storageLocation", header: "보관 위치", size: 130 },
+      { accessorKey: "manufacturer", header: "제조사", size: 112 },
+      { accessorKey: "specification", header: "규격/용량", size: 96 },
+      { accessorKey: "storageLocation", header: "보관 위치", size: 108 },
       {
         accessorKey: "status",
         header: "상태",
@@ -109,13 +108,13 @@ export function MaterialView({
             {row.original.status === "ACTIVE" ? "활성" : "비활성"}
           </StatusBadge>
         ),
-        size: 90,
+        size: 58,
       },
       {
         accessorKey: "registeredAt",
         header: "등록일",
         cell: ({ row }) => formatShortDate(row.original.registeredAt),
-        size: 100,
+        size: 74,
       },
     ],
     [],
@@ -123,8 +122,8 @@ export function MaterialView({
   return (
     <TabStack>
       <TabSplit
-        columns="lg:grid-cols-[minmax(0,1fr)_22rem]"
-        gap="gap-3"
+        columns="lg:grid-cols-[minmax(0,1.87fr)_minmax(22rem,1fr)]"
+        flush
         mobileDetail
         resizeKey="inventory.material"
         selectionInUrl={false}
@@ -150,8 +149,8 @@ export function MaterialView({
           selectedRowId={selected == null ? null : String(selected.id)}
           settingsKey="inventory.materials"
           pageList
-          title="자재 목록"
-          totalLabel={`총 ${pageData.totalElements.toLocaleString()}개`}
+          title="자재"
+          totalLabel={`${pageData.totalElements.toLocaleString()}개`}
           totalPages={pageData.totalPages}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
@@ -185,7 +184,7 @@ export function MaterialView({
         />
 
         {selected ? (
-          <DetailCard>
+          <DetailCard className="flex flex-col">
             <DetailHeader
               meta={[selected.code, selected.category]}
               title={selected.name}
@@ -291,13 +290,13 @@ export function MaterialView({
               }
             />
             {actionError?.id === selected.id ? (
-              <InlineError className="mx-3 mt-2">
+              <InlineError className="mx-(--pane-x) mt-2">
                 {actionError.message}
               </InlineError>
             ) : null}
             {editing ? (
               <form
-                className="grid gap-3 px-3 py-2"
+                className="grid gap-3 px-(--pane-x) py-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   setActionError(null);
@@ -390,7 +389,7 @@ export function MaterialView({
                     }
                   />
                 </FormField>
-                <label className="space-y-1 text-xs font-semibold text-[#425047]">
+                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
                   <span>사용 방법</span>
                   <Textarea
                     value={form.usage}
@@ -407,15 +406,20 @@ export function MaterialView({
                 </div>
               </form>
             ) : (
-              <DetailFields>
-                <DetailField label="제조사" value={selected.manufacturer} />
-                <DetailField label="규격/용량" value={selected.specification} />
-                <DetailField
-                  label="사용 방법"
-                  value={selected.usage}
-                  span="full"
-                />
-              </DetailFields>
+              <div data-detail-head>
+                <DetailFields>
+                  <DetailField label="제조사" value={selected.manufacturer} />
+                  <DetailField
+                    label="규격/용량"
+                    value={selected.specification}
+                  />
+                  <DetailField
+                    label="사용 방법"
+                    value={selected.usage}
+                    span="full"
+                  />
+                </DetailFields>
+              </div>
             )}
             <DetailFooterMeta
               items={[

@@ -47,8 +47,8 @@ const connectedGroupColumns: ColumnDef<ConnectedOrchidGroup, unknown>[] = [
   },
   {
     accessorKey: "quantity",
-    header: "수량(분)",
-    cell: ({ row }) => row.original.quantity.toLocaleString(),
+    header: "수량",
+    cell: ({ row }) => `${row.original.quantity.toLocaleString()}분`,
     size: 90,
     meta: { align: "right" },
   },
@@ -65,7 +65,7 @@ const connectedGroupColumns: ColumnDef<ConnectedOrchidGroup, unknown>[] = [
   {
     accessorKey: "latestWork",
     header: "최근 작업",
-    cell: ({ row }) => row.original.latestWork ?? "-",
+    cell: ({ row }) => formatShortDate(row.original.latestWork),
     size: 110,
   },
 ];
@@ -164,10 +164,9 @@ export function VarietyView({
       {
         accessorKey: "code",
         header: "품종코드",
-        size: 110,
-        meta: { cellClassName: "font-semibold text-[#16793a]" },
+        size: 86,
       },
-      { accessorKey: "genus", header: "속", size: 120 },
+      { accessorKey: "genus", header: "속", size: 88 },
       {
         accessorKey: "name",
         header: "품종명",
@@ -177,10 +176,10 @@ export function VarietyView({
             {row.original.unnamed ? <UnnamedNote /> : null}
           </>
         ),
-        size: 180,
+        size: 138,
         meta: { cellClassName: "font-semibold" },
       },
-      { accessorKey: "potSize", header: "기본 화분", size: 100 },
+      { accessorKey: "potSize", header: "기본 화분", size: 76 },
       {
         accessorKey: "status",
         header: "상태",
@@ -191,13 +190,13 @@ export function VarietyView({
             {row.original.status === "ACTIVE" ? "활성" : "비활성"}
           </StatusBadge>
         ),
-        size: 90,
+        size: 58,
       },
       {
         accessorKey: "registeredAt",
         header: "등록일",
         cell: ({ row }) => formatShortDate(row.original.registeredAt),
-        size: 100,
+        size: 74,
       },
     ],
     [],
@@ -207,7 +206,7 @@ export function VarietyView({
     <TabStack>
       <TabSplit
         columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(25rem,1.5fr)]"
-        gap="gap-3"
+        flush
         mobileDetail
         resizeKey="inventory.variety"
         selectionInUrl={false}
@@ -233,8 +232,8 @@ export function VarietyView({
           selectedRowId={selected == null ? null : String(selected.id)}
           settingsKey="inventory.varieties"
           pageList
-          title="품종 목록"
-          totalLabel={`총 ${pageData.totalElements.toLocaleString()}개`}
+          title="품종"
+          totalLabel={`${pageData.totalElements.toLocaleString()}개`}
           totalPages={pageData.totalPages}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
@@ -272,7 +271,7 @@ export function VarietyView({
                     <span
                       role="img"
                       aria-label={`품종 색상 ${selected.color}`}
-                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 max-lg:mr-1.5 max-lg:inline-block max-lg:align-[-0.1em]"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 max-lg:mr-1.5 max-lg:inline-block max-lg:align-[-0.1em] lg:rounded-[2px]"
                       style={{ backgroundColor: selected.color }}
                     />
                   ) : null}
@@ -398,13 +397,13 @@ export function VarietyView({
               }
             />
             {actionError?.id === selected.id ? (
-              <InlineError className="mx-3 mt-2">
+              <InlineError className="mx-(--pane-x) mt-2">
                 {actionError.message}
               </InlineError>
             ) : null}
             {editing ? (
               <form
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-2"
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-(--pane-x) py-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   setActionError(null);
@@ -499,7 +498,7 @@ export function VarietyView({
                     setForm((current) => ({ ...current, color }))
                   }
                 />
-                <label className="space-y-1 text-xs font-semibold text-[#425047]">
+                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
                   <span>특징/설명</span>
                   <Textarea
                     value={form.description}
@@ -511,7 +510,7 @@ export function VarietyView({
                     }
                   />
                 </label>
-                <label className="space-y-1 text-xs font-semibold text-[#425047]">
+                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
                   <span>메모</span>
                   <Textarea
                     value={form.memo}
@@ -534,30 +533,34 @@ export function VarietyView({
                 {selected.alias?.trim() ||
                 selected.description?.trim() ||
                 selected.memo?.trim() ? (
-                  <DetailFields>
-                    <DetailField label="별칭" value={selected.alias} />
-                    <DetailField
-                      label="특징/설명"
-                      value={selected.description}
-                      span="full"
-                    />
-                    <DetailField
-                      label="메모"
-                      value={selected.memo}
-                      span="full"
-                    />
-                  </DetailFields>
+                  <div data-detail-head>
+                    <DetailFields>
+                      <DetailField label="별칭" value={selected.alias} />
+                      <DetailField
+                        label="특징/설명"
+                        value={selected.description}
+                        span="full"
+                      />
+                      <DetailField
+                        label="메모"
+                        value={selected.memo}
+                        span="full"
+                      />
+                    </DetailFields>
+                  </div>
                 ) : null}
                 {merges.length ? (
                   <section
                     aria-label="이름 기록"
-                    className="border-t border-border-subtle px-3 py-2"
+                    className="px-(--pane-x) py-2 max-lg:border-t max-lg:border-border-subtle lg:py-2.5"
                   >
-                    <h3 className="text-sm font-bold">이름 기록</h3>
+                    <h3 className="text-sm font-bold lg:font-semibold">
+                      이름 기록
+                    </h3>
                     <ul className="mt-1 max-h-40 divide-y divide-border-subtle overflow-y-auto text-sm">
                       {merges.map((record) => (
                         <li key={record.id} className="flex gap-3 py-1.5">
-                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                          <span className="shrink-0 text-muted-foreground tabular-nums lg:text-meta">
                             {formatShortDate(record.mergedAt)}
                           </span>
                           <span className="min-w-0 break-words">
@@ -569,9 +572,10 @@ export function VarietyView({
                   </section>
                 ) : null}
                 {/* 연결된 난 묶음 표는 패널의 남은 높이를 모두 차지하고 그 안에서 스크롤한다. */}
-                <div className="flex min-h-[16rem] flex-1 flex-col px-3 py-2">
+                <div className="flex min-h-[16rem] flex-1 flex-col max-lg:px-3 max-lg:py-2 lg:border-t lg:border-border-strong">
                   <div className="min-h-0 flex-1">
                     <DataTable
+                      section
                       columns={connectedGroupColumns}
                       data={connectedGroups}
                       emptyMessage="연결된 난 묶음 없음"

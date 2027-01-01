@@ -24,6 +24,7 @@ import {
   createInboundEditForm,
   INBOUND_STATUS_LABELS,
   INBOUND_TYPE_LABELS,
+  inboundStatusTone,
   toOptionalNumber,
 } from "../../lib/inboundUi";
 import { DetailRow } from "../common/InventoryPrimitives";
@@ -61,6 +62,8 @@ export function InboundDetailCard({
   onOpenPottingVoid: () => void;
 }) {
   const groups = record.createdOrchidGroups;
+  const stats = inboundStats(record);
+  const dueDateInStats = stats.some(({ label }) => label === "포트 예정일");
   const editButton = record.editable ? (
     <DetailActionButton
       onClick={() => onToggleEditing(!editing, createInboundEditForm(record))}
@@ -80,7 +83,7 @@ export function InboundDetailCard({
         meta={[
           `입고 #${record.id}`,
           INBOUND_TYPE_LABELS[record.inboundType],
-          record.inboundDate,
+          formatShortDate(record.inboundDate),
           record.genus,
         ]}
         title={record.varietyName}
@@ -89,7 +92,7 @@ export function InboundDetailCard({
             {INBOUND_STATUS_LABELS[record.status]}
           </StatusBadge>
         }
-        summary={<DetailStats items={inboundStats(record)} />}
+        summary={<DetailStats items={stats} />}
         primaryAction={editing ? editButton : (pottingButton ?? editButton)}
         actions={
           editing ? null : (
@@ -121,18 +124,28 @@ export function InboundDetailCard({
         <>
           <DetailNote label="메모" value={record.memo} />
           {record.tempLocation?.trim() ||
-          record.pottingDueDate ||
+          (record.pottingDueDate && !dueDateInStats) ||
           record.worker?.trim() ? (
-            <DetailFields className="border-b border-border-subtle">
-              <DetailField label="임시 위치" value={record.tempLocation} />
-              <DetailField label="포트 예정일" value={record.pottingDueDate} />
-              <DetailField label="작업자" value={record.worker} />
-            </DetailFields>
+            <div data-detail-head>
+              <DetailFields className="max-lg:border-b max-lg:border-border-subtle">
+                <DetailField label="임시 위치" value={record.tempLocation} />
+                <DetailField
+                  label="포트 예정일"
+                  value={
+                    !dueDateInStats && record.pottingDueDate
+                      ? formatShortDate(record.pottingDueDate)
+                      : null
+                  }
+                />
+                <DetailField label="작업자" value={record.worker} />
+              </DetailFields>
+            </div>
           ) : null}
           {/* 배치된 난 묶음 표는 입고 유형과 무관하게 남은 높이를 모두 차지한다. */}
-          <div className="flex min-h-[14rem] flex-1 flex-col px-3 py-2">
+          <div className="flex min-h-[14rem] flex-1 flex-col max-lg:px-3 max-lg:py-2">
             <div className="min-h-0 flex-1">
               <DataTable
+                section
                 columns={inboundGroupColumns}
                 data={groups}
                 emptyMessage="배치된 난 묶음이 없습니다."
@@ -186,12 +199,18 @@ function inboundStats(record: InboundRecord): DetailStatItem[] {
   return items;
 }
 
+function groupStatusTone(status: string) {
+  if (status === "이상") return "red";
+  if (status === "주의") return "orange";
+  return "green";
+}
+
 const inboundGroupColumns: ColumnDef<InboundOrchidGroup, unknown>[] = [
   {
     id: "group",
     header: "묶음",
     cell: ({ row }) => `#${row.original.id}`,
-    size: 70,
+    size: 60,
     meta: { cellClassName: "text-muted-foreground" },
   },
   {
@@ -199,7 +218,7 @@ const inboundGroupColumns: ColumnDef<InboundOrchidGroup, unknown>[] = [
     header: "위치",
     cell: ({ row }) => (
       <>
-        <strong>{row.original.location}</strong>
+        <strong className="font-semibold">{row.original.location}</strong>
         {row.original.placementType ? (
           <span className="ml-1.5 text-muted-foreground">
             {row.original.placementType}
@@ -207,33 +226,35 @@ const inboundGroupColumns: ColumnDef<InboundOrchidGroup, unknown>[] = [
         ) : null}
       </>
     ),
-    size: 180,
+    size: 170,
   },
   {
     accessorKey: "quantity",
-    header: "수량(분)",
-    cell: ({ row }) => row.original.quantity.toLocaleString(),
-    size: 80,
+    header: "수량",
+    cell: ({ row }) => `${row.original.quantity.toLocaleString()}분`,
+    size: 76,
     meta: { align: "right" },
   },
   {
     accessorKey: "potSize",
     header: "화분",
     cell: ({ row }) => row.original.potSize ?? "-",
-    size: 70,
+    size: 62,
   },
   {
     accessorKey: "ageYear",
     header: "년생",
     cell: ({ row }) =>
       row.original.ageYear == null ? "-" : `${row.original.ageYear}년생`,
-    size: 80,
+    size: 68,
   },
   {
     accessorKey: "status",
     header: "상태",
     cell: ({ row }) => (
-      <StatusBadge tone="blue">{row.original.status}</StatusBadge>
+      <StatusBadge tone={groupStatusTone(row.original.status)}>
+        {row.original.status}
+      </StatusBadge>
     ),
     size: 80,
   },
@@ -264,7 +285,7 @@ function InboundEditForm({
         void onSubmit();
       }}
     >
-      <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-3 py-2 @md:grid-cols-2">
+      <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-(--pane-x) py-2 @md:grid-cols-2">
         <DetailRow
           label="입고 유형"
           value={INBOUND_TYPE_LABELS[record.inboundType]}
@@ -337,7 +358,7 @@ function InboundEditForm({
             }
           />
         </FormField>
-        <label className="space-y-1 text-xs font-semibold text-[#425047] @md:col-span-2">
+        <label className="space-y-1 text-xs font-semibold text-foreground-subtle @md:col-span-2">
           <span>메모</span>
           <Textarea
             value={editForm.memo ?? ""}
@@ -350,7 +371,7 @@ function InboundEditForm({
           />
         </label>
       </div>
-      <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-[#fbfcfa] px-3 py-2">
+      <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle px-(--pane-x) py-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           취소
         </Button>
@@ -358,9 +379,4 @@ function InboundEditForm({
       </div>
     </form>
   );
-}
-
-function inboundStatusTone(status: InboundRecord["status"]) {
-  if (status === "CANCELED") return "gray";
-  return "blue";
 }

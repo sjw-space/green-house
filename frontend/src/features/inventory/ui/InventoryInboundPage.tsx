@@ -82,8 +82,8 @@ export function InventoryInboundPage() {
         <TabError message={inbound.error} />
 
         <TabSplit
-          columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,1.5fr)]"
-          gap="gap-3"
+          columns="lg:grid-cols-[minmax(0,1.46fr)_minmax(24rem,1fr)]"
+          flush
           mobileDetail
           resizeKey="inventory.inbound"
           selectionInUrl={false}

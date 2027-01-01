@@ -11,6 +11,7 @@ import type { InboundRecord } from "../../model/types";
 import {
   INBOUND_STATUS_LABELS,
   INBOUND_TYPE_LABELS,
+  inboundStatusTone,
 } from "../../lib/inboundUi";
 
 export function InboundList({
@@ -42,25 +43,26 @@ export function InboundList({
         accessorKey: "inboundDate",
         header: "입고일",
         cell: ({ row }) => formatShortDate(row.original.inboundDate),
-        size: 100,
+        size: 74,
       },
       {
         accessorKey: "inboundType",
         header: "유형",
         cell: ({ row }) => INBOUND_TYPE_LABELS[row.original.inboundType],
-        size: 130,
+        size: 88,
       },
       {
         accessorKey: "varietyName",
         header: "품종명",
-        size: 180,
+        size: 128,
         meta: { cellClassName: "font-semibold" },
       },
       {
         accessorKey: "estimatedQuantity",
         header: "예상",
-        cell: ({ row }) => row.original.estimatedQuantity ?? "-",
-        size: 80,
+        cell: ({ row }) =>
+          row.original.estimatedQuantity?.toLocaleString() ?? "-",
+        size: 56,
         meta: { align: "right" },
       },
       {
@@ -68,19 +70,18 @@ export function InboundList({
         header: "배치 수량",
         cell: ({ row }) =>
           row.original.createdOrchidGroups.length
-            ? row.original.createdOrchidGroups.reduce(
-                (sum, group) => sum + group.quantity,
-                0,
-              )
+            ? row.original.createdOrchidGroups
+                .reduce((sum, group) => sum + group.quantity, 0)
+                .toLocaleString()
             : "-",
-        size: 80,
+        size: 72,
         meta: { align: "right" },
       },
       {
         id: "locations",
         header: "배치 위치",
-        cell: ({ row }) => inboundLocation(row.original) ?? "-",
-        size: 150,
+        cell: ({ row }) => <LocationCell record={row.original} />,
+        size: 138,
       },
       {
         accessorKey: "status",
@@ -96,7 +97,7 @@ export function InboundList({
         accessorKey: "pottingDueDate",
         header: "예정일",
         cell: ({ row }) => formatShortDate(row.original.pottingDueDate),
-        size: 100,
+        size: 74,
       },
       {
         accessorKey: "pottingDate",
@@ -105,7 +106,7 @@ export function InboundList({
           row.original.inboundType === "FLASK_SEEDLING"
             ? formatShortDate(row.original.pottingDate)
             : "-",
-        size: 100,
+        size: 82,
       },
     ],
     [],
@@ -133,8 +134,8 @@ export function InboundList({
       selectedRowId={selectedId == null ? null : String(selectedId)}
       settingsKey="inventory.inboundRecords"
       pageList
-      title="입고 목록"
-      totalLabel={`총 ${pageData.totalElements.toLocaleString()}건`}
+      title="입고"
+      totalLabel={`${pageData.totalElements.toLocaleString()}건`}
       totalPages={pageData.totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
@@ -174,14 +175,22 @@ export function InboundList({
   );
 }
 
-function inboundLocation(row: InboundRecord) {
-  const locations = [
-    ...new Set(row.createdOrchidGroups.map((group) => group.location)),
-  ];
-  return locations.length ? locations.join(", ") : row.tempLocation;
+function placedLocations(row: InboundRecord) {
+  return [...new Set(row.createdOrchidGroups.map((group) => group.location))];
 }
 
-function inboundStatusTone(status: InboundRecord["status"]) {
-  if (status === "CANCELED") return "gray";
-  return "blue";
+/** One place and how many more: the detail lists them all. */
+function LocationCell({ record }: { record: InboundRecord }) {
+  const all = inboundLocation(record);
+  const [first, ...rest] = placedLocations(record);
+  return (
+    <span title={all ?? undefined}>
+      {rest.length > 0 ? `${first} 외 ${rest.length}` : (all ?? "-")}
+    </span>
+  );
+}
+
+function inboundLocation(row: InboundRecord) {
+  const locations = placedLocations(row);
+  return locations.length ? locations.join(", ") : row.tempLocation;
 }
