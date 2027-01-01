@@ -65,6 +65,8 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   settingsKey: string;
   sorting?: SortingState;
   title: ReactNode;
+  /** Status tabs (`FilterTabs`) shown in place of the title; only for a `section`. */
+  filterTabs?: ReactNode;
   toolbar?: DataTableToolbar;
   totalLabel?: string;
   totalPages?: number;
@@ -103,6 +105,7 @@ export function DataTable<TData>({
   filteredEmptyMessage,
   hasAppliedFilters = false,
   errorMessage = null,
+  filterTabs,
   getRowId,
   headerToolbar,
   isLoading = false,
@@ -328,7 +331,7 @@ export function DataTable<TData>({
       columnsOnMobile={!mobileCard}
     />
   );
-  const heading = (
+  const heading = filterTabs ?? (
     <div className="flex h-8 min-w-0 items-center gap-2 lg:gap-1">
       <h2
         className={cn(
@@ -365,6 +368,7 @@ export function DataTable<TData>({
           "shrink-0 px-3 py-2 max-lg:border-b max-lg:border-border-subtle",
           pageList && "max-lg:border-0 max-lg:px-0 max-lg:pt-0 flush:px-4",
           section && "lg:px-(--pane-x) lg:py-1.5",
+          filterTabs && "lg:pt-2 lg:pb-0",
         )}
       >
         {headerToolbar ? (
@@ -373,13 +377,19 @@ export function DataTable<TData>({
           // Title, search and create button share a line once the list is wide enough for it.
           <div
             data-list-header
-            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-x-3 gap-y-2",
+              // The tabs stand on the line above the table; what does not fit beside them goes above.
+              filterTabs &&
+                "lg:flex-wrap-reverse lg:items-start lg:border-b lg:border-input",
+            )}
           >
             {heading}
             <div
               className={cn(
                 "ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3 list-line:order-2",
                 section && "lg:gap-0",
+                filterTabs && "lg:mb-1",
                 section &&
                   actions &&
                   "lg:[&>[role=group]>:last-child]:rounded-r-none lg:[&>div:last-child]:-ml-px lg:[&>div:last-child>button]:rounded-l-none",

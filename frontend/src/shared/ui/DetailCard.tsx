@@ -89,8 +89,9 @@ export function DetailHeader({
               ))}
             </p>
           ) : null}
-          <div className="flex min-w-0 items-center gap-x-2 max-lg:flex-wrap lg:gap-x-2.5 lg:[&>[data-slot=status-badge]]:text-sm">
-            <h2 className="truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal lg:text-xl">
+          {/* The state moves under the name before the name is cut. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 lg:gap-x-2.5 lg:[&>[data-slot=status-badge]]:text-sm">
+            <h2 className="max-w-full truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal lg:text-xl">
               {title}
             </h2>
             {status}
@@ -284,7 +285,7 @@ export function DetailNote({
       data-detail-head
       className="flex items-start gap-3 px-(--pane-x) py-2 text-sm leading-5 max-lg:border-b max-lg:border-border-subtle"
     >
-      <span className="flex shrink-0 items-center text-[11px] leading-5 text-muted-foreground lg:text-meta">
+      <span className="flex shrink-0 items-center text-[11px] leading-5 text-muted-foreground lg:w-22 lg:text-meta">
         {label}
         {info ? <InfoPopover label={label}>{info}</InfoPopover> : null}
       </span>
@@ -317,7 +318,10 @@ export function DetailFooterMeta({ items }: { items: ReactNode[] }) {
   );
   if (visible.length === 0) return null;
   return (
-    <p className="border-t border-border-subtle px-(--pane-x) py-2 text-[11px] text-muted-foreground lg:text-meta">
+    <p
+      data-detail-foot
+      className="mt-auto border-t border-border-subtle px-(--pane-x) py-2 text-[11px] text-muted-foreground lg:text-meta"
+    >
       {visible.map((item, index) => (
         <span key={index}>
           {index > 0 ? " · " : null}
