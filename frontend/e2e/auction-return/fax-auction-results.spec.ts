@@ -347,9 +347,9 @@ test("collected results are visible without any lot and zero is distinct from un
   ).toHaveAttribute("href", "/sales/auction-results");
   const panel = page.getByRole("region", { name: "경매 결과 상세" });
   await expect(panel.getByRole("heading", { name: "음성" })).toBeVisible();
-  await expect(panel.getByText("2026-06-21")).toBeVisible();
+  await expect(panel.getByText("26-06-21")).toBeVisible();
   const list = page.getByRole("region", { name: "경매 결과 목록" });
-  await expect(list.getByText("총 1건")).toBeVisible();
+  await expect(list.getByText("1건")).toBeVisible();
   await expect(list.getByRole("button", { name: "목록 설정" })).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "검토 필요만" })).toHaveCount(
     0,

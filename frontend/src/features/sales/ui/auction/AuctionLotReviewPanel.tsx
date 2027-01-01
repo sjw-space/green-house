@@ -56,40 +56,46 @@ export function AuctionLotReviewPanel({
       : null;
 
   return (
-    <section className="border-b border-[#e5e9e3] px-3 py-2">
-      <h3 ref={heading} tabIndex={-1} className="mb-2 text-sm font-bold">
+    <section className="border-b border-border-subtle px-(--pane-x) py-2 lg:border-border-strong lg:py-2.5">
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        className="mb-2 text-sm font-bold lg:mb-1 lg:font-semibold"
+      >
         확인 필요
+        <span className="ml-1 font-normal text-foreground-subtle">
+          {lot.openReviews.length}건
+        </span>
       </h3>
       <ul className="space-y-2">
         {lot.openReviews.map((item) => (
           <li
             key={item.id}
-            className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-[#f3c9c9] bg-[#fff7f7] px-3 py-2 text-xs"
+            className="flex flex-wrap items-start justify-between gap-2 text-xs max-lg:rounded-md max-lg:border max-lg:border-destructive-border max-lg:px-3 max-lg:py-2 lg:flex-nowrap lg:gap-4 lg:text-sm"
           >
             <div className="min-w-0">
-              <strong className="block text-sm text-[#1f2a22]">
+              <strong className="block text-sm font-semibold text-destructive">
                 {auctionReviewLabel(item)}
                 {item.reviewType === "WINDOW_EXPIRED"
                   ? ` · ${lot.waitingQuantity.toLocaleString()}분 남음`
                   : ""}
               </strong>
-              <p className="mt-1 text-[#5c6960]">
+              <p className="break-keep text-foreground max-lg:mt-1">
                 {auctionReviewDescription(item)}
               </p>
-              <p className="mt-1 text-[#738077]">
+              <p className="text-muted-foreground tabular-nums max-lg:mt-1 lg:text-meta">
                 {formatShortDate(item.openedAt)} 열림
                 {item.windowEndDate
                   ? ` · 경매 기간 ${formatShortDate(item.windowEndDate)} 종료`
                   : ""}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-1.5">
               {onDecideRemainder && item.reviewType === "WINDOW_EXPIRED" && (
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-7 max-lg:h-10"
+                  className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                   disabled={decisionBlocked}
                   onClick={onDecideRemainder}
                 >
@@ -100,8 +106,7 @@ export function AuctionLotReviewPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-7 max-lg:h-10"
+                  className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                   onClick={(event) => {
                     trigger.current = event.currentTarget;
                     dismissal.reset();

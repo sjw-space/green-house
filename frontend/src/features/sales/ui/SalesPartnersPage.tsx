@@ -61,10 +61,11 @@ export function SalesPartnersPage() {
       <TabLayout>
         <TabError message={partners.errorMessage} />
         <TabSplit
+          flush
           mobileDetail
           resizeKey="sales.partners"
           selectionInUrl={false}
-          columns="lg:grid-cols-[520px_minmax(0,1fr)]"
+          columns="lg:grid-cols-[35.5rem_minmax(0,1fr)]"
         >
           <BusinessPartnerList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}
@@ -95,29 +96,26 @@ export function SalesPartnersPage() {
             onPageChange={partners.setPage}
             onPageSizeChange={partners.setPageSize}
           />
-          <div>
-            {null}
-            <BusinessPartnerEditSection
+          <BusinessPartnerEditSection
+            key={partners.selectedPartner?.id ?? "empty"}
+            partner={partners.selectedPartner}
+            form={partners.editForm}
+            saving={partners.savingEdit}
+            mode={partnerDetailMode}
+            errorMessage={partners.errorMessage}
+            onChange={partners.updateEditForm}
+            onModeChange={changeDetailMode}
+            onSubmit={partners.handleUpdate}
+          >
+            <PartnerPrintSettingsSection
               key={partners.selectedPartner?.id ?? "empty"}
               partner={partners.selectedPartner}
-              form={partners.editForm}
-              saving={partners.savingEdit}
-              mode={partnerDetailMode}
-              errorMessage={partners.errorMessage}
-              onChange={partners.updateEditForm}
-              onModeChange={changeDetailMode}
-              onSubmit={partners.handleUpdate}
-            >
-              <PartnerPrintSettingsSection
-                key={partners.selectedPartner?.id ?? "empty"}
-                partner={partners.selectedPartner}
-                embedded
-                mode={partnerDetailMode === "print" ? "edit" : "read"}
-                onSaved={() => changeDetailMode("read")}
-                onCancel={() => changeDetailMode("read")}
-              />
-            </BusinessPartnerEditSection>
-          </div>
+              embedded
+              mode={partnerDetailMode === "print" ? "edit" : "read"}
+              onSaved={() => changeDetailMode("read")}
+              onCancel={() => changeDetailMode("read")}
+            />
+          </BusinessPartnerEditSection>
         </TabSplit>
         {showCreatePartner ? (
           <BusinessPartnerCreateForm

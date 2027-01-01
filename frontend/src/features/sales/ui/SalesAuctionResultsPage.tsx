@@ -58,13 +58,13 @@ function writeGroupFilters(params: URLSearchParams, filters: GroupFilters) {
   }
 }
 
-const selectionLabel = "font-semibold underline-offset-4 hover:underline";
+const selectionLabel = "underline-offset-4 hover:underline";
 
 const groupColumns: ColumnDef<Group>[] = [
   {
     accessorKey: "auctionDate",
     header: "경매일",
-    size: 104,
+    size: 80,
     cell: ({ row }) => (
       <button
         type="button"
@@ -78,25 +78,32 @@ const groupColumns: ColumnDef<Group>[] = [
   {
     accessorKey: "auctionHouseName",
     header: "경매장",
-    size: 88,
+    size: 112,
+    meta: { cellClassName: "font-semibold" },
     cell: ({ row }) => row.original.auctionHouseName ?? "미확인",
   },
   {
     accessorKey: "resultCount",
     header: "결과",
-    size: 40,
+    size: 48,
     meta: { align: "right" },
   },
   {
     accessorKey: "pendingCount",
     header: "대기",
-    size: 40,
+    cell: ({ row }) => (
+      <LeftCount value={row.original.pendingCount} className="text-info" />
+    ),
+    size: 48,
     meta: { align: "right" },
   },
   {
     accessorKey: "reviewCount",
     header: "검토",
-    size: 40,
+    cell: ({ row }) => (
+      <LeftCount value={row.original.reviewCount} className="text-warning" />
+    ),
+    size: 48,
     meta: { align: "right" },
   },
   {
@@ -107,6 +114,25 @@ const groupColumns: ColumnDef<Group>[] = [
     cell: ({ row }) => numberLabel(row.original.totalSaleAmount),
   },
 ];
+
+/** Results still to handle: coloured only while there are any. */
+function LeftCount({
+  value = 0,
+  className,
+}: {
+  value?: number;
+  className: string;
+}) {
+  return (
+    <span
+      className={
+        value > 0 ? `font-semibold ${className}` : "text-muted-foreground"
+      }
+    >
+      {value.toLocaleString("ko-KR")}
+    </span>
+  );
+}
 
 function pageNumber(value: string | null) {
   const page = Number(value);
@@ -339,9 +365,10 @@ export function SalesAuctionResultsPage() {
     <main className="h-full min-h-0">
       <TabLayout>
         <TabSplit
+          flush
           mobileDetail
           resizeKey="sales.auctionResults"
-          columns="lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]"
+          columns="lg:grid-cols-[minmax(20rem,0.8fr)_minmax(0,1.2fr)]"
         >
           <section
             className="flex min-h-0 min-w-0 flex-col"
@@ -349,7 +376,7 @@ export function SalesAuctionResultsPage() {
           >
             <DataTable
               pageList
-              title="경매 결과 목록"
+              title="경매 결과"
               actions={
                 <CollectedAuctionAutoMatch
                   enabled={groups.data?.sourceConfigured === true}
@@ -357,7 +384,7 @@ export function SalesAuctionResultsPage() {
               }
               totalLabel={
                 groups.data?.sourceConfigured
-                  ? `총 ${totalElements.toLocaleString("ko-KR")}건`
+                  ? `${totalElements.toLocaleString("ko-KR")}건`
                   : undefined
               }
               settingsKey="sales.faxAuctionResultGroups"
@@ -408,7 +435,7 @@ export function SalesAuctionResultsPage() {
                       <span
                         className={
                           (group.pendingCount ?? 0) > 0
-                            ? "font-semibold text-warning"
+                            ? "font-semibold text-info"
                             : ""
                         }
                       >
@@ -418,7 +445,7 @@ export function SalesAuctionResultsPage() {
                       <span
                         className={
                           (group.reviewCount ?? 0) > 0
-                            ? "font-semibold text-destructive"
+                            ? "font-semibold text-warning"
                             : ""
                         }
                       >

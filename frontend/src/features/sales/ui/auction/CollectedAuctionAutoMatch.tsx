@@ -71,7 +71,6 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
   return (
     <>
       <DataTableCreateButton
-        className="hover:bg-[#117d3c] disabled:opacity-40"
         disabled={!enabled}
         onClick={() => {
           match.reset();
