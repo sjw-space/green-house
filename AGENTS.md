@@ -64,6 +64,7 @@ docs/
   02-domain-model.md
   03-feature-summary.md
   04-architecture.md
+  05-ui-guide.md
   06-api-guide.md
   07-deployment.md
   08-roadmap.md
@@ -93,6 +94,7 @@ docs/
 02-domain-model.md             핵심 도메인 모델과 도메인 규칙
 03-feature-summary.md          구현 기능 요약과 화면 흐름
 04-architecture.md             프론트엔드/백엔드 구조, 모듈 경계
+05-ui-guide.md                 화면의 글자, 색, 배치, 버튼, 상태 표시 기준
 06-api-guide.md                API 문서 사용 방법
 07-deployment.md               로컬 실행, 배포, 백업, 운영 체크리스트
 08-roadmap.md                  MVP 이후 확장 계획
@@ -115,6 +117,7 @@ features/demo-operations.md     데모 DB, Kubernetes, 비식별화 운영
 도메인 모델 변경          → docs/02-domain-model.md
 화면 흐름 또는 기능 변경   → docs/03-feature-summary.md
 모듈 구조 변경             → docs/04-architecture.md
+화면 모양·배치 기준 변경   → docs/05-ui-guide.md
 판매/경매/정산 정책 변경   → docs/features/sales-auction-settlement.md
 인증/권한/세션 정책 변경   → docs/features/authentication.md
 작업 실행/그룹/이력 정책 변경 → docs/features/work-operation-and-orchid-collection.md
@@ -164,7 +167,7 @@ API를 추가하거나 수정한 경우 다음 순서로 갱신한다.
 ## 작업 전 확인
 
 - 작업 전 관련 문서를 먼저 확인한다.
-- 프론트엔드 작업은 `docs/04-architecture.md`의 `프론트엔드 구현 기준`을 먼저 확인한다.
+- 프론트엔드 작업은 `docs/04-architecture.md`의 `프론트엔드 구현 기준`을 먼저 확인한다. 화면 모양을 바꾸는 작업은 `docs/05-ui-guide.md`도 확인한다.
 - 백엔드 작업은 `docs/04-architecture.md`의 `백엔드 구현 기준`을 먼저 확인한다.
 - 문서에 없는 큰 구조 변경은 임의로 하지 않는다.
 - `archive/old-v2-docs`의 내용은 과거 참고용으로만 사용한다.
