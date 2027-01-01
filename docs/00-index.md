@@ -20,6 +20,7 @@ docs/
   02-domain-model.md
   03-feature-summary.md
   04-architecture.md
+  05-ui-guide.md
   06-api-guide.md
   07-deployment.md
   08-roadmap.md
@@ -69,6 +70,7 @@ docs/
 | `02-domain-model.md` | 핵심 도메인 모델과 관계 |
 | `03-feature-summary.md` | 화면/기능별 현재 구현 요약 |
 | `04-architecture.md` | 프론트엔드/백엔드/DB 구조와 모듈 경계 |
+| `05-ui-guide.md` | 화면의 글자, 색, 배치, 버튼, 상태 표시 기준 |
 | `06-api-guide.md` | OpenAPI 사용 방법과 API 그룹 |
 | `07-deployment.md` | 로컬 실행, 운영 배포, 백업 체크리스트 |
 | `08-roadmap.md` | 이후 확장 후보와 우선순위 |
