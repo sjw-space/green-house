@@ -133,7 +133,9 @@ test("management checkbox sits below the filter rows and applies, resets, and fo
   await checkbox.check();
   await apply.click();
   await trigger.click();
-  await popover.getByRole("button", { name: "초기화", exact: true }).click();
+  await popover
+    .getByRole("button", { name: "조건 초기화", exact: true })
+    .click();
   await expect(checkbox).not.toBeChecked();
   await page.keyboard.press("Escape");
   await page.reload();
@@ -184,11 +186,6 @@ test("second toolbar row shows applied filters rather than drafts and resets the
     "미완료 또는 오늘 업데이트 된 작업",
   ];
   await expect(badges).toHaveText(originalBadges);
-  const searchButton = page.getByRole("button", { name: "검색", exact: true });
-  await expect(searchButton).toHaveCSS(
-    "background-color",
-    "rgb(238, 245, 237)",
-  );
   const geometry = await row.evaluate((element) => {
     const badgeBounds = [...element.querySelectorAll("li")].map((badge) =>
       badge.getBoundingClientRect(),
@@ -244,17 +241,6 @@ test("second toolbar row shows applied filters rather than drafts and resets the
   await page.keyboard.press("Escape");
   await page.getByLabel("키워드").fill("미적용 검색");
   await expect(row).toHaveCount(0);
-  await expect(searchButton).toHaveCSS(
-    "background-color",
-    "rgb(238, 245, 237)",
-  );
-  await page
-    .getByLabel("키워드")
-    .evaluate((input) => (input as HTMLInputElement).blur());
-  await expect(searchButton).toHaveCSS(
-    "background-color",
-    "rgb(255, 255, 255)",
-  );
   await expect
     .poll(() =>
       ["keyword", "status", "from", "to", "scope"].every(

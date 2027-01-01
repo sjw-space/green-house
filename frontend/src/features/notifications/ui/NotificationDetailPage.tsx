@@ -196,9 +196,7 @@ function TargetRow({ row }: { row: NotificationTargetRow }) {
         ) : null}
       </span>
       {badge ? (
-        <StatusBadge tone={badge.tone} shape="pill">
-          {badge.label}
-        </StatusBadge>
+        <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
       ) : null}
       {row.href ? (
         <ChevronRight

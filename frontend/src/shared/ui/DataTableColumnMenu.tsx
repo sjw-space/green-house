@@ -8,8 +8,16 @@ import {
   type Table,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { Columns3, GripVertical, RotateCcw, Settings2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns3,
+  GripVertical,
+  Settings2,
+} from "lucide-react";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
+import { Button } from "@/shared/ui/primitives/button";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 
 type PersistedColumnSettings = {
   columnOrder?: ColumnOrderState;
@@ -116,11 +124,11 @@ export function DataTableColumnMenu<TData>({
       }}
     >
       <button
-        className={`flex h-8 items-center justify-center rounded-md border border-border text-foreground-subtle hover:bg-muted ${label && !iconOnly ? "gap-1.5 px-3 text-xs font-medium" : "w-8"}`}
+        className={`flex h-8 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:relative focus-visible:z-1 ${label && !iconOnly ? "gap-1.5 px-3 text-xs lg:text-sm" : "w-8"}`}
         type="button"
-        aria-label={label ?? "컬럼 설정"}
+        aria-label={label ?? "열 설정"}
         aria-expanded={open}
-        title={label ?? "컬럼 설정"}
+        title={label ?? "열 설정"}
         onClick={() => setOpen((value) => !value)}
       >
         {label && !iconOnly ? (
@@ -136,64 +144,55 @@ export function DataTableColumnMenu<TData>({
         <Settings2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="absolute top-10 right-0 z-30 w-72 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-white p-3 shadow-xl">
+        <div className="absolute top-9 right-0 z-30 w-80 max-w-[calc(100vw-1.5rem)] rounded-sm border border-input bg-white text-sm text-foreground shadow-lg">
           {pageSize ? (
             <div
-              className={`pb-3 ${columnsOnMobile ? "mb-3 border-b border-border-subtle" : "lg:mb-3 lg:border-b lg:border-border-subtle"}`}
+              className={`flex flex-wrap items-center justify-between gap-2 border-border px-4 py-2.5 ${columnsOnMobile ? "border-b" : "lg:border-b"}`}
             >
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <p className="text-sm font-bold text-foreground">
-                  페이지당 표시
-                </p>
-                <span className="text-xs text-muted-foreground">
+              <div>
+                <p className="font-semibold">페이지당 표시</p>
+                <p className="text-xs text-muted-foreground lg:text-meta">
                   이 목록에만 적용
-                </span>
+                </p>
               </div>
-              <div
-                role="group"
-                aria-label="페이지당 표시"
-                className="grid auto-cols-fr grid-flow-col gap-1 rounded-md border border-input bg-muted p-0.5"
-              >
-                {pageSize.options.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={pageSize.value === option}
-                    onClick={() => pageSize.onChange(option)}
-                    className={`h-9 rounded text-sm lg:h-8 ${pageSize.value === option ? "bg-white font-bold text-foreground shadow-xs" : "text-foreground-subtle"}`}
-                  >
-                    {option}개
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                label="페이지당 표시"
+                value={String(pageSize.value)}
+                options={pageSize.options.map((option) => ({
+                  value: String(option),
+                  label: `${option}개`,
+                }))}
+                onChange={(value) => pageSize.onChange(Number(value))}
+              />
             </div>
           ) : null}
-          <div className={columnsOnMobile ? undefined : "max-lg:hidden"}>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-bold text-foreground">컬럼 설정</p>
-              <div className="flex gap-1">
-                <button
-                  className="inline-flex h-7 items-center rounded border border-border px-2 text-xs font-semibold"
-                  type="button"
+          <div
+            className={`px-4 py-2.5 ${columnsOnMobile ? "" : "max-lg:hidden"}`}
+          >
+            <div className="mb-1 flex items-center justify-between">
+              <p className="font-semibold">열 설정</p>
+              <div className="flex gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => table.resetColumnSizing()}
                 >
                   너비 초기화
-                </button>
-                <button
-                  className="inline-flex h-7 items-center gap-1 rounded border border-border px-2 text-xs font-semibold"
-                  type="button"
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     table.resetColumnVisibility();
                     table.resetColumnOrder();
                     table.resetColumnSizing();
                   }}
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  전체
-                </button>
+                  모두 초기화
+                </Button>
               </div>
             </div>
-            <div className="max-h-80 space-y-1 overflow-y-auto">
+            <div className="max-h-80 overflow-y-auto">
               {configurableColumns.map((column) => {
                 const isDragging = draggingColumnId === column.id;
                 const reorderable =
@@ -206,9 +205,9 @@ export function DataTableColumnMenu<TData>({
                 return (
                   <div
                     key={column.id}
-                    className={`relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded border border-border-subtle px-2 py-1.5 transition ${
-                      isDragging ? "bg-secondary opacity-70" : ""
-                    } ${showDropPreview ? "border-primary bg-[#f4fbf3]" : ""}`}
+                    className={`relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-sm py-0.5 ${
+                      isDragging ? "bg-panel opacity-70" : ""
+                    } ${showDropPreview ? "bg-accent" : ""}`}
                     draggable={reorderable}
                     onDragStart={() => setDraggingColumnId(column.id)}
                     onDragEnd={() => {
@@ -229,14 +228,14 @@ export function DataTableColumnMenu<TData>({
                     }}
                   >
                     {showDropPreview ? (
-                      <span className="absolute -top-1.5 right-2 left-2 h-1 rounded-full bg-primary" />
+                      <span className="absolute inset-x-0 -top-px h-0.5 bg-primary" />
                     ) : null}
                     {reorderable ? (
-                      <GripVertical className="h-4 w-4 text-[#8a968d]" />
+                      <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
                     ) : (
                       <span className="h-4 w-4" />
                     )}
-                    <label className="flex min-w-0 items-center gap-2 text-sm">
+                    <label className="flex h-8 min-w-0 items-center gap-2">
                       <input
                         className="h-4 w-4 accent-primary"
                         type="checkbox"
@@ -247,27 +246,28 @@ export function DataTableColumnMenu<TData>({
                       <span className="truncate">{columnLabel(column)}</span>
                     </label>
                     {reorderable ? (
-                      <div className="flex gap-1">
+                      <div className="flex">
                         <button
-                          className="h-6 w-6 rounded border border-border text-xs"
+                          className="flex size-8 items-center justify-center rounded-l-sm border border-input hover:bg-panel"
                           type="button"
                           aria-label="위로 이동"
                           onClick={() => moveColumn(column.id, -1)}
                         >
-                          ↑
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                         <button
-                          className="h-6 w-6 rounded border border-border text-xs"
+                          className="-ml-px flex size-8 items-center justify-center rounded-r-sm border border-input hover:bg-panel"
                           type="button"
                           aria-label="아래로 이동"
                           onClick={() => moveColumn(column.id, 1)}
                         >
-                          ↓
+                          <ArrowDown
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                         </button>
                       </div>
-                    ) : (
-                      <span className="h-6 w-14" />
-                    )}
+                    ) : null}
                   </div>
                 );
               })}

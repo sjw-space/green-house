@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
@@ -191,7 +190,6 @@ export function MaterialView({
               title={selected.name}
               status={
                 <StatusBadge
-                  shape="pill"
                   tone={selected.status === "ACTIVE" ? "green" : "gray"}
                 >
                   {selected.status === "ACTIVE" ? "활성" : "비활성"}
@@ -203,7 +201,6 @@ export function MaterialView({
                     {
                       label: "현재 수량",
                       value: selected.stockQuantity || "-",
-                      emphasis: "primary",
                     },
                     {
                       label: "보관 위치",
@@ -214,7 +211,6 @@ export function MaterialView({
               }
               primaryAction={
                 <DetailActionButton
-                  icon={Pencil}
                   onClick={() => {
                     if (editing) {
                       setEditing(false);
@@ -268,7 +264,6 @@ export function MaterialView({
                       </DetailActionButton>
                     ) : null}
                     <DetailActionButton
-                      icon={Trash2}
                       tone="danger"
                       onClick={async () => {
                         if (

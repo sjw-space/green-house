@@ -15,6 +15,26 @@
   }
 }
 
+/* Wide screens: inside a list/detail screen without outer space and frames (`TabSplit flush`). */
+/* The header of a list is one line: title, search, button. Narrower ones take two. */
+@custom-variant list-line {
+  @media (width >= 64rem) {
+    @container (width >= 32rem) {
+      :where([data-list-header]) & {
+        @slot;
+      }
+    }
+  }
+}
+
+@custom-variant flush {
+  @media (width >= 64rem) {
+    &:where([data-flush] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #f7f8f6;
   --foreground: #17251b;
@@ -23,34 +43,39 @@
   --card-foreground: #17251b;
   --popover: #ffffff;
   --popover-foreground: #17251b;
-  --primary: #159447;
-  --primary-strong: #16713a;
+  --primary: #14803e;
+  --primary-strong: #0f6a32;
   --primary-foreground: #ffffff;
   --secondary: #eef5ed;
   --secondary-foreground: #214f31;
   --muted: #f6f8f5;
-  --muted-foreground: #68756c;
-  --accent: #e7f0e6;
+  --muted-foreground: #5f6c63;
+  --accent: #e7f3e8;
   --accent-foreground: #214f31;
-  --destructive: #b83e35;
+  --destructive: #a8352c;
   --destructive-soft: #fff1ef;
-  --destructive-border: #f0c7c3;
+  --destructive-border: #d9a19b;
   --success: #16853b;
   --success-soft: #e7f7e8;
-  --info: #286aa6;
+  --info: #1f5a90;
   --info-soft: #e9f1fb;
-  --warning: #c66f00;
+  --warning: #8a4b00;
   --warning-soft: #fff1d6;
   --panel: #f3f5f1;
   --track: #e8ece5;
   --label: #5f6b63;
   --neutral: #657169;
   --neutral-soft: #eef1ee;
-  --border: #dfe5dc;
-  --border-subtle: #edf0ec;
-  --input: #cfd8cc;
-  --ring: #159447;
+  --border: #d7ddd4;
+  --border-strong: #b3beb1;
+  --border-subtle: #e6ebe3;
+  --input: #c9d1c6;
+  --ring: #14803e;
   --radius: 0.5rem;
+  /* Buttons and search boxes. Phones keep the height that fits a finger. */
+  --control: 2.25rem;
+  /* Space left and right of what a detail panel holds. */
+  --pane-x: 0.75rem;
   --font-scale: 1;
   font-size: calc(16px * var(--font-scale));
 }
@@ -87,15 +112,30 @@
   --color-neutral: var(--neutral);
   --color-neutral-soft: var(--neutral-soft);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-border-subtle: var(--border-subtle);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
-  --font-sans: var(--font-geist-sans);
+  --spacing-control: var(--control);
+  --font-sans: var(--font-noto-sans-kr);
+  /* Labels, table headings and notes: the smallest text on wide screens. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: calc(1.25 / 0.8125);
   --text-xxs: 0.625rem;
   --text-xxs--line-height: calc(0.875 / 0.625);
+}
+
+@media (width >= 64rem) {
+  :root {
+    --control: 2rem;
+  }
+
+  [data-flush] {
+    --pane-x: 1.25rem;
+  }
 }
 
 * {
@@ -110,7 +150,17 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-noto-sans-kr), "Malgun Gothic", sans-serif;
+}
+
+/*
+ * In a detail panel the title, the figures and the notes belong together (`data-detail-head`): no
+ * rule between them, one across the panel before what follows.
+ */
+@media (width >= 64rem) {
+  [data-detail-head] + :not([data-detail-head]) {
+    border-top: 1px solid var(--border-strong);
+  }
 }
 
 /* Phones only; "screen" keeps the A5 print sheets (narrower than 64rem) as they are. */
@@ -211,7 +261,7 @@ body {
       width: 16px;
       height: 16px;
       margin-left: auto;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23159447' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2314803e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
       content: "";
     }
   }
@@ -343,6 +393,21 @@ body {
   margin: 0;
 }
 
+/* The list and the detail of `TabSplit flush` reach the edges of the page. */
+@media (width >= 64rem) {
+  .app-content:has([data-flush]) {
+    padding: 0;
+
+    > header {
+      margin: 0;
+    }
+
+    [data-slot="tab-error"] {
+      margin: 0.75rem 0.75rem 0;
+    }
+  }
+}
+
 @media (min-width: 64rem) and (max-width: 95.999rem) {
   .app-content > header.app-header-sidebar-overlay-expanded {
     margin-left: 6rem;
@@ -361,6 +426,34 @@ body {
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * Tables: a scrollbar that stays while there is more to see, also where the system hides its own
+ * (tablets, macOS). `scrollbar-width` and `scrollbar-color` must stay unset: they turn this off.
+ * Safari on iPad and iPhone does not support it and keeps the bar that fades.
+ */
+.table-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.table-scroll::-webkit-scrollbar-track,
+.table-scroll::-webkit-scrollbar-corner {
+  background: var(--panel);
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 2px solid var(--panel);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted-foreground) 65%, white);
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover,
+.table-scroll::-webkit-scrollbar-thumb:active {
+  background: var(--muted-foreground);
 }
 
 /* In the base layer so Tailwind min-h-* utilities win. */
@@ -391,6 +484,7 @@ button:disabled {
 .a5-sheet {
   width: 148mm;
   min-height: 210mm;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 /* Preview only: the printed sheet keeps its size. */

@@ -300,7 +300,7 @@ function HouseStatusBadge({
   status: string;
 }) {
   return (
-    <StatusBadge shape="pill" size="compact" tone={normal ? "green" : "orange"}>
+    <StatusBadge size="compact" tone={normal ? "green" : "orange"}>
       {status}
     </StatusBadge>
   );

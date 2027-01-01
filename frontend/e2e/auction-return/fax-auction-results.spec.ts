@@ -725,20 +725,20 @@ async function verifyCollectedResultMatching(
   await expect(initialResult).toBeChecked();
   await expect(resultNumberCell).toHaveCSS(
     "border-top-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(resultNumberCell).toHaveCSS(
     "border-bottom-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(resultNumberCell).toHaveCSS("border-bottom-width", "1px");
   await expect(initialResultRow.getByRole("cell").first()).toHaveCSS(
     "border-left-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(initialResultRow.getByRole("cell").last()).toHaveCSS(
     "border-right-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await initialResult.uncheck();
   await expect(resultNumberCell).toHaveCSS(
@@ -1137,19 +1137,19 @@ test("reconciles multiple results while retaining the reference and independent 
   const lotNumberCell = candidateLotRow.getByRole("rowheader");
   const interiorCell = candidateLotRow.getByRole("cell").first();
   const lastCell = candidateLotRow.getByRole("cell").last();
-  await expect(interiorCell).toHaveCSS("border-top-color", "rgb(21, 148, 71)");
+  await expect(interiorCell).toHaveCSS("border-top-color", "rgb(20, 128, 62)");
   await expect(interiorCell).toHaveCSS(
     "border-bottom-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(interiorCell).toHaveCSS("border-top-width", "1px");
   await expect(interiorCell).toHaveCSS("border-bottom-width", "1px");
   await expect(lotNumberCell).toHaveCSS(
     "border-left-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(lotNumberCell).toHaveCSS("border-left-width", "1px");
-  await expect(lastCell).toHaveCSS("border-right-color", "rgb(21, 148, 71)");
+  await expect(lastCell).toHaveCSS("border-right-color", "rgb(20, 128, 62)");
   await expect(lastCell).toHaveCSS("border-right-width", "1px");
   await left.getByRole("button", { name: "출하 품목 #42 선택" }).click();
   await expect(candidateLotRow).toHaveClass(/bg-sky-50/);
@@ -1164,7 +1164,7 @@ test("reconciles multiple results while retaining the reference and independent 
     });
     await expect(selectedResult.getByRole("rowheader")).toHaveCSS(
       "border-bottom-color",
-      "rgb(21, 148, 71)",
+      "rgb(20, 128, 62)",
     );
   }
   await expect(splitAllocation).toHaveCount(0);

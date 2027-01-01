@@ -26,7 +26,7 @@ export function InfoPopover({
         type="button"
         aria-label={`${label} 설명`}
         className={cn(
-          "relative inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:after:absolute max-lg:after:-inset-3",
+          "relative inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:after:-inset-3",
           className,
         )}
       >

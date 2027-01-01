@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil, Scissors, X } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable } from "@/shared/ui/DataTable";
@@ -64,7 +63,6 @@ export function InboundDetailCard({
   const groups = record.createdOrchidGroups;
   const editButton = record.editable ? (
     <DetailActionButton
-      icon={editing ? X : Pencil}
       onClick={() => onToggleEditing(!editing, createInboundEditForm(record))}
     >
       {editing ? "취소" : "수정"}
@@ -72,7 +70,7 @@ export function InboundDetailCard({
   ) : null;
   // 포트 작업이 다음 단계면 그 단추를 고정하고, 수정은 접히는 단추 맨 앞으로 옮긴다.
   const pottingButton = record.availableActions.includes("EXECUTE_POTTING") ? (
-    <DetailActionButton icon={Scissors} tone="primary" onClick={onOpenPotting}>
+    <DetailActionButton tone="primary" onClick={onOpenPotting}>
       포트 작업 실행
     </DetailActionButton>
   ) : null;
@@ -169,7 +167,6 @@ function inboundStats(record: InboundRecord): DetailStatItem[] {
         record.estimatedQuantity == null
           ? undefined
           : `/ 예상 ${record.estimatedQuantity.toLocaleString()}분`,
-      emphasis: "primary",
     },
     { label: "난 묶음", value: groups.length.toLocaleString(), unit: "개" },
   ];

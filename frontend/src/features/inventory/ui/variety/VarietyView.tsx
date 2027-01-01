@@ -1,6 +1,5 @@
 "use client";
 
-import { Merge, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
@@ -282,12 +281,9 @@ export function VarietyView({
               status={
                 <>
                   {selected.unnamed ? (
-                    <StatusBadge shape="pill" tone="gray">
-                      이름 미정
-                    </StatusBadge>
+                    <StatusBadge tone="gray">이름 미정</StatusBadge>
                   ) : null}
                   <StatusBadge
-                    shape="pill"
                     tone={selected.status === "ACTIVE" ? "green" : "gray"}
                   >
                     {selected.status === "ACTIVE" ? "활성" : "비활성"}
@@ -296,7 +292,6 @@ export function VarietyView({
               }
               primaryAction={
                 <DetailActionButton
-                  icon={Pencil}
                   onClick={() => {
                     if (editing) {
                       setEditing(false);
@@ -350,7 +345,6 @@ export function VarietyView({
                       </DetailActionButton>
                     ) : null}
                     <DetailActionButton
-                      icon={Trash2}
                       tone="danger"
                       onClick={async () => {
                         if (
@@ -372,10 +366,7 @@ export function VarietyView({
                     >
                       삭제
                     </DetailActionButton>
-                    <DetailActionButton
-                      icon={Merge}
-                      onClick={() => onMerge(selected)}
-                    >
+                    <DetailActionButton onClick={() => onMerge(selected)}>
                       합치기
                     </DetailActionButton>
                   </>
@@ -389,11 +380,6 @@ export function VarietyView({
                       value: selected.saleableQuantity.toLocaleString(),
                       unit: "분",
                       sub: `/ 보유 ${selected.totalQuantity.toLocaleString()}분`,
-                      emphasis: "primary",
-                      ratio: {
-                        value: selected.saleableQuantity,
-                        total: selected.totalQuantity,
-                      },
                     },
                     {
                       label: "난 묶음",

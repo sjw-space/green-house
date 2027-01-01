@@ -1,6 +1,6 @@
 import type { SubmitEvent, ReactNode } from "react";
 import { useState } from "react";
-import { Pencil, Save, X } from "lucide-react";
+import { Save } from "lucide-react";
 import type { BusinessPartner } from "@/entities/farm/types";
 import {
   DetailActionButton,
@@ -77,24 +77,18 @@ export function BusinessPartnerEditSection({
         }
         primaryAction={
           mode === "read" ? (
-            <DetailActionButton
-              icon={Pencil}
-              onClick={() => onModeChange("basic")}
-            >
+            <DetailActionButton onClick={() => onModeChange("basic")}>
               기본 정보 수정
             </DetailActionButton>
           ) : (
-            <DetailActionButton icon={X} onClick={() => onModeChange("read")}>
+            <DetailActionButton onClick={() => onModeChange("read")}>
               취소
             </DetailActionButton>
           )
         }
         actions={
           mode === "read" ? (
-            <DetailActionButton
-              icon={Pencil}
-              onClick={() => onModeChange("print")}
-            >
+            <DetailActionButton onClick={() => onModeChange("print")}>
               인쇄 설정 수정
             </DetailActionButton>
           ) : null

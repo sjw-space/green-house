@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CircleDollarSign } from "lucide-react";
 import { DetailActionButton } from "@/shared/ui/DetailCard";
 import type { Route } from "next";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
@@ -115,7 +114,6 @@ export function useDirectSaleChangeActions(documentId: number | null) {
       (data?.history.totalElements ?? 0) > 0);
   const actions = canOpen ? (
     <DetailActionButton
-      icon={CircleDollarSign}
       disabled={changes.saving}
       onClick={() =>
         open(

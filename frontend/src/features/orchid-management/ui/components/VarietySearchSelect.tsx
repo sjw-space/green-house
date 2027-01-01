@@ -120,10 +120,10 @@ const selectStyles = {
     ...base,
     minHeight: 42,
     borderRadius: 8,
-    borderColor: state.isFocused ? "#159447" : "#cfd8cc",
-    boxShadow: state.isFocused ? "0 0 0 1px #159447" : "none",
+    borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
+    boxShadow: state.isFocused ? "0 0 0 1px var(--primary)" : "none",
     "&:hover": {
-      borderColor: state.isFocused ? "#159447" : "#cfd8cc",
+      borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
     },
   }),
   valueContainer: (base: CSSObjectWithLabel) => ({

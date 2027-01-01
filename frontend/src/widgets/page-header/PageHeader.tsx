@@ -40,7 +40,7 @@ export function PageHeader({
 
   return (
     <header
-      className={`border-b border-border-subtle bg-white shadow-[0_1px_8px_rgba(31,42,36,0.04)] transition-[margin-left,border-color,box-shadow] duration-200 ease-out ${className}`}
+      className={`border-b border-border bg-white transition-[margin-left] duration-200 ease-out ${className}`}
     >
       <div className="flex min-h-6 items-center justify-between gap-4 px-4 transition-[min-height,padding] duration-200 ease-out md:px-5">
         <div className="flex min-w-0 items-end gap-2">
@@ -56,9 +56,7 @@ export function PageHeader({
           >
             {compactSubNavigation ? (
               <>
-                <span className="shrink-0 font-bold text-muted-foreground">
-                  {title}
-                </span>
+                <span className="shrink-0 text-muted-foreground">{title}</span>
                 <ChevronRight
                   className="h-3 w-3 shrink-0 text-[#9aa49e]"
                   strokeWidth={1.8}
@@ -77,8 +75,8 @@ export function PageHeader({
                         href={item.href as Route}
                         className={`inline-flex !h-[15px] !min-h-0 items-center truncate leading-[15px] hover:text-accent-foreground ${
                           item.active
-                            ? "font-bold text-foreground"
-                            : "font-medium text-muted-foreground"
+                            ? "font-semibold text-foreground"
+                            : "text-muted-foreground"
                         }`}
                       >
                         {item.label}
@@ -100,8 +98,8 @@ export function PageHeader({
                   <span
                     className={`truncate ${
                       index === breadcrumbs.length - 1
-                        ? "font-bold text-foreground"
-                        : "font-medium text-muted-foreground"
+                        ? "font-semibold text-foreground"
+                        : "text-muted-foreground"
                     }`}
                   >
                     {item}
@@ -122,17 +120,17 @@ export function PageHeader({
           */}
         </div>
 
-        <div className="flex shrink-0 items-center gap-3 text-xs text-[#4f5d55] transition-[font-size] duration-200 ease-out">
+        <div className="flex shrink-0 items-center gap-3 text-xs text-foreground-subtle">
           {actions ? (
             <>
               {actions}
-              <span className="hidden h-6 w-px bg-[#d7ddd4] sm:block" />
+              <span className="hidden h-6 w-px bg-border sm:block" />
             </>
           ) : null}
 
           <div className="hidden items-center gap-2 sm:flex">
             <CalendarDays
-              className="h-[1.25em] w-[1.25em] shrink-0 text-[#6c7a72]"
+              className="h-[1.25em] w-[1.25em] shrink-0"
               strokeWidth={1.8}
               aria-hidden="true"
             />

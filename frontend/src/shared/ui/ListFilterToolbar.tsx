@@ -66,6 +66,8 @@ export function ListFilterToolbar({
   // Phones: a bottom sheet, which has its own focus, outside tap and back press.
   const sheet = useMobileLayout() === true;
   const panelOpen = open && !sheet;
+  // Wide screens join the search box, the filter and the list settings into one box.
+  const joined = showSearch && onKeywordChange != null;
   useBackLayer(panelOpen, close);
 
   useEffect(() => {
@@ -90,14 +92,15 @@ export function ListFilterToolbar({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="relative flex items-center gap-2">
+    // In the header of a wide `DataTable` its rows take their place on the line of the title.
+    <div className="flex flex-col gap-2 list-line:contents">
+      <div className="relative flex min-w-0 items-center gap-2 lg:gap-0 list-line:order-1 list-line:flex-1">
         {leadingControls ? (
-          <div className="min-w-0">{leadingControls}</div>
+          <div className="min-w-0 lg:mr-2">{leadingControls}</div>
         ) : null}
         {showSearch && onKeywordChange ? (
           <form
-            className="group/search flex min-w-0 flex-1 items-center gap-2"
+            className="group/search flex min-w-0 flex-1 items-center gap-2 lg:relative"
             onSubmit={(event) => {
               event.preventDefault();
               onSearch();
@@ -105,7 +108,7 @@ export function ListFilterToolbar({
           >
             <div ref={searchRef} className="relative min-w-0 flex-1">
               <FilterInput
-                className="pr-9 pl-3"
+                className="relative rounded-md pr-9 pl-3 focus-visible:z-1 lg:rounded-r-none lg:pr-16 lg:pl-2.5"
                 hideLabel
                 label={searchLabel}
                 placeholder={searchPlaceholder}
@@ -116,23 +119,26 @@ export function ListFilterToolbar({
               (keyword.length > 0 || appliedKeyword.length > 0) ? (
                 <button
                   aria-label="검색어 조건 해제"
-                  className="absolute top-1/2 right-2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-neutral hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong"
+                  className="absolute top-1/2 right-2 z-2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-neutral hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong lg:right-8.5 lg:h-7 lg:w-7"
                   type="button"
                   onClick={() => {
                     onClearKeyword();
                     searchRef.current?.querySelector("input")?.focus();
                   }}
                 >
-                  <X aria-hidden="true" className="h-3 w-3" strokeWidth={1.8} />
+                  <X
+                    aria-hidden="true"
+                    className="h-3 w-3 lg:h-3.5 lg:w-3.5"
+                    strokeWidth={1.8}
+                  />
                 </button>
               ) : null}
             </div>
             <FilterSearchButton
               className={cn(
-                "shrink-0 border border-border px-0 text-foreground-subtle group-has-[input:focus]/search:border-input group-has-[input:focus]/search:bg-secondary group-has-[input:focus]/search:text-primary-strong group-has-[input:focus]/search:hover:bg-accent lg:mt-0",
-                hasAppliedSearch
-                  ? "border-input bg-secondary text-primary-strong hover:bg-accent"
-                  : "bg-white hover:bg-muted",
+                "shrink-0 border border-input bg-white px-0 text-foreground-subtle hover:bg-panel lg:absolute lg:top-0.5 lg:right-0.5 lg:z-2 lg:mt-0 lg:h-7 lg:border-0",
+                hasAppliedSearch &&
+                  "max-lg:bg-secondary max-lg:text-primary-strong",
               )}
               disabled={loading}
               iconOnly
@@ -144,7 +150,7 @@ export function ListFilterToolbar({
         )}
         <div
           ref={rootRef}
-          className="shrink-0"
+          className={cn("shrink-0", joined && "lg:-ml-px")}
           onBlur={(event) => {
             if (
               panelOpen &&
@@ -167,13 +173,19 @@ export function ListFilterToolbar({
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`필터 선택${activeCount > 0 ? `, ${activeCount}개 적용` : ""}`}
-            className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-white text-foreground-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong"
+            className={cn(
+              "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-primary-strong",
+              joined && "lg:rounded-l-none",
+              settingsControl && "lg:rounded-r-none",
+              activeCount > 0 && "lg:w-auto lg:gap-1 lg:bg-accent lg:px-2",
+            )}
+            title="필터"
             type="button"
             onClick={() => setOpen((value) => !value)}
           >
             <Funnel aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
             {activeCount > 0 ? (
-              <span className="absolute -top-1 -right-1 rounded bg-accent px-1 text-xxs leading-3 text-accent-foreground">
+              <span className="absolute -top-1 -right-1 rounded bg-accent px-1 text-xxs leading-3 text-accent-foreground lg:static lg:bg-transparent lg:px-0 lg:text-meta lg:font-semibold lg:text-foreground-subtle">
                 {activeCount}
               </span>
             ) : null}
@@ -186,15 +198,14 @@ export function ListFilterToolbar({
               role="dialog"
               tabIndex={-1}
               className={cn(
-                "absolute top-10 right-0 z-30 flex max-h-[calc(100dvh-8rem)] w-[32rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border border-border bg-white shadow-xl",
-                settingsControl
-                  ? "right-10 max-w-[min(calc(100%-2.5rem),calc(100vw-2rem))]"
-                  : "max-w-[min(100%,calc(100vw-2rem))]",
+                "absolute top-9 right-0 z-30 flex max-h-[calc(100dvh-8rem)] w-100 flex-col overflow-hidden rounded-sm border border-input bg-white shadow-lg",
+                // On the line of the title there is room over the title, not only over this row.
+                "max-w-full list-line:max-w-none",
               )}
             >
-              <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+              <header className="shrink-0 px-4 pt-2.5 pb-0.5">
                 <h3
-                  className="text-sm font-bold text-foreground"
+                  className="text-sm font-semibold text-foreground"
                   id={`${filterId}-title`}
                 >
                   필터
@@ -208,21 +219,22 @@ export function ListFilterToolbar({
                   close();
                 }}
               >
-                <div className="min-h-0 overflow-y-auto px-4">
+                <div className="min-h-0 overflow-y-auto px-4 pb-1.5">
                   {children}
                   {checkboxFilters ? (
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 py-3">
+                    <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 pl-23 text-sm">
                       {checkboxFilters}
                     </div>
                   ) : null}
                 </div>
-                <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border-subtle p-4">
+                <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-2">
                   <FilterResetButton
                     className="lg:mt-0"
+                    label="조건 초기화"
                     onClick={onResetFilters}
                   />
                   <button
-                    className="h-8 rounded-md bg-primary px-3 text-xs font-semibold text-white disabled:opacity-60"
+                    className="h-8 rounded-sm bg-primary px-3 text-sm text-white hover:bg-primary-strong disabled:opacity-60"
                     disabled={loading}
                     type="submit"
                   >
@@ -233,7 +245,11 @@ export function ListFilterToolbar({
             </div>
           ) : null}
         </div>
-        {settingsControl}
+        {settingsControl ? (
+          <div className="max-lg:contents lg:-ml-px lg:[&>div>button]:rounded-l-none">
+            {settingsControl}
+          </div>
+        ) : null}
       </div>
       {sheet ? (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -268,7 +284,7 @@ export function ListFilterToolbar({
                   초기화
                 </button>
                 <button
-                  className="h-12 rounded-md bg-primary text-base font-semibold text-white disabled:opacity-60"
+                  className="h-12 rounded-md bg-primary text-base text-white disabled:opacity-60"
                   disabled={loading}
                   type="submit"
                 >
@@ -298,7 +314,7 @@ export function AppliedFilterBadges({
       aria-label="적용된 필터"
       role="group"
       // Phones: every condition shows, wrapped, with the reset after the last one.
-      className="flex min-w-0 items-center gap-2 max-lg:flex-wrap max-lg:gap-1.5"
+      className="flex min-w-0 items-center gap-2 max-lg:flex-wrap max-lg:gap-1.5 list-line:order-3 list-line:basis-full"
     >
       <ul
         aria-label="적용된 필터"
@@ -306,14 +322,14 @@ export function AppliedFilterBadges({
       >
         {badges.map((badge) => (
           <li
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-input bg-secondary px-2 py-1 text-xs font-medium whitespace-nowrap text-primary-strong max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal"
+            className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-input bg-white px-2 py-1 text-xs whitespace-nowrap text-foreground-subtle max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal lg:h-8 lg:gap-0 lg:py-0 lg:pr-0.5 lg:pl-2.5 lg:text-sm"
             key={badge.key}
           >
             {badge.label}
             {badge.onRemove ? (
               <button
                 aria-label={`${badge.label} 조건 해제`}
-                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-[#dcebd9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong max-lg:-my-1 max-lg:-mr-2 max-lg:size-8"
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong max-lg:-my-1 max-lg:-mr-2 max-lg:size-8 lg:size-7"
                 type="button"
                 onClick={badge.onRemove}
               >

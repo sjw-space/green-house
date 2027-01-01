@@ -177,8 +177,6 @@ function groupStats(group: Group): DetailStatItem[] {
       value: confirmed.toLocaleString("ko-KR"),
       unit: "건",
       sub: `/ 결과 ${total.toLocaleString("ko-KR")}건`,
-      emphasis: "primary",
-      ratio: { value: confirmed, total },
     },
     {
       label: "매칭 대기",

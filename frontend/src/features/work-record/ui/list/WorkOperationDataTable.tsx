@@ -92,7 +92,7 @@ export function WorkOperationDataTable({
         id: "scope",
         header: "범위",
         cell: ({ row }) => workOperationScopeLabel(row.original),
-        size: 70,
+        size: 74,
       },
       {
         accessorKey: "worker",

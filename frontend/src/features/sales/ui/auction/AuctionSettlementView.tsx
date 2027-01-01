@@ -192,18 +192,10 @@ export function AuctionSettlementView({ actions }: { actions?: ReactNode }) {
                     {
                       label: "잔액",
                       value: money(selected.remainingAmount),
-                      emphasis: "primary",
                     },
                     {
                       label: "입금액",
                       value: money(selected.paidAmount),
-                      ratio:
-                        selected.receivableAmount == null
-                          ? undefined
-                          : {
-                              value: selected.paidAmount,
-                              total: selected.receivableAmount,
-                            },
                     },
                     {
                       label: "받을 금액",

@@ -43,12 +43,18 @@ export function TabStack({
 export function TabSplit({
   children,
   columns = defaultColumns,
-  gap = "gap-3",
+  flush = false,
+  gap = flush ? "max-lg:gap-3" : "gap-3",
   mobileDetail = false,
   selectionInUrl = true,
 }: {
   children: ReactNode;
   columns?: string;
+  /**
+   * Wide screens: no outer space and no frames, only a line between the list and the detail
+   * (docs/05-ui-guide.md). `DataTable pageList` and `DetailCard` follow by themselves.
+   */
+  flush?: boolean;
   gap?: string;
   /**
    * Below 1024px show the list (first child) or the detail (second child), not both. The list's
@@ -62,11 +68,19 @@ export function TabSplit({
   selectionInUrl?: boolean;
 }) {
   if (!mobileDetail) {
-    return <div className={`${splitGrid} ${gap} ${columns}`}>{children}</div>;
+    return (
+      <div
+        data-flush={flush || undefined}
+        className={`${splitGrid} ${gap} ${columns}`}
+      >
+        {children}
+      </div>
+    );
   }
   return (
     <MobileDetailSplit
       columns={columns}
+      flush={flush}
       gap={gap}
       selectionInUrl={selectionInUrl}
     >
@@ -78,11 +92,13 @@ export function TabSplit({
 function MobileDetailSplit({
   children,
   columns,
+  flush,
   gap,
   selectionInUrl,
 }: {
   children: ReactNode;
   columns: string;
+  flush: boolean;
   gap: string;
   selectionInUrl: boolean;
 }) {
@@ -104,7 +120,11 @@ function MobileDetailSplit({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={`${splitGrid} ${gap} ${columns}`}>
+    <div
+      ref={rootRef}
+      data-flush={flush || undefined}
+      className={`${splitGrid} ${gap} ${columns}`}
+    >
       <div className={open ? "contents max-lg:hidden" : "contents"}>{list}</div>
       <div
         data-mobile-detail=""

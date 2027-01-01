@@ -6,12 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
 import {
@@ -212,7 +207,6 @@ export function AuctionLotDetail({
           summary={<AuctionLotStats lot={currentLot} />}
           primaryAction={
             <DetailActionButton
-              icon={Plus}
               tone="primary"
               onClick={(event) => {
                 matchingTrigger.current = event.currentTarget;
@@ -224,7 +218,6 @@ export function AuctionLotDetail({
           }
           actions={
             <DetailActionButton
-              icon={SlidersHorizontal}
               disabled={loading || !canAdjustQuantity}
               onClick={() => setShowQuantityAdjustment(true)}
             >
@@ -668,8 +661,6 @@ function AuctionLotStats({ lot }: { lot: AuctionLot }) {
           value: lot.soldQuantity.toLocaleString(),
           unit: "분",
           sub: `/ 출하 ${lot.shippedQuantity.toLocaleString()}분`,
-          emphasis: "primary",
-          ratio: { value: lot.soldQuantity, total: lot.shippedQuantity },
         },
         {
           label: "대기",

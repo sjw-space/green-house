@@ -9,7 +9,6 @@ import {
   SalesSlipStatusBadge,
 } from "../common/SalesStatusBadge";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, FilePenLine, Pencil, Printer, Truck } from "lucide-react";
 import type { SalesSlip, SalesSlipItem } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable } from "@/shared/ui/DataTable";
@@ -375,7 +374,6 @@ function SalesSlipLoadedDetail({
   const completeButton = (
     <DetailActionButton
       disabled={updatingSalesStatus}
-      icon={Truck}
       tone="primary"
       onClick={() => void onCompleteSalesSlip(salesSlip.id)}
     >
@@ -383,10 +381,7 @@ function SalesSlipLoadedDetail({
     </DetailActionButton>
   );
   const printButton = (
-    <DetailActionButton
-      icon={Printer}
-      onClick={() => setPrintPreviewOpen(true)}
-    >
+    <DetailActionButton onClick={() => setPrintPreviewOpen(true)}>
       인쇄
     </DetailActionButton>
   );
@@ -423,7 +418,6 @@ function SalesSlipLoadedDetail({
                   label: "총 금액",
                   value: salesSlip.totalAmount.toLocaleString(),
                   unit: "원",
-                  emphasis: "primary",
                 },
                 {
                   label: "품목",
@@ -440,7 +434,6 @@ function SalesSlipLoadedDetail({
               {canComplete ? printButton : null}
               {canEdit ? (
                 <DetailActionButton
-                  icon={Pencil}
                   onClick={() => onEditSalesSlip(salesSlip.id)}
                 >
                   전표 수정
@@ -450,7 +443,6 @@ function SalesSlipLoadedDetail({
                 <DetailActionButton
                   // 정정은 PC·태블릿에서만 한다. 휴대폰에는 아래 안내를 보여준다.
                   className="max-md:hidden"
-                  icon={FilePenLine}
                   onClick={(event) => {
                     correctionOpener.current = event.currentTarget;
                     setCorrecting(true);
@@ -463,7 +455,6 @@ function SalesSlipLoadedDetail({
               {canCancel ? (
                 <DetailActionButton
                   disabled={updatingSalesStatus}
-                  icon={Ban}
                   tone="danger"
                   onClick={async () => {
                     if (

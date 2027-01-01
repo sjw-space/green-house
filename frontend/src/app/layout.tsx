@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
 import { Suspense } from "react";
-import { Geist } from "next/font/google";
+import { Geist, Noto_Sans_KR } from "next/font/google";
 import { canManageOperations, getRequestUser } from "@/features/auth";
 import { DEFAULT_FONT_SCALE, FontScaleInitializer } from "@/features/settings";
 import { QueryProvider } from "@/shared/api/QueryProvider";
@@ -20,9 +20,17 @@ import "@/shared/pwa/pwa.css";
 import "leaflet/dist/leaflet.css";
 import "@xyflow/react/dist/style.css";
 
+// Its Korean letters come in many small files that the browser loads as the text needs them.
+const notoSansKr = Noto_Sans_KR({
+  variable: "--font-noto-sans-kr",
+  subsets: ["latin"],
+});
+
+/** The printed slips keep the font they were laid out with (`.a5-sheet`). */
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -58,7 +66,7 @@ export default async function RootLayout({
     <html
       lang="ko"
       suppressHydrationWarning
-      className={`${geistSans.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} ${geistSans.variable} h-full antialiased`}
       style={
         {
           "--font-scale": String(DEFAULT_FONT_SCALE),
@@ -74,7 +82,7 @@ export default async function RootLayout({
           />
         )}
       </head>
-      <body className="min-h-full bg-background text-[#1f2a24]">
+      <body className="min-h-full bg-background text-foreground">
         <FontScaleInitializer />
         <PwaRuntime />
         <RuntimeContextProvider
