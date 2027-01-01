@@ -20,7 +20,7 @@ export function InboundPlacementTypeField({
     !PLACEMENT_TYPE_OPTIONS.some((option) => option.value === selectValue);
 
   return (
-    <div className="space-y-2">
+    <>
       <FormField label="배치 규격">
         <NativeSelect
           className="h-9"
@@ -53,7 +53,7 @@ export function InboundPlacementTypeField({
           />
         </FormField>
       ) : null}
-    </div>
+    </>
   );
 }
 

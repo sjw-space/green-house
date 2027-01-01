@@ -21,6 +21,7 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  useMarkEntered,
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
 import {
@@ -36,6 +37,7 @@ type ResolvedZone = {
 };
 
 export function FarmPlacementField({
+  className,
   buttonPlaceholder = "칸 선택",
   dialogDescription = "구역을 고른 뒤 차지할 시작 칸과 끝 칸을 지정하세요.",
   dialogTitle = "배치 칸 선택",
@@ -43,12 +45,14 @@ export function FarmPlacementField({
   excludeOrchidGroupIds = [],
   fieldLabel = "배치 칸",
   hiddenOrchidGroupIds = [],
+  hint,
   houses,
   referencePlacements = [],
   submitLabel = "선택 완료",
   value,
   onChange,
 }: {
+  className?: string;
   buttonPlaceholder?: string;
   dialogDescription?: string;
   dialogTitle?: string;
@@ -56,29 +60,31 @@ export function FarmPlacementField({
   excludeOrchidGroupIds?: number[];
   fieldLabel?: string;
   hiddenOrchidGroupIds?: number[];
+  hint?: string;
   houses: House[];
   referencePlacements?: FarmPlacementReference[];
   submitLabel?: string;
   value: FarmPlacementSelection | null;
   onChange: (value: FarmPlacementSelection) => void;
 }) {
+  const markEntered = useMarkEntered();
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <label className="block space-y-1 text-xs font-semibold text-[#425047]">
-        <span>{fieldLabel}</span>
+      <FormField className={className} label={fieldLabel} hint={hint}>
         <button
-          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-[#d7ddd8] bg-white px-3 text-left text-sm font-semibold text-foreground transition outline-none hover:border-primary focus:border-primary focus:ring-1 focus:ring-primary"
+          data-control
+          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-white px-3 text-left text-sm font-semibold text-foreground transition outline-none hover:border-primary focus:border-primary focus:ring-1 focus:ring-primary"
           type="button"
           onClick={() => setOpen(true)}
         >
-          <span className={value ? "" : "text-[#7d887f]"}>
+          <span className={value ? "" : "text-muted-foreground"}>
             {value?.label ?? buttonPlaceholder}
           </span>
           <MapPin className="h-4 w-4 shrink-0 text-primary" />
         </button>
-      </label>
+      </FormField>
 
       {open ? (
         <FarmPlacementPickerDialog
@@ -93,6 +99,7 @@ export function FarmPlacementField({
           submitLabel={submitLabel}
           onClose={() => setOpen(false)}
           onSelect={(nextValue) => {
+            markEntered();
             onChange(nextValue);
             setOpen(false);
           }}
@@ -235,9 +242,8 @@ export function FarmPlacementPickerDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="z-[1301] flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-md bg-white shadow-xl"
+        className="flex max-h-[90vh] max-w-7xl flex-col overflow-hidden rounded-lg"
         phoneScreen={{ title: dialogTitle }}
-        overlayClassName="z-[1300] bg-black/35"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>

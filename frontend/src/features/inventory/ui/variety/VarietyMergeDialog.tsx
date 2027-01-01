@@ -4,18 +4,21 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { withParticle } from "@/shared/lib/koreanParticle";
 import { cn } from "@/shared/lib/cn";
-import { FormField } from "@/shared/ui/FormField";
-import { InlineError } from "@/shared/ui/InlineError";
-import { Button } from "@/shared/ui/primitives/button";
 import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogCard,
+  DialogFrame,
+  DialogNotice,
+  DialogSection,
+  DialogTable,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import {
+  CardFields,
+  CardLine,
+  CardRow,
+  cardClassName,
+} from "@/shared/ui/CardFields";
+import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { getVarietyMergePreview } from "../../api/inventoryApi";
 import { mergeEffects, readMergeSides } from "../../lib/varietyMerge";
@@ -99,83 +102,87 @@ export function VarietyMergeDialog({
   }
 
   return (
-    <Dialog
-      open
+    <DialogFrame
+      title={title}
+      context={
+        sides && preview
+          ? `${withParticle(preview.varieties[0].name, "와/과")} ${preview.varieties[1].name}`
+          : `${withParticle(variety.name, "와/과")} 같은 품종을 골라 하나로 합칩니다.`
+      }
+      width={genusStep || !sides ? "max-w-xl" : "max-w-3xl"}
+      phoneBack={genusStep ? "품종 합치기" : "품종"}
+      form={!genusStep}
       saving={saving}
-      confirmDiscard={!genusStep}
-      onStepBack={genusStep ? chooseAgain : undefined}
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose();
-      }}
-    >
-      <DialogContent
-        className={cn(
-          "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md p-5",
-          genusStep || !sides ? "max-w-xl" : "max-w-3xl",
-        )}
-        phoneScreen={{
-          title,
-          back: genusStep ? "품종 합치기" : "품종",
-        }}
-      >
-        <DialogBody className="max-lg:gap-4">
-          <DialogHeader className="max-lg:pr-0">
-            <DialogDescription className="text-sm text-muted-foreground">
-              {sides && preview
-                ? `${withParticle(preview.varieties[0].name, "와/과")} ${preview.varieties[1].name}`
-                : `${withParticle(variety.name, "와/과")} 같은 품종을 골라 하나로 합칩니다.`}
-            </DialogDescription>
-            <DialogTitle className="text-lg font-bold max-lg:sr-only">
-              {title}
-            </DialogTitle>
-          </DialogHeader>
-
-          {otherId == null ? (
-            <div className="lg:mt-4">
-              <VarietySearchField
-                excludedId={variety.id}
-                label="합칠 품종"
-                onSelect={chooseOther}
-              />
-            </div>
-          ) : !sides ? (
-            previewQuery.isError ? (
-              <InlineError className="lg:mt-4">
-                {previewQuery.error.message}
-              </InlineError>
-            ) : (
-              <p
-                role="status"
-                className="py-6 text-center text-sm text-muted-foreground"
-              >
-                두 품종을 비교하는 중입니다.
-              </p>
-            )
-          ) : genusStep ? (
-            <GenusCheck
-              kept={sides.kept}
-              merged={sides.merged}
-              checked={sameVariety}
+      error={error ?? (sides ? null : previewQuery.error?.message)}
+      actions={
+        otherId == null ? null : (
+          <>
+            <Button
+              className={genusStep ? "lg:hidden" : "lg:order-first lg:mr-auto"}
+              variant="outline"
               disabled={saving}
-              onCheck={setSameVariety}
-            />
-          ) : (
-            <fieldset
-              disabled={saving}
-              className="min-w-0 space-y-4 lg:mt-4"
-              aria-label="남길 품종"
+              onClick={() => (genusStep ? chooseAgain() : chooseOther(null))}
             >
-              <div className="grid gap-3 sm:grid-cols-2">
-                {preview?.varieties.map((side) => (
-                  <SideCard
-                    key={side.id}
-                    side={side}
-                    kept={side.id === sides.kept.id}
-                    onKeep={() => setKeptChoice(side.id)}
-                  />
-                ))}
-              </div>
-              <Effects kept={sides.kept} merged={sides.merged} />
+              {genusStep ? "다시 고르기" : "다른 품종 고르기"}
+            </Button>
+            {sides ? (
+              <Button
+                className="max-w-full max-lg:min-w-0 max-lg:whitespace-normal"
+                disabled={
+                  saving ||
+                  previewQuery.isFetching ||
+                  (genusStep && !sameVariety)
+                }
+                onClick={() => void merge()}
+              >
+                {saving
+                  ? "합치는 중"
+                  : `${withParticle(sides.kept.name, "로/으로")} 합치기`}
+              </Button>
+            ) : null}
+          </>
+        )
+      }
+      closeLabel={genusStep ? "다시 고르기" : undefined}
+      picking={otherId == null}
+      onStepBack={genusStep ? chooseAgain : undefined}
+      onClose={onClose}
+    >
+      {otherId == null ? (
+        <VarietySearchField
+          excludedId={variety.id}
+          label="합칠 품종"
+          onSelect={chooseOther}
+        />
+      ) : !sides ? (
+        previewQuery.isError ? null : (
+          <p role="status" className="py-6 text-center text-sm text-label">
+            두 품종을 비교하는 중입니다.
+          </p>
+        )
+      ) : genusStep ? (
+        <GenusCheck
+          kept={sides.kept}
+          merged={sides.merged}
+          checked={sameVariety}
+          disabled={saving}
+          onCheck={setSameVariety}
+        />
+      ) : (
+        <fieldset disabled={saving} className="min-w-0" aria-label="남길 품종">
+          <div className="grid gap-3 max-lg:gap-2.5 sm:grid-cols-2">
+            {preview?.varieties.map((side) => (
+              <SideCard
+                key={side.id}
+                side={side}
+                kept={side.id === sides.kept.id}
+                onKeep={() => setKeptChoice(side.id)}
+              />
+            ))}
+          </div>
+          <Effects kept={sides.kept} merged={sides.merged} />
+          <CardFields>
+            <CardRow>
               <FormField label="이유 (선택)">
                 <Input
                   maxLength={200}
@@ -183,76 +190,19 @@ export function VarietyMergeDialog({
                   onChange={(event) => setReason(event.target.value)}
                 />
               </FormField>
-              <p className="rounded-md bg-warning-soft px-3 py-2 text-sm leading-relaxed font-medium text-warning">
-                합친 뒤에는 버튼으로 되돌릴 수 없습니다.{" "}
-                {withParticle(sides.merged.name, "은/는")} 목록에서 빠지고
-                기록에만 남습니다.
-                {sides.merged.orchidGroupCount
-                  ? " 옮겨진 난 묶음에서 전에 한 작업도 취소할 수 없게 됩니다."
-                  : null}
-              </p>
-            </fieldset>
-          )}
-
-          <InlineError className="lg:mt-4">{error}</InlineError>
-
-          {otherId == null ? (
-            // Phones leave this step with `‹`.
-            <div className="mt-5 flex justify-end max-lg:hidden">
-              <Button variant="outline" onClick={onClose}>
-                취소
-              </Button>
-            </div>
-          ) : (
-            <DialogActions className="mt-5 flex justify-end gap-2">
-              {genusStep ? (
-                <Button
-                  variant="outline"
-                  disabled={saving}
-                  onClick={chooseAgain}
-                >
-                  다시 고르기
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    className="lg:mr-auto"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => chooseOther(null)}
-                  >
-                    다른 품종 고르기
-                  </Button>
-                  <Button
-                    className="max-lg:hidden"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={onClose}
-                  >
-                    취소
-                  </Button>
-                </>
-              )}
-              {sides ? (
-                <Button
-                  className="max-w-full max-lg:min-w-0 max-lg:whitespace-normal"
-                  disabled={
-                    saving ||
-                    previewQuery.isFetching ||
-                    (genusStep && !sameVariety)
-                  }
-                  onClick={() => void merge()}
-                >
-                  {saving
-                    ? "합치는 중"
-                    : `${withParticle(sides.kept.name, "로/으로")} 합치기`}
-                </Button>
-              ) : null}
-            </DialogActions>
-          )}
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
+            </CardRow>
+          </CardFields>
+          <DialogNotice tone="warning">
+            합친 뒤에는 버튼으로 되돌릴 수 없습니다.{" "}
+            {withParticle(sides.merged.name, "은/는")} 목록에서 빠지고 기록에만
+            남습니다.
+            {sides.merged.orchidGroupCount
+              ? " 옮겨진 난 묶음에서 전에 한 작업도 취소할 수 없게 됩니다."
+              : null}
+          </DialogNotice>
+        </fieldset>
+      )}
+    </DialogFrame>
   );
 }
 
@@ -268,17 +218,20 @@ function SideCard({
   return (
     <label
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-lg border-2 p-3",
-        kept ? "border-primary bg-success-soft/40" : "border-border bg-white",
+        cardClassName,
+        "flex min-w-0 flex-col gap-1.5 px-3 pt-2.5 pb-1.5",
+        kept && "outline-2 -outline-offset-1 outline-primary",
         side.keepable && "cursor-pointer",
       )}
     >
-      <span className="text-xs text-muted-foreground">
+      <span className="text-xs text-label">
         {[side.code, side.genus, side.active ? "" : "비활성"]
           .filter(Boolean)
           .join(" · ")}
       </span>
-      <strong className="text-lg leading-tight break-words">{side.name}</strong>
+      <strong className="text-base leading-tight break-words">
+        {side.name}
+      </strong>
       <SideLine
         label="난 묶음"
         value={`${side.orchidGroupCount.toLocaleString()}개 · ${side.quantity.toLocaleString()}분`}
@@ -313,7 +266,7 @@ function SideCard({
 function SideLine({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex justify-between gap-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-label">{label}</span>
       <span className="font-semibold tabular-nums">{value}</span>
     </span>
   );
@@ -327,30 +280,33 @@ function Effects({
   merged: VarietyMergeSide;
 }) {
   return (
-    <section className="rounded-md border border-border p-3">
-      <h3 className="text-sm font-bold">
-        합치면 {withParticle(kept.name, "이/가")} 이렇게 됩니다
-      </h3>
-      <dl className="mt-2 space-y-1.5 text-sm">
-        {mergeEffects(kept, merged).map((effect) => (
-          <div key={effect.label} className="flex justify-between gap-3">
-            <dt className="shrink-0 text-muted-foreground">{effect.label}</dt>
-            <dd className="min-w-0 text-right font-semibold break-words tabular-nums">
-              {effect.before ? (
-                <>
-                  <del className="font-normal text-muted-foreground">
-                    {effect.before}
-                  </del>{" "}
-                  <span className="text-warning">{effect.after}</span>
-                </>
-              ) : (
-                effect.after
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <DialogSection
+      title={`합치면 ${withParticle(kept.name, "이/가")} 이렇게 됩니다`}
+    >
+      <DialogTable>
+        <tbody>
+          {mergeEffects(kept, merged).map((effect) => (
+            <tr key={effect.label}>
+              <th scope="row" className="w-1/3 font-normal text-label">
+                {effect.label}
+              </th>
+              <td className="py-1.5 text-right font-semibold break-words">
+                {effect.before ? (
+                  <>
+                    <del className="font-normal text-label">
+                      {effect.before}
+                    </del>{" "}
+                    <span className="text-warning">{effect.after}</span>
+                  </>
+                ) : (
+                  effect.after
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DialogTable>
+    </DialogSection>
   );
 }
 
@@ -380,37 +336,30 @@ function GenusCheck({
     },
   ];
   return (
-    <div className="space-y-4 lg:mt-4">
-      <p className="rounded-md bg-destructive-soft px-3 py-2 text-sm leading-relaxed text-destructive">
-        <strong className="block">속이 서로 다릅니다.</strong>
-        이름이 비슷해도 다른 품종일 수 있습니다.
-      </p>
-      <table className="w-full table-fixed border border-border text-left text-sm">
-        <thead className="bg-muted text-xs text-foreground-subtle">
+    <>
+      <DialogNotice tone="bad">
+        <strong>속이 서로 다릅니다.</strong> 이름이 비슷해도 다른 품종일 수
+        있습니다.
+      </DialogNotice>
+      <DialogTable className="table-fixed">
+        <thead>
           <tr>
-            <td className="w-1/4 px-3 py-2" />
-            <th scope="col" className="px-3 py-2">
-              남는 품종
-            </th>
-            <th scope="col" className="px-3 py-2">
-              사라지는 품종
-            </th>
+            <td className="w-1/4" />
+            <th scope="col">남는 품종</th>
+            <th scope="col">사라지는 품종</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.label} className="border-t border-border">
-              <th
-                scope="row"
-                className="px-3 py-2 font-normal text-muted-foreground"
-              >
+            <tr key={row.label}>
+              <th scope="row" className="font-normal text-label">
                 {row.label}
               </th>
               {row.values.map((value, index) => (
                 <td
                   key={index}
                   className={cn(
-                    "px-3 py-2 font-semibold break-words",
+                    "py-1.5 font-semibold break-words",
                     row.differs && "text-destructive",
                   )}
                 >
@@ -420,9 +369,9 @@ function GenusCheck({
             </tr>
           ))}
         </tbody>
-      </table>
-      <div>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+      </DialogTable>
+      <DialogCard className="p-[3px]">
+        <CardLine as="label" className="font-semibold">
           <input
             type="checkbox"
             className="size-5 shrink-0 accent-primary"
@@ -431,11 +380,9 @@ function GenusCheck({
             onChange={(event) => onCheck(event.target.checked)}
           />
           속이 잘못 적힌 것이고, 같은 품종이 맞습니다
-        </label>
-        <p className="text-xs text-muted-foreground">
-          체크해야 합치기 버튼을 누를 수 있습니다.
-        </p>
-      </div>
-    </div>
+        </CardLine>
+      </DialogCard>
+      <DialogNotice>체크해야 합치기 버튼을 누를 수 있습니다.</DialogNotice>
+    </>
   );
 }

@@ -161,8 +161,7 @@ export function FarmGroupSelectionDialog({
         <DialogContent
           onEscapeKeyDown={(event) => event.stopPropagation()}
           showCloseButton={false}
-          overlayClassName="z-[1200]"
-          className="z-[1201] flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+          className="flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
           phoneScreen={{ title, back: phoneBack }}
           onMouseDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => {

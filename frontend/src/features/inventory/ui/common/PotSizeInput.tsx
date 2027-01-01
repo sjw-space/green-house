@@ -1,6 +1,8 @@
 "use client";
 
 import { isStandardPotSize, POT_SIZE_OPTIONS } from "@/entities/farm/potSizes";
+import { FormField } from "@/shared/ui/FormField";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
 
 export function PotSizeInput({
   label,
@@ -12,10 +14,9 @@ export function PotSizeInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="space-y-1 text-xs font-semibold text-[#425047]">
-      <span>{label}</span>
-      <select
-        className="w-full rounded-md border border-[#d7ddd8] bg-white px-3 py-2 text-sm font-normal outline-none focus:ring-1 focus:ring-primary"
+    <FormField label={label}>
+      <NativeSelect
+        className="h-9"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -29,7 +30,7 @@ export function PotSizeInput({
             {option.label}
           </option>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </FormField>
   );
 }

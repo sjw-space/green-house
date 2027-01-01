@@ -5,7 +5,7 @@ import { PottingExecutionForm } from "@/entities/farm/ui/PottingExecutionForm";
 import { createUuid } from "@/shared/lib/id";
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import Select from "react-select";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import type {
   InboundPottingPayload,
@@ -26,11 +26,16 @@ import { InboundPlacementTypeField } from "./InboundPlacementTypeField";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
-import { InventoryDialogShell } from "../common/InventoryDialogShell";
-import { DialogActions } from "@/shared/ui/primitives/dialog";
-import { InlineError } from "@/shared/ui/InlineError";
+import { DialogFrame } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
+import {
+  CardCell,
+  CardFields,
+  CardRow,
+  SegmentedRadio,
+} from "@/shared/ui/CardFields";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
+import { menuAboveBars } from "@/shared/ui/reactSelectPhoneMenu";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function InboundCreateDialog({
@@ -51,6 +56,7 @@ export function InboundCreateDialog({
   onSubmit: (payload: InboundRecordPayload) => Promise<void>;
 }) {
   const { businessDate } = useRuntimeContext();
+  const formId = useId();
   const [inboundType, setInboundType] = useState<InboundType>("FLASK_SEEDLING");
   const [inboundDate, setInboundDate] = useState(businessDate);
   const [varietyMode, setVarietyMode] = useState<"existing" | "new">(
@@ -83,16 +89,23 @@ export function InboundCreateDialog({
     null;
 
   return (
-    <InventoryDialogShell
-      saving={saving}
-      className="max-w-3xl"
+    <DialogFrame
       title="새 입고 등록"
+      width="max-w-3xl"
       phoneBack="입고 목록"
+      form
+      saving={saving}
+      error={formError}
+      actions={
+        <Button form={formId} type="submit" disabled={saving}>
+          {saving ? "저장 중" : "저장"}
+        </Button>
+      }
       onClose={onClose}
       onDiscard={onDiscard}
     >
       <form
-        className="mt-4 grid gap-3 max-lg:mt-0 max-lg:flex max-lg:flex-1 max-lg:flex-col md:grid-cols-2"
+        id={formId}
         onSubmit={(event) => {
           event.preventDefault();
           setFormError(null);
@@ -111,7 +124,7 @@ export function InboundCreateDialog({
             return;
           }
 
-          void onSubmit({
+          onSubmit({
             inboundDate,
             inboundType,
             varietyId:
@@ -142,163 +155,167 @@ export function InboundCreateDialog({
                   },
             worker: worker.trim() || undefined,
             memo: memo.trim() || undefined,
-          });
+          }).catch((cause: unknown) =>
+            setFormError(
+              cause instanceof Error
+                ? cause.message
+                : "입고를 등록하지 못했습니다.",
+            ),
+          );
         }}
       >
-        <FormField label="입고일">
-          <Input
-            className="h-9"
-            required
-            type="date"
-            value={inboundDate}
-            onChange={(event) => setInboundDate(event.target.value)}
-          />
-        </FormField>
-        <FormField label="입고 유형">
-          <NativeSelect
-            className="h-9"
-            value={inboundType}
-            onChange={(event) =>
-              setInboundType(event.target.value as InboundType)
-            }
-          >
-            {Object.entries(INBOUND_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        </FormField>
-        <FormField label="품종 선택 방식">
-          <NativeSelect
-            className="h-9"
-            value={varietyMode}
-            onChange={(event) =>
-              setVarietyMode(event.target.value as "existing" | "new")
-            }
-          >
-            <option value="existing">기존 품종</option>
-            <option value="new">새 품종</option>
-          </NativeSelect>
-        </FormField>
-        {varietyMode === "existing" ? (
-          <VarietySearchField
-            selectedVariety={selectedVariety}
-            varieties={varieties}
-            onSelect={(variety) => setVarietyId(variety.id)}
-          />
-        ) : (
-          <div className="grid gap-3 md:col-span-2 md:grid-cols-3">
-            <VarietyCreatableFields
-              genus={newGenus}
-              genusLabel="새 속"
-              name={newName}
-              nameLabel="새 품종명"
-              varieties={varieties}
-              onGenusChange={setNewGenus}
-              onNameChange={setNewName}
-            />
-            <PotSizeInput
-              label="기본 화분"
-              value={newPotSize}
-              onChange={setNewPotSize}
-            />
-          </div>
-        )}
-        {flaskType ? (
-          <>
-            <FormField label="예상 수량">
+        <CardFields>
+          <CardRow columns={2}>
+            <FormField label="입고일" required>
               <Input
-                className="h-9"
                 required
-                type="number"
-                value={estimatedQuantity}
-                onChange={(event) => setEstimatedQuantity(event.target.value)}
-              />
-            </FormField>
-            <FormField label="임시 위치">
-              <Input
-                className="h-9"
-                value={tempLocation}
-                onChange={(event) => setTempLocation(event.target.value)}
-              />
-            </FormField>
-            <FormField label="포트 작업 예정일">
-              <Input
-                className="h-9"
                 type="date"
-                value={pottingDueDate}
-                onChange={(event) => setPottingDueDate(event.target.value)}
+                value={inboundDate}
+                onChange={(event) => setInboundDate(event.target.value)}
               />
             </FormField>
-          </>
+            <FormField label="입고 유형">
+              <NativeSelect
+                value={inboundType}
+                onChange={(event) =>
+                  setInboundType(event.target.value as InboundType)
+                }
+              >
+                {Object.entries(INBOUND_TYPE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormField>
+          </CardRow>
+        </CardFields>
+        <CardFields>
+          <CardRow columns={2}>
+            <CardCell label="품종 선택">
+              <SegmentedRadio
+                className="-ml-1.5"
+                label="품종 선택 방식"
+                value={varietyMode}
+                options={[
+                  { value: "existing", label: "기존 품종" },
+                  { value: "new", label: "새 품종" },
+                ]}
+                onChange={setVarietyMode}
+              />
+            </CardCell>
+            {varietyMode === "existing" ? (
+              <VarietySearchField
+                selectedVariety={selectedVariety}
+                varieties={varieties}
+                onSelect={(variety) => setVarietyId(variety.id)}
+              />
+            ) : (
+              <>
+                <VarietyCreatableFields
+                  genus={newGenus}
+                  genusLabel="새 속"
+                  name={newName}
+                  nameLabel="새 품종명"
+                  varieties={varieties}
+                  onGenusChange={setNewGenus}
+                  onNameChange={setNewName}
+                />
+                <PotSizeInput
+                  label="기본 화분"
+                  value={newPotSize}
+                  onChange={setNewPotSize}
+                />
+              </>
+            )}
+          </CardRow>
+        </CardFields>
+        {flaskType ? (
+          <CardFields>
+            <CardRow columns={2}>
+              <FormField label="예상 수량" required>
+                <Input
+                  required
+                  type="number"
+                  value={estimatedQuantity}
+                  onChange={(event) => setEstimatedQuantity(event.target.value)}
+                />
+              </FormField>
+              <FormField label="임시 위치">
+                <Input
+                  value={tempLocation}
+                  onChange={(event) => setTempLocation(event.target.value)}
+                />
+              </FormField>
+              <FormField label="포트 작업 예정일">
+                <Input
+                  type="date"
+                  value={pottingDueDate}
+                  onChange={(event) => setPottingDueDate(event.target.value)}
+                />
+              </FormField>
+            </CardRow>
+          </CardFields>
         ) : (
-          <>
-            <FormField label="실제 수량">
-              <Input
-                className="h-9"
-                required
-                type="number"
-                value={actualQuantity}
-                onChange={(event) => setActualQuantity(event.target.value)}
+          <CardFields>
+            <CardRow columns={2}>
+              <FormField label="실제 수량" required>
+                <Input
+                  required
+                  type="number"
+                  value={actualQuantity}
+                  onChange={(event) => setActualQuantity(event.target.value)}
+                />
+              </FormField>
+              <PotSizeInput
+                label="화분 크기"
+                value={potSize}
+                onChange={setPotSize}
               />
-            </FormField>
-            <PotSizeInput
-              label="화분 크기"
-              value={potSize}
-              onChange={setPotSize}
-            />
-            <FormField label="초기 년생">
-              <Input
-                className="h-9"
-                type="number"
-                value={ageYear}
-                onChange={(event) => setAgeYear(event.target.value)}
+              <FormField label="초기 년생">
+                <Input
+                  type="number"
+                  value={ageYear}
+                  onChange={(event) => setAgeYear(event.target.value)}
+                />
+              </FormField>
+            </CardRow>
+            <CardRow>
+              <InboundPlacementField
+                houses={houses}
+                value={placement}
+                onChange={(nextPlacement) => {
+                  setPlacement(nextPlacement);
+                  setPlacementType("");
+                }}
               />
-            </FormField>
-            <InboundPlacementField
-              houses={houses}
-              value={placement}
-              onChange={(nextPlacement) => {
-                setPlacement(nextPlacement);
-                setPlacementType("");
-              }}
-            />
-            <InboundPlacementTypeField
-              value={placementType}
-              onChange={setPlacementType}
-            />
-          </>
+            </CardRow>
+            <CardRow columns={2}>
+              <InboundPlacementTypeField
+                value={placementType}
+                onChange={setPlacementType}
+              />
+            </CardRow>
+          </CardFields>
         )}
-        <FormField label="작업자">
-          <Input
-            className="h-9"
-            value={worker}
-            onChange={(event) => setWorker(event.target.value)}
-          />
-        </FormField>
-        <label className="space-y-1 text-xs font-semibold text-[#425047] md:col-span-2">
-          <span>메모</span>
-          <Textarea
-            className="min-h-24"
-            value={memo}
-            onChange={(event) => setMemo(event.target.value)}
-          />
-        </label>
-        <InlineError className="md:col-span-2">{formError}</InlineError>
-        <DialogActions className="flex justify-end gap-2 md:col-span-2">
-          <Button
-            variant="outline"
-            className="max-lg:hidden"
-            type="button"
-            onClick={onClose}
-          >
-            취소
-          </Button>
-          <Button type="submit">저장</Button>
-        </DialogActions>
+        <CardFields>
+          <CardRow>
+            <FormField label="작업자">
+              <Input
+                value={worker}
+                onChange={(event) => setWorker(event.target.value)}
+              />
+            </FormField>
+            <FormField label="메모">
+              <Textarea
+                value={memo}
+                onChange={(event) => setMemo(event.target.value)}
+              />
+            </FormField>
+          </CardRow>
+        </CardFields>
       </form>
-    </InventoryDialogShell>
+    </DialogFrame>
   );
 }
 
@@ -330,10 +347,10 @@ function VarietySearchField({
   }
 
   return (
-    <label className="space-y-1 text-xs font-semibold text-[#425047]">
-      <span>품종</span>
+    <FormField label="품종">
       <Select<VarietySelectOption, false>
         isClearable={false}
+        menuPosition="fixed"
         noOptionsMessage={() => "검색 결과가 없습니다."}
         options={options}
         placeholder="품종명 또는 속명 검색"
@@ -341,7 +358,7 @@ function VarietySearchField({
         value={selectedOption}
         onChange={handleChange}
       />
-    </label>
+    </FormField>
   );
 }
 
@@ -354,6 +371,7 @@ function toVarietyOption(variety: Variety): VarietySelectOption {
 }
 
 const selectStyles = {
+  ...menuAboveBars,
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
     minHeight: 38,
@@ -409,7 +427,6 @@ const selectStyles = {
 
 export function InboundPottingDialog({
   open,
-  saving,
   record,
   houses,
   onClose,
@@ -417,7 +434,6 @@ export function InboundPottingDialog({
   onSubmit,
 }: {
   open: boolean;
-  saving: boolean;
   record: InboundRecord | null;
   houses: House[];
   onClose: () => void;
@@ -428,35 +444,28 @@ export function InboundPottingDialog({
   if (!open || !record) return null;
 
   return (
-    <InventoryDialogShell
-      saving={saving}
-      className="max-w-3xl"
-      title="포트 작업 즉시 실행"
-      phoneBack="입고 상세"
-      onClose={onClose}
-      onDiscard={onDiscard}
-    >
-      <p className="rounded-md border border-[#cfe0d2] bg-muted px-3 py-2 text-sm text-[#526057]">
-        완료하면 작업 관리에 포트 작업이 자동으로 기록되고 결과 난 묶음이
-        생성됩니다.
-      </p>
-      <PottingExecutionForm
-        houses={houses}
-        initialActualQuantity={record.estimatedQuantity}
-        initialAgeYear={null}
-        initialPotSize={null}
-        initialWorker={record.worker}
-        subject={record.varietyName}
-        submitLabel="작업 실행 및 완료"
-        onCancel={onClose}
-        onSubmit={(values) =>
-          onSubmit({
-            ...values,
-            idempotencyKey: requestKey.current,
-          })
-        }
-      />
-    </InventoryDialogShell>
+    <PottingExecutionForm
+      houses={houses}
+      initialActualQuantity={record.estimatedQuantity}
+      initialAgeYear={null}
+      initialPotSize={null}
+      initialWorker={record.worker}
+      dialog={{
+        title: "포트 작업 즉시 실행",
+        subject: record.varietyName,
+        phoneBack: "입고 상세",
+        note: "작업 관리에 자동으로 기록되고 결과 난 묶음이 생깁니다.",
+        submitLabel: "작업 실행 및 완료",
+        onClose,
+        onDiscard,
+      }}
+      onSubmit={(values) =>
+        onSubmit({
+          ...values,
+          idempotencyKey: requestKey.current,
+        })
+      }
+    />
   );
 }
 
@@ -477,55 +486,58 @@ export function CancelDialog({
   onDiscard: () => void;
   onSubmit: (memo: string) => Promise<void>;
 }) {
+  const formId = useId();
   const [memo, setMemo] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
   return (
-    <InventoryDialogShell
-      saving={saving}
-      className="max-w-3xl"
+    <DialogFrame
       title={title}
-      phoneShape="sheet"
+      context={description}
+      width="max-w-lg"
+      form
+      saving={saving}
+      error={error}
+      closeLabel="닫기"
+      actions={
+        <Button
+          variant="destructive"
+          form={formId}
+          type="submit"
+          disabled={saving}
+        >
+          {saving ? "취소 중" : "취소 확정"}
+        </Button>
+      }
       onClose={onClose}
       onDiscard={onDiscard}
     >
-      {description ? (
-        <p className="mt-3 text-sm text-neutral max-lg:mt-0">{description}</p>
-      ) : null}
       <form
-        className="mt-4 space-y-3 max-lg:mt-3"
+        id={formId}
         onSubmit={(event) => {
           event.preventDefault();
-          void onSubmit(memo);
+          setError(null);
+          onSubmit(memo).catch((cause: unknown) =>
+            setError(
+              cause instanceof Error ? cause.message : "취소하지 못했습니다.",
+            ),
+          );
         }}
       >
-        <label className="space-y-1 text-xs font-semibold text-[#425047]">
-          <span>사유</span>
-          <Textarea
-            required
-            className="min-h-24"
-            value={memo}
-            onChange={(event) => setMemo(event.target.value)}
-          />
-        </label>
-        <DialogActions className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            className="max-lg:hidden"
-            type="button"
-            onClick={onClose}
-          >
-            닫기
-          </Button>
-          <button
-            className="rounded-md bg-[#a14545] px-4 py-2 text-sm font-semibold text-white"
-            type="submit"
-          >
-            취소 확정
-          </button>
-        </DialogActions>
+        <CardFields>
+          <CardRow>
+            <FormField label="사유" required>
+              <Textarea
+                required
+                value={memo}
+                onChange={(event) => setMemo(event.target.value)}
+              />
+            </FormField>
+          </CardRow>
+        </CardFields>
       </form>
-    </InventoryDialogShell>
+    </DialogFrame>
   );
 }

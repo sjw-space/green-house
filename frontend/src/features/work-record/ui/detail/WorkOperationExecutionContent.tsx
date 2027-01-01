@@ -5,12 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { OrchidGroup, WorkOperation } from "@/entities/farm/types";
 import { WorkOperationCorrectionForm } from "@/features/orchid-management";
 import { fetchApi } from "@/shared/api/client";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogStatus } from "@/shared/ui/DialogFrame";
 import type {
   WorkCorrectionDetail,
   WorkExecutionDetail,
@@ -142,7 +137,6 @@ function ExecutionResultCard({
   corrections: ResultCorrection[];
 }) {
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLButtonElement | null>(
     null,
   );
@@ -197,7 +191,7 @@ function ExecutionResultCard({
                 aria-label={`난 묶음 #${result.orchidGroupId} 보정`}
                 aria-haspopup="dialog"
                 className="rounded border border-[#ead7b4] bg-warning-soft px-2 py-1 text-xs font-semibold text-[#85550e] hover:bg-[#ffe4b4] disabled:opacity-50"
-                disabled={actionLoading || saving}
+                disabled={actionLoading}
                 type="button"
                 onClick={(event) => {
                   setReturnFocus(event.currentTarget);
@@ -222,59 +216,24 @@ function ExecutionResultCard({
         <p className="mt-1 text-[#526057]">메모: {result.memo}</p>
       ) : null}
       {editing ? (
-        <Dialog
-          open
-          confirmDiscard
-          saving={saving}
-          onOpenChange={(open) => {
-            if (!open && !saving) closeEditor();
-          }}
-        >
-          <DialogContent
-            className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-md"
-            showCloseButton={false}
-            aria-describedby={undefined}
-            phoneScreen={{ title: "작업 보정", back: "작업 상세" }}
-            onCloseAutoFocus={(event) => {
-              if (returnFocus?.isConnected) {
-                event.preventDefault();
-                returnFocus.focus();
-              }
-            }}
-            onEscapeKeyDown={(event) => {
-              if (saving) event.preventDefault();
-            }}
-            onPointerDownOutside={(event) => {
-              if (saving) event.preventDefault();
-            }}
-          >
-            <DialogBody>
-              <DialogTitle className="sr-only">
-                난 묶음 #{result.orchidGroupId} 보정
-              </DialogTitle>
-              {group.isError ? (
-                <div role="alert">
-                  <p>{group.error.message}</p>
-                  <button type="button" onClick={() => void group.refetch()}>
-                    다시 시도
-                  </button>
-                </div>
-              ) : group.isPending ? (
-                <p role="status">현재 난 묶음 확인 중</p>
-              ) : (
-                <WorkOperationCorrectionForm
-                  key={group.data.id}
-                  originalWorkOperationId={operation.id}
-                  orchidGroup={group.data}
-                  showHistory={false}
-                  onClose={closeEditor}
-                  onSaved={closeEditor}
-                  onPendingChange={setSaving}
-                />
-              )}
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
+        group.data ? (
+          <WorkOperationCorrectionForm
+            key={group.data.id}
+            originalWorkOperationId={operation.id}
+            orchidGroup={group.data}
+            dialog={{ phoneBack: "작업 상세", returnFocus }}
+            onClose={closeEditor}
+            onSaved={closeEditor}
+          />
+        ) : (
+          <DialogStatus
+            title="작업 보정"
+            loading="현재 난 묶음 확인 중"
+            error={group.error?.message}
+            onRetry={() => void group.refetch()}
+            onClose={closeEditor}
+          />
+        )
       ) : null}
       {corrections.length > 0 ? (
         <ol className="mt-3 space-y-2 border-t border-[#ead7b4] pt-3">

@@ -1,18 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
 import { transitionWorkOperationTarget } from "../../../api/workRecordApi";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import type { WorkExecutionDialogProps } from "../../../model/operation/workExecution";
 import { TextField } from "../../common/FormFields";
-import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
+import { Input } from "@/shared/ui/primitives/input";
+import { Textarea } from "@/shared/ui/primitives/textarea";
 
 export function DiscardExecutionDialog({
   operation,
@@ -80,65 +78,51 @@ export function DiscardExecutionDialog({
   }
 
   return (
-    <Dialog
-      open={true}
+    <DialogFrame
+      title="폐기 결과"
+      context={source?.varietyName ?? target.varietyName}
+      facts={[
+        {
+          label: "현재",
+          value: `${source?.quantity ?? target.quantitySnapshot}분`,
+        },
+        { label: "작업 잔여", value: `${target.remainingQuantity}분` },
+      ]}
+      width="max-w-lg"
+      phoneBack="작업 상세"
+      form
       saving={saving}
-      confirmDiscard
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
-      }}
+      error={error}
+      actions={
+        <Button
+          variant="destructive"
+          disabled={saving}
+          onClick={() => void submit()}
+        >
+          {saving ? "처리 중" : "폐기 결과 저장"}
+        </Button>
+      }
+      onClose={onClose}
     >
-      <DialogContent
-        aria-describedby={undefined}
-        className="z-[1301] max-w-lg rounded-lg bg-white shadow-2xl"
-        overlayClassName="z-[1300] bg-black/45"
-        phoneScreen={{ title: "폐기 결과", back: "작업 상세" }}
-        showCloseButton={false}
-      >
-        <DialogTitle className="sr-only">폐기 결과 입력</DialogTitle>
-        <header className="flex items-start justify-between border-b p-4 max-lg:border-border max-lg:px-4 max-lg:py-3">
-          <div>
-            <p className="text-sm font-semibold text-[#9b341e] max-lg:hidden">
-              폐기 결과
-            </p>
-            <h2 className="mt-1 text-xl font-semibold text-foreground max-lg:mt-0 max-lg:text-lg">
-              {source?.varietyName ?? target.varietyName}
-            </h2>
-            <p className="mt-1 text-sm text-[#5c6a60]">
-              현재 {source?.quantity ?? target.quantitySnapshot}분 · 작업 잔여{" "}
-              {target.remainingQuantity}분
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            className="max-lg:hidden"
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </header>
-
-        <div className="space-y-4 p-4 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <TextField
-              label="폐기 수량"
-              required
-              type="number"
-              value={discardQuantity}
-              onChange={setDiscardQuantity}
-            />
-            <button
-              className="h-[38px] rounded-md border border-[#c25a3c] px-3 text-sm font-semibold text-[#9b341e] hover:bg-destructive-soft"
-              type="button"
-              onClick={() => setDiscardQuantity(String(maximumQuantity))}
-            >
-              전량 입력
-            </button>
-          </div>
-          <TextField label="작업자" value={worker} onChange={setWorker} />
+      <CardFields>
+        <CardRow>
+          <FormField label="폐기 수량" required>
+            <span className="flex items-center gap-2">
+              <Input
+                required
+                type="number"
+                value={discardQuantity}
+                onChange={(event) => setDiscardQuantity(event.target.value)}
+              />
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => setDiscardQuantity(String(maximumQuantity))}
+              >
+                전량 입력
+              </Button>
+            </span>
+          </FormField>
           <TextField
             label="완료일"
             max={businessDate}
@@ -147,46 +131,23 @@ export function DiscardExecutionDialog({
             value={completedDate}
             onChange={setCompletedDate}
           />
-          <label className="block">
-            <span className="text-sm font-semibold text-[#435047]">
-              폐기 사유
-            </span>
-            <textarea
-              className="mt-1 min-h-24 w-full rounded-md border border-input px-3 py-2 text-sm"
+        </CardRow>
+      </CardFields>
+      <CardFields>
+        <CardRow>
+          <FormField label="폐기 사유">
+            <Textarea
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />
-          </label>
-          <p className="rounded-md bg-[#fff7ed] p-3 text-sm text-[#8a4b16]">
-            일부 폐기하면 잔여 수량을 유지하고, 전량 폐기하면 난 묶음 상태가
-            폐기로 변경됩니다.
-          </p>
-          {error ? (
-            <p className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        <DialogActions flush className="flex justify-end gap-2 border-t p-4">
-          <Button
-            variant="outline"
-            className="max-lg:hidden"
-            type="button"
-            onClick={onClose}
-          >
-            취소
-          </Button>
-          <button
-            className="rounded-md bg-[#b5472f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            disabled={saving}
-            type="button"
-            onClick={() => void submit()}
-          >
-            {saving ? "처리 중" : "폐기 결과 저장"}
-          </button>
-        </DialogActions>
-      </DialogContent>
-    </Dialog>
+          </FormField>
+          <TextField label="작업자" value={worker} onChange={setWorker} />
+        </CardRow>
+      </CardFields>
+      <DialogNotice tone="warning">
+        일부만 폐기하면 남은 수량을 유지하고, 전량 폐기하면 난 묶음이 폐기
+        상태가 됩니다.
+      </DialogNotice>
+    </DialogFrame>
   );
 }
