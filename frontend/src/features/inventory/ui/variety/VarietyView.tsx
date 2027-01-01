@@ -209,6 +209,7 @@ export function VarietyView({
         columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(25rem,1.5fr)]"
         gap="gap-3"
         mobileDetail
+        resizeKey="inventory.variety"
         selectionInUrl={false}
       >
         <DataTable

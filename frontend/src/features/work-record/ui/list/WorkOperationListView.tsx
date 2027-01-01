@@ -91,6 +91,7 @@ export function WorkOperationListView({
 
         <TabSplit
           mobileDetail
+          resizeKey="work.list"
           selectionInUrl={false}
           columns="lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         >

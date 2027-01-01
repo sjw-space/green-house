@@ -85,6 +85,7 @@ export function InventoryInboundPage() {
           columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,1.5fr)]"
           gap="gap-3"
           mobileDetail
+          resizeKey="inventory.inbound"
           selectionInUrl={false}
         >
           <InboundList

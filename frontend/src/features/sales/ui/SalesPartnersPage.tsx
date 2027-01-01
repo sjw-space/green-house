@@ -62,6 +62,7 @@ export function SalesPartnersPage() {
         <TabError message={partners.errorMessage} />
         <TabSplit
           mobileDetail
+          resizeKey="sales.partners"
           selectionInUrl={false}
           columns="lg:grid-cols-[520px_minmax(0,1fr)]"
         >

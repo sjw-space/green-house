@@ -340,6 +340,7 @@ export function SalesAuctionResultsPage() {
       <TabLayout>
         <TabSplit
           mobileDetail
+          resizeKey="sales.auctionResults"
           columns="lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]"
         >
           <section

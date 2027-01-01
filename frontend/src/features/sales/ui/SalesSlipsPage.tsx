@@ -116,7 +116,8 @@ export function SalesSlipsPage({
         <TabSplit
           flush
           mobileDetail
-          columns="lg:grid-cols-[minmax(0,0.84fr)_minmax(0,1.16fr)]"
+          resizeKey="sales.slips"
+          columns="lg:grid-cols-[minmax(0,0.83fr)_minmax(0,1.17fr)]"
         >
           <SalesSlipList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}

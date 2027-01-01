@@ -126,6 +126,7 @@ export function MaterialView({
         columns="lg:grid-cols-[minmax(0,1fr)_22rem]"
         gap="gap-3"
         mobileDetail
+        resizeKey="inventory.material"
         selectionInUrl={false}
       >
         <DataTable

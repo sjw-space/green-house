@@ -68,6 +68,7 @@ export function WorkOperationCalendarView({
 
       <TabSplit
         mobileDetail
+        resizeKey="work.calendar"
         selectionInUrl={false}
         columns="lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] lg:grid-rows-1"
       >
