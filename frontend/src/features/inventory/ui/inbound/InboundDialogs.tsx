@@ -194,7 +194,6 @@ export function InboundCreateDialog({
           <CardRow columns={2}>
             <CardCell label="품종 선택">
               <SegmentedRadio
-                className="-ml-1.5"
                 label="품종 선택 방식"
                 value={varietyMode}
                 options={[
@@ -503,7 +502,7 @@ export function CancelDialog({
       closeLabel="닫기"
       actions={
         <Button
-          variant="destructive"
+          variant="destructive-outline"
           form={formId}
           type="submit"
           disabled={saving}

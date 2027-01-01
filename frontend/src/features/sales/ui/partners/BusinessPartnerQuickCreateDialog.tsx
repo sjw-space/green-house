@@ -4,7 +4,12 @@ import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { BusinessPartner } from "@/entities/farm/types";
 import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
-import { CardFields, CardRow, SegmentedRadio } from "@/shared/ui/CardFields";
+import {
+  CardCell,
+  CardFields,
+  CardRow,
+  SegmentedRadio,
+} from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
 import { createBusinessPartner } from "../../api/salesApi";
 import {
@@ -84,22 +89,23 @@ export function BusinessPartnerQuickCreateDialog({
                 setForm((current) => ({ ...current, name: value }))
               }
             />
+            {auctionHouse ? null : (
+              <CardCell label="유형">
+                <SegmentedRadio
+                  label="거래처 유형"
+                  value={form.partnerType}
+                  options={[
+                    { value: "WHOLESALE", label: "도매" },
+                    { value: "RETAIL", label: "소매" },
+                  ]}
+                  onChange={(partnerType) =>
+                    setForm((current) => ({ ...current, partnerType }))
+                  }
+                />
+              </CardCell>
+            )}
           </CardRow>
         </CardFields>
-        {auctionHouse ? null : (
-          <SegmentedRadio
-            wide
-            label="거래처 유형"
-            value={form.partnerType}
-            options={[
-              { value: "WHOLESALE", label: "도매" },
-              { value: "RETAIL", label: "소매" },
-            ]}
-            onChange={(partnerType) =>
-              setForm((current) => ({ ...current, partnerType }))
-            }
-          />
-        )}
         <DialogNotice>
           전화번호와 주소는 나중에 거래처 관리에서 입력할 수 있습니다.
         </DialogNotice>

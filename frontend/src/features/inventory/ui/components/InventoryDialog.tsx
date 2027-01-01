@@ -169,7 +169,7 @@ function VarietyDialogForm({
           <CardLine as="label">
             <input
               type="checkbox"
-              className="size-5 shrink-0 accent-primary"
+              className="size-4 shrink-0 accent-primary max-lg:size-5"
               checked={form.unnamed}
               onChange={(event) =>
                 setForm((current) => ({

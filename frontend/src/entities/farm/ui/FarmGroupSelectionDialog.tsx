@@ -1,18 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
 import type { ReactNode } from "react";
+import { cn } from "@/shared/lib/cn";
+import {
+  DialogTitleBar,
+  phoneScreenBarClassName,
+} from "@/shared/ui/DialogFrame";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
-  DialogTitle,
-  DialogDescription,
 } from "@/shared/ui/primitives/dialog";
 import { Button } from "@/shared/ui/primitives/button";
+import { BedStepper, HouseStepper } from "./FarmBedNavigation";
 import {
   buildTargetTree,
   countSelectedGroups,
@@ -23,6 +28,7 @@ import {
   FarmSelectionBedCarousel,
   SelectionCheckbox,
 } from "./FarmSelectionBedCarousel";
+import { useFarmBedCarousel } from "./useFarmBedCarousel";
 
 export type FarmSelectionContext = {
   keyword: string;
@@ -87,6 +93,7 @@ export function FarmGroupSelectionDialog({
   const { bedOrder, bedsById, loadAround } = useFarmBedViewportCache(
     houses[0]?.physicalBeds[0]?.id ?? null,
   );
+  const carousel = useFarmBedCarousel(bedOrder, loadAround);
   const visibleGroupIds = useMemo(
     () =>
       new Set(
@@ -150,6 +157,59 @@ export function FarmGroupSelectionDialog({
     toggleIds(targetGroups.map((group) => group.id));
   }
 
+  const ready = !error && !loading && visibleTree.length > 0;
+  const bedStepper = ready ? (
+    <BedStepper bedOrder={bedOrder} carousel={carousel} />
+  ) : null;
+  const activeHouseId = bedOrder[carousel.activeIndex]?.houseId;
+  const housePicker = ready ? (
+    <div className="table-scroll min-w-0 overflow-x-auto max-lg:pb-1">
+      <div
+        role="group"
+        aria-label="동 선택"
+        className="flex h-8 w-max rounded-sm border border-input bg-white max-lg:h-11"
+      >
+        {visibleTree.map((house) => {
+          const current = house.id === activeHouseId;
+          return (
+            <div
+              className={cn(
+                "flex items-center border-input pl-2.5 not-first:border-l first:rounded-l-[3px] last:rounded-r-[3px]",
+                current && "bg-accent",
+              )}
+              key={house.id}
+            >
+              <SelectionCheckbox
+                label={`${house.number}동 전체`}
+                {...selectionState(house.groups, selectedIds)}
+                disabled={house.groups.length === 0}
+                onChange={() => {
+                  toggleGroups(house.groups);
+                  setHouseNavigation({ houseId: house.id });
+                }}
+              />
+              <button
+                type="button"
+                aria-label={`${house.number}동 배치 보기`}
+                aria-current={current ? "true" : undefined}
+                className="h-full cursor-pointer pr-3 pl-2 text-sm whitespace-nowrap text-foreground tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                onClick={() => setHouseNavigation({ houseId: house.id })}
+              >
+                <span className={current ? "font-semibold" : undefined}>
+                  {house.number}동
+                </span>{" "}
+                <span className="text-meta text-label">
+                  {countSelectedGroups(house.groups, selectedIds)}/
+                  {house.groups.length}
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div onMouseDown={(event) => event.stopPropagation()}>
       <Dialog
@@ -161,64 +221,62 @@ export function FarmGroupSelectionDialog({
         <DialogContent
           onEscapeKeyDown={(event) => event.stopPropagation()}
           showCloseButton={false}
-          className="flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-muted max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
-          phoneScreen={{ title, back: phoneBack }}
+          className="flex h-[min(calc(100dvh-1rem),51rem)] w-[calc(100%-2rem)] max-w-7xl flex-col overflow-hidden rounded-sm border border-input bg-white max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
+          phoneScreen={{
+            title,
+            back: phoneBack,
+            className: phoneScreenBarClassName,
+          }}
           onMouseDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (returnFocus?.isConnected) returnFocus.focus();
           }}
         >
-          <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border bg-white px-5 py-1.5 max-lg:border-b-0 max-lg:px-3 max-lg:pt-2 max-lg:pb-0">
-            <div className="flex min-w-0 flex-col gap-0 sm:flex-row sm:gap-2">
-              <DialogTitle className="text-lg font-bold text-foreground max-lg:hidden">
-                {title}
-              </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-neutral max-lg:mt-0">
-                {description}
-              </DialogDescription>
+          <DialogTitleBar title={title} context={description} />
+
+          <div className="shrink-0 space-y-2 border-b border-border px-4 py-2 max-lg:px-3">
+            <div className="flex items-center gap-3">
+              <label className="flex h-8 w-82 min-w-50 items-center gap-2 rounded-sm border border-input bg-white px-2.5 text-foreground-subtle focus-within:border-primary focus-within:ring-1 focus-within:ring-primary max-lg:h-11 max-lg:w-full lg:mr-auto">
+                <Search className="size-4 shrink-0" aria-hidden="true" />
+                <input
+                  autoFocus
+                  className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-label"
+                  placeholder={searchPlaceholder}
+                  aria-label="난 묶음 검색"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                  value={keyword}
+                  onChange={(event) => updateKeyword(event.target.value)}
+                />
+              </label>
+              {mobile ? null : housePicker}
+              {ready ? (
+                <HouseStepper bedOrder={bedOrder} carousel={carousel} />
+              ) : null}
+              {renderQuickSelection ? null : bedStepper}
             </div>
-            <button
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted max-lg:hidden"
-              type="button"
-              aria-label="닫기"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          </header>
 
-          <div className="shrink-0 space-y-3 border-b border-border bg-white px-3 py-2">
-            <label className="relative block">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#718077]"
-                aria-hidden="true"
-              />
-              <input
-                autoFocus
-                className="w-full rounded-md border border-input bg-white py-1.5 pr-3 pl-9 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                placeholder={searchPlaceholder}
-                aria-label="난 묶음 검색"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.preventDefault();
-                }}
-                value={keyword}
-                onChange={(event) => updateKeyword(event.target.value)}
-              />
-            </label>
-
-            {renderQuickSelection?.({
-              keyword,
-              setKeyword: updateKeyword,
-              selectedIds,
-              selectableIds,
-              toggleIds,
-            })}
+            {renderQuickSelection ? (
+              <div className="flex items-start gap-3 lg:min-h-8">
+                <div className="min-w-0 flex-1 space-y-2">
+                  {renderQuickSelection({
+                    keyword,
+                    setKeyword: updateKeyword,
+                    selectedIds,
+                    selectableIds,
+                    toggleIds,
+                  })}
+                </div>
+                {bedStepper}
+              </div>
+            ) : null}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 max-lg:overscroll-contain">
+          <div className="table-scroll min-h-0 flex-1 overflow-y-auto px-4 py-1.5 max-lg:overscroll-contain max-lg:px-3">
             {error ? (
-              <p role="alert">
+              <p role="alert" className="py-12 text-center text-sm">
                 {error}{" "}
                 {onRetry ? (
                   <button type="button" className="underline" onClick={onRetry}>
@@ -227,111 +285,46 @@ export function FarmGroupSelectionDialog({
                 ) : null}
               </p>
             ) : loading ? (
-              <p role="status">난 묶음 확인 중</p>
-            ) : visibleTree.length > 0 ? (
-              <div className="space-y-4">
-                <section>
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-foreground-subtle">
-                      동 선택
-                    </p>
-                    <p className="text-xs text-[#718077]">
-                      {visibleTree[0].number}동 →{" "}
-                      {visibleTree[visibleTree.length - 1].number}동
-                    </p>
-                  </div>
-                  <div className="overflow-x-auto pb-1">
-                    <div className="flex min-w-max gap-2">
-                      {visibleTree.map((house) => {
-                        const originalHouse =
-                          tree.find((item) => item.id === house.id) ?? house;
-                        const selectedCount = countSelectedGroups(
-                          originalHouse.groups,
-                          selectedIds,
-                        );
-                        const searching = normalizedKeyword.length > 0;
-                        return (
-                          <div
-                            className="flex min-w-32 items-center gap-2 rounded-md border border-[#d7dfd5] bg-white p-2"
-                            key={house.id}
-                          >
-                            <SelectionCheckbox
-                              label={`${house.number}동 전체`}
-                              {...selectionState(house.groups, selectedIds)}
-                              disabled={house.groups.length === 0}
-                              onChange={() => {
-                                toggleGroups(house.groups);
-                                setHouseNavigation({ houseId: house.id });
-                              }}
-                            />
-                            <button
-                              type="button"
-                              aria-label={`${house.number}동 배치 보기`}
-                              className="flex flex-1 flex-col items-start rounded text-left focus-visible:outline-2 focus-visible:outline-primary"
-                              onClick={() =>
-                                setHouseNavigation({ houseId: house.id })
-                              }
-                            >
-                              <span className="flex-end flex items-end gap-1 text-sm font-bold text-[#26352b]">
-                                {house.number}동
-                                {selectedCount > 0 ? (
-                                  <span className="text-[11px] font-semibold text-[#3d6f91]">
-                                    {selectedCount}개 선택
-                                  </span>
-                                ) : null}
-                              </span>
-                              <span className="text-[11px] text-[#718077]">
-                                {searching
-                                  ? `검색 ${house.groups.length}개 · `
-                                  : ""}
-                                전체{" "}
-                                {originalHouse.groups.length.toLocaleString(
-                                  "ko-KR",
-                                )}
-                                개
-                              </span>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </section>
-
-                <section>
-                  <FarmSelectionBedCarousel
-                    bedOrder={bedOrder}
-                    bedsById={bedsById}
-                    selectedIds={selectedIds}
-                    visibleGroupIds={visibleGroupIds}
-                    groupsById={
-                      new Map(groups.map((group) => [group.id, group]))
-                    }
-                    houseNavigation={targetHouseNavigation}
-                    searchStops={searchStops}
-                    onViewportIndexChange={loadAround}
-                    onToggleGroups={toggleGroups}
-                  />
-                </section>
-              </div>
+              <p role="status" className="py-12 text-center text-sm text-label">
+                난 묶음 확인 중
+              </p>
+            ) : ready ? (
+              <>
+                {mobile ? <div className="py-2">{housePicker}</div> : null}
+                <FarmSelectionBedCarousel
+                  carousel={carousel}
+                  bedOrder={bedOrder}
+                  bedsById={bedsById}
+                  selectedIds={selectedIds}
+                  visibleGroupIds={visibleGroupIds}
+                  groupsById={new Map(groups.map((group) => [group.id, group]))}
+                  houseNavigation={targetHouseNavigation}
+                  searchStops={searchStops}
+                  onViewportIndexChange={loadAround}
+                  onToggleGroups={toggleGroups}
+                />
+              </>
             ) : (
-              <div className="rounded-md border border-[#d7dfd5] bg-white px-4 py-12 text-center text-sm text-muted-foreground">
+              <p className="py-12 text-center text-sm text-label">
                 검색 결과가 없습니다.
-              </div>
+              </p>
             )}
           </div>
 
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-1.5 max-lg:px-3 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-lg:[&_button]:h-11">
-            <div>
-              <p className="text-sm font-bold text-[#26352b]">
-                {selectedGroups.length.toLocaleString("ko-KR")}묶음 ·{" "}
+          <div className="flex shrink-0 items-center gap-3 border-t border-border px-4 py-2 max-lg:flex-col max-lg:items-stretch max-lg:gap-0 max-lg:p-0">
+            <p className="text-sm text-foreground tabular-nums max-lg:px-3 max-lg:pt-2">
+              <span className="font-semibold">
+                {selectedGroups.length.toLocaleString("ko-KR")}묶음{" "}
                 {selectedQuantity.toLocaleString("ko-KR")}분
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              </span>{" "}
+              <span className="ml-1.5 text-meta text-label">
                 {selectedZoneCount}개 구역에서 선택
-              </p>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
+              </span>
+            </p>
+            <DialogActions
+              flush
+              className="flex flex-1 items-center gap-1.5 max-lg:border-t-0! max-lg:px-3! max-lg:pt-2! lg:[&>button:first-child]:mr-auto lg:[&>button:last-child]:ml-1.5"
+            >
               <Button
                 variant="outline"
                 disabled={selectedIds.size === 0}
@@ -344,6 +337,14 @@ export function FarmGroupSelectionDialog({
                 선택 초기화
               </Button>
               <Button
+                variant="outline"
+                className="max-lg:hidden"
+                type="button"
+                onClick={onClose}
+              >
+                취소
+              </Button>
+              <Button
                 disabled={loading || !!error || selectedGroups.length === 0}
                 type="button"
                 onClick={() =>
@@ -352,8 +353,8 @@ export function FarmGroupSelectionDialog({
               >
                 대상 확정
               </Button>
-            </div>
-          </footer>
+            </DialogActions>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

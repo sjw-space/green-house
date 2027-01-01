@@ -1,6 +1,11 @@
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/shared/ui/primitives/button";
-import { DialogFrame, DialogTable } from "@/shared/ui/DialogFrame";
+import {
+  DialogFrame,
+  DialogTable,
+  RowNo,
+  RowNoHead,
+} from "@/shared/ui/DialogFrame";
 import { tableControlClassName } from "@/shared/ui/CardFields";
 import { Input } from "@/shared/ui/primitives/input";
 import type {
@@ -112,30 +117,35 @@ export function ResultSplitAllocationDialog({
         <DialogTable>
           <thead>
             <tr>
+              <RowNoHead />
               <th>출하 품목</th>
               <th className="w-28 text-right">배분(분)</th>
             </tr>
           </thead>
           <tbody>
             {candidates.map(
-              ({
-                lotId,
-                varietyName,
-                availableQuantity,
-                shipmentDate,
-                grade,
-                normalizedGrade,
-                auctionRound,
-                gradeMatches,
-              }) => (
+              (
+                {
+                  lotId,
+                  varietyName,
+                  availableQuantity,
+                  shipmentDate,
+                  grade,
+                  normalizedGrade,
+                  auctionRound,
+                  gradeMatches,
+                },
+                index,
+              ) => (
                 <tr key={lotId}>
+                  <RowNo index={index} />
                   <td className="py-1.5">
                     <p className="font-medium">
                       출하 품목 #{lotId}
                       {varietyName && ` · ${varietyName}`}
                       {recommended[lotId] && " · 추천"}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-meta text-label">
                       {shipmentDate && `${shipmentDate} 출하 · `}연결 가능{" "}
                       {formatAmount(availableQuantity)}분
                       {grade && ` · 출하 규격 ${grade}`}

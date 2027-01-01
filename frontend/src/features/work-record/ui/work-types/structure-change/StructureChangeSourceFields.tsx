@@ -50,7 +50,7 @@ export function StructureChangeSourceFields({
         </>
       }
       action={
-        <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-primary-strong">
+        <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
           {selectedSourceIds.size}묶음 · {totalInput}분
         </span>
       }
@@ -63,17 +63,17 @@ export function StructureChangeSourceFields({
                 <CardLine as="label">
                   <input
                     aria-label={`${group.varietyName} ${sourceLocationLabel(group)} 선택`}
-                    className="size-5 shrink-0 accent-primary"
+                    className="size-4 shrink-0 accent-primary max-lg:size-5"
                     checked={selectedSourceIds.has(group.id)}
                     disabled={sourceLocked}
                     type="checkbox"
                     onChange={() => onToggleSource(group)}
                   />
-                  <span className="min-w-0 leading-[18px]">
+                  <span className="min-w-0 leading-5">
                     <span className="block font-semibold">
                       {group.varietyName} · {sourceLocationLabel(group)}
                     </span>
-                    <span className="block text-xs text-label">
+                    <span className="block text-meta text-label">
                       현재 {group.quantity}분 ·{" "}
                       {recordMode ? "기록 수량" : "계획 잔여"}{" "}
                       {target.remainingQuantity}분{sourcePositionLabel(group)}

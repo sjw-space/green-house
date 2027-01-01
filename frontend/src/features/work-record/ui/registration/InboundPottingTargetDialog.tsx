@@ -37,7 +37,7 @@ export function InboundPottingTargetDialog({
         <Input
           autoFocus
           aria-label="품종 또는 임시 위치 검색"
-          className="h-9 rounded-sm border-0 shadow-[0_0_0_1px_rgb(23_37_27/0.1)] max-lg:h-11"
+          className="h-8 max-lg:h-11"
           placeholder="품종 또는 임시 위치 검색"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
@@ -54,10 +54,10 @@ export function InboundPottingTargetDialog({
       }
       onClose={onClose}
     >
-      <DialogCard className="divide-y divide-track p-0">
+      <DialogCard className="divide-y divide-border-subtle">
         {visible.map((candidate) => (
           <label
-            className="flex min-h-9 cursor-pointer items-center gap-3 px-3 py-1 hover:bg-[#f3f6f2] max-lg:min-h-12"
+            className="flex min-h-9 cursor-pointer items-center gap-3 px-2 py-1 hover:bg-panel max-lg:min-h-12"
             key={candidate.id}
           >
             <input
@@ -75,12 +75,12 @@ export function InboundPottingTargetDialog({
             />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{candidate.varietyName}</span>{" "}
-              <span className="text-xs text-label">
+              <span className="text-meta text-label">
                 {candidate.tempLocation ?? "임시 위치 미지정"} · 예상{" "}
                 {candidate.estimatedQuantity ?? "-"}분
               </span>
             </span>
-            <span className="text-xs whitespace-nowrap text-label">
+            <span className="text-meta whitespace-nowrap text-label">
               예정 {candidate.pottingDueDate ?? "미지정"}
             </span>
           </label>

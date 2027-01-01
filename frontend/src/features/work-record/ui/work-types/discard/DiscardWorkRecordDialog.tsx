@@ -7,6 +7,8 @@ import {
   DialogFrame,
   DialogNotice,
   DialogTable,
+  RowNo,
+  RowNoHead,
 } from "@/shared/ui/DialogFrame";
 import {
   CardFields,
@@ -118,7 +120,7 @@ export function DiscardWorkRecordDialog({
       error={error}
       actions={
         <Button
-          variant="destructive"
+          variant="destructive-outline"
           disabled={saving || groups.length === 0}
           onClick={() => void submit()}
         >
@@ -140,23 +142,25 @@ export function DiscardWorkRecordDialog({
         </CardRow>
       </CardFields>
       {/* Phones: the two inputs go under the name of the group. */}
-      <DialogTable className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_thead]:hidden">
+      <DialogTable className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_td]:border-0 max-lg:[&_thead]:hidden max-lg:[&_tr]:border-b max-lg:[&_tr]:border-border-subtle">
         <thead>
           <tr>
+            <RowNoHead />
             <th>난 묶음</th>
             <th className="w-28 text-right">폐기 수량</th>
             <th className="w-2/5">폐기 사유</th>
           </tr>
         </thead>
         <tbody>
-          {groups.map((group) => (
+          {groups.map((group, index) => (
             <tr
               key={group.id}
-              className="max-lg:grid max-lg:grid-cols-[7.5rem_minmax(0,1fr)] max-lg:py-0.5"
+              className="max-lg:grid max-lg:grid-cols-[7.5rem_minmax(0,1fr)] max-lg:gap-y-1 max-lg:pb-2"
             >
+              <RowNo index={index} className="max-lg:hidden" />
               <td className="py-1 leading-[18px] max-lg:col-span-full max-lg:pt-1.5">
                 <p className="font-semibold">{group.varietyName}</p>
-                <p className="text-xs text-label">
+                <p className="text-meta text-label">
                   {group.houseNumber}동 {group.physicalBedNumber}다이{" "}
                   {group.bedZoneName} · 현재 {group.quantity}분
                 </p>
@@ -164,7 +168,7 @@ export function DiscardWorkRecordDialog({
               <td
                 className={cn(
                   tableControlClassName,
-                  "max-lg:flex max-lg:items-center max-lg:pl-3!",
+                  "max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:pl-0!",
                 )}
               >
                 <span

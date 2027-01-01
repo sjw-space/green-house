@@ -28,7 +28,6 @@ import {
   CardFields,
   CardHint,
   CardRow,
-  CardMainInput,
   SegmentedRadio,
   cardClassName,
 } from "@/shared/ui/CardFields";
@@ -36,10 +35,7 @@ import { useMarkEntered } from "@/shared/ui/primitives/dialog";
 import { cn } from "@/shared/lib/cn";
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
 
-/**
- * The inside of the window it is in: a `DialogWindow` gives it the frame's title line and tabs, and
- * `look="cards"`.
- */
+/** The inside of the window it is in: a `DialogWindow` gives it the frame's title line and tabs. */
 export function SalesReturnArrivalForm({
   frame,
   pendingQuantity,
@@ -132,7 +128,7 @@ export function SalesReturnArrivalForm({
             품종·배치를 조회하지 못했습니다.{" "}
             <button
               type="button"
-              className="font-bold underline"
+              className="font-semibold underline"
               onClick={() => {
                 void houses.refetch();
                 void varieties.refetch();
@@ -152,24 +148,15 @@ export function SalesReturnArrivalForm({
       <form id={formId} onSubmit={(event) => void submit(event)}>
         <fieldset
           disabled={saving || blocked}
-          className="min-w-0 space-y-3 disabled:opacity-60 max-lg:space-y-2.5 disabled:[&_fieldset]:opacity-100"
+          className="min-w-0 disabled:opacity-60 disabled:[&_fieldset]:opacity-100"
         >
-          <div
-            className={cn(
-              cardClassName,
-              "flex max-lg:flex-col max-lg:gap-2.5 max-lg:bg-transparent max-lg:shadow-none",
-            )}
-          >
+          <div className={cn(cardClassName, "flex max-lg:flex-col")}>
             <ArrivalQuantity
               pendingQuantity={pendingQuantity}
               value={quantity}
               onChange={setQuantity}
             />
-            <span
-              aria-hidden="true"
-              className="my-3 w-px shrink-0 bg-track max-lg:hidden"
-            />
-            <CardFields className="flex-1 lg:self-center lg:bg-transparent lg:shadow-none">
+            <CardFields className="rounded-none border-0 border-border-subtle max-lg:border-t lg:flex-1 lg:border-l">
               <CardRow>
                 <FormField label="실제 도착일">
                   <Input
@@ -243,17 +230,12 @@ export function SalesReturnArrivalForm({
                   </FormField>
                   <CardCell label="상태">
                     <SegmentedRadio
-                      className="-ml-1.5"
                       label="상태"
                       value={status}
                       options={[
-                        { value: "정상", label: "정상", mark: "bg-primary" },
-                        { value: "주의", label: "주의", mark: "bg-warning" },
-                        {
-                          value: "이상",
-                          label: "이상",
-                          mark: "bg-destructive",
-                        },
+                        { value: "정상", label: "정상" },
+                        { value: "주의", label: "주의" },
+                        { value: "이상", label: "이상" },
                       ]}
                       onChange={setStatus}
                     />
@@ -330,74 +312,65 @@ function ArrivalQuantity({
     markEntered();
     onChange(String(Math.min(pendingQuantity, Math.max(1, quantity + by))));
   }
+  const stepClassName =
+    "flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:w-12";
   return (
-    <div
-      className={cn(
-        cardClassName,
-        "flex flex-1 items-center gap-1.5 py-[9px] pr-3 pl-[15px] lg:bg-transparent lg:shadow-none",
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={id}
-          className="block text-[13px] leading-5 font-medium text-[#4a564e] max-lg:text-sm"
-        >
-          도착 수량
-        </label>
-        <span className="flex items-baseline gap-[3px]">
-          <CardMainInput
+    <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 max-lg:gap-y-1.5">
+      <label
+        htmlFor={id}
+        className="text-meta text-label max-lg:flex-1 max-lg:text-[0.9375rem] lg:w-full"
+      >
+        도착 수량
+      </label>
+      <span className="flex items-center gap-1.5 text-sm max-lg:order-last max-lg:w-full max-lg:text-base">
+        <span className="flex h-8 divide-x divide-input overflow-hidden rounded-sm border border-input focus-within:border-primary max-lg:h-11">
+          <button
+            type="button"
+            aria-label="1분 줄이기"
+            className={stepClassName}
+            onClick={() => step(-1)}
+          >
+            <Minus className="size-4" aria-hidden="true" />
+          </button>
+          <input
             id={id}
             aria-describedby={`${id}-left`}
-            className="h-10 text-[32px]!"
+            className="w-16 [appearance:textfield] bg-white px-1 text-center text-base font-semibold tabular-nums outline-none max-lg:w-22 max-lg:text-xl! [&::-webkit-inner-spin-button]:appearance-none"
             max={pendingQuantity}
             min={1}
             placeholder="0"
             required
             step={1}
-            // As wide as its digits, so that the unit stays beside them.
-            style={{ width: `${Math.max(1, value.length) * 0.64}em` }}
             type="number"
             value={value}
             onChange={(event) => onChange(event.target.value)}
           />
-          <span className="text-lg font-semibold text-[#4a564e]">분</span>
-        </span>
-        <p
-          id={`${id}-left`}
-          className={cn(
-            "text-[13px] leading-5 font-medium break-keep",
-            quantity > pendingQuantity
-              ? "text-destructive"
-              : quantity === pendingQuantity
-                ? "text-primary-strong"
-                : "text-label",
-          )}
-        >
-          {quantity > pendingQuantity
-            ? `${pending}보다 많습니다`
-            : quantity === pendingQuantity
-              ? `${pending}이 모두 도착`
-              : quantity > 0
-                ? `${pending} 중 · ${(pendingQuantity - quantity).toLocaleString()}분은 계속 대기`
-                : pending}
-        </p>
-      </div>
-      <span className="flex shrink-0 divide-x divide-input overflow-hidden rounded-sm border border-input">
-        {[
-          { by: -1, label: "1분 줄이기", icon: Minus },
-          { by: 1, label: "1분 늘리기", icon: Plus },
-        ].map((button) => (
           <button
-            key={button.by}
             type="button"
-            aria-label={button.label}
-            className="flex h-8 w-9 items-center justify-center bg-white text-foreground outline-none hover:bg-panel focus-visible:bg-[#eaf5ec] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 max-lg:h-11 max-lg:w-12"
-            onClick={() => step(button.by)}
+            aria-label="1분 늘리기"
+            className={stepClassName}
+            onClick={() => step(1)}
           >
-            <button.icon className="size-4" aria-hidden="true" />
+            <Plus className="size-4" aria-hidden="true" />
           </button>
-        ))}
+        </span>
+        분
       </span>
+      <p
+        id={`${id}-left`}
+        className={cn(
+          "min-w-0 text-meta break-keep text-label",
+          quantity > pendingQuantity && "text-destructive",
+        )}
+      >
+        {quantity > pendingQuantity
+          ? `${pending}보다 많습니다`
+          : quantity === pendingQuantity
+            ? `${pending}이 모두 도착`
+            : quantity > 0
+              ? `${pending} 중 · ${(pendingQuantity - quantity).toLocaleString()}분은 계속 대기`
+              : pending}
+      </p>
     </div>
   );
 }

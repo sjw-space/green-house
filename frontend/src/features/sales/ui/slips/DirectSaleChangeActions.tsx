@@ -10,11 +10,13 @@ import {
   DialogSection,
   DialogTable,
   DialogWindow,
+  RowNo,
+  RowNoHead,
   type DialogFrameLayoutProps,
 } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
 import { CardFields, CardRow } from "@/shared/ui/CardFields";
-import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { FilterTabs } from "@/shared/ui/FilterTabs";
 import type {
   DirectPendingReturn,
   DirectReturnArrival,
@@ -46,7 +48,10 @@ type Action =
   | { type: "PRICE_ADJUSTMENT" | "RETURN" }
   | { type: "CANCEL"; change: DirectChangeHistory };
 
-export function useDirectSaleChangeActions(documentId: number | null) {
+export function useDirectSaleChangeActions(
+  documentId: number | null,
+  partnerName: string,
+) {
   const params = useSearchParams();
   const router = useRouter();
   const rawPage = Number(params.get("changePage") ?? "0");
@@ -135,7 +140,8 @@ export function useDirectSaleChangeActions(documentId: number | null) {
   const busy = changes.saving || !!changes.pending;
   const frame: DialogFrameLayoutProps | null = action && {
     title: "가격 조정 및 반품",
-    context: atArrivals
+    context: `전표 #${documentId} · ${partnerName}`,
+    intro: atArrivals
       ? "반품의 농장 도착과 재고 반영을 별도로 기록합니다."
       : action.type === "HISTORY"
         ? "현재 가격별 수량과 가격 조정·반품·취소 기록을 확인합니다."
@@ -159,7 +165,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
         ? "닫기"
         : undefined,
     tabs: (
-      <SegmentedControl
+      <FilterTabs
         label="가격 조정 및 반품 메뉴"
         value={
           atArrivals
@@ -295,9 +301,9 @@ export function useDirectSaleChangeActions(documentId: number | null) {
             }
           >
             {changes.query.isPending ? (
-              <DialogNotice>
-                <p role="status">가격 조정·반품을 불러오는 중입니다.</p>
-              </DialogNotice>
+              <p role="status" className="py-6 text-center text-sm text-label">
+                가격 조정·반품을 불러오는 중입니다.
+              </p>
             ) : null}
             {changes.pending ? (
               <PendingRequest
@@ -353,7 +359,11 @@ function RetryMessage({
   return (
     <>
       {message}{" "}
-      <button type="button" className="font-bold underline" onClick={onRetry}>
+      <button
+        type="button"
+        className="font-semibold underline"
+        onClick={onRetry}
+      >
         {label}
       </button>
     </>
@@ -375,14 +385,13 @@ function PendingRequest({
     <DialogNotice tone="warning">
       <div
         role="status"
-        className="flex flex-wrap items-center justify-between gap-2"
+        className="flex items-center justify-between gap-3 max-lg:flex-col max-lg:items-stretch"
       >
         <p className="min-w-0">{message}</p>
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          className="max-lg:h-10"
+          className="max-lg:h-11"
           disabled={saving}
           onClick={onRetry}
         >
@@ -422,7 +431,7 @@ function DirectSaleHistory({
                   {portion.itemName}
                   {portion.spec ? ` · ${portion.spec}` : ""}
                 </span>
-                <span className="shrink-0 text-xs text-label">
+                <span className="shrink-0 text-meta text-label">
                   {source(portion)}
                 </span>
               </p>
@@ -445,6 +454,7 @@ function DirectSaleHistory({
             <DialogTable>
               <thead>
                 <tr>
+                  <RowNoHead />
                   <th>품목</th>
                   <th>가격 구간</th>
                   <th className="text-right">수량</th>
@@ -453,8 +463,9 @@ function DirectSaleHistory({
                 </tr>
               </thead>
               <tbody>
-                {data.portions.map((portion) => (
+                {data.portions.map((portion, index) => (
                   <tr key={portionKey(portion)}>
+                    <RowNo index={index} />
                     <td>
                       {portion.itemName}
                       {portion.spec ? ` · ${portion.spec}` : ""}
@@ -494,7 +505,7 @@ function DirectSaleHistory({
             {data.history.content.map((change) => (
               <li
                 key={change.id}
-                className="flex items-center justify-between gap-3"
+                className="flex items-start justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p>
@@ -502,7 +513,7 @@ function DirectSaleHistory({
                       {labels[change.type]} #{change.id}
                       {change.canceled ? " · 취소됨" : ""}
                     </strong>{" "}
-                    <span className="text-xs text-label">
+                    <span className="text-meta text-label">
                       {change.changeDate}
                     </span>
                   </p>
@@ -514,7 +525,7 @@ function DirectSaleHistory({
                     · {change.amountDelta > 0 ? "+" : ""}
                     {change.amountDelta.toLocaleString()}원
                   </p>
-                  <p className="text-xs text-label">
+                  <p className="text-meta text-label">
                     {change.reason}
                     {change.canceledChangeId == null
                       ? ""
@@ -526,7 +537,7 @@ function DirectSaleHistory({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="shrink-0 max-lg:h-10 max-lg:px-3"
+                    className="shrink-0 max-lg:h-11"
                     disabled={blocked}
                     onClick={() => onCancel(change)}
                   >

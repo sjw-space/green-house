@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { House } from "@/entities/farm/types";
 import { isStandardPotSize, POT_SIZE_OPTIONS } from "@/entities/farm/potSizes";
 import type {
@@ -172,7 +172,7 @@ export function PottingExecutionForm({
     >
       <CardFields>
         <CardRow columns={2}>
-          <FormField label="포트 작업 완료일" required>
+          <FormField label="완료일" required>
             <Input
               disabled={fixedPottingDate != null}
               required
@@ -187,7 +187,7 @@ export function PottingExecutionForm({
               onChange={(event) => setWorker(event.target.value)}
             />
           </FormField>
-          <FormField label="전체 결과 화분 크기">
+          <FormField label="전체 화분">
             <NativeSelect
               value={commonPotSizeSelectValue}
               onChange={(event) => {
@@ -210,7 +210,7 @@ export function PottingExecutionForm({
               ))}
             </NativeSelect>
           </FormField>
-          <FormField label="전체 결과 시작 년생">
+          <FormField label="전체 년생">
             <Input
               min={0}
               type="number"
@@ -231,9 +231,10 @@ export function PottingExecutionForm({
           title={`결과 ${index + 1}`}
           action={
             rows.length > 1 ? (
-              <button
-                type="button"
-                className="flex size-7 items-center justify-center rounded-sm text-destructive hover:bg-destructive-soft max-lg:size-10"
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 max-lg:size-11"
                 aria-label={`결과 ${index + 1} 삭제`}
                 onClick={() =>
                   setRows((current) =>
@@ -241,26 +242,14 @@ export function PottingExecutionForm({
                   )
                 }
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
+                <Trash2 className="size-4" aria-hidden="true" />
+              </Button>
             ) : null
           }
         >
           <CardFields>
-            <CardRow>
-              <FarmPlacementField
-                dialogDescription="구역을 고른 뒤 포트 작업 결과가 차지할 시작 칸과 끝 칸을 지정하세요."
-                dialogTitle={`포트 작업 결과 ${index + 1} 배치 위치`}
-                houses={houses}
-                referencePlacements={resultReferencePlacements(rows, row.key)}
-                value={row.placement}
-                onChange={(placement) =>
-                  updateRow(setRows, row.key, { placement })
-                }
-              />
-            </CardRow>
             <CardRow columns={2}>
-              <FormField label="실제 생성 수량" required>
+              <FormField label="생성 수량" required>
                 <Input
                   min={1}
                   required
@@ -274,10 +263,6 @@ export function PottingExecutionForm({
                   }
                 />
               </FormField>
-              <PotSizeField
-                value={row.potSize}
-                onChange={(potSize) => updateRow(setRows, row.key, { potSize })}
-              />
               <FormField label="초기 년생">
                 <Input
                   min={0}
@@ -288,6 +273,10 @@ export function PottingExecutionForm({
                   }
                 />
               </FormField>
+              <PotSizeField
+                value={row.potSize}
+                onChange={(potSize) => updateRow(setRows, row.key, { potSize })}
+              />
               <PlacementTypeField
                 value={row.placementType}
                 onChange={(placementType) =>
@@ -295,20 +284,31 @@ export function PottingExecutionForm({
                 }
               />
             </CardRow>
+            <CardRow>
+              <FarmPlacementField
+                dialogDescription="구역을 고른 뒤 포트 작업 결과가 차지할 시작 칸과 끝 칸을 지정하세요."
+                dialogTitle={`포트 작업 결과 ${index + 1} 배치 위치`}
+                houses={houses}
+                referencePlacements={resultReferencePlacements(rows, row.key)}
+                value={row.placement}
+                onChange={(placement) =>
+                  updateRow(setRows, row.key, { placement })
+                }
+              />
+            </CardRow>
           </CardFields>
         </DialogSection>
       ))}
-      <div className="flex items-center justify-between gap-2 pr-1 pl-3 text-sm">
-        <span className="text-label">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span>
           생성 수량 합계{" "}
-          <b className="text-foreground">
-            {resultQuantityTotal(rows).toLocaleString()}개
+          <b className="font-semibold">
+            {resultQuantityTotal(rows).toLocaleString()}분
           </b>
         </span>
         <Button
-          variant="ghost"
-          className="gap-1 text-primary-strong max-lg:h-10"
-          size="sm"
+          variant="outline"
+          className="max-lg:h-11"
           onClick={() =>
             setRows((current) => [
               ...current,
@@ -324,7 +324,7 @@ export function PottingExecutionForm({
             ])
           }
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> 난 묶음 추가
+          난 묶음 추가
         </Button>
       </div>
       <CardFields>
@@ -485,7 +485,7 @@ function findResultRowProblem(rows: PottingResultRow[]) {
     const quantity = Number(row.actualQuantity);
     if (row.placement == null) return `${name}배치 칸을 선택해주세요.`;
     if (!Number.isInteger(quantity) || quantity < 1)
-      return `${name}실제 생성 수량을 1 이상 입력해주세요.`;
+      return `${name}생성 수량을 1 이상 입력해주세요.`;
     if (row.ageYear) {
       const ageYear = Number(row.ageYear);
       if (!Number.isInteger(ageYear) || ageYear < 0)

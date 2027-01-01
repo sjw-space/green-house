@@ -1,4 +1,3 @@
-import { Plus, Trash2 } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
 import type {
   FarmPlacementReference,
@@ -79,15 +78,13 @@ export function StructureChangeResultFields({
         title={movement ? "이동 대상과 위치" : "결과 난 묶음"}
         action={
           <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1 px-2 text-primary-strong max-lg:h-10"
+            variant="outline"
+            className="max-lg:h-11"
             onClick={() => {
               markEntered();
               onAdd();
             }}
           >
-            <Plus className="h-3 w-3" aria-hidden="true" />
             {movement ? "이동 대상 추가" : "결과 분리"}
           </Button>
         }
@@ -100,7 +97,7 @@ export function StructureChangeResultFields({
         {!movement ? (
           <CardFields>
             <CardRow columns={2}>
-              <FormField label="전체 결과 화분 크기">
+              <FormField label="전체 화분">
                 <NativeSelect
                   value={commonPotSize}
                   onChange={(event) => onSetAllPotSizes(event.target.value)}
@@ -114,7 +111,7 @@ export function StructureChangeResultFields({
                 </NativeSelect>
               </FormField>
               <TextField
-                label="전체 결과 시작 년생"
+                label="전체 년생"
                 type="number"
                 value={commonAgeYear}
                 onChange={onSetAllAgeYears}
@@ -180,18 +177,13 @@ function ResultRowFields({
       title={movement ? `이동 대상 ${index + 1}` : `결과 ${index + 1}`}
       action={
         removable ? (
-          <button
-            className="inline-flex items-center gap-1 text-xs font-semibold text-destructive max-lg:min-h-9"
-            type="button"
-            onClick={onRemove}
-          >
+          <Button variant="outline" className="max-lg:h-11" onClick={onRemove}>
             {operation.workTypeCode === "MERGE"
               ? "다른 결과에 합치기"
               : movement
                 ? "다른 이동 대상에 합치기"
                 : "결과 합치기"}
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         ) : null
       }
     >

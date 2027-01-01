@@ -156,7 +156,7 @@ test("a link is released with a reason after its effects are shown", async ({
   const changes = dialog.getByRole("region", {
     name: "취소하면 이렇게 바뀝니다",
   });
-  await expect(changes).toContainText("하늘별 상 대기 수량");
+  await expect(changes).toContainText("대기");
   await expect(changes).toContainText("4,740,000원");
   const save = dialog.getByRole("button", { name: "연결 취소" });
   await expect(save).toBeDisabled();

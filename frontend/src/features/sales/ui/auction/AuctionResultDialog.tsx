@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { AuctionAttemptStatus, AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
 import { cn } from "@/shared/lib/cn";
@@ -7,6 +7,8 @@ import {
   DialogFrame,
   DialogSection,
   DialogTable,
+  RowNo,
+  RowNoHead,
 } from "@/shared/ui/DialogFrame";
 import {
   CardCell,
@@ -202,7 +204,6 @@ export function AuctionResultDialog({
             </FormField>
             <CardCell label="결과">
               <SegmentedRadio
-                className="-ml-1.5"
                 label="결과"
                 value={resultStatus}
                 options={[
@@ -216,28 +217,25 @@ export function AuctionResultDialog({
           </CardRow>
         </CardFields>
         {isSellStatus ? (
-          <DialogSection title="낙찰 결과">
+          <DialogSection
+            title="낙찰 결과"
+            action={
+              <Button
+                variant="outline"
+                className="max-lg:h-11"
+                onClick={() =>
+                  setResultLines((current) => [...current, createResultLine(0)])
+                }
+              >
+                행 추가
+              </Button>
+            }
+          >
             {/* Phones: a line of numbers, and the memo on the next. */}
-            <DialogTable
-              className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_thead]:hidden"
-              footer={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1 text-primary-strong max-lg:h-10"
-                  onClick={() =>
-                    setResultLines((current) => [
-                      ...current,
-                      createResultLine(0),
-                    ])
-                  }
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />행 추가
-                </Button>
-              }
-            >
+            <DialogTable className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_td]:border-0 max-lg:[&_thead]:hidden max-lg:[&_tr]:border-b max-lg:[&_tr]:border-border-subtle">
               <thead>
                 <tr>
+                  <RowNoHead />
                   <th>경매 결과에 표기된 등급</th>
                   <th className="w-24 text-right">수량</th>
                   <th className="w-32 text-right">단가</th>
@@ -267,8 +265,9 @@ export function AuctionResultDialog({
                   return (
                     <tr
                       key={line.key}
-                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_5rem_7rem_2.75rem] max-lg:py-0.5"
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_5rem_7rem_2.75rem] max-lg:gap-1 max-lg:py-1.5"
                     >
+                      <RowNo index={index} className="max-lg:hidden" />
                       <td className={tableControlClassName}>
                         {cell("auctionGrade", "등급")}
                       </td>

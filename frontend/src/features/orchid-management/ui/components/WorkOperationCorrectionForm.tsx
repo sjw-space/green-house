@@ -211,7 +211,7 @@ export default function WorkOperationCorrectionForm({
       >
         <label
           className={cn(
-            "flex items-start gap-2 bg-destructive-soft text-xs",
+            "flex items-start gap-2 bg-destructive-soft text-meta",
             dialog
               ? "rounded-sm px-3 py-2"
               : "rounded-md border border-destructive-border p-3",
@@ -224,7 +224,9 @@ export default function WorkOperationCorrectionForm({
             onChange={(event) => setCancelResultCreation(event.target.checked)}
           />
           <span>
-            <strong className="block text-destructive">오생성 보정</strong>
+            <strong className="block font-semibold text-destructive">
+              오생성 보정
+            </strong>
             <span className="mt-0.5 block">
               잘못 생성된 난 묶음을 수량 0분·생성 취소 상태로 보정합니다. 폐기
               이력으로 기록되지 않습니다.
@@ -270,7 +272,7 @@ export default function WorkOperationCorrectionForm({
         </Rows>
         {quantityCorrectionEnabled && !cancelResultCreation && balance ? (
           <Balance panel={!dialog}>
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-meta">
               <p>
                 현재 유효 작업 기록: 투입 {balance.inputQuantity} · 결과{" "}
                 {balance.resultQuantity} · 손실 {balance.lossQuantity} · 증식{" "}
@@ -328,7 +330,7 @@ export default function WorkOperationCorrectionForm({
                 disabled={!balance.increaseAllowed}
               />
             </Rows>
-            <div className="space-y-1 text-xs">
+            <div className="space-y-1 text-meta">
               {!balance.lossEditable ? (
                 <p>
                   연관 폐기량 변경은 이동·폐기를 취소 후 함께 다시 기록해야

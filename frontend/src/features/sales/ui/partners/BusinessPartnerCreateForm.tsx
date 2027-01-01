@@ -4,14 +4,12 @@ import { TextField } from "../common/FormFields";
 import { PartnerAliasField } from "./PartnerAliasField";
 import { DialogFrame } from "@/shared/ui/DialogFrame";
 import {
+  CardCell,
   CardFields,
   CardHint,
-  CardMainInput,
   CardRow,
   SegmentedRadio,
-  cardClassName,
 } from "@/shared/ui/CardFields";
-import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function BusinessPartnerCreateForm({
@@ -48,47 +46,29 @@ export function BusinessPartnerCreateForm({
       onClose={onClose}
       onDiscard={onDiscard}
     >
-      <form
-        id={formId}
-        className="space-y-3 max-lg:space-y-2.5"
-        onSubmit={onSubmit}
-      >
-        <div
-          className={cn(
-            cardClassName,
-            "flex items-center gap-4 py-[7px] pr-2 pl-[15px] max-lg:flex-col max-lg:items-stretch max-lg:gap-2.5 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none",
-          )}
-        >
-          <span
-            className={cn(
-              "flex min-w-0 flex-1 max-lg:rounded-sm max-lg:bg-white max-lg:px-[15px] max-lg:py-2",
-              "max-lg:shadow-[0_0_0_1px_rgb(23_37_27/0.06),0_1px_2px_rgb(23_37_27/0.05)]",
-            )}
-          >
-            <CardMainInput
-              aria-label="거래처명"
-              className="h-[34px] w-full text-lg! max-lg:h-10 max-lg:text-xl!"
-              placeholder="거래처 이름"
-              required
-              type="text"
-              value={form.name}
-              onChange={(event) => onChange("name", event.target.value)}
-            />
-          </span>
-          <SegmentedRadio
-            className="max-lg:w-full max-lg:[&>label]:h-10 max-lg:[&>label]:flex-1 lg:[&>label]:h-7.5"
-            label="거래처 유형"
-            value={form.partnerType}
-            options={[
-              { value: "WHOLESALE", label: "도매" },
-              { value: "RETAIL", label: "소매" },
-              { value: "AUCTION_HOUSE", label: "경매장" },
-            ]}
-            onChange={(value) => onChange("partnerType", value)}
-          />
-        </div>
+      <form id={formId} onSubmit={onSubmit}>
         <div>
           <CardFields>
+            <CardRow columns={2}>
+              <TextField
+                label="거래처명"
+                required
+                value={form.name}
+                onChange={(value) => onChange("name", value)}
+              />
+              <CardCell label="유형">
+                <SegmentedRadio
+                  label="거래처 유형"
+                  value={form.partnerType}
+                  options={[
+                    { value: "WHOLESALE", label: "도매" },
+                    { value: "RETAIL", label: "소매" },
+                    { value: "AUCTION_HOUSE", label: "경매장" },
+                  ]}
+                  onChange={(value) => onChange("partnerType", value)}
+                />
+              </CardCell>
+            </CardRow>
             <CardRow>
               <PartnerAliasField
                 brief

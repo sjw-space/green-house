@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { FormField } from "@/shared/ui/FormField";
-import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
+import { DialogCard, DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
 import {
   CardFields,
   CardLine,
@@ -99,7 +99,7 @@ function UnlinkDialog({
   if (cards.length)
     return (
       <DialogFrame
-        context="막힌 이유와 먼저 할 일을 알려줍니다"
+        context={`경매 결과 ${label(review.values?.auctionNumber)}`}
         title="지금은 취소할 수 없습니다"
         onClose={onClose}
         returnFocus={onRestoreFocus}
@@ -129,7 +129,7 @@ function UnlinkDialog({
         <Button
           type="submit"
           form={formId}
-          variant="destructive"
+          variant="destructive-outline"
           disabled={!reason.trim() || !preview.data || save.isPending}
         >
           연결 취소
@@ -137,7 +137,7 @@ function UnlinkDialog({
       }
     >
       <form id={formId} onSubmit={submit}>
-        <DialogNotice>
+        <DialogCard>
           {review.connection?.lots?.map((lot) => (
             <p key={lot.lotId}>
               {lot.documentId == null ? "" : `전표 #${lot.documentId} `}(
@@ -145,7 +145,7 @@ function UnlinkDialog({
               {numberLabel(lot.quantity, "분")} 연결되어 있습니다.
             </p>
           ))}
-        </DialogNotice>
+        </DialogCard>
         <Changes
           title="취소하면 이렇게 바뀝니다"
           preview={preview.data}
@@ -207,7 +207,7 @@ function ExcludeDialog({
   if (cards.length)
     return (
       <DialogFrame
-        context="막힌 이유와 먼저 할 일을 알려줍니다"
+        context={`경매 결과 ${label(review.values?.auctionNumber)}`}
         title="지금은 제외할 수 없습니다"
         onClose={onClose}
         returnFocus={onRestoreFocus}
@@ -237,7 +237,7 @@ function ExcludeDialog({
         <Button
           type="submit"
           form={formId}
-          variant="destructive"
+          variant="destructive-outline"
           disabled={!reason.trim() || !preview.data || save.isPending}
         >
           제외
@@ -245,11 +245,11 @@ function ExcludeDialog({
       }
     >
       <form id={formId} onSubmit={submit}>
-        <DialogNotice>
+        <DialogCard>
           {review.connection
             ? "연결된 줄입니다. 연결 취소까지 함께 처리합니다."
             : "연결되지 않은 줄입니다."}
-        </DialogNotice>
+        </DialogCard>
         <CardFields>
           <CardRow>
             <ReasonField
@@ -356,7 +356,7 @@ function CorrectionDialog({
   if (cards.length)
     return (
       <DialogFrame
-        context="막힌 이유와 먼저 할 일을 알려줍니다"
+        context={`경매 결과 ${label(review.values?.auctionNumber)}`}
         title="지금은 고칠 수 없습니다"
         onClose={onClose}
         returnFocus={onRestoreFocus}
@@ -411,10 +411,10 @@ function CorrectionDialog({
       }
     >
       <form id={formId} onSubmit={submit}>
-        <DialogNotice tone="info">
+        <DialogCard>
           이 줄은 전표 {slips}에 연결되어 있습니다. 저장하면 연결을 취소하고
           값을 고칩니다.
-        </DialogNotice>
+        </DialogCard>
         <CardFields>
           <CardRow columns={2}>
             {correctionFields.map(
@@ -428,9 +428,7 @@ function CorrectionDialog({
                     className={changed ? changedCellClassName : undefined}
                     hint={
                       changed ? (
-                        <span className="text-xs font-semibold text-warning">
-                          판독값 {readText(read[key], numeric)}
-                        </span>
+                        <>판독값 {readText(read[key], numeric)}</>
                       ) : null
                     }
                   >
@@ -474,10 +472,10 @@ function CorrectionDialog({
               value={reason}
               onChange={setReason}
             />
-            <CardLine as="label" className="font-semibold">
+            <CardLine as="label">
               <input
                 type="checkbox"
-                className="size-5 accent-primary"
+                className="size-4 accent-primary max-lg:size-5"
                 checked={relink}
                 onChange={(event) => setRelink(event.target.checked)}
               />
@@ -550,16 +548,16 @@ function Changes({
     <ChangesSection title={title} loading={loading}>
       {(preview || extra) && (
         <>
-          {preview?.lots?.map((lot) => (
+          {preview?.lots?.map((lot, _, lots) => (
             <Fragment key={lot.lotId}>
               <Change
-                name={`${lotName(lot)} 판매 수량`}
+                name={lots.length > 1 ? `${lotName(lot)} 판매` : "판매"}
                 before={numberLabel(lot.soldBefore)}
                 after={numberLabel(lot.soldAfter, "분")}
               />
               {waiting && (
                 <Change
-                  name={`${lotName(lot)} 대기 수량`}
+                  name={lots.length > 1 ? `${lotName(lot)} 대기` : "대기"}
                   before={numberLabel(lot.waitingBefore)}
                   after={numberLabel(lot.waitingAfter, "분")}
                 />

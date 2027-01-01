@@ -140,6 +140,10 @@ export function StructureChangeExecutionDialog({
     facts: quantityFacts,
     saving: form.saving || recordNavigation?.saving,
     error: form.error,
+    note:
+      recordNavigation && !recordNavigation.allCompleted
+        ? "모든 품종을 입력하면 저장할 수 있습니다."
+        : undefined,
     tabs:
       recordMode && recordNavigation ? (
         <WorkRecordVarietyNavigation
@@ -234,14 +238,16 @@ export function StructureChangeExecutionDialog({
         </CardFields>
         {movement && quantityDifferenceValue > 0 ? (
           <DialogNotice tone="warning">
-            <p className="font-bold">이동 후 남은 난은 폐기로 기록됩니다.</p>
-            <p className="mt-0.5 text-xs leading-5">
+            <p className="font-semibold">
+              이동 후 남은 난은 폐기로 기록됩니다.
+            </p>
+            <p className="mt-0.5 text-meta">
               상태가 좋은 {form.totalResult}분을 먼저 이동하고, 원래 자리에 남은{" "}
               {quantityDifferenceValue}분을 원본별 선별 수량에 비례해 자동
               배분하여 폐기합니다. 두 작업은 하나의 처리 단위로 저장되며 이동
               작업을 취소할 때 함께 되돌립니다.
             </p>
-            <ul className="mt-1.5 divide-y divide-[#f0dcb4] border-t border-[#f0dcb4] text-xs">
+            <ul className="mt-1.5 divide-y divide-[#e3c48f] border-t border-[#e3c48f] text-meta">
               {movementBreakdown.map((item) => (
                 <li
                   className="flex flex-wrap justify-between gap-2 py-1"

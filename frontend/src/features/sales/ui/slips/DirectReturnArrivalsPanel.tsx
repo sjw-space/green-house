@@ -19,8 +19,8 @@ import type {
   DirectArrivalCancellationPayload,
 } from "../../api/directChangeTypes";
 
-const rowClass = "flex items-center justify-between gap-3";
-const rowButtonClass = "shrink-0 max-lg:h-10 max-lg:px-3";
+const rowClass = "flex items-start justify-between gap-3";
+const rowButtonClass = "shrink-0 max-lg:h-11";
 
 export function DirectReturnArrivalsPanel({
   query,
@@ -97,13 +97,13 @@ export function DirectReturnArrivalsPanel({
                     {arrival.quantity.toLocaleString()}분
                     {arrival.canceledAt ? " · 도착 취소됨" : ""}
                   </p>
-                  <p className="text-xs text-label">
+                  <p className="text-meta text-label">
                     {arrival.recordOnly
                       ? "재고 반영 없이 기록만 등록"
                       : `생성 난 묶음 #${arrival.orchidGroupId}`}
                   </p>
                   {arrival.cancellationReason ? (
-                    <p className="text-xs">
+                    <p className="text-meta">
                       취소 사유: {arrival.cancellationReason}
                     </p>
                   ) : null}
@@ -143,7 +143,7 @@ export function HistoryPages({
 }) {
   if (pageCount <= 1) return null;
   return (
-    <nav aria-label={label} className="flex items-center gap-1 text-[13px]">
+    <nav aria-label={label} className="flex items-center gap-1 text-meta">
       <Button
         type="button"
         variant="ghost"

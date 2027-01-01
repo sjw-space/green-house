@@ -1,7 +1,20 @@
-import { Camera, ChevronRight, PenLine } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { cardClassName } from "@/shared/ui/CardFields";
 import { DialogFrame } from "@/shared/ui/DialogFrame";
+
+const methods = [
+  {
+    method: "manual",
+    title: "직접 입력",
+    text: "거래처와 판매 품목을 직접 입력합니다.",
+  },
+  {
+    method: "photo",
+    title: "사진으로 등록",
+    text: "여러 전표 사진을 읽고 사진별로 확인해 저장합니다.",
+  },
+] as const;
 
 export function SalesSlipRegistrationMethodDialog({
   onSelect,
@@ -18,54 +31,31 @@ export function SalesSlipRegistrationMethodDialog({
       returnFocus={() => {}}
       onClose={onClose}
     >
-      <div className="grid gap-2.5 lg:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => onSelect("manual")}
-          className={cn(
-            cardClassName,
-            "flex items-center gap-3 p-3.5 text-left hover:bg-[#f9fbf8] focus-visible:outline-2 focus-visible:outline-primary",
-          )}
-        >
-          <PenLine
-            className="size-6 shrink-0 text-primary"
-            aria-hidden="true"
-          />
-          <span className="block min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-foreground">
-              직접 입력
+      <div className="grid gap-3 lg:grid-cols-2">
+        {methods.map(({ method, title, text }) => (
+          <button
+            key={method}
+            type="button"
+            onClick={() => onSelect(method)}
+            className={cn(
+              cardClassName,
+              "flex items-center gap-3 px-3.5 py-3 text-left hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary",
+            )}
+          >
+            <span className="block min-w-0 flex-1">
+              <span className="block text-[0.9375rem] font-semibold text-foreground">
+                {title}
+              </span>
+              <span className="mt-0.5 block text-meta break-keep text-label">
+                {text}
+              </span>
             </span>
-            <span className="mt-0.5 block text-sm break-keep text-muted-foreground">
-              거래처와 판매 품목을 직접 입력합니다.
-            </span>
-          </span>
-          <ChevronRight
-            className="size-5 shrink-0 text-muted-foreground lg:hidden"
-            aria-hidden="true"
-          />
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelect("photo")}
-          className={cn(
-            cardClassName,
-            "flex items-center gap-3 p-3.5 text-left hover:bg-[#f9fbf8] focus-visible:outline-2 focus-visible:outline-primary",
-          )}
-        >
-          <Camera className="size-6 shrink-0 text-primary" aria-hidden="true" />
-          <span className="block min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-foreground">
-              사진으로 등록
-            </span>
-            <span className="mt-0.5 block text-sm break-keep text-muted-foreground">
-              여러 전표 사진을 읽고 사진별로 확인해 저장합니다.
-            </span>
-          </span>
-          <ChevronRight
-            className="size-5 shrink-0 text-muted-foreground lg:hidden"
-            aria-hidden="true"
-          />
-        </button>
+            <ChevronRight
+              className="size-4 shrink-0 text-foreground-subtle"
+              aria-hidden="true"
+            />
+          </button>
+        ))}
       </div>
     </DialogFrame>
   );

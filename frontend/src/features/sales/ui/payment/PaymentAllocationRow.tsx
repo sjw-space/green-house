@@ -240,7 +240,7 @@ function LookupError({
         {onRetry ? (
           <button
             type="button"
-            className="font-bold underline"
+            className="font-semibold underline"
             onClick={onRetry}
           >
             다시 조회

@@ -568,7 +568,8 @@ export function AuctionLotDetail({
       ) : failure ? (
         <DialogFrame
           title="유찰 확인"
-          context={`${formatShortDate(failure.auctionDate)} 경매의 유찰 추정 ${failure.quantity.toLocaleString()}분을 확인해 주세요.`}
+          context={`#${currentLot.id} · ${currentLot.varietyName}`}
+          intro={`${formatShortDate(failure.auctionDate)} 경매의 유찰 추정 ${failure.quantity.toLocaleString()}분을 확인해 주세요.`}
           width="max-w-lg"
           saving={confirmation.isPending}
           error={confirmation.error?.message}

@@ -15,7 +15,6 @@ import {
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { BlockerCard } from "../../lib/collectedConnection";
 
 /** What stands in the way and what to do first. For the content of a `DialogFrame`. */
@@ -29,9 +28,14 @@ export function BlockerCards({
   return (
     <DialogList>
       {cards.map(({ key, label: name, text, target }) => (
-        <li key={key} className="space-y-2 py-3!">
-          <StatusBadge tone="red">{name}</StatusBadge>
-          <p className="text-sm">{text}</p>
+        <li
+          key={key}
+          className="flex items-start justify-between gap-x-6 gap-y-2 py-3.5! first:pt-0! last:pb-0! max-lg:flex-col"
+        >
+          <div className="min-w-0 break-keep">
+            <h3 className="font-semibold text-foreground">{name}</h3>
+            <p className="mt-0.5 text-foreground-subtle">{text}</p>
+          </div>
           {target?.kind === "refresh" && (
             <Button type="button" variant="outline" onClick={onRefresh}>
               {target.label}
@@ -103,11 +107,11 @@ export function Change({
 }) {
   return (
     <FactItem label={name} wide={text}>
-      <del className="mr-1.5 font-normal text-label">
+      <del className="mr-2 font-normal text-label">
         <span className="sr-only">변경 전 </span>
         {before}
       </del>
-      <ins className="text-[#8a4b00] no-underline">
+      <ins className="no-underline">
         <span className="sr-only">변경 후 </span>
         {after}
       </ins>

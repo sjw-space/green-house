@@ -168,9 +168,9 @@ function PhoneSheetBar({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-slot="phone-sheet-bar"
-      className="flex shrink-0 items-center gap-2 pt-2 pr-1.5 pl-4 lg:hidden"
+      className="flex h-12 shrink-0 items-center gap-2 border-b border-border pr-0.5 pl-4 lg:hidden"
     >
-      <div className="min-w-0 flex-1 text-[15px] font-bold text-foreground">
+      <div className="min-w-0 flex-1 text-[0.9375rem] font-semibold text-foreground">
         {children}
       </div>
       <button
@@ -309,7 +309,7 @@ function DialogContent({
           phoneScreen &&
             "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:rounded-none max-lg:shadow-none",
           phoneSheet &&
-            "max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:rounded-t-lg max-lg:rounded-b-none max-lg:shadow-[0_-8px_30px_rgba(0,0,0,0.2)]",
+            "max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:rounded-t-sm max-lg:rounded-b-none max-lg:shadow-[0_-8px_30px_rgba(0,0,0,0.2)]",
         )}
         onInteractOutside={(event) => {
           if (pressClosesList.current) event.preventDefault();

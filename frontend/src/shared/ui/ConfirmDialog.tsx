@@ -59,7 +59,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       >
         {pending ? (
           <DialogContent
-            className="flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col overflow-hidden rounded-md bg-panel"
+            className="flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col overflow-hidden rounded-sm border border-input"
             showCloseButton={false}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -69,36 +69,23 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             }}
             {...(pending.description ? {} : { "aria-describedby": undefined })}
           >
-            <DialogTitle className="px-5 pt-4 text-[15px] leading-[22px] font-bold break-keep text-foreground">
+            <DialogTitle className="px-4 pt-4 text-[0.9375rem] leading-5.5 font-semibold break-keep text-foreground">
               {pending.title}
             </DialogTitle>
             {pending.description ? (
-              <DialogDescription className="min-h-0 overflow-y-auto px-5 pt-1.5 text-sm break-keep whitespace-pre-line text-label">
+              <DialogDescription className="min-h-0 overflow-y-auto px-4 pt-1 text-sm break-keep whitespace-pre-line text-foreground-subtle">
                 {pending.description}
               </DialogDescription>
             ) : null}
-            <div className="flex shrink-0 items-center justify-end gap-1 px-4 pt-4 pb-4 max-lg:gap-2 max-lg:px-3 max-lg:pb-3 [&>button]:rounded-sm max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base lg:[&>button]:h-10 lg:[&>button]:text-[15px]">
-              <Button
-                variant="ghost"
-                className="hover:bg-track max-lg:border max-lg:border-input max-lg:bg-white"
-                onClick={() => settle(false)}
-              >
-                {pending.phoneCancelLabel ? (
-                  <>
-                    <span className="lg:hidden">
-                      {pending.phoneCancelLabel}
-                    </span>
-                    <span className="max-lg:hidden">
-                      {pending.cancelLabel ?? "취소"}
-                    </span>
-                  </>
-                ) : (
-                  (pending.cancelLabel ?? "취소")
-                )}
+            <div className="flex shrink-0 items-center justify-end gap-3 p-4 max-lg:gap-2 max-lg:p-3 max-lg:pt-4 max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
+              <Button variant="outline" onClick={() => settle(false)}>
+                {pending.cancelLabel ?? "취소"}
               </Button>
               <Button
                 variant={
-                  pending.tone === "destructive" ? "destructive" : "default"
+                  pending.tone === "destructive"
+                    ? "destructive-outline"
+                    : "default"
                 }
                 onClick={() => settle(true)}
               >

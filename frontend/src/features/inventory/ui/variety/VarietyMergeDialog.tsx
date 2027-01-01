@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { withParticle } from "@/shared/lib/koreanParticle";
 import { cn } from "@/shared/lib/cn";
 import {
-  DialogCard,
   DialogFrame,
   DialogNotice,
   DialogSection,
@@ -114,6 +113,9 @@ export function VarietyMergeDialog({
       form={!genusStep}
       saving={saving}
       error={error ?? (sides ? null : previewQuery.error?.message)}
+      note={
+        genusStep && !sameVariety ? "체크해야 합칠 수 있습니다." : undefined
+      }
       actions={
         otherId == null ? null : (
           <>
@@ -170,7 +172,7 @@ export function VarietyMergeDialog({
         />
       ) : (
         <fieldset disabled={saving} className="min-w-0" aria-label="남길 품종">
-          <div className="grid gap-3 max-lg:gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {preview?.varieties.map((side) => (
               <SideCard
                 key={side.id}
@@ -219,17 +221,17 @@ function SideCard({
     <label
       className={cn(
         cardClassName,
-        "flex min-w-0 flex-col gap-1.5 px-3 pt-2.5 pb-1.5",
-        kept && "outline-2 -outline-offset-1 outline-primary",
+        "flex min-w-0 flex-col gap-1 px-3 pt-2.5 pb-1.5",
+        kept && "border-primary ring-1 ring-primary",
         side.keepable && "cursor-pointer",
       )}
     >
-      <span className="text-xs text-label">
+      <span className="text-meta text-label">
         {[side.code, side.genus, side.active ? "" : "비활성"]
           .filter(Boolean)
           .join(" · ")}
       </span>
-      <strong className="text-base leading-tight break-words">
+      <strong className="mb-1 text-[0.9375rem] leading-tight font-semibold break-words">
         {side.name}
       </strong>
       <SideLine
@@ -245,11 +247,16 @@ function SideCard({
         value={`${side.inboundRecordCount.toLocaleString()}건`}
       />
       <SideLine label="기본 화분" value={side.defaultPotSize || "-"} />
-      <span className="flex min-h-9 items-center gap-2 text-sm font-bold">
+      <span
+        className={cn(
+          "mt-1 flex min-h-9 items-center gap-2 border-t border-border-subtle pt-1.5 text-sm",
+          kept && "font-semibold",
+        )}
+      >
         <input
           type="radio"
           name="kept-variety"
-          className="size-5 shrink-0 accent-primary"
+          className="size-4 shrink-0 accent-primary max-lg:size-5"
           aria-label={`${side.name} 이름으로 남기기`}
           checked={kept}
           disabled={!side.keepable}
@@ -267,7 +274,7 @@ function SideLine({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex justify-between gap-2 text-sm">
       <span className="text-label">{label}</span>
-      <span className="font-semibold tabular-nums">{value}</span>
+      <span className="tabular-nums">{value}</span>
     </span>
   );
 }
@@ -290,13 +297,13 @@ function Effects({
               <th scope="row" className="w-1/3 font-normal text-label">
                 {effect.label}
               </th>
-              <td className="py-1.5 text-right font-semibold break-words">
+              <td className="py-1.5 text-right break-words">
                 {effect.before ? (
                   <>
                     <del className="font-normal text-label">
                       {effect.before}
                     </del>{" "}
-                    <span className="text-warning">{effect.after}</span>
+                    <span className="font-semibold">{effect.after}</span>
                   </>
                 ) : (
                   effect.after
@@ -370,19 +377,18 @@ function GenusCheck({
           ))}
         </tbody>
       </DialogTable>
-      <DialogCard className="p-[3px]">
-        <CardLine as="label" className="font-semibold">
+      <CardFields>
+        <CardLine as="label">
           <input
             type="checkbox"
-            className="size-5 shrink-0 accent-primary"
+            className="size-4 shrink-0 accent-primary max-lg:size-5"
             checked={checked}
             disabled={disabled}
             onChange={(event) => onCheck(event.target.checked)}
           />
           속이 잘못 적힌 것이고, 같은 품종이 맞습니다
         </CardLine>
-      </DialogCard>
-      <DialogNotice>체크해야 합치기 버튼을 누를 수 있습니다.</DialogNotice>
+      </CardFields>
     </>
   );
 }

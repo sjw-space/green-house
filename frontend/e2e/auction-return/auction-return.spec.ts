@@ -396,7 +396,7 @@ test("the arrival count stays within what waits, and a counted one is asked abou
   const question = page.getByRole("dialog", {
     name: "작성 중인 내용을 버리고 닫을까요?",
   });
-  await question.getByRole("button", { name: "취소" }).click();
+  await question.getByRole("button", { name: "계속 작성" }).click();
   await expect(quantity).toHaveValue("29");
 
   await quantity.fill("31");

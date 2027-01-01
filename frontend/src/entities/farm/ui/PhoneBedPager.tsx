@@ -46,7 +46,7 @@ export function PhoneBedPager({
     <div className="flex items-center gap-2 lg:hidden">
       <select
         aria-label="동 이동"
-        className="h-10 shrink-0 rounded-md border border-input bg-white px-2 font-semibold"
+        className="h-10 shrink-0 rounded-sm border border-input bg-white px-2"
         value={active?.houseId ?? ""}
         onChange={(event) => selectHouse(Number(event.target.value))}
       >
@@ -72,12 +72,12 @@ export function PhoneBedPager({
         </Button>
         <p
           aria-live="polite"
-          className="min-w-0 flex-1 text-center text-sm leading-tight font-bold"
+          className="min-w-0 flex-1 text-center text-sm leading-tight font-semibold"
         >
           <span className="whitespace-nowrap">
             {active ? `${active.houseNumber}동 ${active.number}다이` : ""}
           </span>{" "}
-          <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+          <span className="text-meta font-normal whitespace-nowrap text-label">
             {stops ? "검색 " : ""}
             {position >= 0 ? `${position + 1} / ` : ""}
             {counted.length}

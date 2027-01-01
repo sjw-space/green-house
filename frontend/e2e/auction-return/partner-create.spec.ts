@@ -74,7 +74,7 @@ test("a picked type alone is asked about before it is dropped", async ({
   await dialog.getByRole("button", { name: "취소", exact: true }).click();
   await page
     .getByRole("dialog", { name: "작성 중인 내용을 버리고 닫을까요?" })
-    .getByRole("button", { name: "닫기" })
+    .getByRole("button", { name: "버리고 닫기" })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "거래처 등록", exact: true }).click();

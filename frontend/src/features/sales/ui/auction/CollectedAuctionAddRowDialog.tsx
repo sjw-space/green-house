@@ -5,7 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import { FormField } from "@/shared/ui/FormField";
 import { cn } from "@/shared/lib/cn";
 import { DialogFrame, DialogNotice, FactItem } from "@/shared/ui/DialogFrame";
-import { cardClassName, CardFields, CardRow } from "@/shared/ui/CardFields";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import {
@@ -122,8 +122,7 @@ export function CollectedAuctionAddRowDialog({
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div
           className={cn(
-            cardClassName,
-            "flex h-[32rem] min-w-0 flex-col p-1.5 max-lg:h-72",
+            "flex h-[32rem] min-w-0 flex-col rounded-sm border border-border p-1.5 max-lg:h-72",
           )}
         >
           <CollectedAuctionSourcePanel
@@ -156,7 +155,7 @@ export function CollectedAuctionAddRowDialog({
                 </FormField>
               ))}
               <FormField label="판매금액" hint="수량 × 단가">
-                <output className="flex min-h-10 items-center font-medium tabular-nums">
+                <output className="flex min-h-9.5 items-center tabular-nums max-lg:min-h-11.5">
                   {counted ? numberLabel(counted.saleAmount, "원") : "–"}
                 </output>
               </FormField>

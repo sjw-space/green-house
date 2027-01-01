@@ -6,7 +6,6 @@ import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import {
-  DialogCard,
   DialogFacts,
   DialogFrame,
   DialogNotice,
@@ -112,7 +111,9 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
           </DialogNotice>
           <div role="status">
             {match.isPending ? (
-              <DialogCard>경매 결과를 매칭하고 있습니다.</DialogCard>
+              <p className="py-6 text-center text-sm text-label">
+                경매 결과를 매칭하고 있습니다.
+              </p>
             ) : counts ? (
               <DialogFacts
                 facts={counts.map(([label, count]) => ({
@@ -121,7 +122,9 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
                 }))}
               />
             ) : preview.isFetching ? (
-              <DialogCard>연결 가능한 결과를 계산하고 있습니다.</DialogCard>
+              <p className="py-6 text-center text-sm text-label">
+                연결 가능한 결과를 계산하고 있습니다.
+              </p>
             ) : null}
           </div>
           {counts && limited ? (

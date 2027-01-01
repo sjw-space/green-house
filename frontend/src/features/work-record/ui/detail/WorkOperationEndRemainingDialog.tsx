@@ -33,7 +33,11 @@ export function WorkOperationEndRemainingDialog({
       saving={loading}
       closeLabel="닫기"
       actions={
-        <Button variant="destructive" disabled={loading} onClick={onConfirm}>
+        <Button
+          variant="destructive-outline"
+          disabled={loading}
+          onClick={onConfirm}
+        >
           {loading ? "종료 중…" : "남은 작업 종료"}
         </Button>
       }

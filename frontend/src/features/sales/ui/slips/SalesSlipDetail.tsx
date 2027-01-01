@@ -432,6 +432,7 @@ function SalesSlipLoadedDetail({
   const correctionOpener = useRef<HTMLButtonElement>(null);
   const changes = useDirectSaleChangeActions(
     salesSlip.salesType === "DIRECT" ? salesSlip.id : null,
+    salesSlip.partner.name,
   );
   const currentPortions =
     salesSlip.financialReviewRequired === true || changes.priceQuery.isError

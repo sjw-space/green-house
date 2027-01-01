@@ -71,7 +71,7 @@ export function AuctionFarmReturnDialog({
             도착 이력을 조회하지 못했습니다.{" "}
             <button
               type="button"
-              className="font-bold underline"
+              className="font-semibold underline"
               onClick={() => void arrivals.refetch()}
             >
               다시 조회
@@ -98,12 +98,12 @@ export function AuctionFarmReturnDialog({
         action={
           page ? (
             <nav
-              className="flex items-center gap-1 text-[13px]"
+              className="flex items-center gap-1.5 text-meta"
               aria-label="도착 이력 페이지"
             >
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 disabled={pageIndex <= 0 || arrivals.isFetching}
                 onClick={() => onPageChange(pageIndex - 1)}
@@ -115,7 +115,7 @@ export function AuctionFarmReturnDialog({
               </span>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 disabled={
                   pageIndex + 1 >= page.totalPages || arrivals.isFetching
@@ -149,14 +149,14 @@ export function AuctionFarmReturnDialog({
                     {arrival.quantity.toLocaleString()}분 ·{" "}
                     {arrival.canceledAt ? "도착 취소됨" : "실제 도착"}
                   </p>
-                  <p className="text-xs text-label">
+                  <p className="text-meta text-label">
                     {arrival.recordOnly
                       ? "재고 반영 없이 기록만 등록"
                       : `생성 난 묶음 #${arrival.orchidGroupId}`}{" "}
                     · {arrival.worker || "담당자 미지정"}
                   </p>
                   {arrival.cancellationReason ? (
-                    <p className="text-xs">
+                    <p className="text-meta">
                       취소 사유: {arrival.cancellationReason}
                     </p>
                   ) : null}

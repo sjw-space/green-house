@@ -11,6 +11,8 @@ import {
   DialogSection,
   DialogStatus,
   DialogTable,
+  RowNo,
+  RowNoHead,
 } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
 import { CardFields, CardRow } from "@/shared/ui/CardFields";
@@ -257,6 +259,7 @@ function StockCountHistory({ groupId }: { groupId: number }) {
         <DialogTable>
           <thead>
             <tr>
+              <RowNoHead />
               <th>업무일</th>
               <th className="text-right">장부 → 실사</th>
               <th className="text-right">차이</th>
@@ -264,8 +267,9 @@ function StockCountHistory({ groupId }: { groupId: number }) {
             </tr>
           </thead>
           <tbody>
-            {history.data.content.map((event) => (
+            {history.data.content.map((event, index) => (
               <tr key={event.idempotencyKey}>
+                <RowNo index={index} />
                 <td className="whitespace-nowrap">{event.countedDate}</td>
                 <td className="text-right whitespace-nowrap">
                   {event.beforeQuantity} → {event.actualQuantity}
@@ -276,7 +280,7 @@ function StockCountHistory({ groupId }: { groupId: number }) {
                 <td className="py-1">
                   {event.reason}
                   {event.worker || event.memo ? (
-                    <span className="block text-xs text-label">
+                    <span className="block text-meta text-label">
                       {[event.worker, event.memo].filter(Boolean).join(" · ")}
                     </span>
                   ) : null}

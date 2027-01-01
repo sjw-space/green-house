@@ -1,7 +1,12 @@
 "use client";
 
 import { cn } from "@/shared/lib/cn";
-import { DialogFrame, DialogTable } from "@/shared/ui/DialogFrame";
+import {
+  DialogFrame,
+  DialogTable,
+  RowNo,
+  RowNoHead,
+} from "@/shared/ui/DialogFrame";
 import type { OrchidGroup, VarietyOption } from "@/entities/farm/types";
 import type { OrchidGroupBatchUpdateItem } from "../../model/types";
 import { Button } from "@/shared/ui/primitives/button";
@@ -41,9 +46,10 @@ export default function BulkCorrectionPreviewDialog({
       }
       onClose={onCancel}
     >
-      <DialogTable className="min-w-[56rem]">
+      <DialogTable stickyHead className="min-w-[58rem]">
         <thead>
           <tr>
+            <RowNoHead />
             <th>난 묶음</th>
             <th>품종</th>
             <th className="text-right">수량</th>
@@ -55,14 +61,15 @@ export default function BulkCorrectionPreviewDialog({
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => {
+          {items.map((item, index) => {
             const before = originals.get(item.orchidGroupId);
             if (!before) return null;
             return (
               <tr key={item.orchidGroupId}>
+                <RowNo index={index} />
                 <td className="whitespace-nowrap">
                   <b>#{before.id}</b>{" "}
-                  <span className="text-xs text-label">
+                  <span className="text-meta text-label">
                     {before.houseNumber}동 {before.physicalBedNumber}다이
                   </span>
                 </td>
@@ -127,8 +134,8 @@ function ChangeCell({
   return (
     <td className={cn("bg-warning-soft", right && "text-right")}>
       <span className="sr-only">변경: </span>
-      <del className="text-xs text-label">{before}</del>{" "}
-      <b className="text-[#7a4300]">→ {after}</b>
+      <del className="text-meta text-label">{before}</del>{" "}
+      <b className="font-semibold text-warning">→ {after}</b>
     </td>
   );
 }

@@ -319,8 +319,9 @@ test("an auction slip is corrected after its effects are shown", async ({
   await page.getByRole("button", { name: "전표 정정" }).click();
   const dialog = page.getByRole("dialog", { name: "전표 정정" });
   const save = dialog.getByRole("button", { name: "정정 저장" });
-  await expect(dialog.getByLabel("출하일")).toBeDisabled();
-  await expect(dialog.getByLabel("하늘별 상 규격")).toBeDisabled();
+  // Values that cannot be changed are text, not fields.
+  await expect(dialog.getByLabel("출하일")).toHaveCount(0);
+  await expect(dialog.getByLabel("하늘별 상 규격")).toHaveCount(0);
   await expect(
     dialog.getByText(/출하일과 연결된 품목의 품종·규격은/),
   ).toBeVisible();
@@ -445,7 +446,9 @@ test("a direct sale shows the new amount and what is owed on a tablet", async ({
   // Someone else was first: the reasons take the form's place instead of saving over them.
   await expect(page.getByText("다른 사람이 먼저 바꿈")).toBeVisible();
   expect(saves[0].correction.items[0]).toMatchObject({ unitPrice: 21000 });
-  await page.getByRole("button", { name: "새로고침" }).click();
+  await shot(page, "stale-direct");
+  // By key: the badge of the Next.js dev server lies over this corner of the sheet.
+  await page.getByRole("button", { name: "새로고침" }).press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -490,8 +493,8 @@ test("a slip whose values are blocked still has its memos corrected", async ({
   const blocked = dialog.getByRole("region", { name: "고칠 수 없는 값" });
   await expect(blocked.getByText("입금이 연결됨")).toBeVisible();
   await expect(blocked.getByText("가격 조정·반품이 있음")).toBeVisible();
-  await expect(dialog.getByLabel("판매일")).toBeDisabled();
-  await expect(dialog.getByLabel("하늘별 대 수량")).toBeDisabled();
+  await expect(dialog.getByLabel("판매일")).toHaveCount(0);
+  await expect(dialog.getByLabel("하늘별 대 수량")).toHaveCount(0);
   await dialog.getByLabel("하늘별 대 메모").fill("꽃대 짧음");
   await expect(
     dialog.getByText("하늘별 대 메모", { exact: true }),

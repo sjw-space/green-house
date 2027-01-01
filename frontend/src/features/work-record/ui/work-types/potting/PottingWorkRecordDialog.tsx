@@ -10,7 +10,7 @@ import { WorkRecordVarietyNavigation } from "../../common/WorkRecordVarietyNavig
 import { createUuid } from "@/shared/lib/id";
 import type { InboundPottingExecutionPayload } from "../../../api/workRecordApi";
 import type { InboundPottingCandidate } from "../../../model/types";
-import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
+import { DialogFrame } from "@/shared/ui/DialogFrame";
 import { Button } from "@/shared/ui/primitives/button";
 
 export function PottingWorkRecordDialog({
@@ -75,12 +75,17 @@ export function PottingWorkRecordDialog({
   return (
     <DialogFrame
       title="포트 작업 결과 입력"
-      context="모든 결과 입력을 완료한 뒤 작업 기록을 저장합니다."
+      context={`${groups.length}품종 중 ${navigationItems.filter((item) => item.completed).length}품종 입력함`}
       width="max-w-4xl"
       phoneBack="작업 등록"
       form
       saving={saving}
       error={error}
+      note={
+        executions.size === candidates.length
+          ? undefined
+          : "모든 결과를 입력하면 저장할 수 있습니다."
+      }
       tabs={
         <WorkRecordVarietyNavigation
           activeKey={activeKey}
@@ -114,18 +119,17 @@ export function PottingWorkRecordDialog({
       onClose={onClose}
     >
       <div>
-        {" "}
         {groups.map((group) => (
           <div
-            className={group.key === activeKey ? "space-y-4" : "hidden"}
+            className={group.key === activeKey ? "space-y-5" : "hidden"}
             key={group.key}
           >
             {group.candidates.map((candidate, index) => (
               <div key={candidate.id} className="space-y-3">
                 {group.candidates.length > 1 ? (
-                  <DialogNotice>
-                    <b className="text-foreground">입고 결과 {index + 1}</b>
-                  </DialogNotice>
+                  <p className="text-[0.9375rem] font-semibold">
+                    입고 결과 {index + 1}
+                  </p>
                 ) : null}
                 <PottingExecutionForm
                   formId={formId(candidate.id)}

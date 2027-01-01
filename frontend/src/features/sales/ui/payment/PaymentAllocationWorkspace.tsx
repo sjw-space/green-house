@@ -475,7 +475,7 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
       {mode != null ? (
         <DialogFrame
           title={mode === "CORRECT" ? "배분 정정" : "수납 배분"}
-          context={
+          intro={
             mode === "CORRECT"
               ? `${cancellationIds.length}건을 취소합니다. 새 배분을 추가하면 함께 반영됩니다. 실제 수납은 취소하지 않습니다.`
               : "같은 거래처의 수납과 배분 대상을 선택하세요."
@@ -563,7 +563,7 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
                   action={
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() =>
                         setRows((all) =>

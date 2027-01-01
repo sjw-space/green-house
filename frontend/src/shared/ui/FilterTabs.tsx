@@ -28,7 +28,12 @@ export function FilterTabs<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+    <div
+      role="group"
+      aria-label={label}
+      data-folder-tabs
+      className="flex flex-wrap gap-1"
+    >
       {options.map((option) => {
         const pressed = option.value === value;
         return (

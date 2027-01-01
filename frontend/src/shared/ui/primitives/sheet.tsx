@@ -36,7 +36,7 @@ function SheetContent({
       <DialogPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-[1000] flex max-h-[90dvh] flex-col rounded-t-lg bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.2)] focus:outline-none",
+          "fixed inset-x-0 bottom-0 z-[1000] flex max-h-[90dvh] flex-col rounded-t-sm bg-white shadow-[0_-8px_30px_rgba(0,0,0,0.2)] focus:outline-none",
           className,
         )}
         onInteractOutside={handleInteractOutside}
@@ -45,7 +45,7 @@ function SheetContent({
         <PhoneSheetBar>
           <DialogTitle>{title}</DialogTitle>
         </PhoneSheetBar>
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(1.125rem,env(safe-area-inset-bottom))] *:shrink-0">
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1.125rem,env(safe-area-inset-bottom))] *:shrink-0">
           <OutsideCardFields>{children}</OutsideCardFields>
         </div>
       </DialogPrimitive.Content>

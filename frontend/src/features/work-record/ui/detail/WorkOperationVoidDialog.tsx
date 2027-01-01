@@ -12,6 +12,7 @@ import {
   DialogNotice,
   DialogSection,
   DialogTable,
+  RowNo,
 } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
 import { CardFields, CardRow } from "@/shared/ui/CardFields";
@@ -79,7 +80,7 @@ export function WorkOperationVoidDialog({
       closeLabel="닫기"
       actions={
         <Button
-          variant="destructive"
+          variant="destructive-outline"
           disabled={
             !data?.cancellable || !reason.trim() || voidMutation.isPending
           }
@@ -91,9 +92,9 @@ export function WorkOperationVoidDialog({
       onClose={onClose}
     >
       {eligibility.isPending ? (
-        <DialogNotice>
-          <p role="status">되돌릴 수 있는지 확인하는 중입니다.</p>
-        </DialogNotice>
+        <p role="status" className="py-6 text-center text-sm text-label">
+          되돌릴 수 있는지 확인하는 중입니다.
+        </p>
       ) : data ? (
         <>
           {data.cancellable ? (
@@ -102,7 +103,9 @@ export function WorkOperationVoidDialog({
             </DialogNotice>
           ) : (
             <DialogNotice tone="bad">
-              <strong>지금은 취소할 수 없습니다.</strong>
+              <strong className="font-semibold">
+                지금은 취소할 수 없습니다.
+              </strong>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 {data.blockers.map((blocker) => (
                   <li key={`${blocker.code}-${blocker.message}`}>
@@ -118,8 +121,9 @@ export function WorkOperationVoidDialog({
           >
             <DialogTable>
               <tbody>
-                {visibleOperations.map((item) => (
+                {visibleOperations.map((item, index) => (
                   <tr key={item.workOperationId}>
+                    <RowNo index={index} />
                     <td className="font-semibold">{item.title}</td>
                     <td className="text-label max-lg:hidden">
                       {item.workTypeName}
@@ -130,7 +134,7 @@ export function WorkOperationVoidDialog({
                     <td className="text-label max-lg:hidden">
                       #{item.workOperationId}
                     </td>
-                    <td className="text-right text-xs font-semibold whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       {item.primary ? "선택한 작업" : "연관 작업"}
                     </td>
                   </tr>
@@ -149,8 +153,9 @@ export function WorkOperationVoidDialog({
             {data.affectedOrchidGroups.length > 0 ? (
               <DialogTable>
                 <tbody>
-                  {visibleOrchidGroups.map((group) => (
+                  {visibleOrchidGroups.map((group, index) => (
                     <tr key={`${group.orchidGroupId}-${group.impactType}`}>
+                      <RowNo index={index} />
                       <td className="font-semibold">
                         {group.varietyName ?? "품종 정보 없음"}
                       </td>
@@ -160,7 +165,7 @@ export function WorkOperationVoidDialog({
                           ? `현재 ${group.quantity}분`
                           : null}
                       </td>
-                      <td className="text-right text-xs font-semibold text-warning">
+                      <td className="text-right">
                         {impactLabel[group.impactType]}
                       </td>
                     </tr>

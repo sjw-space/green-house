@@ -95,7 +95,7 @@ export function DiscardExecutionDialog({
       error={error}
       actions={
         <Button
-          variant="destructive"
+          variant="destructive-outline"
           disabled={saving}
           onClick={() => void submit()}
         >
