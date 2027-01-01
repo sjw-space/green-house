@@ -18,6 +18,8 @@ import type {
 import { StructureChangeExecutionDialog } from "./StructureChangeExecutionDialog";
 import { movementDiscardConfirmation } from "../../../model/work-types/structure-change/useStructureChangeExecution";
 import {
+  placementCells,
+  resultRowName,
   sourceReferencePlacements,
   type ResultRow,
 } from "../../../model/work-types/structure-change/structureChangeExecutionModel";
@@ -178,6 +180,7 @@ export function StructureChangeWorkRecordDialog({
                 relatedGroup,
                 resultRowsByGroup.get(relatedGroup.key) ?? [],
                 orchidGroups,
+                workType.code,
               );
             },
           )}
@@ -244,6 +247,7 @@ function otherVarietyPlacementReferences(
   group: VarietyTargetGroup,
   rows: ResultRow[],
   orchidGroups: OrchidGroup[],
+  workTypeCode: string,
 ): FarmPlacementReference[] {
   const configuredSourceIdSet = new Set(configuredSourceIds(group, rows));
   const sourceReferences = sourceReferencePlacements(
@@ -263,6 +267,8 @@ function otherVarietyPlacementReferences(
     (reference): FarmPlacementReference => ({
       ...reference,
       kind: "OTHER_VARIETY_SOURCE",
+      varietyName: group.varietyName,
+      resultName: resultRowName(workTypeCode),
     }),
   );
   const resultReferences = rows.flatMap(
@@ -270,9 +276,11 @@ function otherVarietyPlacementReferences(
       row.placement != null && row.placementConfigured
         ? [
             {
-              ...row.placement,
-              label: `${group.varietyName} · 결과 ${index + 1} · ${Number(row.quantity || 0).toLocaleString()}분`,
+              ...placementCells(row.placement),
               kind: "OTHER_VARIETY_RESULT",
+              varietyName: group.varietyName,
+              quantity: Number(row.quantity || 0),
+              resultName: `${resultRowName(workTypeCode)} ${index + 1}`,
             },
           ]
         : [],

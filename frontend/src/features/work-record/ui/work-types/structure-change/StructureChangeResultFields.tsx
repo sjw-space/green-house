@@ -60,17 +60,12 @@ export function StructureChangeResultFields({
 }) {
   const markEntered = useMarkEntered();
   const movement = operation.workTypeCode === "MOVEMENT";
-  const excludedSourceIds = selectedSources
-    .map(({ group }) => group.id)
-    .filter((sourceId) => {
-      const source = orchidGroups.find((group) => group.id === sourceId);
-      return (
-        source != null &&
-        (Number(inputQuantities[sourceId]) === source.quantity ||
-          releasedPlacements[sourceId] != null)
-      );
-    });
-  const sourceReferences = sourceReferencePlacements(selectedSources);
+  // `sourceReferences` says which of their cells this work empties.
+  const sourceIds = selectedSources.map(({ group }) => group.id);
+  const sourceReferences = sourceReferencePlacements(selectedSources, {
+    inputQuantities,
+    releasedPlacements,
+  });
 
   return (
     <>
@@ -122,7 +117,7 @@ export function StructureChangeResultFields({
       </DialogSection>
       {rows.map((row, index) => (
         <ResultRowFields
-          excludeOrchidGroupIds={excludedSourceIds}
+          excludeOrchidGroupIds={sourceIds}
           houses={houses}
           hiddenOrchidGroupIds={hiddenOtherVarietySourceIds}
           index={index}
@@ -132,7 +127,12 @@ export function StructureChangeResultFields({
             ...sourceReferences,
             ...savedResultReferences,
             ...otherVarietyReferences,
-            ...resultReferencePlacements(rows, row.key),
+            ...resultReferencePlacements({
+              currentRowKey: row.key,
+              orchidGroups,
+              rows,
+              workTypeCode: operation.workTypeCode,
+            }),
           ]}
           removable={rows.length > 1}
           row={row}

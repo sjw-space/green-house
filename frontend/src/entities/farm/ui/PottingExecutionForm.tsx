@@ -460,9 +460,13 @@ function resultReferencePlacements(
     if (row.key === currentRowKey || row.placement == null) return [];
     return [
       {
-        ...row.placement,
+        bedZoneId: row.placement.bedZoneId,
+        startCell: row.placement.startCell,
+        endCell: row.placement.endCell,
         kind: "RESULT" as const,
-        label: `결과 ${index + 1} · ${row.actualQuantity || 0}분`,
+        varietyName: null,
+        quantity: Number(row.actualQuantity || 0),
+        resultName: `결과 ${index + 1}`,
       },
     ];
   });

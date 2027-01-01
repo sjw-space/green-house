@@ -143,7 +143,7 @@ export function validateExecution({
   );
   if (!allowsStructureChangeIncrease(workTypeCode) && totalResult > totalInput)
     return "결과 수량은 투입 수량보다 클 수 없습니다.";
-  const rowName = workTypeCode === "MOVEMENT" ? "이동 대상" : "결과";
+  const rowName = resultRowName(workTypeCode);
   const unplaced = rows.findIndex((row) => !row.placement);
   if (unplaced >= 0)
     return `${rowName} ${unplaced + 1}의 배치 칸을 선택해주세요.`;
@@ -213,34 +213,82 @@ export function sourcePositionLabel(group: OrchidGroup) {
   return ` · ${Math.floor(group.startPosition) + 1}~${Math.ceil(group.endPosition)}칸`;
 }
 
-export function resultReferencePlacements(
-  rows: ResultRow[],
-  currentRowKey: string,
-): FarmPlacementReference[] {
+/** What the form calls its results, before their number. */
+export function resultRowName(workTypeCode: string) {
+  return workTypeCode === "MOVEMENT" ? "이동 대상" : "결과";
+}
+
+export function resultReferencePlacements({
+  currentRowKey,
+  orchidGroups,
+  rows,
+  workTypeCode,
+}: {
+  currentRowKey: string;
+  orchidGroups: OrchidGroup[];
+  rows: ResultRow[];
+  workTypeCode: string;
+}): FarmPlacementReference[] {
   return rows.flatMap((row, index) => {
     if (row.key === currentRowKey || row.placement == null) return [];
     return [
       {
-        ...row.placement,
+        ...placementCells(row.placement),
         kind: "RESULT" as const,
-        label: `결과 ${index + 1} · ${row.quantity || 0}분`,
+        varietyName:
+          orchidGroups.find((group) => group.id === row.basisOrchidGroupIds[0])
+            ?.varietyName ?? null,
+        quantity: Number(row.quantity || 0),
+        resultName: `${resultRowName(workTypeCode)} ${index + 1}`,
       },
     ];
   });
 }
 
+/**
+ * The cells of the sources. Working only some of a source empties its last cells
+ * (`releasedPlacements`); `validateExecution` keeps results off the ones before them.
+ */
 export function sourceReferencePlacements(
   sources: Array<{ group: OrchidGroup }>,
+  work?: {
+    inputQuantities: Record<number, string>;
+    releasedPlacements: Record<
+      number,
+      FarmPlacementSelection | null | undefined
+    >;
+  },
 ): FarmPlacementReference[] {
-  return sources.flatMap(({ group }) => {
+  return sources.flatMap(({ group }): FarmPlacementReference[] => {
     const placement = inferPlacement(group);
     if (!placement) return [];
+    const whole = {
+      ...placementCells(placement),
+      kind: "SOURCE" as const,
+      varietyName: group.varietyName,
+      quantity: group.quantity,
+    };
+    const worked = work
+      ? Number(work.inputQuantities[group.id] || 0)
+      : group.quantity;
+    if (worked >= group.quantity) return [whole];
+
+    const remaining = {
+      ...whole,
+      kind: "SOURCE_REMAINING" as const,
+      quantity: group.quantity - worked,
+    };
+    const released = work?.releasedPlacements[group.id];
+    if (
+      released?.bedZoneId !== group.bedZoneId ||
+      released.startCell <= whole.startCell ||
+      released.startCell > whole.endCell
+    ) {
+      return [remaining];
+    }
     return [
-      {
-        ...placement,
-        kind: "SOURCE" as const,
-        label: `${group.varietyName} ${group.quantity.toLocaleString()}분`,
-      },
+      { ...remaining, endCell: released.startCell - 1 },
+      { ...whole, startCell: released.startCell, quantity: worked },
     ];
   });
 }
@@ -254,12 +302,21 @@ export function savedResultReferencePlacements(
     if (!placement) return [];
     return [
       {
-        ...placement,
+        ...placementCells(placement),
         kind: "SAVED_RESULT" as const,
-        label: `${group.varietyName} ${group.quantity.toLocaleString()}분`,
+        varietyName: group.varietyName,
+        quantity: group.quantity,
       },
     ];
   });
+}
+
+export function placementCells({
+  bedZoneId,
+  startCell,
+  endCell,
+}: FarmPlacementSelection) {
+  return { bedZoneId, startCell, endCell };
 }
 
 export function collectPriorResultOrchidGroupIds(

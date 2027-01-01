@@ -1,7 +1,14 @@
 "use client";
 
 import type { BedZone, OrchidGroup } from "@/entities/farm/types";
-import type { FarmPlacementReference } from "@/entities/farm/model/placement";
+import {
+  blocksPlacement,
+  formatCells,
+  formatGroupName,
+  isHeldByWork,
+  referenceLabel,
+  type FarmPlacementReference,
+} from "@/entities/farm/model/placement";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
@@ -56,6 +63,8 @@ export function FarmPlacementBedCarousel({
   useEffect(() => {
     if (!emblaApi || initialBedIndex < 0 || shownInitialBed.current) return;
     shownInitialBed.current = true;
+    // The carousel still counts the beds from before they loaded: this runs before its own effect.
+    emblaApi.reInit();
     emblaApi.scrollTo(initialBedIndex, true);
     // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
     scrollToMiddle(
@@ -143,7 +152,8 @@ export function PlacementLegend({
   hasSource: boolean;
   referencePlacements: FarmPlacementReference[];
 }) {
-  const kinds = new Set(referencePlacements.map((item) => item.kind));
+  const has = (test: (reference: FarmPlacementReference) => boolean) =>
+    referencePlacements.some(test);
   return (
     <div
       className={cn(
@@ -155,32 +165,28 @@ export function PlacementLegend({
         color="border-2 border-map-selected bg-map-selected-soft"
         label="선택"
       />
-      {hasSource || kinds.has("SOURCE") ? (
-        <Legend color="border border-input bg-[#fff1b8]" label="원본 위치" />
-      ) : null}
-      {kinds.has("RESULT") ? (
-        <Legend color="border border-input bg-[#dcecff]" label="다른 결과" />
-      ) : null}
-      {kinds.has("OTHER_VARIETY_SOURCE") ? (
-        <Legend
-          color="border border-input bg-[#ffe3d8]"
-          label="다른 품종 원본"
-        />
-      ) : null}
-      {kinds.has("OTHER_VARIETY_RESULT") ? (
-        <Legend
-          color="border border-input bg-[#f1e8ff]"
-          label="다른 품종 결과"
-        />
-      ) : null}
-      {kinds.has("SAVED_RESULT") ? (
-        <Legend
-          color="border border-input bg-[#e8f3df]"
-          label="다른 회차 결과"
-        />
-      ) : null}
-      <Legend color="border border-input bg-neutral-soft" label="사용 중" />
       <Legend color="border border-input bg-white" label="빈 칸" />
+      {has(({ kind }) => kind === "SOURCE") ? (
+        <Legend
+          color="border border-dashed border-foreground bg-white"
+          label="원본 (놓을 수 있음)"
+        />
+      ) : hasSource ? (
+        <Legend
+          color="border border-dashed border-foreground bg-white"
+          label="원본"
+        />
+      ) : null}
+      {has(isHeldByWork) ? (
+        <Legend
+          color="border border-map-held bg-map-held-soft"
+          label="이번 작업에서 잡은 자리 (고치면 비움)"
+        />
+      ) : null}
+      <Legend
+        color="border border-input bg-neutral-soft"
+        label="이미 있는 묶음"
+      />
     </div>
   );
 }
@@ -209,22 +215,21 @@ function ZonePreview({
   onSelectCell: (cell: number) => void;
 }) {
   const cells = Array.from({ length: maxCell }, (_, index) => maxCell - index);
-  const occupiedCells = buildOccupiedCells(
-    zone.orchidGroups,
-    new Set([
-      ...excludeOrchidGroupIds,
-      ...hiddenOrchidGroupIds,
-      ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
-    ]),
-    referencePlacements,
-    zone.id,
+  const orchidGroups = zone.orchidGroups.filter(
+    (group) => !hiddenOrchidGroupIds.includes(group.id),
   );
   const referenceOrchidGroupIds = new Set([
     ...excludeOrchidGroupIds,
     ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
   ]);
+  const occupiedCells = buildOccupiedCells(
+    orchidGroups,
+    referenceOrchidGroupIds,
+    referencePlacements,
+    zone.id,
+  );
   const referenceCells = buildReferenceCells(
-    zone.orchidGroups,
+    orchidGroups,
     referenceOrchidGroupIds,
     referencePlacements,
     zone.id,
@@ -250,11 +255,11 @@ function ZonePreview({
           const reference = referenceCells.get(cell);
           const cellSelected = selected && selectedCells.has(cell);
           const lastCell = cell === 1;
-          const orchidGroup = findGroup(zone.orchidGroups, cell);
+          const orchidGroup = findGroup(orchidGroups, cell);
           const continuesOrchidGroup =
             !reference &&
             orchidGroup != null &&
-            findGroup(zone.orchidGroups, cell - 1)?.id === orchidGroup.id;
+            findGroup(orchidGroups, cell - 1)?.id === orchidGroup.id;
           const startsOrchidGroup =
             !reference &&
             orchidGroup != null &&
@@ -271,27 +276,26 @@ function ZonePreview({
                 ? "border-b border-border-subtle"
                 : "";
           const referenceBorderClass = reference
-            ? `${startsReference ? "border-t" : ""} ${!continuesReference ? "border-b" : ""} border-x ${
-                reference.kind === "RESULT"
-                  ? "border-[#b7cde3]"
-                  : reference.kind === "OTHER_VARIETY_SOURCE"
-                    ? "border-[#e8b7a5]"
-                    : reference.kind === "OTHER_VARIETY_RESULT"
-                      ? "border-[#cbb7e8]"
-                      : reference.kind === "SAVED_RESULT"
-                        ? "border-[#b8cda9]"
-                        : "border-[#e8d98b]"
-              }`
+            ? `${startsReference ? "border-t" : ""} ${!continuesReference ? "border-b" : ""} border-x`
             : "";
           const cellLabel = reference
             ? startsReference
-              ? `${referencePrefix(reference.kind)} · ${reference.label}`
-              : ""
-            : occupied
-              ? startsOrchidGroup
-                ? formatGroupLabel(orchidGroup)
-                : ""
-              : "빈 칸";
+              ? referenceLabel(reference)
+              : null
+            : startsOrchidGroup
+              ? {
+                  title: "",
+                  detail: formatGroupName(
+                    orchidGroup.varietyName,
+                    orchidGroup.quantity,
+                  ),
+                }
+              : null;
+          const spokenLabel = cellLabel
+            ? ` ${cellLabel.title} ${cellLabel.detail}`.replace("  ", " ")
+            : reference || occupied
+              ? ""
+              : " 빈 칸";
           const selectedBlock =
             selected &&
             (reference
@@ -303,14 +307,14 @@ function ZonePreview({
               : orchidGroup != null &&
                 [...selectedCells].some(
                   (selectedCell) =>
-                    findGroup(zone.orchidGroups, selectedCell)?.id ===
+                    findGroup(orchidGroups, selectedCell)?.id ===
                     orchidGroup.id,
                 ));
 
           return (
             <button
               key={cell}
-              aria-label={`${zone.name} ${cell}칸${cellLabel ? ` ${cellLabel}` : ""}`}
+              aria-label={`${zone.name} ${cell}칸${spokenLabel}`}
               aria-pressed={cellSelected}
               data-initial-cell={
                 cellSelected || startsReference ? "" : undefined
@@ -329,7 +333,7 @@ function ZonePreview({
                   : [
                       referenceBorderClass || orchidGroupBorderClass,
                       reference
-                        ? REFERENCE_CELL[reference.kind]
+                        ? referenceCellClass(reference)
                         : occupied
                           ? "bg-neutral-soft text-label"
                           : "bg-white hover:bg-map-selected-soft",
@@ -343,8 +347,8 @@ function ZonePreview({
                   {formatCells(firstPicked, lastPicked)}
                 </span>
               ) : null}
-              {reference || occupied ? (
-                <OverflowMarquee animate={selectedBlock} label={cellLabel} />
+              {cellLabel ? (
+                <OverflowMarquee animate={selectedBlock} {...cellLabel} />
               ) : null}
             </button>
           );
@@ -354,21 +358,30 @@ function ZonePreview({
   );
 }
 
-const REFERENCE_CELL = {
-  SOURCE: "bg-[#fff1b8] text-[#6f5700] hover:bg-[#ffe99a]",
-  RESULT: "bg-[#dcecff] text-[#20518f] hover:bg-[#c7e0ff]",
-  OTHER_VARIETY_SOURCE: "bg-[#ffe3d8] text-[#8a3d24] hover:bg-[#ffd4c4]",
-  OTHER_VARIETY_RESULT: "bg-[#f1e8ff] text-[#68429b] hover:bg-[#e5d6fa]",
-  SAVED_RESULT: "bg-[#e8f3df] text-[#2f6334] hover:bg-[#d9ebca]",
-} satisfies Record<FarmPlacementReference["kind"], string>;
+function referenceCellClass(reference: FarmPlacementReference) {
+  if (!blocksPlacement(reference)) {
+    return "border-dashed border-foreground bg-white text-foreground hover:bg-map-selected-soft";
+  }
+  return isHeldByWork(reference)
+    ? "border-map-held bg-map-held-soft text-foreground"
+    : "border-border bg-neutral-soft text-label";
+}
 
 function OverflowMarquee({
   animate,
-  label,
+  title,
+  detail,
 }: {
   animate: boolean;
-  label: string;
+  title: string;
+  detail: string;
 }) {
+  const label = (
+    <>
+      {title ? <span className="font-semibold">{title} </span> : null}
+      {detail}
+    </>
+  );
   const containerRef = useRef<HTMLSpanElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -387,7 +400,7 @@ function OverflowMarquee({
     const observer = new ResizeObserver(updateOverflow);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [label]);
+  }, [title, detail]);
 
   return (
     <span
@@ -424,18 +437,6 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-function referencePrefix(kind: FarmPlacementReference["kind"]) {
-  if (kind === "SOURCE") return "원본";
-  if (kind === "OTHER_VARIETY_SOURCE") return "다른 품종 원본";
-  if (kind === "OTHER_VARIETY_RESULT") return "다른 품종";
-  if (kind === "SAVED_RESULT") return "다른 회차";
-  return "결과";
-}
-
-export function formatCells(startCell: number, endCell: number) {
-  return startCell === endCell ? `${startCell}칸` : `${startCell}–${endCell}칸`;
-}
-
 export function buildCellSet(startCell: number, endCell: number) {
   const cells = new Set<number>();
   for (let cell = startCell; cell <= endCell; cell += 1) {
@@ -467,10 +468,7 @@ export function buildOccupiedCells(
   referencePlacements
     .filter(
       (reference) =>
-        (reference.kind === "RESULT" ||
-          reference.kind === "OTHER_VARIETY_SOURCE" ||
-          reference.kind === "OTHER_VARIETY_RESULT" ||
-          reference.kind === "SAVED_RESULT") &&
+        blocksPlacement(reference) &&
         (bedZoneId == null || reference.bedZoneId === bedZoneId),
     )
     .forEach((reference) => {
@@ -502,17 +500,16 @@ function buildReferenceCells(
     }
     const startCell = Math.floor(group.startPosition) + 1;
     const endCell = Math.ceil(group.endPosition);
-    const label = `${group.varietyName} ${group.quantity.toLocaleString()}분`;
+    const source: FarmPlacementReference = {
+      bedZoneId: group.bedZoneId,
+      startCell,
+      endCell,
+      kind: "SOURCE",
+      varietyName: group.varietyName,
+      quantity: group.quantity,
+    };
     for (let cell = startCell; cell <= endCell; cell += 1) {
-      cells.set(cell, {
-        bedZoneId: group.bedZoneId,
-        startCell,
-        endCell,
-        startPosition: group.startPosition,
-        endPosition: group.endPosition,
-        kind: "SOURCE",
-        label,
-      });
+      cells.set(cell, source);
     }
   });
   referencePlacements.forEach((reference) => {
@@ -538,10 +535,4 @@ function findGroup(
     }
     return item.startPosition < cell && item.endPosition > cell - 1;
   });
-}
-
-function formatGroupLabel(group: OrchidGroup | null | undefined) {
-  return group
-    ? `${group.varietyName} ${group.quantity.toLocaleString()}분`
-    : "";
 }

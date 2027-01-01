@@ -73,6 +73,9 @@
   /* What is picked on a plan of beds. */
   --map-selected: #1d62e0;
   --map-selected-soft: #e3edff;
+  /* Cells that the work in progress holds: changing the work frees them. */
+  --map-held: #dba583;
+  --map-held-soft: #fdeadd;
   --ring: #14803e;
   --radius: 0.5rem;
   /* Buttons and search boxes. Phones keep the height that fits a finger. */
@@ -120,6 +123,8 @@
   --color-input: var(--input);
   --color-map-selected: var(--map-selected);
   --color-map-selected-soft: var(--map-selected-soft);
+  --color-map-held: var(--map-held);
+  --color-map-held-soft: var(--map-held-soft);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 4px);

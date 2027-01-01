@@ -1,9 +1,11 @@
 "use client";
 
 import type { BedZone, House, PhysicalBed } from "@/entities/farm/types";
-import type {
-  FarmPlacementReference,
-  FarmPlacementSelection,
+import {
+  describePlacement,
+  formatCells,
+  type FarmPlacementReference,
+  type FarmPlacementSelection,
 } from "@/entities/farm/model/placement";
 import {
   clampCell,
@@ -34,8 +36,6 @@ import {
   FarmPlacementBedCarousel,
   PlacementLegend,
   buildCellSet,
-  buildOccupiedCells,
-  formatCells,
 } from "./FarmPlacementBedCarousel";
 import { PhoneBedPager } from "./PhoneBedPager";
 import { useFarmBedCarousel } from "./useFarmBedCarousel";
@@ -227,19 +227,30 @@ export function FarmPlacementPickerDialog({
     () => new Set([...referenceOrchidGroupIds, ...hiddenOrchidGroupIds]),
     [hiddenOrchidGroupIds, referenceOrchidGroupIds],
   );
-  const occupiedCells = useMemo(
+  const notice = useMemo(
     () =>
-      buildOccupiedCells(
-        selected?.zone.orchidGroups ?? [],
-        occupancyExcludedOrchidGroupIds,
-        referencePlacements,
-        selected?.zone.id ?? null,
-      ),
-    [occupancyExcludedOrchidGroupIds, referencePlacements, selected],
+      selected && chosen
+        ? describePlacement({
+            freeOrchidGroupIds: occupancyExcludedOrchidGroupIds,
+            orchidGroups: selected.zone.orchidGroups,
+            range: { startCell: normalizedStart, endCell: normalizedEnd },
+            references: referencePlacements.filter(
+              (reference) => reference.bedZoneId === selected.zone.id,
+            ),
+          })
+        : null,
+    [
+      chosen,
+      normalizedEnd,
+      normalizedStart,
+      occupancyExcludedOrchidGroupIds,
+      referencePlacements,
+      selected,
+    ],
   );
-  const hasOverlap = [...selectedCells].some((cell) => occupiedCells.has(cell));
+  const hasOverlap = notice?.blocked === true;
   const hint = hasOverlap
-    ? "이미 쓰는 칸과 겹칩니다."
+    ? null
     : !chosen
       ? "시작 칸과 끝 칸을 차례로 누르세요."
       : picked && initialValue == null && startCell === endCell
@@ -299,12 +310,20 @@ export function FarmPlacementPickerDialog({
         phoneScreen={{ title: dialogTitle, className: phoneScreenBarClassName }}
         showCloseButton={false}
       >
-        <DialogTitleBar title={dialogTitle} context={dialogDescription} />
+        {/* Phones have the title in the top line, and give the space of the sentence to the bed. */}
+        <div className="shrink-0 max-lg:hidden">
+          <DialogTitleBar title={dialogTitle} context={dialogDescription} />
+        </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 max-lg:flex-col max-lg:flex-nowrap max-lg:items-stretch max-lg:px-3">
           <div className="flex gap-2 max-lg:hidden">
             <HouseStepper bedOrder={bedOrder} carousel={carousel} picker />
             <BedStepper bedOrder={bedOrder} carousel={carousel} />
           </div>
+          <PhoneBedPager
+            bedOrder={bedOrder}
+            activeIndex={carousel.activeIndex}
+            onSelectIndex={(index) => carousel.api?.scrollTo(index)}
+          />
           <div className="flex h-8 rounded-sm border border-input *:border-input *:not-first:border-l max-lg:h-11 lg:order-last">
             <NumberField
               label="시작 칸"
@@ -332,13 +351,8 @@ export function FarmPlacementPickerDialog({
               onChange={updateSpan}
             />
           </div>
-          <PhoneBedPager
-            bedOrder={bedOrder}
-            activeIndex={carousel.activeIndex}
-            onSelectIndex={(index) => carousel.api?.scrollTo(index)}
-          />
           <PlacementLegend
-            className="min-w-0 flex-1"
+            className="lg:grow"
             hasSource={referenceOrchidGroupIds.size > 0}
             referencePlacements={referencePlacements}
           />
@@ -373,18 +387,19 @@ export function FarmPlacementPickerDialog({
             aria-live="polite"
             className="mr-auto min-w-0 text-sm max-lg:px-3 max-lg:pt-2"
           >
-            <span className="font-semibold text-foreground tabular-nums">
-              {selectedLabel}
-            </span>{" "}
+            {selectedLabel ? (
+              <span className="mr-2.5 font-semibold text-foreground tabular-nums max-lg:block">
+                {selectedLabel}
+              </span>
+            ) : null}
             {hint ? (
-              <span
-                className={cn(
-                  "text-meta whitespace-nowrap",
-                  selectedLabel && "ml-1.5",
-                  hasOverlap ? "text-destructive" : "text-label",
-                )}
-              >
-                {hint}
+              <span className="text-meta text-label">{hint}</span>
+            ) : notice ? (
+              <span className="text-meta text-label">
+                <span className={cn(hasOverlap && "text-destructive")}>
+                  {notice.place}
+                </span>{" "}
+                {notice.action}
               </span>
             ) : null}
           </p>
@@ -442,7 +457,7 @@ function NumberField({
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <label className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 first:rounded-l-[3px] last:rounded-r-[3px] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-primary)]">
+    <label className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 first:rounded-l-[3px] last:rounded-r-[3px] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-primary)] lg:flex-none">
       <span className="text-meta whitespace-nowrap text-label">{label}</span>
       <input
         className="h-full w-11 min-w-0 [appearance:textfield] bg-transparent text-right text-sm text-foreground tabular-nums outline-none max-lg:flex-1 max-lg:text-base lg:shrink-0 [&::-webkit-inner-spin-button]:appearance-none"

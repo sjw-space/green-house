@@ -20,7 +20,7 @@ async function chooseFarmReturn(page: Page) {
   await dialog.getByRole("button", { name: "처리 방법 저장" }).click();
   await expect(dialog).not.toBeVisible();
 }
-async function fillArrival(page: Page) {
+async function openArrival(page: Page) {
   if (
     !(await page
       .getByRole("dialog", { name: "농장 반환", exact: true })
@@ -31,7 +31,10 @@ async function fillArrival(page: Page) {
   await page
     .getByRole("button", { name: "실제 도착 등록", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "실제 반환품 도착 기록" });
+  return page.getByRole("dialog", { name: "실제 반환품 도착 기록" });
+}
+async function fillArrival(page: Page) {
+  const dialog = await openArrival(page);
   await expect(dialog.getByLabel("실제 도착일")).toHaveValue("2026-10-08");
   await dialog.getByLabel("도착 수량", { exact: true }).fill("10");
   await expect(
@@ -613,4 +616,92 @@ test("a farm return chosen from the expired review still records its arrival", a
       .getByRole("dialog", { name: "농장 반환", exact: true })
       .getByRole("button", { name: "실제 도착 등록" }),
   ).toBeEnabled();
+});
+
+test("on a phone the place picker says what is in the way, and opens again at the picked bed", async ({
+  page,
+}) => {
+  const beds = [1, 2, 3, 4].map((number) => ({
+    id: number * 10,
+    houseId: 1,
+    houseNumber: 1,
+    number,
+    displayOrder: number,
+    positionUnitCount: 10,
+    bedZones: [
+      {
+        id: number * 100,
+        physicalBedId: number * 10,
+        physicalBedNumber: number,
+        houseId: 1,
+        houseNumber: 1,
+        name: "왼쪽",
+        side: "LEFT",
+        sortOrder: 1,
+        active: true,
+        orchidGroups:
+          number === 4
+            ? [
+                {
+                  id: 900,
+                  bedZoneId: 400,
+                  varietyName: "먼저 놓인 품종",
+                  quantity: 40,
+                  startPosition: 0,
+                  endPosition: 4,
+                },
+              ]
+            : [],
+      },
+    ],
+  }));
+  const answer = (path: string, data: unknown) =>
+    page.route(
+      (url) => url.pathname === path,
+      (route) => route.fulfill({ json: { success: true, data } }),
+    );
+  await answer("/api/houses", [
+    { id: 1, number: 1, name: "1동", memo: null, physicalBeds: beds },
+  ]);
+  await answer("/api/farm-status/orchid-management/bed-order", beds);
+  await answer("/api/farm-status/orchid-management", {
+    beds,
+    bedOrder: [],
+    totalBeds: beds.length,
+  });
+  await page.reload();
+  await chooseFarmReturn(page);
+  const arrival = await openArrival(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const place = arrival.getByRole("button", { name: "배치 칸", exact: true });
+  await place.click();
+
+  const picker = page.getByRole("dialog", { name: "반환품 배치 칸 선택" });
+  const submit = picker.getByRole("button", { name: "선택 완료" });
+  for (const number of [2, 3, 4]) {
+    await picker.getByRole("button", { name: "다음 다이" }).click();
+    await expect(
+      picker.getByText(`1동 ${number}다이 ${number} / 4`),
+    ).toBeVisible();
+  }
+  const cell = (number: number) =>
+    picker
+      .locator('[data-zone-id="400"]')
+      .getByRole("button", { name: new RegExp(`^왼쪽 ${number}칸`) });
+  await cell(4).click();
+  await expect(
+    picker.getByText("1–4칸은 먼저 놓인 품종 40분이 이미 있는 자리입니다."),
+  ).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  await picker.getByLabel("시작 칸").fill("6");
+  await picker.getByLabel("시작 칸").blur();
+  await picker.getByLabel("끝 칸").fill("8");
+  await picker.getByLabel("끝 칸").blur();
+  await submit.click();
+  await expect(place).toContainText("1동 4다이 왼쪽 6–8칸");
+
+  await place.click();
+  await expect(picker.getByText("1동 4다이 4 / 4")).toBeVisible();
+  await expect(cell(7)).toBeInViewport();
 });
