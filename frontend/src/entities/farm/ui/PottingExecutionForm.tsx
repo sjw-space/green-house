@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { House } from "@/entities/farm/types";
 import { isStandardPotSize, POT_SIZE_OPTIONS } from "@/entities/farm/potSizes";
 import type {
@@ -13,11 +13,12 @@ import { FarmPlacementField } from "@/entities/farm/ui/FarmPlacementPicker";
 import { createUuid } from "@/shared/lib/id";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { PLACEMENT_TYPE_OPTIONS } from "../placementTypes";
-import { cn } from "@/shared/lib/cn";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
+import { DialogFrame, DialogSection } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
 
 type PottingResultRow = {
@@ -55,12 +56,9 @@ export function PottingExecutionForm({
   initialWorker,
   fixedPottingDate,
   formId,
-  recordItemMode = false,
-  showRecordSubmitButton = true,
+  dialog,
+  onError,
   onRecordDirty,
-  subject,
-  submitLabel = "포트 작업 완료",
-  onCancel,
   onSubmit,
 }: {
   houses: House[];
@@ -69,16 +67,26 @@ export function PottingExecutionForm({
   initialPotSize?: string | null;
   initialWorker?: string | null;
   fixedPottingDate?: string;
+  /** For a submit button outside the form. */
   formId?: string;
-  recordItemMode?: boolean;
-  showRecordSubmitButton?: boolean;
+  /** The window around the form. Left out by a window that holds several of these. */
+  dialog?: {
+    title: string;
+    subject: string;
+    context?: string;
+    phoneBack: string;
+    note?: string;
+    submitLabel: string;
+    onClose: () => void;
+    onDiscard?: () => void;
+  };
+  /** Takes the messages when there is no `dialog`. */
+  onError?: (message: string | null) => void;
   onRecordDirty?: () => void;
-  subject: string;
-  submitLabel?: string;
-  onCancel: () => void;
   onSubmit: (values: PottingExecutionValues) => Promise<void>;
 }) {
   const { businessDate } = useRuntimeContext();
+  const ownFormId = useId();
   const [pottingDate, setPottingDate] = useState(
     fixedPottingDate ?? businessDate,
   );
@@ -88,7 +96,8 @@ export function PottingExecutionForm({
   const [worker, setWorker] = useState(initialWorker ?? "");
   const [memo, setMemo] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setOwnError] = useState<string | null>(null);
+  const setError = onError ?? setOwnError;
   const onRecordDirtyRef = useRef(onRecordDirty);
   const potSizes = new Set(rows.map((row) => row.potSize));
   const ageYears = new Set(rows.map((row) => row.ageYear));
@@ -102,10 +111,8 @@ export function PottingExecutionForm({
   }, [onRecordDirty]);
 
   useEffect(() => {
-    if (recordItemMode) {
-      onRecordDirtyRef.current?.();
-    }
-  }, [memo, pottingDate, recordItemMode, rows, worker]);
+    onRecordDirtyRef.current?.();
+  }, [memo, pottingDate, rows, worker]);
 
   async function submit() {
     if (!pottingDate) {
@@ -155,67 +162,33 @@ export function PottingExecutionForm({
     }
   }
 
-  return (
+  const form = (
     <form
-      id={formId}
-      className={cn(
-        "mt-4 grid gap-3 md:grid-cols-2",
-        // Phones: a column, so that the buttons can stay at the bottom edge.
-        !recordItemMode && "max-lg:flex max-lg:flex-1 max-lg:flex-col",
-      )}
+      id={formId ?? ownFormId}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <FormField label="입고 품종">
-        <Input className="h-9" disabled value={subject} />
-      </FormField>
-      <FormField label="포트 작업 완료일">
-        <Input
-          className="h-9"
-          disabled={fixedPottingDate != null}
-          required
-          type="date"
-          value={pottingDate}
-          onChange={(event) => setPottingDate(event.target.value)}
-        />
-      </FormField>
-      <div className="space-y-3 md:col-span-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-bold text-[#27332b]">결과 난 묶음</p>
-            <p className="text-xs font-normal text-muted-foreground">
-              생성 수량 합계 {resultQuantityTotal(rows).toLocaleString()}개
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1"
-            type="button"
-            onClick={() =>
-              setRows((current) => [
-                ...current,
-                newResultRow(
-                  null,
-                  potSizes.size === 1 ? commonPotSize : initialPotSize,
-                  ageYears.size === 1
-                    ? commonAgeYear
-                      ? Number(commonAgeYear)
-                      : null
-                    : initialAgeYear,
-                ),
-              ])
-            }
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> 난 묶음 추가
-          </Button>
-        </div>
-        <div className="grid gap-3 rounded-md border border-border bg-white p-3 sm:grid-cols-2">
-          <FormField label="전체 결과 화분 크기">
+      <CardFields>
+        <CardRow columns={2}>
+          <FormField label="완료일" required>
+            <Input
+              disabled={fixedPottingDate != null}
+              required
+              type="date"
+              value={pottingDate}
+              onChange={(event) => setPottingDate(event.target.value)}
+            />
+          </FormField>
+          <FormField label="작업자">
+            <Input
+              value={worker}
+              onChange={(event) => setWorker(event.target.value)}
+            />
+          </FormField>
+          <FormField label="전체 화분">
             <NativeSelect
-              className="h-9"
               value={commonPotSizeSelectValue}
               onChange={(event) => {
                 const potSize = event.target.value;
@@ -237,9 +210,8 @@ export function PottingExecutionForm({
               ))}
             </NativeSelect>
           </FormField>
-          <FormField label="전체 결과 시작 년생">
+          <FormField label="전체 년생">
             <Input
-              className="h-9"
               min={0}
               type="number"
               value={commonAgeYear}
@@ -251,46 +223,34 @@ export function PottingExecutionForm({
               }}
             />
           </FormField>
-        </div>
-        {rows.map((row, index) => (
-          <section
-            key={row.key}
-            className="rounded-md border bg-muted p-3 max-lg:border-border"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs font-bold">결과 {index + 1}</p>
-              {rows.length > 1 ? (
-                <button
-                  type="button"
-                  className="max-lg:-my-2 max-lg:-mr-2 max-lg:flex max-lg:size-10 max-lg:items-center max-lg:justify-center"
-                  aria-label={`결과 ${index + 1} 삭제`}
-                  onClick={() =>
-                    setRows((current) =>
-                      current.filter((candidate) => candidate.key !== row.key),
-                    )
-                  }
-                >
-                  <Trash2
-                    className="h-4 w-4 text-[#a33a24]"
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : null}
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <FarmPlacementField
-                dialogDescription="구역을 고른 뒤 포트 작업 결과가 차지할 시작 칸과 끝 칸을 지정하세요."
-                dialogTitle={`포트 작업 결과 ${index + 1} 배치 위치`}
-                houses={houses}
-                referencePlacements={resultReferencePlacements(rows, row.key)}
-                value={row.placement}
-                onChange={(placement) =>
-                  updateRow(setRows, row.key, { placement })
+        </CardRow>
+      </CardFields>
+      {rows.map((row, index) => (
+        <DialogSection
+          key={row.key}
+          title={`결과 ${index + 1}`}
+          action={
+            rows.length > 1 ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 max-lg:size-11"
+                aria-label={`결과 ${index + 1} 삭제`}
+                onClick={() =>
+                  setRows((current) =>
+                    current.filter((candidate) => candidate.key !== row.key),
+                  )
                 }
-              />
-              <FormField label="실제 생성 수량">
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null
+          }
+        >
+          <CardFields>
+            <CardRow columns={2}>
+              <FormField label="생성 수량" required>
                 <Input
-                  className="h-9"
                   min={1}
                   required
                   type="number"
@@ -303,13 +263,8 @@ export function PottingExecutionForm({
                   }
                 />
               </FormField>
-              <PotSizeField
-                value={row.potSize}
-                onChange={(potSize) => updateRow(setRows, row.key, { potSize })}
-              />
               <FormField label="초기 년생">
                 <Input
-                  className="h-9"
                   min={0}
                   type="number"
                   value={row.ageYear}
@@ -318,77 +273,95 @@ export function PottingExecutionForm({
                   }
                 />
               </FormField>
+              <PotSizeField
+                value={row.potSize}
+                onChange={(potSize) => updateRow(setRows, row.key, { potSize })}
+              />
               <PlacementTypeField
                 value={row.placementType}
                 onChange={(placementType) =>
                   updateRow(setRows, row.key, { placementType })
                 }
               />
-            </div>
-          </section>
-        ))}
+            </CardRow>
+            <CardRow>
+              <FarmPlacementField
+                dialogDescription="구역을 고른 뒤 포트 작업 결과가 차지할 시작 칸과 끝 칸을 지정하세요."
+                dialogTitle={`포트 작업 결과 ${index + 1} 배치 위치`}
+                houses={houses}
+                referencePlacements={resultReferencePlacements(rows, row.key)}
+                value={row.placement}
+                onChange={(placement) =>
+                  updateRow(setRows, row.key, { placement })
+                }
+              />
+            </CardRow>
+          </CardFields>
+        </DialogSection>
+      ))}
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span>
+          생성 수량 합계{" "}
+          <b className="font-semibold">
+            {resultQuantityTotal(rows).toLocaleString()}분
+          </b>
+        </span>
+        <Button
+          variant="outline"
+          className="max-lg:h-11"
+          onClick={() =>
+            setRows((current) => [
+              ...current,
+              newResultRow(
+                null,
+                potSizes.size === 1 ? commonPotSize : initialPotSize,
+                ageYears.size === 1
+                  ? commonAgeYear
+                    ? Number(commonAgeYear)
+                    : null
+                  : initialAgeYear,
+              ),
+            ])
+          }
+        >
+          난 묶음 추가
+        </Button>
       </div>
-      <FormField label="작업자">
-        <Input
-          className="h-9"
-          value={worker}
-          onChange={(event) => setWorker(event.target.value)}
-        />
-      </FormField>
-      <label className="space-y-1 text-xs font-semibold text-[#425047] md:col-span-2">
-        <span>메모</span>
-        <Textarea
-          className="min-h-24"
-          value={memo}
-          onChange={(event) => setMemo(event.target.value)}
-        />
-      </label>
-      {/* Phones: the error and the buttons stay in view while the form scrolls (dialogs use p-5). */}
-      <div
-        className={cn(
-          "space-y-3 md:col-span-2",
-          !recordItemMode &&
-            "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:mt-auto max-lg:space-y-2 max-lg:border-t max-lg:border-border-subtle max-lg:bg-white max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-        )}
-      >
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]"
-          >
-            {error}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {!recordItemMode ? (
-            <Button
-              variant="outline"
-              className="max-lg:hidden"
-              disabled={saving}
-              type="button"
-              onClick={onCancel}
-            >
-              취소
-            </Button>
-          ) : null}
-          {!recordItemMode || showRecordSubmitButton ? (
-            <Button
-              className={cn(
-                !recordItemMode && "max-lg:h-12 max-lg:flex-1 max-lg:text-base",
-              )}
-              disabled={saving}
-              type="submit"
-            >
-              {saving
-                ? "처리 중"
-                : recordItemMode
-                  ? "현재 품종 입력 완료"
-                  : submitLabel}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <CardFields>
+        <CardRow>
+          <FormField label="메모">
+            <Textarea
+              value={memo}
+              onChange={(event) => setMemo(event.target.value)}
+            />
+          </FormField>
+        </CardRow>
+      </CardFields>
     </form>
+  );
+
+  if (!dialog) return form;
+
+  return (
+    <DialogFrame
+      title={dialog.title}
+      context={[dialog.subject, dialog.context].filter(Boolean).join(" · ")}
+      width="max-w-3xl"
+      phoneBack={dialog.phoneBack}
+      form
+      saving={saving}
+      error={ownError}
+      note={dialog.note}
+      actions={
+        <Button form={ownFormId} type="submit" disabled={saving}>
+          {saving ? "처리 중" : dialog.submitLabel}
+        </Button>
+      }
+      onClose={dialog.onClose}
+      onDiscard={dialog.onDiscard}
+    >
+      {form}
+    </DialogFrame>
   );
 }
 
@@ -425,12 +398,13 @@ export function PlacementTypeField({
   value,
   onChange,
 }: {
+  /** In the empty field for a size that is not on the list. */
   value: string;
   onChange: (value: string) => void;
 }) {
   const selectValue = value.startsWith("CUSTOM:") ? "CUSTOM" : value;
   return (
-    <div className="space-y-2">
+    <>
       <FormField label="배치 규격">
         <NativeSelect
           className="h-9"
@@ -459,7 +433,7 @@ export function PlacementTypeField({
           />
         </FormField>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -486,9 +460,13 @@ function resultReferencePlacements(
     if (row.key === currentRowKey || row.placement == null) return [];
     return [
       {
-        ...row.placement,
+        bedZoneId: row.placement.bedZoneId,
+        startCell: row.placement.startCell,
+        endCell: row.placement.endCell,
         kind: "RESULT" as const,
-        label: `결과 ${index + 1} · ${row.actualQuantity || 0}분`,
+        varietyName: null,
+        quantity: Number(row.actualQuantity || 0),
+        resultName: `결과 ${index + 1}`,
       },
     ];
   });
@@ -511,7 +489,7 @@ function findResultRowProblem(rows: PottingResultRow[]) {
     const quantity = Number(row.actualQuantity);
     if (row.placement == null) return `${name}배치 칸을 선택해주세요.`;
     if (!Number.isInteger(quantity) || quantity < 1)
-      return `${name}실제 생성 수량을 1 이상 입력해주세요.`;
+      return `${name}생성 수량을 1 이상 입력해주세요.`;
     if (row.ageYear) {
       const ageYear = Number(row.ageYear);
       if (!Number.isInteger(ageYear) || ageYear < 0)

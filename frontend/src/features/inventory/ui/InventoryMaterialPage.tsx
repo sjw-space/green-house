@@ -72,7 +72,7 @@ export function InventoryMaterialPage() {
         kind="material"
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        onSubmit={(values) => void createMaterial(values)}
+        onSubmit={createMaterial}
       />
     </main>
   );

@@ -40,13 +40,13 @@ export function SalesSlipCorrectionHistory({
   const totalPages = history.data.totalPages ?? 1;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 lg:px-(--pane-x) lg:pt-1">
         {history.data.content?.map((record) => (
           <li
             key={record.correctionNo}
             className="space-y-2.5 rounded-md border border-border px-4 py-3 text-sm"
           >
-            <p className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+            <p className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground lg:text-meta">
               <time dateTime={record.correctedAt} className="tabular-nums">
                 {record.correctedAt?.slice(2, 16).replace("T", " ")}
               </time>
@@ -64,7 +64,7 @@ export function SalesSlipCorrectionHistory({
                     className="flex items-baseline justify-between gap-3"
                   >
                     <dt className="min-w-0 text-foreground-subtle">{name}</dt>
-                    <dd className="shrink-0 font-bold text-amber-800 tabular-nums">
+                    <dd className="shrink-0 font-bold text-warning tabular-nums">
                       {summary}
                     </dd>
                   </div>
@@ -89,7 +89,7 @@ export function SalesSlipCorrectionHistory({
         ))}
       </ol>
       {totalPages > 1 && (
-        <div className="shrink-0 border-t border-border-subtle px-3 py-2">
+        <div className="shrink-0 border-t border-border-subtle px-3 py-2 lg:px-(--pane-x)">
           <PaginationControls
             pageCount={totalPages}
             pageIndex={page}

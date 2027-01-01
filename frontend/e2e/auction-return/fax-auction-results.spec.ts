@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { fact } from "./facts";
 
 async function mockMatchingBatches(
   page: Page,
@@ -197,16 +198,17 @@ for (const proposedCount of [0, 1]) {
     await expect(action).toBeFocused();
 
     await action.click();
-    await expect(
-      dialog.getByText(
-        `연결 예정 ${proposedCount}건 · 검토 필요 1건 · 미연결 전체 ${proposedCount + 1}건`,
-      ),
-    ).toBeVisible();
-    await dialog.getByRole("button", { name: "매칭 실행" }).click();
-    await expect(dialog.getByRole("status")).toHaveText(
-      `연결 완료 ${proposedCount}건 · 검토 필요 1건 · 미연결 1건`,
+    await expect(fact(dialog, "연결 예정")).toHaveText(`${proposedCount}건`);
+    await expect(fact(dialog, "검토 필요")).toHaveText("1건");
+    await expect(fact(dialog, "미연결 전체")).toHaveText(
+      `${proposedCount + 1}건`,
     );
-    await dialog.getByRole("button", { name: "닫기" }).click();
+    await dialog.getByRole("button", { name: "매칭 실행" }).click();
+    const done = dialog.getByRole("status");
+    await expect(fact(done, "연결 완료")).toHaveText(`${proposedCount}건`);
+    await expect(fact(done, "검토 필요")).toHaveText("1건");
+    await expect(fact(done, "미연결")).toHaveText("1건");
+    await dialog.getByRole("button", { name: "닫기", exact: true }).click();
     await expect(action).toBeFocused();
     const resultTable = page.getByRole("region", { name: "수집된 결과 행" });
     const status = resultTable.getByRole("group", { name: "연결 상태" });
@@ -345,9 +347,9 @@ test("collected results are visible without any lot and zero is distinct from un
   ).toHaveAttribute("href", "/sales/auction-results");
   const panel = page.getByRole("region", { name: "경매 결과 상세" });
   await expect(panel.getByRole("heading", { name: "음성" })).toBeVisible();
-  await expect(panel.getByText("2026-06-21")).toBeVisible();
+  await expect(panel.getByText("26-06-21")).toBeVisible();
   const list = page.getByRole("region", { name: "경매 결과 목록" });
-  await expect(list.getByText("총 1건")).toBeVisible();
+  await expect(list.getByText("1건")).toBeVisible();
   await expect(list.getByRole("button", { name: "목록 설정" })).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "검토 필요만" })).toHaveCount(
     0,
@@ -723,20 +725,20 @@ async function verifyCollectedResultMatching(
   await expect(initialResult).toBeChecked();
   await expect(resultNumberCell).toHaveCSS(
     "border-top-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(resultNumberCell).toHaveCSS(
     "border-bottom-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(resultNumberCell).toHaveCSS("border-bottom-width", "1px");
   await expect(initialResultRow.getByRole("cell").first()).toHaveCSS(
     "border-left-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(initialResultRow.getByRole("cell").last()).toHaveCSS(
     "border-right-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await initialResult.uncheck();
   await expect(resultNumberCell).toHaveCSS(
@@ -1135,19 +1137,19 @@ test("reconciles multiple results while retaining the reference and independent 
   const lotNumberCell = candidateLotRow.getByRole("rowheader");
   const interiorCell = candidateLotRow.getByRole("cell").first();
   const lastCell = candidateLotRow.getByRole("cell").last();
-  await expect(interiorCell).toHaveCSS("border-top-color", "rgb(21, 148, 71)");
+  await expect(interiorCell).toHaveCSS("border-top-color", "rgb(20, 128, 62)");
   await expect(interiorCell).toHaveCSS(
     "border-bottom-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(interiorCell).toHaveCSS("border-top-width", "1px");
   await expect(interiorCell).toHaveCSS("border-bottom-width", "1px");
   await expect(lotNumberCell).toHaveCSS(
     "border-left-color",
-    "rgb(21, 148, 71)",
+    "rgb(20, 128, 62)",
   );
   await expect(lotNumberCell).toHaveCSS("border-left-width", "1px");
-  await expect(lastCell).toHaveCSS("border-right-color", "rgb(21, 148, 71)");
+  await expect(lastCell).toHaveCSS("border-right-color", "rgb(20, 128, 62)");
   await expect(lastCell).toHaveCSS("border-right-width", "1px");
   await left.getByRole("button", { name: "출하 품목 #42 선택" }).click();
   await expect(candidateLotRow).toHaveClass(/bg-sky-50/);
@@ -1162,7 +1164,7 @@ test("reconciles multiple results while retaining the reference and independent 
     });
     await expect(selectedResult.getByRole("rowheader")).toHaveCSS(
       "border-bottom-color",
-      "rgb(21, 148, 71)",
+      "rgb(20, 128, 62)",
     );
   }
   await expect(splitAllocation).toHaveCount(0);

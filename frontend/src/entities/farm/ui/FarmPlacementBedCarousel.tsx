@@ -1,15 +1,28 @@
 "use client";
 
 import type { BedZone, OrchidGroup } from "@/entities/farm/types";
-import type { FarmPlacementReference } from "@/entities/farm/model/placement";
-import useEmblaCarousel from "embla-carousel-react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  blocksPlacement,
+  formatCells,
+  formatGroupName,
+  isHeldByWork,
+  referenceLabel,
+  type FarmPlacementReference,
+} from "@/entities/farm/model/placement";
+import { bedPageStart } from "@/entities/farm/model/bedPage";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/shared/lib/cn";
 import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
-import { Button } from "@/shared/ui/primitives/button";
-import { PhoneBedPager } from "./PhoneBedPager";
+import { CellScale, bedGridClassName, inPairs } from "./FarmBedNavigation";
+import {
+  visibleBedCount,
+  type FarmBedCarousel,
+  type FarmBedOrder,
+} from "./useFarmBedCarousel";
 
 export function FarmPlacementBedCarousel({
+  carousel,
+  overlapping,
   bedOrder,
   bedsById,
   excludeOrchidGroupId,
@@ -22,18 +35,16 @@ export function FarmPlacementBedCarousel({
   onViewportIndexChange,
   onSelectCell,
 }: {
-  bedOrder: Array<{
-    id: number;
-    houseId: number;
-    houseNumber: number;
-    number: number;
-  }>;
+  carousel: FarmBedCarousel;
+  /** The picked cells are in use. */
+  overlapping: boolean;
+  bedOrder: FarmBedOrder;
   bedsById: Map<number, import("../types").PhysicalBed>;
   excludeOrchidGroupId: number | null;
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   referencePlacements: FarmPlacementReference[];
-  /** Phones: the bed to show first. */
+  /** The zone to show first: the picked one, or on phones the source. */
   initialBedZoneId?: number | null;
   selectedBedZoneId: number | null;
   selectedCells: Set<number>;
@@ -43,48 +54,7 @@ export function FarmPlacementBedCarousel({
   const selectedBedIndex = bedOrder.findIndex(({ id }) =>
     bedsById.get(id)?.bedZones.some((zone) => zone.id === selectedBedZoneId),
   );
-  const [emblaRef, emblaApi] = useEmblaCarousel({
-    align: "start",
-    containScroll: "trimSnaps",
-    dragFree: false,
-    loop: false,
-    slidesToScroll: 1,
-  });
-  const [activeBedIndex, setActiveBedIndex] = useState(0);
-  const houses = useMemo(
-    () =>
-      bedOrder.filter(
-        (bed, index) =>
-          index === 0 || bed.houseId !== bedOrder[index - 1]?.houseId,
-      ),
-    [bedOrder],
-  );
-  const activeHouseIndex = houses.findIndex(
-    (house) => house.houseId === bedOrder[activeBedIndex]?.houseId,
-  );
-
-  function scrollToHouse(houseIndex: number) {
-    const houseId = houses[houseIndex]?.houseId;
-    if (houseId == null) return;
-    const bedIndex = bedOrder.findIndex((bed) => bed.houseId === houseId);
-    if (bedIndex >= 0) emblaApi?.scrollTo(bedIndex);
-  }
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    const handleSelect = () => {
-      const index = emblaApi.selectedScrollSnap();
-      setActiveBedIndex(index);
-      onViewportIndexChange(index);
-    };
-    emblaApi.on("reInit", handleSelect);
-    emblaApi.on("select", handleSelect);
-    emblaApi.reInit();
-    return () => {
-      emblaApi.off("reInit", handleSelect);
-      emblaApi.off("select", handleSelect);
-    };
-  }, [emblaApi, onViewportIndexChange]);
+  const { api: emblaApi, viewportRef } = carousel;
 
   useEffect(() => {
     if (selectedBedIndex >= 0) onViewportIndexChange(selectedBedIndex);
@@ -98,145 +68,81 @@ export function FarmPlacementBedCarousel({
   useEffect(() => {
     if (!emblaApi || initialBedIndex < 0 || shownInitialBed.current) return;
     shownInitialBed.current = true;
-    emblaApi.scrollTo(initialBedIndex, true);
-    // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
-    scrollToMiddle(
-      rootRef.current?.querySelector(
-        `[data-zone-id="${initialBedZoneId}"] [data-initial-cell]`,
-      ),
+    // The carousel still counts the beds from before they loaded: this runs before its own effect.
+    emblaApi.reInit();
+    emblaApi.scrollTo(
+      bedPageStart(bedOrder, initialBedIndex, visibleBedCount(emblaApi)),
+      true,
     );
-  }, [emblaApi, initialBedIndex, initialBedZoneId]);
+    // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
+    const zone = rootRef.current?.querySelector(
+      `[data-zone-id="${initialBedZoneId}"]`,
+    );
+    scrollToMiddle(
+      zone?.querySelector('[aria-pressed="true"]') ??
+        zone?.querySelector("[data-source-start]"),
+    );
+  }, [bedOrder, emblaApi, initialBedIndex, initialBedZoneId]);
 
   return (
-    <div ref={rootRef} className="space-y-3 max-lg:space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:-mx-3 max-lg:flex-col-reverse max-lg:items-stretch max-lg:bg-white max-lg:px-3 max-lg:py-2">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground max-lg:gap-x-3 max-lg:gap-y-1">
-          <Legend color="bg-primary" label="선택" />
-          {excludeOrchidGroupId != null ||
-          excludeOrchidGroupIds.length > 0 ||
-          referencePlacements.some((item) => item.kind === "SOURCE") ? (
-            <Legend color="bg-[#fff1b8]" label="원본 위치" />
-          ) : null}
-          {referencePlacements.some((item) => item.kind === "RESULT") ? (
-            <Legend color="bg-[#dcecff]" label="다른 결과" />
-          ) : null}
-          {referencePlacements.some(
-            (item) => item.kind === "OTHER_VARIETY_SOURCE",
-          ) ? (
-            <Legend color="bg-[#ffe3d8]" label="다른 품종 원본" />
-          ) : null}
-          {referencePlacements.some(
-            (item) => item.kind === "OTHER_VARIETY_RESULT",
-          ) ? (
-            <Legend color="bg-[#f1e8ff]" label="다른 품종 결과" />
-          ) : null}
-          {referencePlacements.some((item) => item.kind === "SAVED_RESULT") ? (
-            <Legend color="bg-[#e8f3df]" label="다른 회차 결과" />
-          ) : null}
-          <Legend color="bg-border-subtle" label="사용 중" />
-          <Legend color="bg-white" label="빈 칸" />
-        </div>
-        <PhoneBedPager
-          bedOrder={bedOrder}
-          activeIndex={activeBedIndex}
-          onSelectIndex={(index) => emblaApi?.scrollTo(index)}
-        />
-        <div className="flex items-center gap-2 max-lg:hidden">
-          <select
-            aria-label="동 이동"
-            className="h-8 rounded-md border border-[#d7ddd4] bg-white px-2 text-xs font-semibold text-foreground-subtle"
-            value={bedOrder[activeBedIndex]?.houseId ?? ""}
-            onChange={(event) => {
-              const nextHouseId = Number(event.target.value);
-              scrollToHouse(
-                houses.findIndex((house) => house.houseId === nextHouseId),
-              );
-            }}
-          >
-            {houses.map((house) => (
-              <option key={house.houseId} value={house.houseId}>
-                {house.houseNumber}동
-              </option>
-            ))}
-          </select>
-          <Button
-            aria-label="이전 동"
-            variant="outline"
-            size="icon-sm"
-            disabled={activeHouseIndex <= 0}
-            type="button"
-            onClick={() => scrollToHouse(activeHouseIndex - 1)}
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <Button
-            aria-label="다음 동"
-            variant="outline"
-            size="icon-sm"
-            disabled={
-              activeHouseIndex < 0 || activeHouseIndex >= houses.length - 1
-            }
-            type="button"
-            onClick={() => scrollToHouse(activeHouseIndex + 1)}
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
-
-      <div ref={emblaRef} className="overflow-hidden">
-        <div className="-ml-3 flex touch-pan-y">
+    <div ref={rootRef}>
+      <div ref={viewportRef} className="overflow-hidden">
+        <div className="-ml-5 flex touch-pan-y">
           {bedOrder.map((bedOrderItem) => {
             const bed = bedsById.get(bedOrderItem.id);
-            const house = {
-              id: bedOrderItem.houseId,
-              number: bedOrderItem.houseNumber,
-            };
+            const maxCell = Math.max(
+              1,
+              Math.floor(bed?.positionUnitCount ?? 28),
+            );
             return (
-              <div
+              <section
                 key={bedOrderItem.id}
-                className="min-w-0 shrink-0 basis-full pl-3 md:basis-1/2 xl:basis-1/3"
+                className="min-w-0 shrink-0 basis-full pl-5 md:basis-1/2 xl:basis-1/3"
               >
-                <section className="min-w-0 rounded-md border border-border bg-white p-3 max-lg:border-0 max-lg:p-0">
-                  <div className="mb-3 flex items-center justify-between max-lg:hidden">
-                    <h4 className="text-xs font-bold text-[#2d4a35]">
-                      {house.number}동 {bedOrderItem.number}다이
-                    </h4>
-                    <span className="text-[11px] font-semibold text-[#7b867f]">
-                      {bed
-                        ? `${Math.floor(bed.positionUnitCount ?? 28)}칸 기준`
-                        : "불러오는 중"}
-                    </span>
-                  </div>
-                  <div className="grid gap-3 max-lg:grid-cols-2 max-lg:gap-2 sm:grid-cols-2">
-                    {bed?.bedZones.map((zone) => (
-                      <ZonePreview
-                        key={zone.id}
-                        excludeOrchidGroupId={excludeOrchidGroupId}
-                        excludeOrchidGroupIds={excludeOrchidGroupIds}
-                        hiddenOrchidGroupIds={hiddenOrchidGroupIds}
-                        maxCell={Math.max(
-                          1,
-                          Math.floor(bed.positionUnitCount ?? 28),
-                        )}
-                        referencePlacements={referencePlacements}
-                        selected={selectedBedZoneId === zone.id}
-                        selectedCells={selectedCells}
-                        zone={zone}
-                        onSelectCell={(cell) => onSelectCell(zone.id, cell)}
-                      />
-                    )) ?? (
-                      <div className="min-h-40 rounded-md bg-neutral-soft" />
-                    )}
-                  </div>
-                </section>
-              </div>
+                <div className="flex justify-between pl-9 leading-5 max-lg:hidden">
+                  <h4 className="text-sm leading-5 font-semibold text-foreground">
+                    {bedOrderItem.houseNumber}동 {bedOrderItem.number}다이
+                  </h4>
+                  <span className="text-meta text-label">
+                    {bed ? `${maxCell}칸` : "불러오는 중"}
+                  </span>
+                </div>
+                {bed ? (
+                  inPairs(bed.bedZones).map((zones, pair) => (
+                    <div
+                      key={zones[0].id}
+                      className={cn(bedGridClassName, pair > 0 && "mt-2")}
+                    >
+                      <div className="pt-5 max-lg:pt-7">
+                        <CellScale maxCell={maxCell} />
+                      </div>
+                      {zones.map((zone) => (
+                        <ZonePreview
+                          key={zone.id}
+                          excludeOrchidGroupId={excludeOrchidGroupId}
+                          excludeOrchidGroupIds={excludeOrchidGroupIds}
+                          hiddenOrchidGroupIds={hiddenOrchidGroupIds}
+                          maxCell={maxCell}
+                          overlapping={overlapping}
+                          referencePlacements={referencePlacements}
+                          selected={selectedBedZoneId === zone.id}
+                          selectedCells={selectedCells}
+                          zone={zone}
+                          onSelectCell={(cell) => onSelectCell(zone.id, cell)}
+                        />
+                      ))}
+                    </div>
+                  ))
+                ) : (
+                  <div className="mt-5 ml-7 min-h-40 bg-neutral-soft" />
+                )}
+              </section>
             );
           })}
           {Array.from({ length: 2 }, (_, index) => (
             <div
               aria-hidden="true"
-              className="min-w-0 shrink-0 basis-full pl-3 md:basis-1/2 xl:basis-1/3"
+              className="min-w-0 shrink-0 basis-full pl-5 md:basis-1/2 xl:basis-1/3"
               key={`end-placeholder-${index}`}
             />
           ))}
@@ -246,11 +152,61 @@ export function FarmPlacementBedCarousel({
   );
 }
 
+/** What the colours mean: only those that this window uses. */
+export function PlacementLegend({
+  className,
+  hasSource,
+  referencePlacements,
+}: {
+  className?: string;
+  hasSource: boolean;
+  referencePlacements: FarmPlacementReference[];
+}) {
+  const has = (test: (reference: FarmPlacementReference) => boolean) =>
+    referencePlacements.some(test);
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-meta text-label",
+        className,
+      )}
+    >
+      <Legend
+        color="border-2 border-map-selected bg-map-selected-soft"
+        label="선택"
+      />
+      <Legend color="border border-input bg-white" label="빈 칸" />
+      {has(({ kind }) => kind === "SOURCE") ? (
+        <Legend
+          color="border border-dashed border-foreground bg-white"
+          label="원본 (놓을 수 있음)"
+        />
+      ) : hasSource ? (
+        <Legend
+          color="border border-dashed border-foreground bg-white"
+          label="원본"
+        />
+      ) : null}
+      {has(isHeldByWork) ? (
+        <Legend
+          color="border border-map-held bg-map-held-soft"
+          label="이번 작업에서 잡은 자리 (고치면 비움)"
+        />
+      ) : null}
+      <Legend
+        color="border border-input bg-neutral-soft"
+        label="이미 있는 묶음"
+      />
+    </div>
+  );
+}
+
 function ZonePreview({
   excludeOrchidGroupId,
   excludeOrchidGroupIds,
   hiddenOrchidGroupIds,
   maxCell,
+  overlapping,
   referencePlacements,
   selected,
   selectedCells,
@@ -261,6 +217,7 @@ function ZonePreview({
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   maxCell: number;
+  overlapping: boolean;
   referencePlacements: FarmPlacementReference[];
   selected: boolean;
   selectedCells: Set<number>;
@@ -268,53 +225,51 @@ function ZonePreview({
   onSelectCell: (cell: number) => void;
 }) {
   const cells = Array.from({ length: maxCell }, (_, index) => maxCell - index);
-  const occupiedCells = buildOccupiedCells(
-    zone.orchidGroups,
-    new Set([
-      ...excludeOrchidGroupIds,
-      ...hiddenOrchidGroupIds,
-      ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
-    ]),
-    referencePlacements,
-    zone.id,
+  const orchidGroups = zone.orchidGroups.filter(
+    (group) => !hiddenOrchidGroupIds.includes(group.id),
   );
   const referenceOrchidGroupIds = new Set([
     ...excludeOrchidGroupIds,
     ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
   ]);
+  const occupiedCells = buildOccupiedCells(
+    orchidGroups,
+    referenceOrchidGroupIds,
+    referencePlacements,
+    zone.id,
+  );
   const referenceCells = buildReferenceCells(
-    zone.orchidGroups,
+    orchidGroups,
     referenceOrchidGroupIds,
     referencePlacements,
     zone.id,
   );
 
+  const firstPicked = Math.min(...selectedCells);
+  const lastPicked = Math.max(...selectedCells);
+
   return (
-    <div
-      data-zone-id={zone.id}
-      className={`overflow-hidden rounded-md border bg-white ${
-        selected ? "border-primary ring-2 ring-primary/20" : "border-border"
-      }`}
-    >
-      <div className="flex items-center justify-between border-b border-[#e7ece5] px-2 py-1.5">
-        <p className="truncate text-xs font-bold text-foreground">
-          {zone.name}
-        </p>
-        <span className="text-[10px] font-semibold text-[#7b867f] max-lg:text-xs">
-          {zone.orchidGroups.length}묶음
-        </span>
-      </div>
-      <div className="grid grid-cols-[22px_minmax(0,1fr)] max-lg:grid-cols-[26px_minmax(0,1fr)]">
+    <div data-zone-id={zone.id} className="group/zone min-w-0">
+      <p
+        className={cn(
+          "truncate px-2 text-meta leading-5 text-foreground max-lg:px-1.5 max-lg:leading-7",
+          selected && "bg-map-selected-soft",
+        )}
+      >
+        {zone.name}{" "}
+        <span className="text-label">{zone.orchidGroups.length}묶음</span>
+      </p>
+      <div className="border-y border-l border-border group-last/zone:border-r">
         {cells.map((cell) => {
           const occupied = occupiedCells.has(cell);
           const reference = referenceCells.get(cell);
           const cellSelected = selected && selectedCells.has(cell);
           const lastCell = cell === 1;
-          const orchidGroup = findGroup(zone.orchidGroups, cell);
+          const orchidGroup = findGroup(orchidGroups, cell);
           const continuesOrchidGroup =
             !reference &&
             orchidGroup != null &&
-            findGroup(zone.orchidGroups, cell - 1)?.id === orchidGroup.id;
+            findGroup(orchidGroups, cell - 1)?.id === orchidGroup.id;
           const startsOrchidGroup =
             !reference &&
             orchidGroup != null &&
@@ -326,36 +281,31 @@ function ZonePreview({
           const hasBottomBorder = !lastCell && !continuesOrchidGroup;
           const orchidGroupBorderClass =
             !reference && orchidGroup != null
-              ? `${startsOrchidGroup ? "border-t" : ""} ${!continuesOrchidGroup ? "border-b" : ""} border-x ${
-                  cellSelected ? "border-[#0c7b38]" : "border-[#b8c6bb]"
-                }`
+              ? `${startsOrchidGroup ? "border-t" : ""} ${!continuesOrchidGroup ? "border-b" : ""} border-x border-border`
               : hasBottomBorder
                 ? "border-b border-border-subtle"
                 : "";
           const referenceBorderClass = reference
-            ? `${startsReference ? "border-t" : ""} ${!continuesReference ? "border-b" : ""} border-x ${
-                cellSelected
-                  ? "border-[#0c7b38]"
-                  : reference.kind === "RESULT"
-                    ? "border-[#b7cde3]"
-                    : reference.kind === "OTHER_VARIETY_SOURCE"
-                      ? "border-[#e8b7a5]"
-                      : reference.kind === "OTHER_VARIETY_RESULT"
-                        ? "border-[#cbb7e8]"
-                        : reference.kind === "SAVED_RESULT"
-                          ? "border-[#b8cda9]"
-                          : "border-[#e8d98b]"
-              }`
+            ? `${startsReference ? "border-t" : ""} ${!continuesReference ? "border-b" : ""} border-x`
             : "";
           const cellLabel = reference
             ? startsReference
-              ? `${referencePrefix(reference.kind)} · ${reference.label}`
-              : ""
-            : occupied
-              ? startsOrchidGroup
-                ? formatGroupLabel(orchidGroup)
-                : ""
-              : "빈 칸";
+              ? referenceLabel(reference)
+              : null
+            : startsOrchidGroup
+              ? {
+                  title: "",
+                  detail: formatGroupName(
+                    orchidGroup.varietyName,
+                    orchidGroup.quantity,
+                  ),
+                }
+              : null;
+          const spokenLabel = cellLabel
+            ? ` ${cellLabel.title} ${cellLabel.detail}`.replace("  ", " ")
+            : reference || occupied
+              ? ""
+              : " 빈 칸";
           const selectedBlock =
             selected &&
             (reference
@@ -367,50 +317,48 @@ function ZonePreview({
               : orchidGroup != null &&
                 [...selectedCells].some(
                   (selectedCell) =>
-                    findGroup(zone.orchidGroups, selectedCell)?.id ===
+                    findGroup(orchidGroups, selectedCell)?.id ===
                     orchidGroup.id,
                 ));
 
           return (
-            <div className="contents" key={cell}>
-              <div
-                className={`relative flex items-center justify-end border-r border-border-subtle pr-1 text-[9px] font-bold text-[#2d5a3b] max-lg:text-[11px] ${
-                  lastCell ? "" : "border-b"
-                }`}
-              >
-                {cell % 5 === 0 || cell === maxCell ? cell : ""}
-              </div>
-              <button
-                aria-label={`${zone.name} ${cell}칸${cellLabel ? ` ${cellLabel}` : ""}`}
-                aria-pressed={cellSelected}
-                data-initial-cell={
-                  cellSelected || startsReference ? "" : undefined
-                }
-                className={`flex h-5 min-w-0 items-center justify-between px-2 text-left text-[10px] transition max-lg:h-8 max-lg:px-1.5 max-lg:text-xs ${
-                  referenceBorderClass || orchidGroupBorderClass
-                } ${
-                  cellSelected
-                    ? "bg-primary text-white"
-                    : reference
-                      ? reference.kind === "RESULT"
-                        ? "bg-[#dcecff] text-[#20518f] hover:bg-[#c7e0ff]"
-                        : reference.kind === "OTHER_VARIETY_SOURCE"
-                          ? "bg-[#ffe3d8] text-[#8a3d24] hover:bg-[#ffd4c4]"
-                          : reference.kind === "OTHER_VARIETY_RESULT"
-                            ? "bg-[#f1e8ff] text-[#68429b] hover:bg-[#e5d6fa]"
-                            : reference.kind === "SAVED_RESULT"
-                              ? "bg-[#e8f3df] text-[#2f6334] hover:bg-[#d9ebca]"
-                              : "bg-[#fff1b8] text-[#6f5700] hover:bg-[#ffe99a]"
-                      : occupied
-                        ? "bg-border-subtle text-[#77817a]"
-                        : "bg-white text-[#425047] hover:bg-secondary"
-                }`}
-                type="button"
-                onClick={() => onSelectCell(cell)}
-              >
-                <OverflowMarquee animate={selectedBlock} label={cellLabel} />
-              </button>
-            </div>
+            <button
+              key={cell}
+              aria-label={`${zone.name} ${cell}칸${spokenLabel}`}
+              aria-pressed={cellSelected}
+              data-source-start={startsReference ? "" : undefined}
+              className={cn(
+                "flex h-5 w-full min-w-0 items-center gap-1.5 px-2 text-left text-meta leading-4 max-lg:h-8 max-lg:px-1.5",
+                cellSelected
+                  ? [
+                      "border-x-2 px-1.5 text-foreground max-lg:px-1",
+                      cell === lastPicked && "border-t-2",
+                      cell === firstPicked && "border-b-2",
+                      overlapping
+                        ? "border-destructive bg-destructive-soft"
+                        : "border-map-selected bg-map-selected-soft",
+                    ]
+                  : [
+                      referenceBorderClass || orchidGroupBorderClass,
+                      reference
+                        ? referenceCellClass(reference)
+                        : occupied
+                          ? "bg-neutral-soft text-label"
+                          : "bg-white hover:bg-map-selected-soft",
+                    ],
+              )}
+              type="button"
+              onClick={() => onSelectCell(cell)}
+            >
+              {cellSelected && cell === lastPicked ? (
+                <span className="shrink-0 font-semibold">
+                  {formatCells(firstPicked, lastPicked)}
+                </span>
+              ) : null}
+              {cellLabel ? (
+                <OverflowMarquee animate={selectedBlock} {...cellLabel} />
+              ) : null}
+            </button>
           );
         })}
       </div>
@@ -418,13 +366,30 @@ function ZonePreview({
   );
 }
 
+function referenceCellClass(reference: FarmPlacementReference) {
+  if (!blocksPlacement(reference)) {
+    return "border-dashed border-foreground bg-white text-foreground hover:bg-map-selected-soft";
+  }
+  return isHeldByWork(reference)
+    ? "border-map-held bg-map-held-soft text-foreground"
+    : "border-border bg-neutral-soft text-label";
+}
+
 function OverflowMarquee({
   animate,
-  label,
+  title,
+  detail,
 }: {
   animate: boolean;
-  label: string;
+  title: string;
+  detail: string;
 }) {
+  const label = (
+    <>
+      {title ? <span className="font-semibold">{title} </span> : null}
+      {detail}
+    </>
+  );
   const containerRef = useRef<HTMLSpanElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -443,12 +408,12 @@ function OverflowMarquee({
     const observer = new ResizeObserver(updateOverflow);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [label]);
+  }, [title, detail]);
 
   return (
     <span
       ref={containerRef}
-      className="placement-marquee relative block min-w-0 flex-1 overflow-hidden font-semibold"
+      className="placement-marquee relative block min-w-0 flex-1 overflow-hidden"
     >
       <span
         ref={labelRef}
@@ -473,21 +438,11 @@ function OverflowMarquee({
 
 function Legend({ color, label }: { color: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <span
-        className={`h-2.5 w-2.5 rounded-sm border border-border ${color}`}
-      />
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span aria-hidden="true" className={cn("size-3.5", color)} />
       {label}
     </span>
   );
-}
-
-function referencePrefix(kind: FarmPlacementReference["kind"]) {
-  if (kind === "SOURCE") return "원본";
-  if (kind === "OTHER_VARIETY_SOURCE") return "다른 품종 원본";
-  if (kind === "OTHER_VARIETY_RESULT") return "다른 품종";
-  if (kind === "SAVED_RESULT") return "다른 회차";
-  return "결과";
 }
 
 export function buildCellSet(startCell: number, endCell: number) {
@@ -521,10 +476,7 @@ export function buildOccupiedCells(
   referencePlacements
     .filter(
       (reference) =>
-        (reference.kind === "RESULT" ||
-          reference.kind === "OTHER_VARIETY_SOURCE" ||
-          reference.kind === "OTHER_VARIETY_RESULT" ||
-          reference.kind === "SAVED_RESULT") &&
+        blocksPlacement(reference) &&
         (bedZoneId == null || reference.bedZoneId === bedZoneId),
     )
     .forEach((reference) => {
@@ -556,17 +508,16 @@ function buildReferenceCells(
     }
     const startCell = Math.floor(group.startPosition) + 1;
     const endCell = Math.ceil(group.endPosition);
-    const label = `${group.varietyName} ${group.quantity.toLocaleString()}분`;
+    const source: FarmPlacementReference = {
+      bedZoneId: group.bedZoneId,
+      startCell,
+      endCell,
+      kind: "SOURCE",
+      varietyName: group.varietyName,
+      quantity: group.quantity,
+    };
     for (let cell = startCell; cell <= endCell; cell += 1) {
-      cells.set(cell, {
-        bedZoneId: group.bedZoneId,
-        startCell,
-        endCell,
-        startPosition: group.startPosition,
-        endPosition: group.endPosition,
-        kind: "SOURCE",
-        label,
-      });
+      cells.set(cell, source);
     }
   });
   referencePlacements.forEach((reference) => {
@@ -592,10 +543,4 @@ function findGroup(
     }
     return item.startPosition < cell && item.endPosition > cell - 1;
   });
-}
-
-function formatGroupLabel(group: OrchidGroup | null | undefined) {
-  return group
-    ? `${group.varietyName} ${group.quantity.toLocaleString()}분`
-    : "";
 }

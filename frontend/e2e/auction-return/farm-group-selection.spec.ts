@@ -116,21 +116,22 @@ test("house cards move the shared layout and search moves to the first matching 
   await expect(
     dialog.getByRole("textbox", { name: "난 묶음 검색" }),
   ).toHaveAttribute("placeholder", "위치 또는 품종 검색");
-  const currentHouse = dialog.getByRole("combobox", { name: "동 이동" });
-  await expect(currentHouse).toHaveValue("1");
-  await dialog.getByRole("button", { name: "3동 배치 보기" }).click();
-  await expect(currentHouse).toHaveValue("3");
-  await expect(dialog.getByText("0묶음 · 0분", { exact: true })).toBeVisible();
+  const house = (number: number) =>
+    dialog.getByRole("button", { name: `${number}동 배치 보기` });
+  await expect(house(1)).toHaveAttribute("aria-current", "true");
+  await house(3).click();
+  await expect(house(3)).toHaveAttribute("aria-current", "true");
+  await expect(dialog.getByText("0묶음 0분", { exact: true })).toBeVisible();
   await dialog.getByRole("checkbox", { name: "1동 전체" }).check();
-  await expect(currentHouse).toHaveValue("1");
+  await expect(house(1)).toHaveAttribute("aria-current", "true");
 
   const search = dialog.getByRole("textbox", { name: "난 묶음 검색" });
   await search.fill("검색 대상");
-  await expect(currentHouse).toHaveValue("2");
-  await dialog.getByRole("button", { name: "3동 배치 보기" }).click();
-  await expect(currentHouse).toHaveValue("3");
+  await expect(house(2)).toHaveAttribute("aria-current", "true");
+  await house(3).click();
+  await expect(house(3)).toHaveAttribute("aria-current", "true");
   await search.fill("검색 대상 A");
-  await expect(currentHouse).toHaveValue("2");
+  await expect(house(2)).toHaveAttribute("aria-current", "true");
 });
 
 test("sales creates variety-grouped items from a mixed selection and keeps the parent form", async ({
@@ -175,9 +176,7 @@ test("sales creates variety-grouped items from a mixed selection and keeps the p
     .getByRole("button", { name: /수납 테스트 품종 50분/ })
     .first()
     .click();
-  await expect(
-    dialog.getByText("3묶음 · 230분", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByText("3묶음 230분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(opener).toHaveCount(1);
@@ -313,9 +312,7 @@ test("work keeps manual multi-selection and user-group selection in the shared d
     .getByRole("button", { name: /다른 품종 100분/ })
     .first()
     .click();
-  await expect(
-    dialog.getByText("2묶음 · 200분", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByText("2묶음 200분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
   await expect(opener).toBeVisible();
   await opener.first().click();
@@ -331,9 +328,7 @@ test("work keeps manual multi-selection and user-group selection in the shared d
       exact: true,
     })
     .click();
-  await expect(
-    dialog.getByText("2묶음 · 150분", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByText("2묶음 150분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
   await expect(
     page.getByText("선택 테스트 그룹", { exact: true }),
@@ -348,9 +343,7 @@ test("work keeps manual multi-selection and user-group selection in the shared d
   await dialog
     .getByRole("checkbox", { name: "수납 테스트 품종 자동 그룹", exact: true })
     .click();
-  await expect(
-    dialog.getByText("2묶음 · 150분", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByText("2묶음 150분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
   await expect(
     page.getByText("수납 테스트 품종", { exact: true }),

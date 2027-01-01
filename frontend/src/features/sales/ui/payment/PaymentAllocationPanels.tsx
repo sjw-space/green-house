@@ -238,7 +238,6 @@ export function PaymentAllocationPanels({
                         label: "미배분",
                         value: receipt.data.availableAmount.toLocaleString(),
                         unit: "원",
-                        emphasis: "primary",
                       },
                       {
                         label: "수납",

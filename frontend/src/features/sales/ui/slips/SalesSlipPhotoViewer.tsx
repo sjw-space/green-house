@@ -135,8 +135,8 @@ export function PhotoZoomDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={helpId}
-        overlayClassName="z-[1100] bg-black/80"
-        className="z-[1101] flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-none flex-col overflow-hidden rounded-lg bg-[#17211b] text-white"
+        overlayClassName="bg-black/80"
+        className="flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-none flex-col overflow-hidden rounded-lg bg-[#17211b] text-white"
         phoneScreen={{
           title,
           back,

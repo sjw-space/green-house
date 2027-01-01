@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Funnel, RefreshCw, Search } from "lucide-react";
+import { Funnel, Search } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 
 export function FilterPanel({
@@ -31,6 +31,12 @@ export function FilterGrid({
   return <div className={`grid gap-2 ${className}`}>{children}</div>;
 }
 
+/** A condition in the filter popover: the name on the left. Phones put it above, in the sheet. */
+export const filterRowClassName =
+  "block lg:grid lg:grid-cols-[5.25rem_minmax(0,1fr)] lg:items-center lg:gap-x-2 lg:py-1";
+export const filterRowLabelClassName =
+  "text-sm text-foreground-subtle max-lg:mb-1 max-lg:block lg:text-meta lg:text-muted-foreground";
+
 export function FilterField({
   children,
   hideLabel = false,
@@ -43,19 +49,13 @@ export function FilterField({
   layout?: "stacked" | "row";
 }) {
   return (
-    <label
-      className={
-        layout === "row"
-          ? "block lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
-          : undefined
-      }
-    >
+    <label className={layout === "row" ? filterRowClassName : undefined}>
       <span
         className={
           hideLabel
             ? "sr-only"
             : layout === "row"
-              ? "text-sm font-semibold text-foreground-subtle max-lg:mb-1 max-lg:block"
+              ? filterRowLabelClassName
               : "mb-1 block text-sm font-semibold text-foreground-subtle"
         }
       >
@@ -89,8 +89,8 @@ export function FilterInput({
     <FilterField hideLabel={hideLabel} label={label} layout={layout}>
       <input
         className={cn(
-          "h-8 w-full rounded-md border border-input px-2 text-sm",
-          layout === "row" && "h-10 min-w-0 max-lg:h-11 max-lg:text-base",
+          "h-8 w-full rounded-sm border border-input px-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary",
+          layout === "row" && "min-w-0 max-lg:h-11 max-lg:text-base",
           className,
         )}
         placeholder={placeholder}
@@ -122,8 +122,8 @@ export function FilterSelect({
       <select
         aria-label={layout === "row" ? label : undefined}
         className={cn(
-          "h-10 w-full min-w-0 rounded-md border border-input bg-white px-2 text-sm",
-          layout === "row" && "max-lg:h-11 max-lg:text-base",
+          "h-10 w-full min-w-0 rounded-sm border border-input bg-white px-2 text-sm",
+          layout === "row" && "max-lg:h-11 max-lg:text-base lg:h-8",
           className,
         )}
         value={value}
@@ -149,17 +149,11 @@ export function FilterDateRange({
   to: string;
 }) {
   return (
-    <div
-      className={
-        layout === "row"
-          ? "lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:py-4"
-          : undefined
-      }
-    >
+    <div className={layout === "row" ? filterRowClassName : undefined}>
       <span
         className={
           layout === "row"
-            ? "text-sm font-semibold text-foreground-subtle max-lg:mb-1 max-lg:block"
+            ? filterRowLabelClassName
             : "mb-1 block text-sm font-semibold text-foreground-subtle"
         }
       >
@@ -170,22 +164,22 @@ export function FilterDateRange({
         role="group"
         className={
           layout === "row"
-            ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-lg:gap-1.5 max-lg:[&_input]:h-11"
+            ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-lg:gap-1.5 lg:gap-1.5 max-lg:[&_input]:h-11 lg:[&_input]:h-8"
             : "grid grid-cols-[1fr_auto_1fr] items-center gap-2"
         }
       >
         <input
-          className="h-10 w-full min-w-0 rounded-md border border-input px-2 text-sm"
+          className="h-10 w-full min-w-0 rounded-sm border border-input px-2 text-sm"
           aria-label="시작일"
           type="date"
           value={from}
           onChange={(event) => onFromChange(event.target.value)}
         />
-        <span aria-hidden="true" className="text-[#7a8680]">
+        <span aria-hidden="true" className="text-muted-foreground">
           ~
         </span>
         <input
-          className="h-10 w-full min-w-0 rounded-md border border-input px-2 text-sm"
+          className="h-10 w-full min-w-0 rounded-sm border border-input px-2 text-sm"
           aria-label="종료일"
           type="date"
           value={to}
@@ -249,13 +243,12 @@ export function FilterResetButton({
   return (
     <button
       className={cn(
-        "inline-flex h-8 items-center justify-center gap-2 rounded-md border border-border bg-white px-3 text-xs font-semibold text-foreground-subtle lg:mt-6",
+        "inline-flex h-8 items-center justify-center rounded-sm border border-input bg-white px-3 text-xs text-foreground-subtle hover:bg-panel lg:mt-6 lg:text-sm",
         className,
       )}
       type="button"
       onClick={onClick}
     >
-      <RefreshCw className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
       {label}
     </button>
   );
@@ -279,7 +272,7 @@ export function FilterSearchButton({
   return (
     <button
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-white disabled:opacity-60 lg:mt-6",
+        "inline-flex h-8 w-8 items-center justify-center gap-2 rounded-sm bg-primary px-3 text-sm text-white disabled:opacity-60 lg:mt-6",
         className,
       )}
       type={type}

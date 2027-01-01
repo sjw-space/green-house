@@ -1,10 +1,18 @@
 import type { House } from "@/entities/farm/types";
+import type { StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import type { InboundRecord, InboundRecordUpdatePayload } from "../model/types";
 
 export {
   INBOUND_STATUS_LABELS,
   INBOUND_TYPE_LABELS,
 } from "@/entities/farm/inboundLabels";
+
+export function inboundStatusTone(
+  status: InboundRecord["status"],
+): StatusBadgeTone {
+  if (status === "CANCELED") return "gray";
+  return status === "PLACED" ? "green" : "blue";
+}
 
 export function createInboundEditForm(
   record: InboundRecord,

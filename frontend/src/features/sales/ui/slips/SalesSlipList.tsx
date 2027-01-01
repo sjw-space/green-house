@@ -49,10 +49,11 @@ export function SalesSlipList({
       },
       {
         id: "salesType",
-        header: "판매 유형",
-        size: 70,
+        header: "유형",
+        size: 54,
         cell: ({ row }) =>
           row.original.salesType === "AUCTION" ? "경매" : "일반",
+        meta: { cellClassName: "text-muted-foreground" },
       },
       {
         id: "partnerName",
@@ -62,14 +63,14 @@ export function SalesSlipList({
             {row.original.partner.name}
           </span>
         ),
-        size: 190,
-        meta: { cellClassName: "max-w-[180px] font-semibold" },
+        size: 160,
+        meta: { cellClassName: "font-semibold" },
       },
       {
         accessorKey: "totalAmount",
         header: "총 금액",
         cell: ({ row }) => row.original.totalAmount.toLocaleString(),
-        size: 120,
+        size: 110,
         meta: { align: "right", cellClassName: "whitespace-nowrap" },
       },
       // TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정.
@@ -82,7 +83,7 @@ export function SalesSlipList({
             salesType={row.original.salesType}
           />
         ),
-        size: 110,
+        size: 100,
       },
     ],
     [],
@@ -112,8 +113,8 @@ export function SalesSlipList({
       scrollToSelected
       settingsKey={"sales.slips"}
       pageList
-      title="전표 목록"
-      totalLabel={`총 ${totalSalesSlips.toLocaleString()}건`}
+      title="전표"
+      totalLabel={`${totalSalesSlips.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}

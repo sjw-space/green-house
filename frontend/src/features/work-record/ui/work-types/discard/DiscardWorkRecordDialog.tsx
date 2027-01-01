@@ -1,17 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { TextField } from "../../common/FormFields";
 import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrame,
+  DialogNotice,
+  DialogTable,
+  RowNo,
+  RowNoHead,
+} from "@/shared/ui/DialogFrame";
+import {
+  CardFields,
+  CardRow,
+  tableControlClassName,
+} from "@/shared/ui/CardFields";
+import { Input } from "@/shared/ui/primitives/input";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
-import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
 
 type DiscardResult = {
   orchidGroupId: number;
@@ -36,7 +42,6 @@ export function DiscardWorkRecordDialog({
     results: DiscardResult[];
   }) => Promise<void>;
 }) {
-  const confirm = useConfirm();
   const [completedDate, setCompletedDate] = useState(initialCompletedDate);
   const [worker, setWorker] = useState(initialWorker);
   const [quantities, setQuantities] = useState<Record<number, string>>(() =>
@@ -49,13 +54,10 @@ export function DiscardWorkRecordDialog({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isDirty, setIsDirty] = useState(false);
-
-  async function requestClose() {
-    if (!isDirty || (await confirm(DISCARD_DRAFT_CONFIRM))) {
-      onClose();
-    }
-  }
+  const total = groups.reduce(
+    (sum, group) => sum + (Number(quantities[group.id]) || 0),
+    0,
+  );
 
   async function submit() {
     if (!completedDate) {
@@ -100,137 +102,119 @@ export function DiscardWorkRecordDialog({
   }
 
   return (
-    <Dialog
-      open={true}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) requestClose();
-      }}
+    <DialogFrame
+      title="폐기 작업 결과 입력"
+      context="여러 품종은 품종별 작업으로 나뉘어 저장됩니다."
+      facts={[
+        { label: "난 묶음", value: `${groups.length}개` },
+        {
+          label: "폐기 합계",
+          value: `${total.toLocaleString()}분`,
+          tone: "bad",
+        },
+      ]}
+      width="max-w-3xl"
+      phoneBack="작업 등록"
+      form
+      saving={saving}
+      error={error}
+      actions={
+        <Button
+          variant="destructive-outline"
+          disabled={saving || groups.length === 0}
+          onClick={() => void submit()}
+        >
+          {saving ? "처리 중" : "폐기 작업 기록 저장"}
+        </Button>
+      }
+      onClose={onClose}
     >
-      <DialogContent
-        aria-describedby={undefined}
-        className="z-[1301] flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl"
-        overlayClassName="z-[1300] bg-black/45"
-        phoneScreen={{ title: "폐기 작업 결과 입력", back: "작업 등록" }}
-        showCloseButton={false}
-        onInteractOutside={(event) => {
-          if (isDirty) event.preventDefault();
-        }}
-      >
-        <DialogTitle className="sr-only">폐기 작업 결과 입력</DialogTitle>
-        <header className="flex items-start justify-between border-b p-4 max-lg:border-b-0 max-lg:pb-0">
-          <div>
-            <h3 className="font-bold text-foreground max-lg:hidden">
-              폐기 작업 결과 입력
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              선택한 모든 난 묶음의 폐기 수량과 사유를 입력하세요. 여러 품종은
-              품종별 작업으로 나뉘어 저장됩니다.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="닫기"
-            className="max-lg:hidden"
-            onClick={requestClose}
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextField
-              label="작업일"
-              required
-              type="date"
-              value={completedDate}
-              onChange={(value) => {
-                setIsDirty(true);
-                setCompletedDate(value);
-              }}
-            />
-            <TextField
-              label="작업자"
-              value={worker}
-              onChange={(value) => {
-                setIsDirty(true);
-                setWorker(value);
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            {groups.map((group) => (
-              <section
-                className="grid gap-3 rounded-md border bg-muted p-3 sm:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]"
-                key={group.id}
+      <CardFields>
+        <CardRow columns={2}>
+          <TextField
+            label="작업일"
+            required
+            type="date"
+            value={completedDate}
+            onChange={setCompletedDate}
+          />
+          <TextField label="작업자" value={worker} onChange={setWorker} />
+        </CardRow>
+      </CardFields>
+      {/* Phones: the two inputs go under the name of the group. */}
+      <DialogTable className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_td]:border-0 max-lg:[&_thead]:hidden max-lg:[&_tr]:border-b max-lg:[&_tr]:border-border-subtle">
+        <thead>
+          <tr>
+            <RowNoHead />
+            <th>난 묶음</th>
+            <th className="w-28 text-right">폐기 수량</th>
+            <th className="w-2/5">폐기 사유</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((group, index) => (
+            <tr
+              key={group.id}
+              className="max-lg:grid max-lg:grid-cols-[7.5rem_minmax(0,1fr)] max-lg:gap-y-1 max-lg:pb-2"
+            >
+              <RowNo index={index} className="max-lg:hidden" />
+              <td className="py-1 leading-[18px] max-lg:col-span-full max-lg:pt-1.5">
+                <p className="font-semibold">{group.varietyName}</p>
+                <p className="text-meta text-label">
+                  {group.houseNumber}동 {group.physicalBedNumber}다이{" "}
+                  {group.bedZoneName} · 현재 {group.quantity}분
+                </p>
+              </td>
+              <td
+                className={cn(
+                  tableControlClassName,
+                  "max-lg:flex max-lg:items-center max-lg:gap-2 max-lg:pl-0!",
+                )}
               >
-                <div className="text-sm">
-                  <p className="font-bold text-[#26352b]">
-                    {group.varietyName}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {group.houseNumber}동 {group.physicalBedNumber}다이{" "}
-                    {group.bedZoneName} · 현재 {group.quantity}분
-                  </p>
-                </div>
-                <TextField
-                  label="폐기 수량"
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-sm text-label lg:hidden"
+                >
+                  폐기
+                </span>
+                <Input
+                  aria-label={`${group.varietyName} 폐기 수량`}
                   required
                   type="number"
+                  placeholder="수량"
                   value={quantities[group.id] ?? ""}
-                  onChange={(value) => {
-                    setIsDirty(true);
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => {
+                    const { value } = event.target;
                     setQuantities((current) => ({
                       ...current,
                       [group.id]: value,
                     }));
                   }}
                 />
-                <TextField
-                  label="폐기 사유"
+              </td>
+              <td className={tableControlClassName}>
+                <Input
+                  aria-label={`${group.varietyName} 폐기 사유`}
+                  placeholder="사유"
                   value={reasons[group.id] ?? ""}
-                  onChange={(value) => {
-                    setIsDirty(true);
+                  onChange={(event) => {
+                    const { value } = event.target;
                     setReasons((current) => ({
                       ...current,
                       [group.id]: value,
                     }));
                   }}
                 />
-              </section>
-            ))}
-          </div>
-          <p className="rounded-md bg-[#fff7ed] p-3 text-sm text-[#8a4b16]">
-            일부 폐기는 잔여 수량을 유지하고, 전량 폐기는 난 묶음 상태를 폐기로
-            변경합니다.
-          </p>
-          {error ? (
-            <p className="rounded-md bg-destructive-soft p-3 text-sm text-[#9b341e]">
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        <DialogActions flush className="flex justify-end gap-2 border-t p-4">
-          <Button
-            variant="outline"
-            className="max-lg:hidden"
-            disabled={saving}
-            type="button"
-            onClick={requestClose}
-          >
-            취소
-          </Button>
-          <button
-            className="rounded-md bg-[#b5472f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            disabled={saving || groups.length === 0}
-            type="button"
-            onClick={() => void submit()}
-          >
-            {saving ? "처리 중" : "폐기 작업 기록 저장"}
-          </button>
-        </DialogActions>
-      </DialogContent>
-    </Dialog>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </DialogTable>
+      <DialogNotice tone="warning">
+        일부만 폐기하면 남은 수량을 유지하고, 전량 폐기하면 난 묶음이 폐기
+        상태가 됩니다.
+      </DialogNotice>
+    </DialogFrame>
   );
 }

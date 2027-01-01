@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { BusinessPartner } from "@/entities/farm/types";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 
 export function BusinessPartnerList({
   toolbar,
@@ -40,32 +41,32 @@ export function BusinessPartnerList({
       {
         accessorKey: "name",
         header: "거래처",
-        size: 190,
+        size: 156,
         meta: { hideable: false, cellClassName: "font-semibold" },
       },
       {
         accessorKey: "partnerType",
         header: "유형",
         cell: ({ row }) => partnerTypeLabel(row.original.partnerType),
-        size: 100,
+        size: 68,
       },
       {
         accessorKey: "ownerName",
         header: "대표자",
         cell: ({ row }) => row.original.ownerName || "-",
-        size: 120,
+        size: 84,
       },
       {
         accessorKey: "phone",
         header: "연락처",
         cell: ({ row }) => row.original.phone || "-",
-        size: 150,
+        size: 124,
       },
       {
         accessorKey: "active",
         header: "상태",
-        cell: ({ row }) => (row.original.active ? "사용중" : "사용중지"),
-        size: 100,
+        cell: ({ row }) => <PartnerStatus active={row.original.active} />,
+        size: 72,
       },
     ],
     [],
@@ -97,8 +98,8 @@ export function BusinessPartnerList({
       }
       settingsKey="sales.partners"
       pageList
-      title="거래처 목록"
-      totalLabel={`총 ${totalPartners.toLocaleString()}건`}
+      title="거래처"
+      totalLabel={`${totalPartners.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
@@ -109,9 +110,7 @@ export function BusinessPartnerList({
             <span className="min-w-0 flex-1 truncate text-base font-bold">
               {row.name}
             </span>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {row.active ? "사용중" : "사용중지"}
-            </span>
+            <PartnerStatus active={row.active} />
           </span>
           <span className="mt-1 block truncate text-sm text-muted-foreground">
             {[partnerTypeLabel(row.partnerType), row.ownerName, row.phone]
@@ -124,7 +123,15 @@ export function BusinessPartnerList({
   );
 }
 
-function partnerTypeLabel(type: BusinessPartner["partnerType"]) {
+export function PartnerStatus({ active }: { active: boolean }) {
+  return (
+    <StatusBadge tone={active ? "green" : "gray"}>
+      {active ? "사용중" : "사용중지"}
+    </StatusBadge>
+  );
+}
+
+export function partnerTypeLabel(type: BusinessPartner["partnerType"]) {
   if (type === "AUCTION_HOUSE") return "경매장";
   if (type === "RETAIL") return "소매";
   return "도매";

@@ -10,11 +10,9 @@ import {
   useEffect,
   useRef,
   useState,
-  type ComponentType,
   type MouseEventHandler,
   type ReactNode,
 } from "react";
-import type { LucideProps } from "lucide-react";
 import { InfoPopover } from "@/shared/ui/InfoPopover";
 
 export function DetailCard({
@@ -30,7 +28,7 @@ export function DetailCard({
   return (
     <section
       aria-label={label}
-      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white shadow-sm mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none ${className}`}
+      className={`@container h-full min-h-0 min-w-0 overflow-y-auto rounded-md border border-border bg-white mobile-detail:rounded-none mobile-detail:border-0 flush:rounded-none flush:border-0 ${className}`}
     >
       {children}
     </section>
@@ -69,13 +67,16 @@ export function DetailHeader({
     (item) => item != null && item !== false && item !== "",
   );
   return (
-    <header className="border-b border-border-subtle">
-      <div className="flex items-center gap-3 px-3 py-2">
+    <header
+      data-detail-head
+      className="max-lg:border-b max-lg:border-border-subtle"
+    >
+      <div className="flex items-center gap-3 px-(--pane-x) py-2 lg:min-h-16">
         <div
           className={`min-w-0 ${hasActions ? "max-w-[65%] shrink" : "flex-1"}`}
         >
           {metaItems.length > 0 ? (
-            <p className="truncate text-xs font-medium text-muted-foreground max-lg:whitespace-normal">
+            <p className="truncate text-xs text-muted-foreground max-lg:whitespace-normal lg:text-meta">
               {metaItems.map((item, index) => (
                 <Fragment key={index}>
                   {index > 0 ? " " : null}
@@ -88,8 +89,9 @@ export function DetailHeader({
               ))}
             </p>
           ) : null}
-          <div className="flex min-w-0 items-center gap-x-2 max-lg:flex-wrap">
-            <h2 className="truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal">
+          {/* The state moves under the name before the name is cut. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 lg:gap-x-2.5 lg:[&>[data-slot=status-badge]]:text-sm">
+            <h2 className="max-w-full truncate text-lg leading-7 font-bold text-foreground max-lg:line-clamp-2 max-lg:whitespace-normal lg:text-xl">
               {title}
             </h2>
             {status}
@@ -102,7 +104,9 @@ export function DetailHeader({
         ) : null}
       </div>
       {summary ? (
-        <div className="border-t border-border-subtle">{summary}</div>
+        <div className="max-lg:border-t max-lg:border-border-subtle">
+          {summary}
+        </div>
       ) : null}
     </header>
   );
@@ -110,7 +114,7 @@ export function DetailHeader({
 
 export function DetailEmpty({ children }: { children: ReactNode }) {
   return (
-    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground mobile-detail:rounded-none mobile-detail:border-0 mobile-detail:shadow-none">
+    <section className="flex h-full min-h-0 items-center justify-center rounded-md border border-border bg-white p-8 text-center text-sm text-muted-foreground mobile-detail:rounded-none mobile-detail:border-0 flush:rounded-none flush:border-0">
       {children}
     </section>
   );
@@ -122,15 +126,13 @@ export type DetailStatItem = {
   unit?: ReactNode;
   /** 값 뒤에 붙는 보조 설명. 예: "/ 보유 420분" */
   sub?: ReactNode;
-  /** primary는 화면당 하나만 사용한다. */
-  emphasis?: "default" | "primary" | "warning";
-  /** 서버가 준 두 값의 비율을 막대로 표시한다. 업무 계산에 쓰지 않는다. */
-  ratio?: { value: number; total: number };
+  /** 남은 일을 세는 수치만, 1 이상일 때 그 상태의 색을 쓴다. */
+  emphasis?: "default" | "info" | "warning";
 };
 
 /**
  * 헤더 아래 핵심 수치 띠. 수치만 넣고 속성 정보는 DetailHeader meta에 둔다.
- * 휴대폰 상세에서는 이름과 값을 한 줄에 붙여 낮게 표시하고 비율 막대는 숨긴다.
+ * 휴대폰 상세에서는 이름과 값을 한 줄에 붙여 낮게 표시한다.
  */
 export function DetailStats({ items }: { items: DetailStatItem[] }) {
   // 휴대폰 2열에서 한 줄을 다 쓰는 항목: 보조 설명이 붙은 값, 긴 글자 값, 짝 없이 남는 마지막 값
@@ -140,37 +142,41 @@ export function DetailStats({ items }: { items: DetailStatItem[] }) {
   const fillsRow = (item: DetailStatItem, index: number) =>
     needsRow(item) || (index === items.length - 1 && halfRowCount % 2 === 1);
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 bg-[#fbfcfa] px-3 py-2 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0 mobile-detail:gap-y-1.5 mobile-detail:bg-white mobile-detail:py-2.5">
+    <div
+      data-detail-head
+      className="grid grid-cols-2 gap-x-4 gap-y-3 px-(--pane-x) py-2 lg:pt-0.5 lg:pb-2.5 @md:auto-cols-fr @md:grid-flow-col @md:grid-cols-none @md:gap-x-0 mobile-detail:gap-y-1.5 mobile-detail:py-2.5"
+    >
       {items.map((item, index) => (
         <div
           key={item.label}
-          className={`flex min-w-0 flex-col gap-0.5 mobile-detail:flex-row mobile-detail:flex-wrap mobile-detail:items-baseline mobile-detail:gap-x-1.5 mobile-detail:gap-y-0 ${
+          className={`flex min-w-0 flex-col max-lg:gap-0.5 mobile-detail:flex-row mobile-detail:flex-wrap mobile-detail:items-baseline mobile-detail:gap-x-1.5 mobile-detail:gap-y-0 ${
             fillsRow(item, index) ? "mobile-detail:@max-md:col-span-2" : ""
           } ${
-            index > 0 ? "@md:border-l @md:border-[#e3e8e1] @md:pl-3" : ""
+            index > 0
+              ? "@md:border-l @md:border-border-subtle @md:pl-3 lg:@md:pl-4"
+              : ""
           } ${index < items.length - 1 ? "@md:pr-3" : ""}`}
         >
-          <span className="text-[11px] font-semibold text-muted-foreground mobile-detail:shrink-0 mobile-detail:text-xs">
+          <span className="text-[11px] text-muted-foreground lg:text-meta mobile-detail:shrink-0 mobile-detail:text-xs">
             {item.label}
           </span>
           <span
-            className={`leading-7 font-bold tabular-nums mobile-detail:min-w-0 mobile-detail:text-base mobile-detail:leading-6 ${statEmphasisClass(
+            className={`text-base leading-7 font-semibold tabular-nums lg:text-xl lg:leading-6.5 mobile-detail:min-w-0 mobile-detail:text-base mobile-detail:leading-6 ${statEmphasisClass(
               item.emphasis,
             )} ${needsRow(item) ? "mobile-detail:break-keep" : "mobile-detail:whitespace-nowrap"}`}
           >
             {item.value}
             {item.unit ? (
-              <span className="ml-0.5 text-xs font-medium text-foreground mobile-detail:ml-0 mobile-detail:text-base mobile-detail:leading-6 mobile-detail:font-bold mobile-detail:text-inherit">
+              <span className="ml-0.5 text-xs font-normal text-foreground lg:text-sm mobile-detail:ml-0 mobile-detail:text-base mobile-detail:leading-6 mobile-detail:font-semibold mobile-detail:text-inherit">
                 {item.unit}
               </span>
             ) : null}
             {item.sub ? (
-              <span className="ml-1 text-xs font-medium text-muted-foreground mobile-detail:inline-block">
+              <span className="ml-1 text-xs font-normal text-muted-foreground lg:text-meta mobile-detail:inline-block">
                 {item.sub}
               </span>
             ) : null}
           </span>
-          {item.ratio ? <StatRatioBar {...item.ratio} /> : null}
         </div>
       ))}
     </div>
@@ -186,29 +192,13 @@ function isLongText(value: ReactNode) {
   );
 }
 
-function StatRatioBar({ value, total }: { value: number; total: number }) {
-  const percent =
-    total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
-  return (
-    <span
-      aria-hidden="true"
-      className="block h-1 overflow-hidden rounded-full bg-[#e3e8e1] mobile-detail:hidden"
-    >
-      <span
-        className="block h-1 rounded-full bg-primary"
-        style={{ width: `${percent}%` }}
-      />
-    </span>
-  );
-}
-
 function statEmphasisClass(emphasis: DetailStatItem["emphasis"]) {
-  if (emphasis === "primary") return "text-2xl text-primary-strong";
-  if (emphasis === "warning") return "text-base text-warning";
-  return "text-base text-foreground";
+  if (emphasis === "info") return "text-info";
+  if (emphasis === "warning") return "text-warning";
+  return "text-foreground";
 }
 
-/** 패널 폭에 따라 1→2→3열로 배치되는 속성 목록. */
+/** 패널 폭에 따라 여러 열로 배치되는 속성 목록. 넓은 화면에서는 이름을 값의 왼쪽에 둔다. */
 export function DetailFields({
   children,
   className = "",
@@ -221,8 +211,8 @@ export function DetailFields({
 }) {
   return (
     <dl
-      className={`grid grid-cols-1 gap-x-6 gap-y-2.5 @md:grid-cols-2 @3xl:grid-cols-3 ${
-        inset ? "px-3 py-2" : ""
+      className={`grid grid-cols-1 gap-x-6 gap-y-2.5 lg:gap-y-3 max-lg:@md:grid-cols-2 lg:@xl:grid-cols-2 max-lg:@3xl:grid-cols-3 ${
+        inset ? "px-(--pane-x) py-2 lg:py-3" : ""
       } ${className}`}
     >
       {children}
@@ -248,11 +238,13 @@ export function DetailField({
     (typeof value === "string" && value.trim() === "");
   if (empty && hideWhenEmpty) return null;
   return (
-    <div className={`min-w-0 ${span === "full" ? "col-span-full" : ""}`}>
-      <dt className="text-[11px] font-semibold text-muted-foreground">
+    <div
+      className={`min-w-0 lg:flex lg:gap-x-3 ${span === "full" ? "col-span-full" : ""}`}
+    >
+      <dt className="text-[11px] text-muted-foreground lg:w-22 lg:shrink-0 lg:text-meta">
         {label}
       </dt>
-      <dd className="mt-0.5 text-sm break-words whitespace-pre-wrap text-foreground">
+      <dd className="min-w-0 text-sm break-words whitespace-pre-wrap text-foreground max-lg:mt-0.5">
         {empty ? "-" : value}
       </dd>
     </div>
@@ -289,8 +281,11 @@ export function DetailNote({
   if (!text) return null;
   const expandable = expanded || overflowing || text.includes("\n");
   return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-3 py-2 text-sm leading-5">
-      <span className="flex shrink-0 items-center text-[11px] leading-5 font-semibold text-muted-foreground">
+    <div
+      data-detail-head
+      className="flex items-start gap-3 px-(--pane-x) py-2 text-sm leading-5 max-lg:border-b max-lg:border-border-subtle"
+    >
+      <span className="flex shrink-0 items-center text-[11px] leading-5 text-muted-foreground lg:w-22 lg:text-meta">
         {label}
         {info ? <InfoPopover label={label}>{info}</InfoPopover> : null}
       </span>
@@ -306,7 +301,7 @@ export function DetailNote({
         <button
           type="button"
           aria-expanded={expanded}
-          className="shrink-0 text-xs leading-5 font-semibold text-primary-strong hover:underline"
+          className="shrink-0 text-xs leading-5 text-primary-strong hover:underline lg:-my-1.5 lg:h-8 lg:rounded-sm lg:border lg:border-input lg:px-3 lg:text-sm lg:text-foreground-subtle lg:hover:bg-panel lg:hover:no-underline"
           onClick={() => setExpanded((current) => !current)}
         >
           {expanded ? "접기" : "더보기"}
@@ -323,7 +318,10 @@ export function DetailFooterMeta({ items }: { items: ReactNode[] }) {
   );
   if (visible.length === 0) return null;
   return (
-    <p className="border-t border-border-subtle px-3 py-2 text-[11px] text-muted-foreground">
+    <p
+      data-detail-foot
+      className="mt-auto border-t border-border-subtle px-(--pane-x) py-2 text-[11px] text-muted-foreground lg:text-meta"
+    >
       {visible.map((item, index) => (
         <span key={index}>
           {index > 0 ? " · " : null}
@@ -342,7 +340,6 @@ type DetailActionButtonProps = {
   className?: string;
   disabled?: boolean;
   href?: string;
-  icon?: ComponentType<LucideProps>;
   tone?: DetailActionTone;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 };
@@ -353,28 +350,18 @@ export function DetailActionButton({
   className: extraClassName = "",
   disabled = false,
   href,
-  icon: Icon,
   tone = "default",
   onClick,
 }: DetailActionButtonProps) {
   const className = [
-    "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold disabled:opacity-60",
+    "inline-flex h-8 items-center rounded-sm border px-3 text-xs whitespace-nowrap disabled:opacity-60 lg:text-sm",
     actionToneClass(tone),
     extraClassName,
   ].join(" ");
-  const content = (
-    <>
-      {Icon ? (
-        <Icon className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-      ) : null}
-      {children}
-    </>
-  );
-
   if (href) {
     return (
       <Link className={className} href={href as Route}>
-        {content}
+        {children}
       </Link>
     );
   }
@@ -387,22 +374,22 @@ export function DetailActionButton({
       disabled={disabled}
       onClick={onClick}
     >
-      {content}
+      {children}
     </button>
   );
 }
 
 function actionToneClass(tone: DetailActionTone) {
   if (tone === "primary") {
-    return "bg-primary text-white";
+    return "border-primary bg-primary text-white hover:bg-primary-strong";
   }
   if (tone === "danger") {
-    return "border border-destructive-border bg-white text-destructive";
+    return "border-destructive-border bg-white text-destructive hover:bg-destructive-soft";
   }
-  return "border border-input bg-white text-foreground-subtle";
+  return "border-input bg-white text-foreground-subtle hover:bg-panel";
 }
 
-const ACTION_GAP = 8;
+const ACTION_GAP = 6;
 const MORE_BUTTON_WIDTH = 32;
 
 function flattenActions(children: ReactNode): ReactNode[] {
@@ -504,12 +491,12 @@ function DetailHeaderActions({
   return (
     <div
       ref={rootRef}
-      className="relative flex min-w-8 flex-1 items-center justify-end gap-2 [&>*]:shrink-0"
+      className="relative flex min-w-8 flex-1 items-center justify-end gap-1.5 [&>*]:shrink-0"
       style={{ minWidth: reservedWidth || undefined }}
     >
       <div
         ref={measureRef}
-        className="pointer-events-none invisible absolute top-0 right-0 flex w-max items-center gap-2"
+        className="pointer-events-none invisible absolute top-0 right-0 flex w-max items-center gap-1.5"
         aria-hidden="true"
       >
         {items.map((item, index) => (
@@ -521,7 +508,7 @@ function DetailHeaderActions({
       {pinned ? (
         <div
           ref={pinnedMeasureRef}
-          className="pointer-events-none invisible absolute top-0 right-0 w-max"
+          className="pointer-events-none invisible absolute top-0 right-0 w-max lg:pl-2.5"
           aria-hidden="true"
         >
           {pinned}
@@ -548,7 +535,7 @@ function DetailHeaderActions({
           }}
         >
           <button
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-input bg-white text-foreground-subtle hover:bg-muted"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel"
             type="button"
             aria-label="상세 작업 더보기"
             title="상세 작업 더보기"
@@ -563,7 +550,7 @@ function DetailHeaderActions({
           </button>
 
           {open ? (
-            <div className="absolute top-9 right-0 z-30 flex w-48 flex-col gap-1 rounded-md border border-border bg-white p-2 shadow-xl [&>*]:w-full [&>*]:justify-start">
+            <div className="absolute top-9 right-0 z-30 flex w-48 flex-col gap-1 rounded-sm border border-input bg-white p-2 shadow-lg [&>*]:w-full [&>*]:justify-start">
               {overflow.map((item, index) => (
                 <Fragment key={index}>{item}</Fragment>
               ))}
@@ -572,7 +559,8 @@ function DetailHeaderActions({
         </div>
       ) : null}
 
-      {pinned ? <div className="shrink-0">{pinned}</div> : null}
+      {/* Apart from the others, so it is not pressed for one of them. */}
+      {pinned ? <div className="shrink-0 lg:pl-2.5">{pinned}</div> : null}
     </div>
   );
 }

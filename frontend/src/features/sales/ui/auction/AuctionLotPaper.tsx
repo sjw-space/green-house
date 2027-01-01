@@ -141,7 +141,7 @@ export function AuctionLotPaper({
           </PanelButton>
         </>
       }
-      className="absolute inset-0 rounded-md border border-border shadow-sm"
+      className="absolute inset-0 border-r border-border"
     />
   );
 }

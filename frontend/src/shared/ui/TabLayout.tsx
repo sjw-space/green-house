@@ -1,16 +1,29 @@
 "use client";
 
-import { Children, useEffect, useRef, type ReactNode } from "react";
+import {
+  Children,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   closeMobileDetail,
   useMobileDetailPanel,
   wasMobileDetailOpenedFromList,
 } from "@/shared/lib/mobileDetailPanel";
+import { useListShare } from "@/shared/lib/useListShare";
+import { cn } from "@/shared/lib/cn";
+import { SplitHandle } from "@/shared/ui/SplitHandle";
 
 const defaultColumns = "lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]";
 // Below `lg` the single column must not grow with its content, or the list runs off the screen.
 const splitGrid =
-  "grid min-h-0 min-w-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)]";
+  "grid min-h-0 min-w-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)] lg:relative";
+// The same limits as `MIN_PANE_REM`, for a window narrower than the one it was dragged in.
+const resizedColumns =
+  "lg:grid-cols-[minmax(22rem,var(--list-share))_minmax(22rem,1fr)]";
 
 export function TabLayout({
   children,
@@ -43,31 +56,72 @@ export function TabStack({
 export function TabSplit({
   children,
   columns = defaultColumns,
-  gap = "gap-3",
+  flush = false,
+  gap = flush ? "max-lg:gap-3" : "gap-3",
   mobileDetail = false,
+  resizeKey,
   selectionInUrl = true,
 }: {
   children: ReactNode;
   columns?: string;
+  /**
+   * Wide screens: no outer space and no frames, only a line between the list and the detail
+   * (docs/05-ui-guide.md). `DataTable pageList` and `DetailCard` follow by themselves.
+   */
+  flush?: boolean;
   gap?: string;
   /**
    * Below 1024px show the list (first child) or the detail (second child), not both. The list's
    * row selection must call `openMobileDetailParam`.
    */
   mobileDetail?: boolean;
+  /** Names the screen to let the width be dragged; each device keeps its own. */
+  resizeKey?: string;
   /**
    * False when the selection lives only in the screen's state: after a reload or a link the
    * detail would have nothing selected, so the list shows instead.
    */
   selectionInUrl?: boolean;
 }) {
+  const [savedShare, saveShare] = useListShare(resizeKey);
+  const [dragShare, setDragShare] = useState<number | null>(null);
+  const share = dragShare ?? savedShare;
+  const grid = {
+    "data-flush": flush || undefined,
+    className: cn(
+      splitGrid,
+      gap,
+      flush && resizeKey && "lg:gap-x-2",
+      columns,
+      share != null && resizedColumns,
+    ),
+    style: {
+      "--list-share": share == null ? undefined : `${share}%`,
+    } as CSSProperties,
+  };
+  const handle = resizeKey ? (
+    <SplitHandle
+      flush={flush}
+      share={share}
+      onResize={setDragShare}
+      onCommit={(next) => {
+        saveShare(next);
+        setDragShare(null);
+      }}
+    />
+  ) : null;
   if (!mobileDetail) {
-    return <div className={`${splitGrid} ${gap} ${columns}`}>{children}</div>;
+    return (
+      <div {...grid}>
+        {children}
+        {handle}
+      </div>
+    );
   }
   return (
     <MobileDetailSplit
-      columns={columns}
-      gap={gap}
+      grid={grid}
+      handle={handle}
       selectionInUrl={selectionInUrl}
     >
       {children}
@@ -77,13 +131,17 @@ export function TabSplit({
 
 function MobileDetailSplit({
   children,
-  columns,
-  gap,
+  grid,
+  handle,
   selectionInUrl,
 }: {
   children: ReactNode;
-  columns: string;
-  gap: string;
+  grid: {
+    "data-flush"?: boolean;
+    className: string;
+    style: CSSProperties;
+  };
+  handle: ReactNode;
   selectionInUrl: boolean;
 }) {
   const { open: detailInUrl } = useMobileDetailPanel();
@@ -104,7 +162,7 @@ function MobileDetailSplit({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={`${splitGrid} ${gap} ${columns}`}>
+    <div ref={rootRef} {...grid}>
       <div className={open ? "contents max-lg:hidden" : "contents"}>{list}</div>
       <div
         data-mobile-detail=""
@@ -112,6 +170,7 @@ function MobileDetailSplit({
       >
         {rest}
       </div>
+      {handle}
     </div>
   );
 }
@@ -122,7 +181,10 @@ export function TabError({ message }: { message: string | null }) {
   }
 
   return (
-    <p className="rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-sm font-semibold text-destructive">
+    <p
+      data-slot="tab-error"
+      className="rounded-sm border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+    >
       {message}
     </p>
   );

@@ -1,16 +1,23 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { createUuid } from "@/shared/lib/id";
 import { ApiError } from "@/shared/api/client";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrame,
+  DialogNotice,
+  DialogSection,
+  DialogStatus,
+  DialogTable,
+  RowNo,
+  RowNoHead,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
+import { Input } from "@/shared/ui/primitives/input";
+import { Textarea } from "@/shared/ui/primitives/textarea";
 import {
   countOrchidGroup,
   getStockCountContext,
@@ -36,106 +43,46 @@ export default function OrchidGroupStockCountDialog({
     staleTime: 0,
     enabled: !pending,
   });
-  const history = useQuery({
-    queryKey: farmQueryKeys.orchidGroups.stockCounts(orchidGroup.id, 0, 20),
-    queryFn: ({ signal }) => getStockCounts(orchidGroup.id, signal),
-  });
+  if (context.isPending || context.isError)
+    return (
+      <DialogStatus
+        title="실사 수량 조정"
+        loading="현재 장부 확인 중"
+        error={context.error?.message}
+        onRetry={() => void context.refetch()}
+        onClose={onClose}
+      />
+    );
   return (
-    <Dialog
-      open
-      confirmDiscard
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[90dvh] overflow-y-auto"
-        onEscapeKeyDown={(e) => {
-          if (pending) e.preventDefault();
-        }}
-        onPointerDownOutside={(e) => {
-          if (pending) e.preventDefault();
-        }}
-      >
-        <DialogTitle>실사 수량 조정 · {orchidGroup.varietyName}</DialogTitle>
-        <DialogDescription>
-          지금 확인한 수량만 반영합니다. 과거 작업·손실·위치·상태는 변경하지
-          않습니다.
-        </DialogDescription>
-        {context.isPending || context.isError ? (
-          <button type="button" onClick={onClose}>
-            닫기
-          </button>
-        ) : null}
-        {context.isPending ? (
-          <p role="status">현재 장부 확인 중</p>
-        ) : context.isError ? (
-          <div role="alert">
-            <p>{context.error.message}</p>
-            <button onClick={() => void context.refetch()}>다시 확인</button>
-          </div>
-        ) : (
-          <StockCountForm
-            key={context.data.stateRevision}
-            groupId={orchidGroup.id}
-            context={context.data}
-            onPendingChange={setPending}
-            onClose={onClose}
-            onSaved={onSaved}
-            onRefresh={() => void context.refetch()}
-          />
-        )}
-        <section className="border-t pt-3 text-sm">
-          <h3 className="font-semibold">최근 실사 감사 기록 · 최대 20건</h3>
-          {history.isError ? (
-            <div role="alert">
-              <p>{history.error.message}</p>
-              <button onClick={() => void history.refetch()}>다시 조회</button>
-            </div>
-          ) : history.isPending ? (
-            <p>조회 중</p>
-          ) : history.data.content.length === 0 ? (
-            <p>실사 기록 없음</p>
-          ) : (
-            <ol className="space-y-2">
-              {history.data.content.map((event) => (
-                <li key={event.idempotencyKey}>
-                  <p>
-                    장부 {event.beforeQuantity} → 실사 {event.actualQuantity}분
-                    · 차이 {event.difference! > 0 ? "+" : ""}
-                    {event.difference}분
-                  </p>
-                  <p>
-                    {event.countedDate} · {event.reason}{" "}
-                    {event.worker ? `· ${event.worker}` : ""}
-                  </p>
-                  {event.memo ? <p>{event.memo}</p> : null}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </DialogContent>
-    </Dialog>
+    <StockCountForm
+      key={context.data.stateRevision}
+      orchidGroup={orchidGroup}
+      context={context.data}
+      onPendingChange={setPending}
+      onClose={onClose}
+      onSaved={onSaved}
+      onRefresh={() => void context.refetch()}
+    />
   );
 }
 
 function StockCountForm({
-  groupId,
+  orchidGroup,
   context,
   onPendingChange,
   onClose,
   onSaved,
   onRefresh,
 }: {
-  groupId: number;
+  orchidGroup: OrchidGroup;
   context: StockCountContext;
   onPendingChange: (pending: boolean) => void;
   onClose: () => void;
   onSaved: () => void;
   onRefresh: () => void;
 }) {
+  const groupId = orchidGroup.id;
+  const formId = useId();
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState(String(context.quantity));
   const [reason, setReason] = useState("");
@@ -184,77 +131,169 @@ function StockCountForm({
     setValidation(null);
     mutation.mutate();
   }
+  const ledger = context.quantity ?? 0;
+  const difference = quantity.trim() ? Number(quantity) - ledger : NaN;
+  const blocked = !context.adjustable || stale;
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <p>
-        확인 업무일 {context.businessDate} · 현재 장부 {context.quantity}분
-      </p>
-      <p className="text-sm">
-        차이가 생긴 원인을 모르면 ‘실사 차이, 원인 미확인’으로 기록하세요.
-        폐기나 증식으로 자동 분류하지 않습니다.
-      </p>
-      {!context.adjustable ? (
-        <p role="alert">이 묶음은 실사 수량을 조정할 수 없습니다.</p>
-      ) : null}
-      <fieldset
-        disabled={mutation.isPending || !context.adjustable || stale}
-        className="space-y-3"
-      >
-        <label className="block">
-          실사 확인 수량
-          <input
-            className="block w-full rounded border p-2"
-            type="number"
-            min="0"
-            step="1"
-            required
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          실사 사유
-          <textarea
-            className="block w-full rounded border p-2"
-            required
-            maxLength={1000}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          확인자
-          <input
-            className="block w-full rounded border p-2"
-            maxLength={100}
-            value={worker}
-            onChange={(e) => setWorker(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          메모
-          <input
-            className="block w-full rounded border p-2"
-            maxLength={1000}
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-          />
-        </label>
-        <Button className="px-3" type="submit">
-          {mutation.isPending ? "반영 중" : "실사 수량 반영"}
-        </Button>
-      </fieldset>
-      {validation || mutation.error ? (
-        <p role="alert">{validation ?? mutation.error?.message}</p>
-      ) : null}
-      {stale ? (
-        <button type="button" onClick={onRefresh}>
-          현재 장부 다시 확인 · 입력 초기화
-        </button>
-      ) : null}
-      <button type="button" disabled={mutation.isPending} onClick={onClose}>
-        닫기
-      </button>
-    </form>
+    <DialogFrame
+      title="실사 수량 조정"
+      context={orchidGroup.varietyName}
+      facts={[
+        { label: "장부", value: `${ledger}분` },
+        {
+          label: "차이",
+          value: Number.isInteger(difference) ? signed(difference) : "–",
+          tone: difference < 0 ? "bad" : difference > 0 ? "good" : "default",
+        },
+        { label: "확인 업무일", value: context.businessDate },
+      ]}
+      width="max-w-xl"
+      phoneBack="난 묶음"
+      form
+      saving={mutation.isPending}
+      error={
+        !context.adjustable
+          ? "이 묶음은 실사 수량을 조정할 수 없습니다."
+          : (validation ?? mutation.error?.message)
+      }
+      actions={
+        stale ? (
+          <Button onClick={onRefresh}>현재 장부 다시 확인 · 입력 초기화</Button>
+        ) : (
+          <Button
+            form={formId}
+            type="submit"
+            disabled={mutation.isPending || blocked}
+          >
+            {mutation.isPending ? "반영 중" : "실사 수량 반영"}
+          </Button>
+        )
+      }
+      onClose={onClose}
+    >
+      <form id={formId} onSubmit={submit}>
+        <fieldset disabled={mutation.isPending || blocked} className="min-w-0">
+          <CardFields>
+            <CardRow>
+              <FormField label="확인 수량" required>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={quantity}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => setQuantity(event.target.value)}
+                />
+              </FormField>
+              <FormField label="실사 사유" required>
+                <Textarea
+                  required
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </FormField>
+            </CardRow>
+          </CardFields>
+          <DialogNotice>
+            원인을 모르면 ‘실사 차이, 원인 미확인’으로 적으세요. 폐기나 증식으로
+            자동 분류하지 않습니다.
+          </DialogNotice>
+          <CardFields>
+            <CardRow>
+              <FormField label="확인자">
+                <Input
+                  maxLength={100}
+                  value={worker}
+                  onChange={(event) => setWorker(event.target.value)}
+                />
+              </FormField>
+              <FormField label="메모">
+                <Input
+                  maxLength={1000}
+                  value={memo}
+                  onChange={(event) => setMemo(event.target.value)}
+                />
+              </FormField>
+            </CardRow>
+          </CardFields>
+        </fieldset>
+      </form>
+      <DialogNotice>
+        지금 확인한 수량만 반영합니다. 과거 작업·손실·위치·상태는 변경하지
+        않습니다.
+      </DialogNotice>
+      <StockCountHistory groupId={groupId} />
+    </DialogFrame>
   );
+}
+
+function StockCountHistory({ groupId }: { groupId: number }) {
+  const history = useQuery({
+    queryKey: farmQueryKeys.orchidGroups.stockCounts(groupId, 0, 20),
+    queryFn: ({ signal }) => getStockCounts(groupId, signal),
+  });
+  return (
+    <DialogSection
+      title="최근 실사 기록 · 최대 20건"
+      action={
+        history.isError ? (
+          <Button
+            variant="link"
+            size="sm"
+            onClick={() => void history.refetch()}
+          >
+            다시 조회
+          </Button>
+        ) : null
+      }
+    >
+      {history.isError ? (
+        <DialogNotice tone="bad">{history.error.message}</DialogNotice>
+      ) : history.isPending ? (
+        <DialogNotice>조회 중</DialogNotice>
+      ) : history.data.content.length === 0 ? (
+        <DialogNotice>실사 기록 없음</DialogNotice>
+      ) : (
+        <DialogTable>
+          <thead>
+            <tr>
+              <RowNoHead />
+              <th>업무일</th>
+              <th className="text-right">장부 → 실사</th>
+              <th className="text-right">차이</th>
+              <th>사유</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.data.content.map((event, index) => (
+              <tr key={event.idempotencyKey}>
+                <RowNo index={index} />
+                <td className="whitespace-nowrap">{event.countedDate}</td>
+                <td className="text-right whitespace-nowrap">
+                  {event.beforeQuantity} → {event.actualQuantity}
+                </td>
+                <td className="text-right font-semibold">
+                  {signed(event.difference ?? 0)}
+                </td>
+                <td className="py-1">
+                  {event.reason}
+                  {event.worker || event.memo ? (
+                    <span className="block text-meta text-label">
+                      {[event.worker, event.memo].filter(Boolean).join(" · ")}
+                    </span>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DialogTable>
+      )}
+    </DialogSection>
+  );
+}
+
+function signed(difference: number) {
+  return `${difference > 0 ? "+" : ""}${difference}분`;
 }

@@ -5,12 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { OrchidGroup, WorkOperation } from "@/entities/farm/types";
 import { WorkOperationCorrectionForm } from "@/features/orchid-management";
 import { fetchApi } from "@/shared/api/client";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogStatus } from "@/shared/ui/DialogFrame";
 import type {
   WorkCorrectionDetail,
   WorkExecutionDetail,
@@ -36,7 +31,7 @@ export function ExecutionContent({
   }>;
 }) {
   return (
-    <div className="mt-2 space-y-1 text-xs text-[#526057]">
+    <div className="mt-2 space-y-1 text-xs text-muted-foreground lg:text-sm">
       {execution.inboundRecordId != null ? (
         <p>입고 기록 #{execution.inboundRecordId}</p>
       ) : null}
@@ -71,7 +66,7 @@ export function ExecutionContent({
         <p>증식 수량 {execution.increaseQuantity}분</p>
       ) : null}
       {quantityCorrections.length ? (
-        <div className="space-y-2 border-t border-[#ead7b4] pt-2 text-[#85550e]">
+        <div className="space-y-2 border-t border-warning/30 pt-2 text-warning">
           <p>
             위 수량은 최초 실행 기록입니다. 아래에 작업 기록 정정을 표시합니다.
           </p>
@@ -142,7 +137,6 @@ function ExecutionResultCard({
   corrections: ResultCorrection[];
 }) {
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [returnFocus, setReturnFocus] = useState<HTMLButtonElement | null>(
     null,
   );
@@ -181,23 +175,23 @@ function ExecutionResultCard({
   }
 
   return (
-    <div className="rounded-md border border-border bg-muted p-3">
+    <div className="rounded-md border border-border bg-muted p-3 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pt-2 lg:pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-bold text-[#26352b]">
+        <p className="text-sm font-bold text-foreground lg:font-semibold">
           결과 {index + 1}
           {result.varietyName ? ` · ${result.varietyName}` : ""}
         </p>
         {result.orchidGroupId != null ? (
           <div className="flex items-center gap-2">
-            <p className="text-[11px] text-[#7a857d]">
+            <p className="text-[11px] text-muted-foreground lg:text-meta">
               난 묶음 #{result.orchidGroupId}
             </p>
             {operation.availableActions.includes("CORRECT") ? (
               <button
                 aria-label={`난 묶음 #${result.orchidGroupId} 보정`}
                 aria-haspopup="dialog"
-                className="rounded border border-[#ead7b4] bg-warning-soft px-2 py-1 text-xs font-semibold text-[#85550e] hover:bg-[#ffe4b4] disabled:opacity-50"
-                disabled={actionLoading || saving}
+                className="rounded border border-warning/30 bg-warning-soft px-2 py-1 text-xs font-semibold text-warning hover:bg-warning/20 disabled:opacity-50 lg:h-8 lg:border-input lg:bg-white lg:px-3 lg:text-sm lg:font-normal lg:text-foreground-subtle lg:hover:bg-panel"
+                disabled={actionLoading}
                 type="button"
                 onClick={(event) => {
                   setReturnFocus(event.currentTarget);
@@ -211,75 +205,40 @@ function ExecutionResultCard({
         ) : null}
       </div>
       {attributes.length > 0 ? (
-        <p className="mt-1.5 font-semibold text-foreground-subtle">
+        <p className="mt-1.5 font-semibold text-foreground-subtle lg:mt-0.5 lg:font-normal">
           {attributes.join(" · ")}
         </p>
       ) : null}
       {placement.length > 0 ? (
-        <p className="mt-1 text-[#526057]">{placement.join(" · ")}</p>
+        <p className="mt-1 text-foreground-subtle">{placement.join(" · ")}</p>
       ) : null}
       {result.memo ? (
-        <p className="mt-1 text-[#526057]">메모: {result.memo}</p>
+        <p className="mt-1 text-foreground-subtle">메모: {result.memo}</p>
       ) : null}
       {editing ? (
-        <Dialog
-          open
-          confirmDiscard
-          saving={saving}
-          onOpenChange={(open) => {
-            if (!open && !saving) closeEditor();
-          }}
-        >
-          <DialogContent
-            className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-md"
-            showCloseButton={false}
-            aria-describedby={undefined}
-            phoneScreen={{ title: "작업 보정", back: "작업 상세" }}
-            onCloseAutoFocus={(event) => {
-              if (returnFocus?.isConnected) {
-                event.preventDefault();
-                returnFocus.focus();
-              }
-            }}
-            onEscapeKeyDown={(event) => {
-              if (saving) event.preventDefault();
-            }}
-            onPointerDownOutside={(event) => {
-              if (saving) event.preventDefault();
-            }}
-          >
-            <DialogBody>
-              <DialogTitle className="sr-only">
-                난 묶음 #{result.orchidGroupId} 보정
-              </DialogTitle>
-              {group.isError ? (
-                <div role="alert">
-                  <p>{group.error.message}</p>
-                  <button type="button" onClick={() => void group.refetch()}>
-                    다시 시도
-                  </button>
-                </div>
-              ) : group.isPending ? (
-                <p role="status">현재 난 묶음 확인 중</p>
-              ) : (
-                <WorkOperationCorrectionForm
-                  key={group.data.id}
-                  originalWorkOperationId={operation.id}
-                  orchidGroup={group.data}
-                  showHistory={false}
-                  onClose={closeEditor}
-                  onSaved={closeEditor}
-                  onPendingChange={setSaving}
-                />
-              )}
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
+        group.data ? (
+          <WorkOperationCorrectionForm
+            key={group.data.id}
+            originalWorkOperationId={operation.id}
+            orchidGroup={group.data}
+            dialog={{ phoneBack: "작업 상세", returnFocus }}
+            onClose={closeEditor}
+            onSaved={closeEditor}
+          />
+        ) : (
+          <DialogStatus
+            title="작업 보정"
+            loading="현재 난 묶음 확인 중"
+            error={group.error?.message}
+            onRetry={() => void group.refetch()}
+            onClose={closeEditor}
+          />
+        )
       ) : null}
       {corrections.length > 0 ? (
-        <ol className="mt-3 space-y-2 border-t border-[#ead7b4] pt-3">
+        <ol className="mt-3 space-y-2 border-t border-warning/30 pt-3">
           {corrections.map(({ event, adjustment }) => (
-            <li key={event.id} className="text-[#85550e]">
+            <li key={event.id} className="text-warning">
               {adjustment.beforeQuantity !== adjustment.afterQuantity ? (
                 <p className="font-semibold">
                   수량 {adjustment.beforeQuantity} → {adjustment.afterQuantity}
@@ -343,5 +302,5 @@ function purposeLabel(purpose: string) {
 }
 
 export function formatDateTime(value: string) {
-  return value.length >= 16 ? value.slice(0, 16).replace("T", " ") : value;
+  return value.length >= 16 ? value.slice(2, 16).replace("T", " ") : value;
 }

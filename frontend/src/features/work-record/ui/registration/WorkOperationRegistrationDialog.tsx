@@ -19,7 +19,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
-import { Button } from "@/shared/ui/primitives/button";
+import { DialogStatus } from "@/shared/ui/DialogFrame";
 import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
 
 import { workRecordQueryKeys } from "@/features/work-record/model/workRecordQueryKeys";
@@ -54,8 +54,14 @@ export function WorkOperationRegistrationDialog({
     presetPreviewLoading
   ) {
     return (
-      <WorkOperationRegistrationStatusDialog
-        error={error}
+      <DialogStatus
+        title="작업 등록"
+        loading="작업 등록 정보를 불러오는 중입니다."
+        error={
+          error
+            ? `작업 등록 정보를 불러오지 못했습니다. ${error.message}`
+            : null
+        }
         onClose={onClose}
         onRetry={() =>
           void Promise.all([
@@ -125,9 +131,8 @@ function WorkOperationRegistrationContent({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5] shadow-xl"
+        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-[#f5fbf5]"
         phoneScreen={{ title: "작업 등록" }}
-        overlayClassName="z-[1000] bg-black/35"
         showCloseButton={false}
         onInteractOutside={(event) => {
           if (registration.isDirty) event.preventDefault();
@@ -228,57 +233,6 @@ function WorkOperationRegistrationContent({
           onSaved={registration.recordSaved}
         />
       ) : null}
-    </Dialog>
-  );
-}
-
-function WorkOperationRegistrationStatusDialog({
-  error,
-  onClose,
-  onRetry,
-}: {
-  error: Error | null;
-  onClose: () => void;
-  onRetry: () => void;
-}) {
-  return (
-    <Dialog
-      open={true}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
-      }}
-    >
-      <DialogContent
-        aria-describedby={undefined}
-        className="z-[1001] max-w-sm rounded-md bg-white p-5 shadow-xl"
-        overlayClassName="z-[1000] bg-black/35"
-        showCloseButton={false}
-      >
-        <DialogTitle className="sr-only">작업 등록 정보</DialogTitle>
-        <p className="text-sm font-semibold text-[#26352b]">
-          {error
-            ? "작업 등록 정보를 불러오지 못했습니다."
-            : "작업 등록 정보를 불러오는 중입니다."}
-        </p>
-        {error ? (
-          <p className="mt-2 text-sm text-[#8f2f19]">{error.message}</p>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            className="px-3"
-            type="button"
-            onClick={onClose}
-          >
-            닫기
-          </Button>
-          {error ? (
-            <Button className="px-3" type="button" onClick={onRetry}>
-              다시 시도
-            </Button>
-          ) : null}
-        </div>
-      </DialogContent>
     </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -11,14 +11,9 @@ import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter"
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { createUuid } from "@/shared/lib/id";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
-import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogSection } from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import { FilterPanel } from "@/shared/ui/FilterControls";
 import { PaymentAllocationPanels } from "./PaymentAllocationPanels";
 import { BusinessPartnerSelect } from "../common/BusinessPartnerSelect";
@@ -132,6 +127,7 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
   const [rows, setRows] = useState<AllocationDraft[]>([]);
   const [date, setDate] = useState(businessDate);
   const [reason, setReason] = useState("");
+  const formId = useId();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -476,115 +472,99 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
           <button onClick={() => void metadata.refetch()}>다시 조회</button>
         </p>
       )}
-      <Dialog
-        open={mode != null}
-        confirmDiscard
-        saving={saving}
-        onOpenChange={(open) => {
-          if (!open && !saving) setMode(null);
-        }}
-      >
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[90vh] overflow-auto rounded-md border border-border p-5 lg:max-w-3xl"
-          phoneScreen={{
-            title: mode === "CORRECT" ? "배분 정정" : "수납 배분",
-            back: "수납 내역",
-          }}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
+      {mode != null ? (
+        <DialogFrame
+          title={mode === "CORRECT" ? "배분 정정" : "수납 배분"}
+          intro={
+            mode === "CORRECT"
+              ? `${cancellationIds.length}건을 취소합니다. 새 배분을 추가하면 함께 반영됩니다. 실제 수납은 취소하지 않습니다.`
+              : "같은 거래처의 수납과 배분 대상을 선택하세요."
+          }
+          width="max-w-3xl"
+          phoneBack="수납 내역"
+          // A request without an answer keeps its input, to be sent again.
+          form={!pending}
+          saving={saving}
+          error={error}
+          closeLabel={pending && !saving ? "닫기" : undefined}
+          actions={
+            <Button form={formId} type="submit" disabled={saving || !!pending}>
+              {saving
+                ? "저장 중"
+                : mode === "CORRECT"
+                  ? "정정 확정"
+                  : "배분 확정"}
+            </Button>
+          }
+          returnFocus={() => {
             if (opener.current?.isConnected && !opener.current.disabled)
               opener.current.focus();
             else heading.current?.focus();
           }}
-          onEscapeKeyDown={(e) => {
-            if (saving) e.preventDefault();
-          }}
-          onPointerDownOutside={(e) => {
-            if (saving) e.preventDefault();
-          }}
+          onClose={() => setMode(null)}
         >
-          <DialogBody>
-            <DialogTitle className="max-lg:hidden">
-              {mode === "CORRECT" ? "배분 정정" : "수납 배분"}
-            </DialogTitle>
-            <DialogDescription>
-              {mode === "CORRECT"
-                ? `${cancellationIds.length}건을 취소합니다. 새 배분을 추가하면 함께 반영됩니다. 실제 수납은 취소하지 않습니다.`
-                : "같은 거래처의 수납과 배분 대상을 선택하세요."}
-            </DialogDescription>
-            <form
-              className="max-lg:mt-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
-              onSubmit={(e) => {
-                e.preventDefault();
-                try {
-                  const input =
-                    mode === "CORRECT"
-                      ? {
-                          operation: "CORRECT" as const,
-                          payload: correctionInput(
-                            rows,
-                            date,
-                            cancellationIds,
-                            reason,
-                          ),
-                        }
-                      : {
-                          operation: "ALLOCATE" as const,
-                          payload: allocationInput(rows, date),
-                        };
-                  void execute(requests.prepare(partnerId, input));
-                } catch (failure) {
-                  setError(
-                    failure instanceof Error
-                      ? failure.message
-                      : "입력 값을 확인하세요.",
-                  );
-                }
-              }}
-            >
-              <fieldset disabled={saving || !!pending} className="space-y-3">
-                <label className="block">
-                  {mode === "CORRECT" ? "정정일" : "배분일"}
-                  <Input
-                    className="mt-1"
-                    type="date"
-                    required
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </label>
-                {mode === "CORRECT" && (
-                  <label className="block">
-                    정정 사유
-                    <Input
-                      className="mt-1"
-                      required
-                      maxLength={1000}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    />
-                  </label>
-                )}
-                {rows.map((row, index) => (
-                  <div key={row.key} className="space-y-2 rounded border p-3">
-                    <h3>새 배분 {index + 1}</h3>
-                    <AllocationRow
-                      partnerId={partnerId}
-                      row={row}
-                      correcting={mode === "CORRECT"}
-                      types={metadata.data?.targetTypes ?? []}
-                      onChange={(updated) =>
-                        setRows((all) =>
-                          all.map((value) =>
-                            value.key === row.key ? updated : value,
-                          ),
-                        )
+          <form
+            id={formId}
+            onSubmit={(e) => {
+              e.preventDefault();
+              try {
+                const input =
+                  mode === "CORRECT"
+                    ? {
+                        operation: "CORRECT" as const,
+                        payload: correctionInput(
+                          rows,
+                          date,
+                          cancellationIds,
+                          reason,
+                        ),
                       }
+                    : {
+                        operation: "ALLOCATE" as const,
+                        payload: allocationInput(rows, date),
+                      };
+                void execute(requests.prepare(partnerId, input));
+              } catch (failure) {
+                setError(
+                  failure instanceof Error
+                    ? failure.message
+                    : "입력 값을 확인하세요.",
+                );
+              }
+            }}
+          >
+            <fieldset disabled={saving || !!pending} className="min-w-0">
+              <CardFields>
+                <CardRow>
+                  <FormField label={mode === "CORRECT" ? "정정일" : "배분일"}>
+                    <Input
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
                     />
-                    <button
+                  </FormField>
+                  {mode === "CORRECT" && (
+                    <FormField label="정정 사유" required>
+                      <Input
+                        required
+                        maxLength={1000}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      />
+                    </FormField>
+                  )}
+                </CardRow>
+              </CardFields>
+              {rows.map((row, index) => (
+                <DialogSection
+                  key={row.key}
+                  title={`새 배분 ${index + 1}`}
+                  action={
+                    <Button
                       type="button"
-                      className={buttonClass}
+                      variant="outline"
+                      size="sm"
                       onClick={() =>
                         setRows((all) =>
                           all.filter((value) => value.key !== row.key),
@@ -592,44 +572,40 @@ function AllocationPanel({ partnerId }: { partnerId: number }) {
                       }
                     >
                       항목 삭제
-                    </button>
-                  </div>
-                ))}
-                <button
+                    </Button>
+                  }
+                >
+                  <AllocationRow
+                    partnerId={partnerId}
+                    row={row}
+                    correcting={mode === "CORRECT"}
+                    types={metadata.data?.targetTypes ?? []}
+                    onChange={(updated) =>
+                      setRows((all) =>
+                        all.map((value) =>
+                          value.key === row.key ? updated : value,
+                        ),
+                      )
+                    }
+                  />
+                </DialogSection>
+              ))}
+              <div>
+                <Button
                   type="button"
-                  className={buttonClass}
+                  variant="outline"
+                  size="sm"
+                  className="max-lg:h-10"
                   disabled={rows.length >= 100}
                   onClick={addRow}
                 >
                   배분 항목 추가
-                </button>
-                <Button type="submit" className="ml-2 max-lg:hidden">
-                  {mode === "CORRECT" ? "정정 확정" : "배분 확정"}
                 </Button>
-              </fieldset>
-              {error && (
-                <p role="alert" className="text-red-700">
-                  {error}
-                </p>
-              )}
-              <button
-                type="button"
-                className={`${buttonClass} mt-3 max-lg:hidden`}
-                disabled={saving}
-                onClick={() => setMode(null)}
-              >
-                닫기
-              </button>
-              {/* Phones: the button at the bottom edge instead of after the rows. */}
-              <DialogActions className="hidden">
-                <Button type="submit" disabled={saving || !!pending}>
-                  {mode === "CORRECT" ? "정정 확정" : "배분 확정"}
-                </Button>
-              </DialogActions>
-            </form>
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
+              </div>
+            </fieldset>
+          </form>
+        </DialogFrame>
+      ) : null}
     </div>
   );
 }

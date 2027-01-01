@@ -90,7 +90,7 @@ export function InventoryVarietyPage() {
         open={dialogOpen}
         varieties={varieties.lookup.varieties}
         onClose={() => setDialogOpen(false)}
-        onSubmit={(values) => void createVariety(values)}
+        onSubmit={createVariety}
       />
 
       {merging ? (

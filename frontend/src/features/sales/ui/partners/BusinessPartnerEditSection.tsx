@@ -1,6 +1,5 @@
 import type { SubmitEvent, ReactNode } from "react";
 import { useState } from "react";
-import { Pencil, Save, X } from "lucide-react";
 import type { BusinessPartner } from "@/entities/farm/types";
 import {
   DetailActionButton,
@@ -10,9 +9,11 @@ import {
   DetailFields,
   DetailHeader,
 } from "@/shared/ui/DetailCard";
+import { InlineError } from "@/shared/ui/InlineError";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { BusinessPartnerForm } from "../../model/types";
 import { TextField } from "../common/FormFields";
+import { PartnerStatus, partnerTypeLabel } from "./BusinessPartnerList";
 import { PartnerAliasField } from "./PartnerAliasField";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -69,7 +70,9 @@ export function BusinessPartnerEditSection({
         meta={[`거래처 #${partner.id}`, partnerTypeLabel(partner.partnerType)]}
         title={partner.name}
         status={
-          mode === "read" ? null : (
+          mode === "read" ? (
+            <PartnerStatus active={partner.active} />
+          ) : (
             <StatusBadge tone="blue">
               {mode === "basic" ? "기본 정보 수정 중" : "인쇄 설정 수정 중"}
             </StatusBadge>
@@ -77,44 +80,36 @@ export function BusinessPartnerEditSection({
         }
         primaryAction={
           mode === "read" ? (
-            <DetailActionButton
-              icon={Pencil}
-              onClick={() => onModeChange("basic")}
-            >
+            <DetailActionButton onClick={() => onModeChange("basic")}>
               기본 정보 수정
             </DetailActionButton>
           ) : (
-            <DetailActionButton icon={X} onClick={() => onModeChange("read")}>
+            <DetailActionButton onClick={() => onModeChange("read")}>
               취소
             </DetailActionButton>
           )
         }
         actions={
           mode === "read" ? (
-            <DetailActionButton
-              icon={Pencil}
-              onClick={() => onModeChange("print")}
-            >
+            <DetailActionButton onClick={() => onModeChange("print")}>
               인쇄 설정 수정
             </DetailActionButton>
           ) : null
         }
       />
 
-      <div className="space-y-3 px-3 py-2">
+      <div className="space-y-3 px-(--pane-x) py-2 lg:py-2.5">
         {errorMessage ? (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-            {errorMessage}
-          </p>
+          <InlineError>{errorMessage}</InlineError>
         ) : saved ? (
-          <p className="rounded-md bg-secondary px-3 py-2 text-xs font-semibold text-[#246b38]">
+          <p role="status" className="text-sm text-primary-strong">
             거래처 정보 저장 완료
           </p>
         ) : null}
 
         {mode === "basic" ? (
           <form className="space-y-3" onSubmit={submit}>
-            <label className="block text-sm font-semibold text-[#415047]">
+            <label className="block text-sm font-semibold text-foreground-subtle">
               거래처 유형
               <select
                 className={controlClass}
@@ -164,12 +159,7 @@ export function BusinessPartnerEditSection({
               onChange={(value) => change("memo", value)}
             />
             <div className="flex justify-end">
-              <Button
-                className="gap-1.5 px-3 text-xs"
-                type="submit"
-                disabled={saving}
-              >
-                <Save className="h-3.5 w-3.5" />
+              <Button type="submit" disabled={saving}>
                 {saving ? "저장 중" : "정보 저장"}
               </Button>
             </div>
@@ -187,7 +177,7 @@ export function BusinessPartnerEditSection({
               <DetailField label="메모" value={partner.memo} span="full" />
             </DetailFields>
             {children ? (
-              <div className="mt-3 border-t border-border-subtle pt-3">
+              <div className="mt-3 border-t border-border-subtle pt-3 lg:-mx-(--pane-x) lg:border-border-strong lg:px-(--pane-x) lg:pt-2.5">
                 {children}
               </div>
             ) : null}
@@ -199,14 +189,8 @@ export function BusinessPartnerEditSection({
 }
 
 const controlClass =
-  "mt-1 h-10 w-full rounded-md border border-input bg-white px-3 text-sm";
+  "mt-1 h-10 w-full rounded-sm border border-input bg-white px-3 text-sm";
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-sm font-bold text-[#26342b]">{children}</h3>;
-}
-
-function partnerTypeLabel(type: BusinessPartner["partnerType"]) {
-  if (type === "AUCTION_HOUSE") return "경매장";
-  if (type === "RETAIL") return "소매";
-  return "도매";
+  return <h3 className="text-sm font-bold lg:font-semibold">{children}</h3>;
 }

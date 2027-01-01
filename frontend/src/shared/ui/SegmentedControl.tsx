@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap rounded-md border border-input bg-muted p-0.5"
+      className="inline-flex max-w-full flex-wrap pl-px"
     >
       {options.map((option) => {
         const pressed = option.value === value;
@@ -42,10 +42,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!pressed) onChange(option.value);
             }}
-            className={`h-7 rounded px-2.5 text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
-              pressed
-                ? "bg-white text-primary-strong shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+            className={`-ml-px h-8 border border-input px-2.5 text-xs whitespace-nowrap text-foreground-subtle first:rounded-l-sm last:rounded-r-sm focus-visible:z-1 disabled:text-muted-foreground disabled:opacity-60 lg:px-3 lg:text-sm ${
+              pressed ? "bg-accent font-semibold" : "bg-white hover:bg-panel"
             }`}
           >
             {option.label}

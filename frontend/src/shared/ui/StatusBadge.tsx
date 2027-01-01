@@ -2,30 +2,31 @@ import type { ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/cn";
 
+/**
+ * Only what is left to do has a colour: blue waits for the next step, orange needs a decision, red
+ * is a problem. Finished (green) and cancelled (gray) are plain text.
+ */
 const statusBadgeVariants = cva(
-  "inline-flex shrink-0 items-center font-bold whitespace-nowrap",
+  "inline-flex shrink-0 items-center rounded-sm whitespace-nowrap",
   {
     variants: {
       tone: {
-        blue: "bg-info-soft text-info",
-        green: "bg-success-soft text-success",
-        orange: "bg-warning-soft text-warning",
-        red: "bg-destructive-soft text-destructive",
-        gray: "bg-neutral-soft text-neutral",
+        blue: "bg-info-soft font-semibold text-info",
+        green: "text-foreground-subtle",
+        orange: "bg-warning-soft font-semibold text-warning",
+        red: "bg-destructive-soft font-semibold text-destructive",
+        gray: "text-muted-foreground",
       },
       size: {
-        default: "px-2 py-1 text-[11px]",
-        compact: "px-1.5 py-0.5 text-[10px]",
-      },
-      shape: {
-        rounded: "rounded",
-        pill: "rounded-full",
+        default: "px-2 py-1 text-[11px] lg:px-1.5 lg:py-0.5 lg:text-meta",
+        compact: "px-1.5 py-0.5 text-[10px] lg:px-1 lg:py-0 lg:text-meta",
       },
     },
-    defaultVariants: {
-      size: "default",
-      shape: "rounded",
-    },
+    compoundVariants: [
+      { tone: ["green", "gray"], className: "px-0 lg:px-0" },
+      { tone: ["green", "gray"], size: "default", className: "lg:text-sm" },
+    ],
+    defaultVariants: { size: "default" },
   },
 );
 
@@ -39,20 +40,18 @@ export type StatusBadgeSize = NonNullable<
 export function StatusBadge({
   children,
   className,
-  shape,
   size,
   tone,
 }: {
   children: ReactNode;
   className?: string;
-  shape?: "rounded" | "pill";
   size?: StatusBadgeSize;
   tone: StatusBadgeTone;
 }) {
   return (
     <span
       data-slot="status-badge"
-      className={cn(statusBadgeVariants({ tone, size, shape }), className)}
+      className={cn(statusBadgeVariants({ tone, size }), className)}
     >
       {children}
     </span>

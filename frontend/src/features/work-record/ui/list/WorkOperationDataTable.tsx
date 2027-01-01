@@ -5,11 +5,13 @@ import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { WorkCorrectionBadge } from "../common/WorkCorrectionBadge";
 import type { WorkOperationSummary } from "@/entities/farm/types";
-import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
-import { workOperationScopeLabel } from "../../lib/workOperationDisplay";
+import {
+  plannedPeriod,
+  workOperationScopeLabel,
+} from "../../lib/workOperationDisplay";
 import type { WorkOperationRelationSelection } from "../../lib/workOperationRelations";
-import { operationStatusLabel } from "../common/workOperationLabels";
+import { WorkStatusBadge } from "../common/WorkStatusBadge";
 
 export function WorkOperationDataTable({
   actions,
@@ -61,8 +63,8 @@ export function WorkOperationDataTable({
       {
         accessorKey: "plannedStartDate",
         header: "계획일",
-        cell: ({ row }) => formatDateRange(row.original),
-        size: 100,
+        cell: ({ row }) => plannedPeriod(row.original),
+        size: 150,
         meta: { cellClassName: "whitespace-nowrap" },
       },
       {
@@ -70,7 +72,10 @@ export function WorkOperationDataTable({
         header: "작업명",
         cell: ({ row }) => (
           <>
-            <strong className="block truncate" title={row.original.title}>
+            <strong
+              className="block truncate font-semibold"
+              title={row.original.title}
+            >
               {row.original.title}
             </strong>
             <RelationBadges
@@ -81,41 +86,37 @@ export function WorkOperationDataTable({
             />
           </>
         ),
-        size: 150,
+        size: 168,
       },
       {
         accessorKey: "workType",
         header: "작업 유형",
-        size: 90,
+        size: 86,
       },
       {
         id: "scope",
         header: "범위",
         cell: ({ row }) => workOperationScopeLabel(row.original),
-        size: 70,
+        size: 72,
       },
       {
         accessorKey: "worker",
         header: "작업자",
         cell: ({ row }) => row.original.worker || "-",
-        size: 60,
+        size: 58,
       },
       {
         id: "progress",
         header: "진행률",
         cell: ({ row }) => `${row.original.progress.progressPercent}%`,
-        size: 60,
+        size: 58,
         meta: { align: "right" },
       },
       {
         accessorKey: "status",
         header: "상태",
-        cell: ({ row }) => (
-          <span className="inline-flex rounded-full bg-border-subtle px-2 py-1 text-xs font-semibold text-[#435047]">
-            {operationStatusLabel(row.original.status)}
-          </span>
-        ),
-        size: 85,
+        cell: ({ row }) => <WorkStatusBadge status={row.original.status} />,
+        size: 80,
       },
     ],
     [activeRelation, onShowRelations, relatedOperationIds],
@@ -140,7 +141,7 @@ export function WorkOperationDataTable({
       settingsKey={settingsKey}
       title={title}
       toolbar={toolbar}
-      totalLabel={`총 ${totalElements.toLocaleString()}건`}
+      totalLabel={`${totalElements.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
@@ -151,13 +152,11 @@ export function WorkOperationDataTable({
             <span className="min-w-0 flex-1 truncate text-base font-bold">
               {row.title}
             </span>
-            <span className="shrink-0 rounded bg-border-subtle px-2 py-1 text-[11px] font-bold text-[#435047]">
-              {operationStatusLabel(row.status)}
-            </span>
+            <WorkStatusBadge status={row.status} />
           </span>
           <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
             <span className="min-w-0 truncate text-muted-foreground">
-              {formatDateRange(row)} · {row.workType} ·{" "}
+              {plannedPeriod(row)} · {row.workType} ·{" "}
               {workOperationScopeLabel(row)}
             </span>
             <span className="shrink-0 font-semibold">
@@ -184,12 +183,12 @@ function PhoneRelationSummary({
   return (
     <span className="mt-1.5 flex flex-wrap gap-1">
       {together > 0 ? (
-        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
           함께 등록 {together}건
         </span>
       ) : null}
       {linked > 0 ? (
-        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-[#397046]">
+        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
           연관 작업 {linked}건
         </span>
       ) : null}
@@ -212,7 +211,7 @@ function RelationBadges({
   const summary = operation.relationSummary;
   if (!summary && operation.correctionCount <= 0) return null;
   return (
-    <div className="mt-1 flex flex-wrap gap-1">
+    <div className="mt-1 flex flex-wrap gap-1 empty:hidden lg:mt-0.5 lg:mb-1">
       {summary && summary.creationBatchSize > 1 ? (
         <RelationBadge
           active={isActive(
@@ -267,10 +266,10 @@ function RelationBadge({
     <div
       aria-controls="work-operation-relations"
       aria-expanded={active}
-      className={`cursor-pointer rounded px-1.5 py-px text-[10px] font-semibold transition-colors ${
+      className={`cursor-pointer rounded px-1.5 py-px text-[10px] font-semibold transition-colors lg:text-meta lg:font-normal ${
         active
-          ? "bg-[#397046] text-white"
-          : "bg-secondary text-[#397046] hover:bg-[#dcebdc]"
+          ? "bg-secondary-foreground text-white"
+          : "bg-secondary text-secondary-foreground hover:bg-accent"
       }`}
       role="button"
       tabIndex={0}
@@ -297,12 +296,4 @@ function isActive(
   kind: WorkOperationRelationSelection["kind"],
 ) {
   return selection?.kind === kind && relatedOperationIds.has(operationId);
-}
-
-function formatDateRange(operation: WorkOperationSummary) {
-  const from = formatShortDate(operation.plannedStartDate);
-  const to = operation.plannedEndDate
-    ? formatShortDate(operation.plannedEndDate)
-    : null;
-  return to && to !== from ? `${from} ~ ${to}` : from;
 }

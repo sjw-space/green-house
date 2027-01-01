@@ -5,106 +5,19 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { salesHref } from "@/shared/config/routes";
 import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
+import {
+  DialogCard,
+  DialogList,
+  DialogSection,
+  FactCard,
+  FactItem,
+} from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { Input } from "@/shared/ui/primitives/input";
 import type { BlockerCard } from "../../lib/collectedConnection";
 
-export const correctionInput =
-  "h-10 w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm font-normal text-foreground max-lg:text-base";
-
-/**
- * The one window of a task. The form and the reasons it is blocked share it, so a form that turns
- * out to be blocked does not close and open another window.
- */
-export function DialogFrame({
-  eyebrow,
-  title,
-  form = false,
-  width = "max-w-xl",
-  phoneBack,
-  footerNote,
-  saving = false,
-  onClose,
-  onRestoreFocus,
-  actions,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  /** Ask before dropping what was entered. */
-  form?: boolean;
-  width?: string;
-  /** For a long form: below 1024px it fills the screen, with `‹` back to the screen named here. */
-  phoneBack?: string;
-  /** One line beside the buttons. */
-  footerNote?: ReactNode;
-  saving?: boolean;
-  onClose: () => void;
-  onRestoreFocus: () => void;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog
-      open
-      saving={saving}
-      confirmDiscard={form}
-      onOpenChange={(open) => !open && !saving && onClose()}
-    >
-      <DialogContent
-        className={`flex max-h-[calc(100dvh-2rem)] flex-col rounded-md ${width}`}
-        {...(phoneBack
-          ? { phoneScreen: { title, back: phoneBack } }
-          : { phoneSheet: { title } })}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onRestoreFocus();
-        }}
-      >
-        <header className="shrink-0 border-b border-border-subtle px-5 py-4 pr-14 max-lg:hidden">
-          <DialogDescription className="text-sm font-semibold text-muted-foreground">
-            {eyebrow}
-          </DialogDescription>
-          <DialogTitle className="mt-0.5 text-xl font-bold">
-            {title}
-          </DialogTitle>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-lg:px-4">
-          {children}
-        </div>
-        <DialogActions
-          flush
-          className="flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle px-5 py-3"
-        >
-          {footerNote && (
-            <p className="mr-auto text-sm text-muted-foreground max-lg:hidden">
-              {footerNote}
-            </p>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            className={actions ? "max-lg:hidden" : undefined}
-            disabled={saving}
-            onClick={onClose}
-          >
-            {actions ? "돌아가기" : "닫기"}
-          </Button>
-          {actions}
-        </DialogActions>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
+/** What stands in the way and what to do first. For the content of a `DialogFrame`. */
 export function BlockerCards({
   cards,
   onRefresh,
@@ -113,14 +26,16 @@ export function BlockerCards({
   onRefresh: () => void;
 }) {
   return (
-    <ul className="space-y-3">
+    <DialogList>
       {cards.map(({ key, label: name, text, target }) => (
         <li
           key={key}
-          className="space-y-2 rounded-md border border-border px-4 py-3.5"
+          className="flex items-start justify-between gap-x-6 gap-y-2 py-3.5! first:pt-0! last:pb-0! max-lg:flex-col"
         >
-          <StatusBadge tone="red">{name}</StatusBadge>
-          <p className="text-sm">{text}</p>
+          <div className="min-w-0 break-keep">
+            <h3 className="font-semibold text-foreground">{name}</h3>
+            <p className="mt-0.5 text-foreground-subtle">{text}</p>
+          </div>
           {target?.kind === "refresh" && (
             <Button type="button" variant="outline" onClick={onRefresh}>
               {target.label}
@@ -142,7 +57,7 @@ export function BlockerCards({
           )}
         </li>
       ))}
-    </ul>
+    </DialogList>
   );
 }
 
@@ -150,19 +65,25 @@ export function ReasonField({
   label: name,
   hint,
   required = true,
+  className,
   value,
   onChange,
 }: {
   label: string;
   hint?: string;
   required?: boolean;
+  className?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <FormField label={name} hint={hint} required={required}>
-      <input
-        className={correctionInput}
+    <FormField
+      className={className}
+      label={name}
+      hint={hint}
+      required={required}
+    >
+      <Input
         required={required}
         maxLength={500}
         value={value}
@@ -185,29 +106,20 @@ export function Change({
   text?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className={`text-foreground-subtle ${text ? "shrink-0" : "min-w-0"}`}>
-        {name}
-      </dt>
-      <dd
-        className={
-          text ? "min-w-0 text-right break-words" : "shrink-0 tabular-nums"
-        }
-      >
-        <del className="mr-1.5 text-muted-foreground">
-          <span className="sr-only">변경 전 </span>
-          {before}
-        </del>
-        <ins className="font-bold text-amber-800 no-underline">
-          <span className="sr-only">변경 후 </span>
-          {after}
-        </ins>
-      </dd>
-    </div>
+    <FactItem label={name} wide={text}>
+      <del className="mr-2 font-normal text-label">
+        <span className="sr-only">변경 전 </span>
+        {before}
+      </del>
+      <ins className="no-underline">
+        <span className="sr-only">변경 후 </span>
+        {after}
+      </ins>
+    </FactItem>
   );
 }
 
-/** What saving changes, as counted by the server. Rows are `Change`s. */
+/** What saving changes, as counted by the server. The children are `Change`s and `FactItem`s. */
 export function ChangesSection({
   title,
   loading,
@@ -219,20 +131,23 @@ export function ChangesSection({
   children: ReactNode;
 }) {
   return (
-    <section
+    <div
+      role="region"
       aria-label={title}
       aria-live="polite"
       aria-busy={loading}
-      className={`rounded-md border border-border px-4 py-3 text-sm ${loading ? "opacity-60" : ""}`}
     >
-      <h3 className="font-bold">{title}</h3>
-      {children ? (
-        <dl className="mt-2 space-y-1.5">{children}</dl>
-      ) : (
-        <p className="mt-2 text-muted-foreground">
-          {loading ? "바뀌는 내용을 계산하고 있습니다." : "–"}
-        </p>
-      )}
-    </section>
+      <DialogSection title={title}>
+        {children ? (
+          <FactCard className={loading ? "opacity-60" : undefined}>
+            {children}
+          </FactCard>
+        ) : (
+          <DialogCard className="text-label">
+            {loading ? "바뀌는 내용을 계산하고 있습니다." : "–"}
+          </DialogCard>
+        )}
+      </DialogSection>
+    </div>
   );
 }

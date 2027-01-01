@@ -46,58 +46,62 @@ export function AuctionLotList({
         accessorKey: "shipmentDate",
         header: "출하일",
         cell: ({ row }) => formatShortDate(row.original.shipmentDate),
-        size: 110,
+        size: 74,
       },
       {
         accessorKey: "auctionMarket",
         header: "경매장",
-        size: 140,
-        meta: { cellClassName: "font-semibold whitespace-nowrap" },
+        size: 108,
       },
       {
         id: "item",
-        header: "품목 / 품종",
+        header: "품종 / 품목",
         cell: ({ row }) => (
           <>
-            <strong className="block">{row.original.varietyName}</strong>
-            <span className="text-[#738077]">{row.original.itemName}</span>
+            <strong className="font-semibold">
+              {row.original.varietyName}
+            </strong>
+            <span className="ml-1.5 text-muted-foreground">
+              {row.original.itemName}
+            </span>
           </>
         ),
-        size: 220,
+        size: 128,
       },
       {
         accessorKey: "shipmentGrade",
         header: "등급",
         cell: ({ row }) => row.original.shipmentGrade || "-",
-        size: 80,
+        size: 42,
       },
       quantityColumn("shippedQuantity", "출하"),
       quantityColumn("soldQuantity", "판매"),
-      quantityColumn("waitingQuantity", "대기", (value) => value > 0),
+      quantityColumn("waitingQuantity", "대기", true),
       quantityColumn("returnedQuantity", "반환"),
       {
         accessorKey: "latestAuctionDate",
         header: "최근 경매",
         cell: ({ row }) => formatShortDate(row.original.latestAuctionDate),
-        size: 110,
+        size: 74,
       },
       {
         accessorKey: "failedCount",
         header: "유찰",
-        size: 70,
-        meta: { align: "center" },
+        cell: ({ row }) => <Count value={row.original.failedCount} />,
+        size: 42,
+        meta: { align: "right" },
       },
       {
         accessorKey: "stage",
         header: "단계",
         cell: ({ row }) => <AuctionLotStageBadge stage={row.original.stage} />,
-        size: 105,
+        size: 92,
       },
       {
         accessorKey: "totalAmount",
         header: "금액",
-        cell: ({ row }) => row.original.totalAmount.toLocaleString(),
-        size: 110,
+        cell: ({ row }) => <Count value={row.original.totalAmount} />,
+        size: 84,
         meta: { align: "right", cellClassName: "whitespace-nowrap" },
       },
       {
@@ -115,7 +119,7 @@ export function AuctionLotList({
             </span>
           );
         },
-        size: 100,
+        size: 90,
       },
     ],
     [],
@@ -140,8 +144,8 @@ export function AuctionLotList({
       scrollToSelected
       settingsKey="sales.auctionLots"
       pageList
-      title="출하 품목 목록"
-      totalLabel={`총 ${totalElements.toLocaleString()}건`}
+      title="출하 품목"
+      totalLabel={`${totalElements.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
@@ -175,9 +179,7 @@ export function AuctionLotList({
               <span className="whitespace-nowrap">
                 <span
                   className={
-                    row.waitingQuantity > 0
-                      ? "font-semibold text-[#d67a00]"
-                      : ""
+                    row.waitingQuantity > 0 ? "font-semibold text-info" : ""
                   }
                 >
                   대기 {row.waitingQuantity.toLocaleString()}
@@ -202,6 +204,29 @@ export function AuctionLotList({
   );
 }
 
+/** Zero stays quiet so the figures that say something stand out. */
+function Count({
+  value,
+  remaining = false,
+}: {
+  value: number;
+  remaining?: boolean;
+}) {
+  return (
+    <span
+      className={
+        value === 0
+          ? "text-muted-foreground"
+          : remaining
+            ? "font-semibold text-info"
+            : ""
+      }
+    >
+      {value.toLocaleString()}
+    </span>
+  );
+}
+
 function quantityColumn(
   key:
     | "shippedQuantity"
@@ -209,21 +234,14 @@ function quantityColumn(
     | "waitingQuantity"
     | "returnedQuantity",
   header: string,
-  emphasize?: (value: number) => boolean,
+  remaining = false,
 ): ColumnDef<AuctionLot, unknown> {
   return {
     accessorKey: key,
     header,
-    size: 70,
+    size: 42,
     cell: ({ row }) => {
-      const value = row.original[key];
-      return (
-        <span
-          className={`font-semibold ${emphasize?.(value) ? "text-[#d67a00]" : ""}`}
-        >
-          {value.toLocaleString()}
-        </span>
-      );
+      return <Count value={row.original[key]} remaining={remaining} />;
     },
     meta: { align: "right" },
   };

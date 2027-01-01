@@ -6,12 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
 import {
@@ -32,13 +27,8 @@ import {
   DetailHeader,
   DetailStats,
 } from "@/shared/ui/DetailCard";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogList } from "@/shared/ui/DialogFrame";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import {
   AuctionLotReviewBadge,
   AuctionLotStageBadge,
@@ -139,8 +129,7 @@ export function AuctionLotDetail({
   const failureTrigger = useRef<HTMLButtonElement>(null);
   const timelineHeading = useRef<HTMLHeadingElement>(null);
   const mobileLayout = useMobileLayout();
-  function restoreFailureFocus(event: Event) {
-    event.preventDefault();
+  function focusFailureTrigger() {
     const trigger = failureTrigger.current;
     (trigger?.isConnected ? trigger : timelineHeading.current)?.focus();
   }
@@ -207,8 +196,12 @@ export function AuctionLotDetail({
     <>
       <DetailCard>
         <DetailHeader
-          meta={[`출하 품목 #${currentLot.id}`, currentLot.shipmentDate]}
-          title={`${currentLot.varietyName} · ${currentLot.auctionMarket}`}
+          meta={[
+            `출하 품목 #${currentLot.id}`,
+            currentLot.auctionMarket,
+            formatShortDate(currentLot.shipmentDate),
+          ]}
+          title={currentLot.varietyName}
           status={
             <span className="inline-flex items-center gap-1">
               <AuctionLotStageBadge stage={currentLot.stage} />
@@ -218,7 +211,6 @@ export function AuctionLotDetail({
           summary={<AuctionLotStats lot={currentLot} />}
           primaryAction={
             <DetailActionButton
-              icon={Plus}
               tone="primary"
               onClick={(event) => {
                 matchingTrigger.current = event.currentTarget;
@@ -230,7 +222,6 @@ export function AuctionLotDetail({
           }
           actions={
             <DetailActionButton
-              icon={SlidersHorizontal}
               disabled={loading || !canAdjustQuantity}
               onClick={() => setShowQuantityAdjustment(true)}
             >
@@ -277,16 +268,16 @@ export function AuctionLotDetail({
                 </div>
               ) : null}
 
-              <div className="grid gap-3 px-3 py-2">
+              <div className="px-(--pane-x) py-2 lg:py-2.5">
                 <div>
                   <h3
                     ref={timelineHeading}
                     tabIndex={-1}
-                    className="mb-2 text-sm font-bold"
+                    className="mb-2 text-sm font-bold lg:mb-1 lg:font-semibold"
                   >
                     경매 진행 타임라인
                   </h3>
-                  <ol className="space-y-0.5 border-l-2 border-[#dce9da] pl-3">
+                  <ol className="ml-1 border-l border-input pl-2.5 lg:-mr-2.5">
                     <TimelineItem
                       date={currentLot.shipmentDate}
                       title={`출하 ${currentLot.shippedQuantity.toLocaleString()}분`}
@@ -327,7 +318,7 @@ export function AuctionLotDetail({
                       const unsoldLines = unsold.map((line) => (
                         <span
                           key={line.id}
-                          className="block font-semibold text-[#945300]"
+                          className="block font-semibold text-warning"
                         >
                           {line.quantity.toLocaleString()}분 ·{" "}
                           {inferredReturn
@@ -358,7 +349,7 @@ export function AuctionLotDetail({
                           }
                           summary={
                             sold.length > 0 ? (
-                              <strong className="text-primary-strong">
+                              <strong className="font-semibold text-foreground">
                                 {sold
                                   .reduce((sum, line) => sum + line.quantity, 0)
                                   .toLocaleString()}
@@ -387,8 +378,7 @@ export function AuctionLotDetail({
                                     key={line.id}
                                     type="button"
                                     variant="outline"
-                                    size="sm"
-                                    className="h-7 max-lg:h-10"
+                                    className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                                     onClick={(event) => {
                                       failureTrigger.current =
                                         event.currentTarget;
@@ -408,22 +398,20 @@ export function AuctionLotDetail({
                                       <Button
                                         type="button"
                                         variant="outline"
-                                        size="sm"
-                                        className="h-7 max-lg:h-10"
+                                        className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                                         onClick={openReturn}
                                       >
                                         농장 반환
                                       </Button>
                                     ) : selectedMethod ? (
-                                      <span className="text-xs font-semibold text-[#5c6960]">
+                                      <span className="text-sm text-foreground-subtle">
                                         {followUpLabels[selectedMethod]}
                                       </span>
                                     ) : null}
                                     <Button
                                       type="button"
                                       variant="outline"
-                                      size="sm"
-                                      className="h-7 max-lg:h-10"
+                                      className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                                       disabled={decisionBlocked}
                                       onClick={openDecision}
                                     >
@@ -437,7 +425,7 @@ export function AuctionLotDetail({
                         >
                           {sold.length > 0 && (
                             <>
-                              <span className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] gap-x-4 gap-y-0.5 tabular-nums">
+                              <span className="grid grid-cols-[minmax(0,1fr)_repeat(3,auto)] gap-x-4 gap-y-1 tabular-nums">
                                 {sold.map((line) => (
                                   <Fragment key={line.id}>
                                     <span className="truncate text-muted-foreground">
@@ -475,8 +463,7 @@ export function AuctionLotDetail({
                               <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                className="h-7 max-lg:h-10"
+                                className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                                 onClick={openReturn}
                               >
                                 농장 반환
@@ -486,8 +473,7 @@ export function AuctionLotDetail({
                               <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                className="h-7 max-lg:h-10"
+                                className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
                                 disabled={decisionBlocked}
                                 onClick={openDecision}
                               >
@@ -500,7 +486,7 @@ export function AuctionLotDetail({
                     ) : null}
                     {/* TODO: 내부 상태·수량 변경 이력의 표시 방식은 보류. 저장된 이력은 유지한다. */}
                   </ol>
-                  <div className="mt-3 flex justify-end gap-8 border-t border-[#e5e9e3] pt-3">
+                  <div className="mt-3 flex justify-end gap-8 border-t border-border-subtle pt-2.5">
                     <Money label="낙찰금액" value={soldAmount} />
                     <Money label="평균 단가" value={averageUnitPrice} />
                   </div>
@@ -511,17 +497,21 @@ export function AuctionLotDetail({
         </AuctionFollowUpPanel>
       </DetailCard>
 
-      <Dialog
-        open={failure !== null}
-        onOpenChange={(open) => {
-          if (!open && !confirmation.isPending) setFailureTarget(null);
-        }}
-      >
-        {failure && mobileLayout ? (
-          // Phones: the two choices as large buttons, each saying what it does.
+      {failure && mobileLayout ? (
+        <Dialog
+          open
+          saving={confirmation.isPending}
+          onOpenChange={(open) => {
+            if (!open) setFailureTarget(null);
+          }}
+        >
+          {/* Phones: the two choices as large buttons, each saying what it does. */}
           <SheetContent
             title="유찰 확인"
-            onCloseAutoFocus={restoreFailureFocus}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusFailureTrigger();
+            }}
           >
             <DialogDescription className="text-sm text-foreground-subtle">
               {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
@@ -574,52 +564,23 @@ export function AuctionLotDetail({
               </p>
             )}
           </SheetContent>
-        ) : failure ? (
-          <DialogContent
-            className="max-w-sm space-y-4 rounded-lg p-5"
-            showCloseButton={false}
-            onCloseAutoFocus={restoreFailureFocus}
-          >
-            <DialogTitle className="text-lg font-bold">유찰 확인</DialogTitle>
-            <DialogDescription className="text-sm text-[#435047]">
-              {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
-              {failure.quantity.toLocaleString()}분을 확인해 주세요.
-            </DialogDescription>
-            <ul className="space-y-2 text-sm text-[#435047]">
-              <li>
-                <span className="font-semibold text-[#1f2a22]">
-                  실제 유찰로 확인
-                </span>{" "}
-                · 이 수량이 실제로 유찰된 것으로 고정합니다.
-              </li>
-              <li>
-                <span className="font-semibold text-[#1f2a22]">유찰 취소</span>{" "}
-                · 이 경매에 내지 않았거나 유찰이 아니었다면 추정을 지웁니다.
-                회차는 경매 이력에서 빠지고 이후 회차 번호가 당겨집니다.
-              </li>
-            </ul>
-            {confirmation.error && (
-              <p role="alert" className="text-sm text-red-700">
-                {confirmation.error.message}
-              </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              <DialogClose asChild>
-                <Button
-                  type="button"
-                  disabled={confirmation.isPending}
-                  variant="outline"
-                  className="px-3"
-                >
-                  닫기
-                </Button>
-              </DialogClose>
+        </Dialog>
+      ) : failure ? (
+        <DialogFrame
+          title="유찰 확인"
+          context={`#${currentLot.id} · ${currentLot.varietyName}`}
+          intro={`${formatShortDate(failure.auctionDate)} 경매의 유찰 추정 ${failure.quantity.toLocaleString()}분을 확인해 주세요.`}
+          width="max-w-lg"
+          saving={confirmation.isPending}
+          error={confirmation.error?.message}
+          closeLabel="닫기"
+          actions={
+            <>
               {failure.cancelAllowed && (
                 <Button
                   type="button"
                   disabled={confirmation.isPending}
                   variant="destructive-outline"
-                  className="px-3"
                   onClick={() =>
                     confirmation.mutate({ failure, action: "cancel" })
                   }
@@ -631,10 +592,9 @@ export function AuctionLotDetail({
                 </Button>
               )}
               {failure.confirmAllowed && (
-                <button
+                <Button
                   type="button"
                   disabled={confirmation.isPending}
-                  className="rounded-md bg-[#246b38] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   onClick={() =>
                     confirmation.mutate({ failure, action: "confirm" })
                   }
@@ -643,12 +603,28 @@ export function AuctionLotDetail({
                   confirmation.variables?.action === "confirm"
                     ? "확인 중…"
                     : "실제 유찰로 확인"}
-                </button>
+                </Button>
               )}
-            </div>
-          </DialogContent>
-        ) : null}
-      </Dialog>
+            </>
+          }
+          returnFocus={focusFailureTrigger}
+          onClose={() => setFailureTarget(null)}
+        >
+          <DialogList>
+            <li className="break-keep text-foreground-subtle">
+              <span className="font-semibold text-foreground">
+                실제 유찰로 확인
+              </span>{" "}
+              · 이 수량이 실제로 유찰된 것으로 고정합니다.
+            </li>
+            <li className="break-keep text-foreground-subtle">
+              <span className="font-semibold text-foreground">유찰 취소</span> ·
+              이 경매에 내지 않았거나 유찰이 아니었다면 추정을 지웁니다. 회차는
+              경매 이력에서 빠지고 이후 회차 번호가 당겨집니다.
+            </li>
+          </DialogList>
+        </DialogFrame>
+      ) : null}
 
       {showMatching && (
         <AuctionMatchingDialog
@@ -685,13 +661,12 @@ function AuctionLotStats({ lot }: { lot: AuctionLot }) {
           value: lot.soldQuantity.toLocaleString(),
           unit: "분",
           sub: `/ 출하 ${lot.shippedQuantity.toLocaleString()}분`,
-          emphasis: "primary",
-          ratio: { value: lot.soldQuantity, total: lot.shippedQuantity },
         },
         {
           label: "대기",
           value: lot.waitingQuantity.toLocaleString(),
           unit: "분",
+          emphasis: lot.waitingQuantity > 0 ? "info" : "default",
         },
         {
           label: "반환",
@@ -715,8 +690,11 @@ function AuctionLotStats({ lot }: { lot: AuctionLot }) {
 function Money({ label, value }: { label: string; value: number }) {
   return (
     <div className="min-w-24 text-right">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-base font-bold">{value.toLocaleString()}원</p>
+      <p className="text-xs text-muted-foreground lg:text-meta">{label}</p>
+      <p className="text-base font-semibold tabular-nums">
+        {value.toLocaleString()}
+        <span className="ml-0.5 text-sm font-normal">원</span>
+      </p>
     </div>
   );
 }
@@ -743,20 +721,23 @@ function TimelineItem({
   const content = (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
-        <strong>{title}</strong>
+        <strong className="font-semibold">{title}</strong>
         {date ? (
-          <time dateTime={date} className="text-xs text-muted-foreground">
+          <time
+            dateTime={date}
+            className="text-xs text-muted-foreground tabular-nums lg:text-meta"
+          >
             {formatShortDate(date)}
           </time>
         ) : null}
-        <span className="ml-auto flex items-center gap-1.5 text-right text-xs text-foreground-subtle tabular-nums">
+        <span className="ml-auto flex items-center gap-1.5 text-right text-xs text-foreground-subtle tabular-nums lg:text-sm">
           <span>{summary}</span>
           {photo ? (
             <Chevron
               aria-hidden="true"
               className={cn(
                 "size-4 shrink-0",
-                photo.open ? "text-primary" : "text-muted-foreground",
+                photo.open ? "text-foreground" : "text-muted-foreground",
               )}
             />
           ) : (
@@ -766,20 +747,20 @@ function TimelineItem({
         </span>
       </span>
       {children ? (
-        <span className="mt-1 block space-y-0.5 pr-[22px] text-xs text-foreground-subtle">
+        <span className="mt-1 block space-y-0.5 pr-[22px] text-xs text-foreground-subtle lg:text-sm">
           {children}
         </span>
       ) : null}
       {photo ? <span className="sr-only">사진 보기</span> : null}
     </>
   );
-  const rowClass = "block w-full rounded-md px-2.5 py-2 text-left";
+  const rowClass = "block w-full rounded-sm px-2.5 py-2 text-left";
   return (
     <li
       className={cn(
-        "relative rounded-md before:absolute before:top-3.5 before:-left-[18px] before:size-2.5 before:rounded-full",
-        alert ? "before:bg-[#dc2626]" : "before:bg-primary",
-        photo?.open && "bg-success-soft",
+        "relative rounded-sm before:absolute before:top-3.5 before:-left-[15px] before:size-[9px] before:rounded-full",
+        alert ? "before:bg-destructive" : "before:bg-muted-foreground",
+        photo?.open && "bg-accent",
       )}
     >
       {photo ? (
@@ -790,7 +771,7 @@ function TimelineItem({
           className={cn(
             rowClass,
             "focus-visible:outline-2 focus-visible:outline-primary",
-            !photo.open && "hover:bg-muted",
+            !photo.open && "hover:bg-panel",
           )}
           onClick={(event) => photo.onToggle(event.currentTarget)}
         >
@@ -800,7 +781,7 @@ function TimelineItem({
         <div className={rowClass}>{content}</div>
       )}
       {actions ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 px-2.5 pb-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 px-2.5 pb-2">
           {actions}
         </div>
       ) : null}

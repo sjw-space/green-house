@@ -611,7 +611,7 @@ test("a partner that is not registered is chosen from close names or registered 
   const register = page.getByRole("dialog", { name: "새 거래처 등록" });
   await expect(register.getByLabel("거래처명")).toHaveValue("푸른농원");
   await shot(page, "partner-register");
-  await register.getByLabel("거래처 유형").selectOption("RETAIL");
+  await register.getByRole("radio", { name: "소매" }).check();
   await register.getByLabel("거래처명").press("Enter");
   await expect(register).toHaveCount(0);
   await expect(dialog.getByText("푸른농원", { exact: true })).toBeVisible();

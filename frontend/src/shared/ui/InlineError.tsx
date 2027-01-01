@@ -18,7 +18,7 @@ export function InlineError({
       role="alert"
       data-slot="inline-error"
       className={cn(
-        "rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive",
+        "rounded-sm border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive",
         className,
       )}
     >

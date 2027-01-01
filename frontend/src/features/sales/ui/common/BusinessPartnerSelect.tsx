@@ -7,6 +7,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { BusinessPartnerOption } from "@/entities/farm/types";
+import {
+  filterRowClassName,
+  filterRowLabelClassName,
+} from "@/shared/ui/FilterControls";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
 import {
   menuAboveBars,
@@ -150,7 +154,14 @@ export function BusinessPartnerSelect({
   }
 
   const labelElement = (
-    <label className="block text-sm font-semibold text-[#435047]" htmlFor={id}>
+    <label
+      className={
+        layout === "row"
+          ? filterRowLabelClassName
+          : "block text-sm font-semibold text-foreground-subtle"
+      }
+      htmlFor={id}
+    >
       {label}
       {required ? <span aria-hidden="true"> *</span> : null}
     </label>
@@ -158,11 +169,7 @@ export function BusinessPartnerSelect({
   return (
     <div
       data-select-field=""
-      className={
-        layout === "row"
-          ? "max-lg:space-y-1 lg:grid lg:grid-cols-[7rem_minmax(0,1fr)] lg:items-center lg:gap-x-3 lg:border-b lg:border-border-subtle lg:py-4"
-          : "min-w-0"
-      }
+      className={layout === "row" ? filterRowClassName : "min-w-0"}
     >
       {layout === "row" ? labelElement : null}
       <ReviewField
@@ -224,6 +231,13 @@ export function BusinessPartnerSelect({
           styles={{
             ...selectStyles,
             ...suggestedGroupStyles,
+            ...(layout === "row"
+              ? {
+                  control: filterRowControl,
+                  clearIndicator: filterRowIndicator,
+                  dropdownIndicator: filterRowIndicator,
+                }
+              : {}),
             ...(written ? { placeholder: writtenPlaceholder } : {}),
             ...(review
               ? {
@@ -319,16 +333,34 @@ function writtenPlaceholder(base: CSSObjectWithLabel) {
   };
 }
 
+/** As high as the other conditions of a filter. */
+function filterRowControl(
+  base: CSSObjectWithLabel,
+  state: { isFocused: boolean },
+) {
+  return {
+    ...selectStyles.control(base, state),
+    minHeight: 32,
+    borderRadius: 4,
+    "@media (width < 64rem)": { minHeight: 44 },
+    "& > div": { paddingBlock: 0 },
+  };
+}
+
+function filterRowIndicator(base: CSSObjectWithLabel) {
+  return { ...base, "@media (width >= 64rem)": { padding: 5 } };
+}
+
 const selectStyles = {
   ...menuAboveBars,
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
     minHeight: 40,
     borderRadius: 6,
-    borderColor: state.isFocused ? "#159447" : "#cfd8cc",
-    boxShadow: state.isFocused ? "0 0 0 1px #159447" : "none",
+    borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
+    boxShadow: state.isFocused ? "0 0 0 1px var(--primary)" : "none",
     "&:hover": {
-      borderColor: state.isFocused ? "#159447" : "#cfd8cc",
+      borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
     },
   }),
   valueContainer: (base: CSSObjectWithLabel) => ({

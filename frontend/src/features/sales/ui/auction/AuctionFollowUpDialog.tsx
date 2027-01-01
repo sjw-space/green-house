@@ -1,16 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { AuctionLot } from "@/entities/farm/types";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrameLayout,
+  DialogNotice,
+  DialogWindow,
+  type DialogFrameLayoutProps,
+} from "@/shared/ui/DialogFrame";
+import { CardFields, CardRow, SegmentedRadio } from "@/shared/ui/CardFields";
 import type {
   AuctionArrival,
   AuctionFollowUp,
@@ -20,7 +19,6 @@ import type { AuctionFollowUpInput } from "../../lib/auctionFollowUpRequest";
 import { SalesReturnArrivalForm } from "../SalesReturnArrivalForm";
 import { followUpLabels } from "../../lib/auctionDisplay";
 import { Input } from "@/shared/ui/primitives/input";
-import { Textarea } from "@/shared/ui/primitives/textarea";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -30,6 +28,7 @@ export function AuctionFollowUpDialog({
   summary,
   saving,
   blocked,
+  unanswered,
   onClose,
   onReturnFocus,
   onSubmit,
@@ -39,10 +38,13 @@ export function AuctionFollowUpDialog({
   summary: AuctionFollowUp;
   saving: boolean;
   blocked: boolean;
+  /** A request got no answer: its input is kept, to be sent again from the screen behind. */
+  unanswered: boolean;
   onClose: () => void;
   onReturnFocus: () => void;
   onSubmit: (input: AuctionFollowUpInput) => Promise<void>;
 }) {
+  const formId = useId();
   const { businessDate } = useRuntimeContext();
   const [method, setMethod] = useState<AuctionFollowUpMethod | "">("");
   const [date, setDate] = useState(businessDate);
@@ -60,7 +62,6 @@ export function AuctionFollowUpDialog({
       : mode === "arrival"
         ? "실제 반환품 도착 기록"
         : "도착 취소 정정";
-  const disabled = blocked;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -95,98 +96,93 @@ export function AuctionFollowUpDialog({
       );
     }
   }
+  const frame: DialogFrameLayoutProps = {
+    title,
+    context: `출하 품목 #${lot.id} · ${lot.varietyName}`,
+    phoneContext: `#${lot.id} · ${lot.varietyName}`,
+    // Recording an arrival has many fields; the others are a choice and a reason.
+    phoneBack: mode === "arrival" ? "농장 반환" : undefined,
+    saving,
+    closeLabel: unanswered ? "닫기" : undefined,
+  };
   return (
-    <Dialog
-      open
-      confirmDiscard
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose();
-      }}
+    <DialogWindow
+      {...frame}
+      width={mode === "arrival" ? "max-w-2xl" : "max-w-xl"}
+      form={!unanswered}
+      returnFocus={onReturnFocus}
+      onClose={onClose}
     >
-      <DialogContent
-        className="max-h-[90dvh] max-w-2xl overflow-y-auto rounded-lg p-5"
-        // Recording an arrival has many fields; the others are a choice and a reason.
-        {...(mode === "arrival"
-          ? { phoneScreen: { title, back: "농장 반환" } }
-          : { phoneSheet: { title } })}
-        showCloseButton={false}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onReturnFocus();
-        }}
-      >
-        <DialogBody>
-          <DialogTitle className="pr-10 text-lg font-bold max-lg:hidden">
-            {title}
-          </DialogTitle>
-          <DialogDescription className="mt-2 text-sm text-muted-foreground max-lg:mt-0">
-            출하 품목 #{lot.id} · {lot.varietyName}
-          </DialogDescription>
-          {mode === "arrival" ? (
-            <SalesReturnArrivalForm
-              pendingQuantity={summary.pendingQuantity}
-              saving={saving}
-              blocked={blocked}
-              onClose={onClose}
-              onSubmit={(payload) =>
-                onSubmit({ operation: "ARRIVAL", payload })
-              }
-            />
-          ) : (
-            <form className="mt-4 space-y-4" onSubmit={submit}>
-              <fieldset
-                disabled={disabled}
-                className="space-y-4 disabled:opacity-60"
-              >
-                {mode === "decision" ? (
-                  <>
-                    <p className="text-sm">
-                      {unsold
-                        ? "유찰 잔량"
-                        : `남은 ${summary.pendingQuantity.toLocaleString()}분`}{" "}
-                      전체에 한 가지 방법을 선택합니다.
-                    </p>
-                    <div className="space-y-2">
-                      {summary.availableMethods.map((choice) => (
-                        <label
-                          key={choice}
-                          className="flex cursor-pointer gap-3 rounded border bg-white p-3 text-sm font-semibold"
-                        >
-                          <input
-                            type="radio"
-                            name="followUpMethod"
-                            required
-                            value={choice}
-                            checked={method === choice}
-                            onChange={() => setMethod(choice)}
-                          />
-                          {followUpLabels[choice]}
-                        </label>
-                      ))}
-                    </div>
-                    {method === "FARM_RETURN" ? (
-                      <p className="text-sm">
-                        이 결정은 농장 재고를 만들지 않습니다. 도착한 뒤 수량과
-                        배치를 기록하세요.
-                      </p>
-                    ) : null}
-                    {method === "AUCTION_DISPOSAL" ? (
-                      <p className="text-sm">
-                        저장하면 잔량 전체의 경매장 처리가 완료됩니다. 농장
-                        재고는 바뀌지 않습니다.
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-                {cancellation ? (
-                  <>
-                    <p className="text-sm">
-                      도착 기록 #{cancellation.id} ·{" "}
-                      {cancellation.quantity.toLocaleString()}분을 취소합니다.{" "}
-                      {cancellation.recordOnly
-                        ? "도착 기록만 취소하며 농장 재고는 변경하지 않습니다."
-                        : `생성 난 묶음 #${cancellation.orchidGroupId}의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다.`}
-                    </p>
+      {mode === "arrival" ? (
+        <SalesReturnArrivalForm
+          frame={frame}
+          pendingQuantity={summary.pendingQuantity}
+          saving={saving}
+          blocked={blocked}
+          onSubmit={(payload) => onSubmit({ operation: "ARRIVAL", payload })}
+        />
+      ) : (
+        <DialogFrameLayout
+          {...frame}
+          facts={[
+            cancellation
+              ? {
+                  label: "취소할 도착",
+                  value: `#${cancellation.id} · ${cancellation.quantity.toLocaleString()}분`,
+                }
+              : {
+                  label: unsold ? "유찰 잔량" : "남은 수량",
+                  value: `${summary.pendingQuantity.toLocaleString()}분`,
+                },
+          ]}
+          error={error}
+          closeLabel="닫기"
+          actions={
+            <Button form={formId} type="submit" disabled={blocked}>
+              {saving
+                ? "저장 중…"
+                : mode === "decision"
+                  ? "처리 방법 저장"
+                  : "도착 취소 저장"}
+            </Button>
+          }
+        >
+          <form id={formId} onSubmit={submit}>
+            <fieldset
+              disabled={blocked}
+              className="min-w-0 disabled:opacity-60"
+            >
+              {cancellation ? (
+                <DialogNotice tone="warning">
+                  {cancellation.recordOnly
+                    ? "도착 기록만 취소하며 농장 재고는 변경하지 않습니다."
+                    : `생성 난 묶음 #${cancellation.orchidGroupId}의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다.`}
+                </DialogNotice>
+              ) : (
+                <DialogNotice>
+                  {method === "FARM_RETURN"
+                    ? "이 결정은 농장 재고를 만들지 않습니다. 도착한 뒤 수량과 배치를 기록하세요."
+                    : method === "AUCTION_DISPOSAL"
+                      ? "저장하면 잔량 전체의 경매장 처리가 완료됩니다. 농장 재고는 바뀌지 않습니다."
+                      : "잔량 전체에 한 가지 방법을 선택합니다."}
+                </DialogNotice>
+              )}
+              {mode === "decision" ? (
+                <SegmentedRadio
+                  wide
+                  required
+                  label="처리 방법"
+                  value={method}
+                  options={summary.availableMethods.map((choice) => ({
+                    value: choice,
+                    label: followUpLabels[choice],
+                  }))}
+                  onChange={setMethod}
+                />
+              ) : null}
+              <CardFields>
+                <CardRow>
+                  {cancellation ? (
                     <FormField label="정정일">
                       <Input
                         type="date"
@@ -195,59 +191,31 @@ export function AuctionFollowUpDialog({
                         onChange={(e) => setDate(e.target.value)}
                       />
                     </FormField>
-                  </>
-                ) : null}
-                {
+                  ) : null}
                   <FormField
                     label={mode === "decision" ? "결정 사유" : "도착 취소 사유"}
+                    required
                   >
-                    <Textarea
-                      className="h-20 py-2"
+                    <Input
                       required
                       maxLength={1000}
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                     />
                   </FormField>
-                }
-                <FormField label="담당자 (선택)">
-                  <Input
-                    maxLength={100}
-                    value={worker}
-                    onChange={(e) => setWorker(e.target.value)}
-                  />
-                </FormField>
-              </fieldset>
-              {error ? (
-                <p
-                  role="alert"
-                  className="text-sm whitespace-pre-line text-red-700"
-                >
-                  {error}
-                </p>
-              ) : null}
-              <DialogActions className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  className="max-lg:hidden"
-                  disabled={saving}
-                  variant="outline"
-                  onClick={onClose}
-                >
-                  닫기
-                </Button>
-                <Button type="submit" disabled={disabled} className="font-bold">
-                  {saving
-                    ? "저장 중…"
-                    : mode === "decision"
-                      ? "처리 방법 저장"
-                      : "도착 취소 저장"}
-                </Button>
-              </DialogActions>
-            </form>
-          )}
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
+                  <FormField label="담당자 (선택)">
+                    <Input
+                      maxLength={100}
+                      value={worker}
+                      onChange={(e) => setWorker(e.target.value)}
+                    />
+                  </FormField>
+                </CardRow>
+              </CardFields>
+            </fieldset>
+          </form>
+        </DialogFrameLayout>
+      )}
+    </DialogWindow>
   );
 }

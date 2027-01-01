@@ -113,7 +113,12 @@ export function SalesSlipsPage({
 
         <TabError message={sales.errorMessage} />
 
-        <TabSplit mobileDetail>
+        <TabSplit
+          flush
+          mobileDetail
+          resizeKey="sales.slips"
+          columns="lg:grid-cols-[minmax(0,0.83fr)_minmax(0,1.17fr)]"
+        >
           <SalesSlipList
             hasAppliedFilters={hasFilterConditions(routeState.filters)}
             toolbar={toolbar}

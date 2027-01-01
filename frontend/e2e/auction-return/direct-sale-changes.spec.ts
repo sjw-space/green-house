@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fact } from "./facts";
 
 test("partial price adjustment retries the original request and a return uses its price portion", async ({
   page,
@@ -306,11 +307,7 @@ test("partial price adjustment retries the original request and a return uses it
   await history
     .getByRole("button", { name: "요청 결과 확인", exact: true })
     .click();
-  await expect(
-    history.getByText("원판매 금액 1,000,000원 · 현재 거래금액 960,000원", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(fact(history, "현재 거래금액")).toHaveText("960,000원");
   await history.getByRole("button", { name: "닫기", exact: true }).click();
   expect(calls[1]).toEqual(calls[0]);
   const itemRow = page.getByRole("row").filter({ hasText: "버드로즈" });
@@ -356,7 +353,9 @@ test("partial price adjustment retries the original request and a return uses it
       exact: true,
     })
     .check();
-  await expect(dialog.getByLabel("반환품 품종")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("combobox", { name: "품종", exact: true }),
+  ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: "배치 칸", exact: true }),
   ).toHaveCount(0);
@@ -365,7 +364,7 @@ test("partial price adjustment retries the original request and a return uses it
     .getByRole("button", { name: "실제 도착 저장", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText("도착 응답 확인 필요");
-  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await dialog.getByRole("button", { name: "돌아가기", exact: true }).click();
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await page.reload();
   await clickHeaderAction("가격 조정 및 반품");
@@ -408,11 +407,7 @@ test("partial price adjustment retries the original request and a return uses it
 
   await clickHeaderAction("가격 조정 및 반품");
   await dialog.getByRole("button", { name: "변경 이력", exact: true }).click();
-  await expect(
-    history.getByText("원판매 금액 1,000,000원 · 현재 거래금액 920,000원", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(fact(history, "현재 거래금액")).toHaveText("920,000원");
   await history
     .getByRole("button", { name: "처리 취소", exact: true })
     .first()

@@ -1,4 +1,5 @@
 import type { components } from "@/shared/api/generated/openapi";
+import type { StatusBadgeTone } from "@/shared/ui/StatusBadge";
 
 export type Group = components["schemas"]["FaxAuctionResultGroup"];
 export type Result = components["schemas"]["FaxAuctionResultRow"];
@@ -14,11 +15,19 @@ export const statusLabels: Record<Status, string> = {
 };
 
 export const statusStyles: Record<Status, string> = {
-  MATCH_PENDING: "text-muted-foreground",
-  REVIEW_REQUIRED: "text-amber-800",
-  CONFIRMED: "text-accent-foreground",
-  CORRECTION_REQUIRED: "text-amber-800",
+  MATCH_PENDING: "text-info",
+  REVIEW_REQUIRED: "text-warning",
+  CONFIRMED: "text-foreground-subtle",
+  CORRECTION_REQUIRED: "text-warning",
   EXCLUDED: "text-muted-foreground",
+};
+
+const statusTones: Record<Status, StatusBadgeTone> = {
+  MATCH_PENDING: "blue",
+  REVIEW_REQUIRED: "orange",
+  CONFIRMED: "green",
+  CORRECTION_REQUIRED: "orange",
+  EXCLUDED: "gray",
 };
 
 const addedStatusLabels: Record<Status, string> = {
@@ -32,9 +41,12 @@ const addedStatusLabels: Record<Status, string> = {
 /** 결과 행 목록의 상태. 직접 추가한 줄은 그 사실도 함께 보여준다. */
 export function rowStatus(row: Result) {
   if (!row.status) return undefined;
-  return row.added && row.status !== "EXCLUDED"
-    ? { text: addedStatusLabels[row.status], className: "text-info" }
-    : { text: statusLabels[row.status], className: statusStyles[row.status] };
+  const added = row.added && row.status !== "EXCLUDED";
+  return {
+    text: (added ? addedStatusLabels : statusLabels)[row.status],
+    className: statusStyles[row.status],
+    tone: statusTones[row.status],
+  };
 }
 
 /** 제외한 줄은 목록에 흐리게, 줄을 그어 남긴다. */

@@ -1,4 +1,3 @@
-import { Plus, Trash2 } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
 import type {
   FarmPlacementReference,
@@ -15,7 +14,12 @@ import {
   type ResultRow,
   type StructureChangeOperation,
 } from "../../../model/work-types/structure-change/structureChangeExecutionModel";
+import { DialogNotice, DialogSection } from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
+import { useMarkEntered } from "@/shared/ui/primitives/dialog";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
 
 export function StructureChangeResultFields({
   commonAgeYear,
@@ -54,71 +58,66 @@ export function StructureChangeResultFields({
   onSetAllAgeYears: (ageYear: string) => void;
   onSetAllPotSizes: (potSize: string) => void;
 }) {
+  const markEntered = useMarkEntered();
   const movement = operation.workTypeCode === "MOVEMENT";
-  const excludedSourceIds = selectedSources
-    .map(({ group }) => group.id)
-    .filter((sourceId) => {
-      const source = orchidGroups.find((group) => group.id === sourceId);
-      return (
-        source != null &&
-        (Number(inputQuantities[sourceId]) === source.quantity ||
-          releasedPlacements[sourceId] != null)
-      );
-    });
-  const sourceReferences = sourceReferencePlacements(selectedSources);
+  // `sourceReferences` says which of their cells this work empties.
+  const sourceIds = selectedSources.map(({ group }) => group.id);
+  const sourceReferences = sourceReferencePlacements(selectedSources, {
+    inputQuantities,
+    releasedPlacements,
+  });
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold">
-            {movement ? "이동 대상과 위치" : "결과 난 묶음"}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {movement
-              ? "이동할 수량과 위치를 지정하세요. 선별 대상과 이동 수량의 차이는 이동 후 잔여 난 폐기 작업으로 기록됩니다."
-              : "원본별 속성·수량·현재 배치를 기본값으로 추론했습니다."}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 gap-1 px-2"
-          type="button"
-          onClick={onAdd}
-        >
-          <Plus className="h-3 w-3" aria-hidden="true" />
-          {movement ? "이동 대상 추가" : "결과 분리"}
-        </Button>
-      </div>
-      {!movement ? (
-        <div className="grid gap-2 rounded-md border border-border bg-white p-3 sm:grid-cols-2">
-          <label className="block text-sm font-semibold text-[#435047]">
-            전체 결과 화분 크기
-            <select
-              className="mt-1 w-full rounded-md border border-input bg-white px-2 py-2 font-normal"
-              value={commonPotSize}
-              onChange={(event) => onSetAllPotSizes(event.target.value)}
-            >
-              <option value="">결과별 설정</option>
-              {POT_SIZE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <TextField
-            label="전체 결과 시작 년생"
-            type="number"
-            value={commonAgeYear}
-            onChange={onSetAllAgeYears}
-          />
-        </div>
-      ) : null}
+    <>
+      <DialogSection
+        title={movement ? "이동 대상과 위치" : "결과 난 묶음"}
+        action={
+          <Button
+            variant="outline"
+            className="max-lg:h-11"
+            onClick={() => {
+              markEntered();
+              onAdd();
+            }}
+          >
+            {movement ? "이동 대상 추가" : "결과 분리"}
+          </Button>
+        }
+      >
+        <DialogNotice>
+          {movement
+            ? "이동할 수량과 위치를 지정하세요. 선별 대상과 이동 수량의 차이는 이동 후 잔여 난 폐기 작업으로 기록됩니다."
+            : "원본별 속성·수량·현재 배치를 기본값으로 추론했습니다."}
+        </DialogNotice>
+        {!movement ? (
+          <CardFields>
+            <CardRow columns={2}>
+              <FormField label="전체 화분">
+                <NativeSelect
+                  value={commonPotSize}
+                  onChange={(event) => onSetAllPotSizes(event.target.value)}
+                >
+                  <option value="">결과별 설정</option>
+                  {POT_SIZE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+              <TextField
+                label="전체 년생"
+                type="number"
+                value={commonAgeYear}
+                onChange={onSetAllAgeYears}
+              />
+            </CardRow>
+          </CardFields>
+        ) : null}
+      </DialogSection>
       {rows.map((row, index) => (
         <ResultRowFields
-          excludeOrchidGroupIds={excludedSourceIds}
+          excludeOrchidGroupIds={sourceIds}
           houses={houses}
           hiddenOrchidGroupIds={hiddenOtherVarietySourceIds}
           index={index}
@@ -128,15 +127,23 @@ export function StructureChangeResultFields({
             ...sourceReferences,
             ...savedResultReferences,
             ...otherVarietyReferences,
-            ...resultReferencePlacements(rows, row.key),
+            ...resultReferencePlacements({
+              currentRowKey: row.key,
+              orchidGroups,
+              rows,
+              workTypeCode: operation.workTypeCode,
+            }),
           ]}
           removable={rows.length > 1}
           row={row}
           onChange={(patch) => onChange(row.key, patch)}
-          onRemove={() => onRemove(row)}
+          onRemove={() => {
+            markEntered();
+            onRemove(row);
+          }}
         />
       ))}
-    </section>
+    </>
   );
 }
 
@@ -163,49 +170,33 @@ function ResultRowFields({
   onChange: (patch: Partial<ResultRow>) => void;
   onRemove: () => void;
 }) {
+  const movement = operation.workTypeCode === "MOVEMENT";
+
   return (
-    <section className="rounded-md border bg-muted p-3 max-lg:border-border">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-bold">
-          {operation.workTypeCode === "MOVEMENT"
-            ? `이동 대상 ${index + 1}`
-            : `결과 ${index + 1}`}
-        </p>
-        {removable ? (
-          <button
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#7b4b3e]"
-            type="button"
-            onClick={onRemove}
-          >
+    <DialogSection
+      title={movement ? `이동 대상 ${index + 1}` : `결과 ${index + 1}`}
+      action={
+        removable ? (
+          <Button variant="outline" className="max-lg:h-11" onClick={onRemove}>
             {operation.workTypeCode === "MERGE"
               ? "다른 결과에 합치기"
-              : operation.workTypeCode === "MOVEMENT"
+              : movement
                 ? "다른 이동 대상에 합치기"
                 : "결과 합치기"}
-            <Trash2 className="h-4 w-4 text-[#a33a24]" aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
-      <div
-        className={`grid gap-2 ${operation.workTypeCode === "MOVEMENT" ? "sm:grid-cols-1" : "sm:grid-cols-4"}`}
-      >
-        <div
-          className={
-            operation.workTypeCode === "MOVEMENT" ? "" : "sm:col-span-4"
-          }
-        >
+          </Button>
+        ) : null
+      }
+    >
+      <CardFields>
+        <CardRow>
           <FarmPlacementField
             dialogDescription={
-              operation.workTypeCode === "MOVEMENT"
+              movement
                 ? "난 묶음을 옮길 새 위치를 지정하세요."
                 : "자동 선택된 위치를 확인하거나 결과 난 묶음의 새 위치를 지정하세요."
             }
-            dialogTitle={`${operation.workType} ${operation.workTypeCode === "MOVEMENT" ? "대상" : "결과"} ${index + 1} 배치 위치`}
-            fieldLabel={
-              operation.workTypeCode === "MOVEMENT"
-                ? "이동할 배치"
-                : "결과 배치"
-            }
+            dialogTitle={`${operation.workType} ${movement ? "대상" : "결과"} ${index + 1} 배치 위치`}
+            fieldLabel={movement ? "이동할 배치" : "결과 배치"}
             excludeOrchidGroupIds={excludeOrchidGroupIds}
             hiddenOrchidGroupIds={hiddenOrchidGroupIds}
             houses={houses}
@@ -215,55 +206,53 @@ function ResultRowFields({
               onChange({ placement, placementConfigured: true })
             }
           />
-        </div>
-        <TextField
-          label={
-            operation.workTypeCode === "MOVEMENT" ? "이동 수량" : "결과 수량"
-          }
-          selectOnFocus={operation.workTypeCode !== "MOVEMENT"}
-          type="number"
-          value={row.quantity}
-          onChange={(quantity) => onChange({ quantity, autoQuantity: false })}
-        />
-        {operation.workTypeCode !== "MOVEMENT" ? (
-          <>
-            <label className="block text-sm font-semibold text-[#435047]">
-              화분 크기
-              <select
-                className="mt-1 w-full rounded-md border border-input bg-white px-2 py-2 font-normal"
-                value={row.potSize}
-                onChange={(event) => onChange({ potSize: event.target.value })}
-              >
-                {POT_SIZE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <TextField
-              label="시작 년생"
-              type="number"
-              value={row.ageYear}
-              onChange={(ageYear) => onChange({ ageYear })}
-            />
-            <label className="block text-sm font-semibold text-[#435047]">
-              결과 구분
-              <select
-                className="mt-1 w-full rounded-md border border-input bg-white px-2 py-2 font-normal"
-                value={row.purpose}
-                onChange={(event) =>
-                  onChange({ purpose: event.target.value as ResultPurpose })
-                }
-              >
-                <option value="NORMAL">일반 결과</option>
-                <option value="DIVIDE_CANDIDATE">분주 후보</option>
-                <option value="HELD">별도 보관</option>
-              </select>
-            </label>
-          </>
-        ) : null}
-      </div>
-    </section>
+        </CardRow>
+        <CardRow columns={2}>
+          <TextField
+            label={movement ? "이동 수량" : "결과 수량"}
+            selectOnFocus={!movement}
+            type="number"
+            value={row.quantity}
+            onChange={(quantity) => onChange({ quantity, autoQuantity: false })}
+          />
+          {movement ? null : (
+            <>
+              <FormField label="화분 크기">
+                <NativeSelect
+                  value={row.potSize}
+                  onChange={(event) =>
+                    onChange({ potSize: event.target.value })
+                  }
+                >
+                  {POT_SIZE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+              <TextField
+                label="시작 년생"
+                type="number"
+                value={row.ageYear}
+                onChange={(ageYear) => onChange({ ageYear })}
+              />
+              <FormField label="결과 구분">
+                <NativeSelect
+                  value={row.purpose}
+                  onChange={(event) =>
+                    onChange({ purpose: event.target.value as ResultPurpose })
+                  }
+                >
+                  <option value="NORMAL">일반 결과</option>
+                  <option value="DIVIDE_CANDIDATE">분주 후보</option>
+                  <option value="HELD">별도 보관</option>
+                </NativeSelect>
+              </FormField>
+            </>
+          )}
+        </CardRow>
+      </CardFields>
+    </DialogSection>
   );
 }

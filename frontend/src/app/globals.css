@@ -15,6 +15,26 @@
   }
 }
 
+/* Wide screens: inside a list/detail screen without outer space and frames (`TabSplit flush`). */
+/* The header of a list is one line: title, search, button. Narrower ones take two. */
+@custom-variant list-line {
+  @media (width >= 64rem) {
+    @container (width >= 32rem) {
+      :where([data-list-header]) & {
+        @slot;
+      }
+    }
+  }
+}
+
+@custom-variant flush {
+  @media (width >= 64rem) {
+    &:where([data-flush] *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #f7f8f6;
   --foreground: #17251b;
@@ -23,31 +43,45 @@
   --card-foreground: #17251b;
   --popover: #ffffff;
   --popover-foreground: #17251b;
-  --primary: #159447;
-  --primary-strong: #16713a;
+  --primary: #14803e;
+  --primary-strong: #0f6a32;
   --primary-foreground: #ffffff;
   --secondary: #eef5ed;
   --secondary-foreground: #214f31;
   --muted: #f6f8f5;
-  --muted-foreground: #68756c;
-  --accent: #e7f0e6;
+  --muted-foreground: #5f6c63;
+  --accent: #e7f3e8;
   --accent-foreground: #214f31;
-  --destructive: #b83e35;
+  --destructive: #a8352c;
   --destructive-soft: #fff1ef;
-  --destructive-border: #f0c7c3;
+  --destructive-border: #d9a19b;
   --success: #16853b;
   --success-soft: #e7f7e8;
-  --info: #286aa6;
+  --info: #1f5a90;
   --info-soft: #e9f1fb;
-  --warning: #c66f00;
+  --warning: #8a4b00;
   --warning-soft: #fff1d6;
+  --panel: #f3f5f1;
+  --track: #e8ece5;
+  --label: #5f6b63;
   --neutral: #657169;
   --neutral-soft: #eef1ee;
-  --border: #dfe5dc;
-  --border-subtle: #edf0ec;
-  --input: #cfd8cc;
-  --ring: #159447;
+  --border: #d7ddd4;
+  --border-strong: #b3beb1;
+  --border-subtle: #e6ebe3;
+  --input: #c9d1c6;
+  /* What is picked on a plan of beds. */
+  --map-selected: #1d62e0;
+  --map-selected-soft: #e3edff;
+  /* Cells that the work in progress holds: changing the work frees them. */
+  --map-held: #dba583;
+  --map-held-soft: #fdeadd;
+  --ring: #14803e;
   --radius: 0.5rem;
+  /* Buttons and search boxes. Phones keep the height that fits a finger. */
+  --control: 2.25rem;
+  /* Space left and right of what a detail panel holds. */
+  --pane-x: 0.75rem;
   --font-scale: 1;
   font-size: calc(16px * var(--font-scale));
 }
@@ -78,18 +112,40 @@
   --color-info-soft: var(--info-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-panel: var(--panel);
+  --color-track: var(--track);
+  --color-label: var(--label);
   --color-neutral: var(--neutral);
   --color-neutral-soft: var(--neutral-soft);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-border-subtle: var(--border-subtle);
   --color-input: var(--input);
+  --color-map-selected: var(--map-selected);
+  --color-map-selected-soft: var(--map-selected-soft);
+  --color-map-held: var(--map-held);
+  --color-map-held-soft: var(--map-held-soft);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
-  --font-sans: var(--font-geist-sans);
+  --spacing-control: var(--control);
+  --font-sans: var(--font-noto-sans-kr);
+  /* Labels, table headings and notes: the smallest text on wide screens. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: calc(1.25 / 0.8125);
   --text-xxs: 0.625rem;
   --text-xxs--line-height: calc(0.875 / 0.625);
+}
+
+@media (width >= 64rem) {
+  :root {
+    --control: 2rem;
+  }
+
+  [data-flush] {
+    --pane-x: 1.25rem;
+  }
 }
 
 * {
@@ -104,7 +160,17 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-noto-sans-kr), "Malgun Gothic", sans-serif;
+}
+
+/*
+ * In a detail panel the title, the figures and the notes belong together (`data-detail-head`): no
+ * rule between them, one across the panel before what follows.
+ */
+@media (width >= 64rem) {
+  [data-detail-head] + :not([data-detail-head], [data-detail-foot]) {
+    border-top: 1px solid var(--border-strong);
+  }
 }
 
 /* Phones only; "screen" keeps the A5 print sheets (narrower than 64rem) as they are. */
@@ -123,6 +189,179 @@ body {
   select,
   textarea {
     font-size: max(16px, 1rem);
+  }
+}
+
+/*
+ * The list of a select in a box (CardFields), drawn like the box itself. Only where the browser
+ * lets the page draw it, and only on wide screens: phones and other browsers keep the system list.
+ */
+@supports (appearance: base-select) {
+  @media screen and (width >= 64rem) {
+    [data-slot="card-fields"] select,
+    [data-slot="card-fields"] select::picker(select) {
+      appearance: base-select;
+    }
+
+    /* One line in the middle of the row. It cannot be cut off with dots, so it fades at the arrow. */
+    [data-slot="card-fields"] select {
+      display: block;
+      line-height: 2.375rem;
+      white-space: nowrap;
+      mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 2.25rem),
+        transparent calc(100% - 1.25rem)
+      );
+    }
+
+    /* The row draws its own arrow. */
+    [data-slot="card-fields"] select::picker-icon {
+      display: none;
+    }
+
+    [data-slot="card-fields"] select::picker(select) {
+      /* Below the field, above it only without room. The names line up with the chosen one. */
+      position-try-order: normal;
+      margin: 5px 0 5px -15px;
+      min-width: calc(anchor-size(width) + 30px);
+      max-height: min(20rem, 50dvh - 3rem);
+      padding: 3px;
+      border: 1px solid var(--input);
+      border-radius: 4px;
+      background: #ffffff;
+      box-shadow: 0 6px 16px -4px rgb(16 32 22 / 0.2);
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    [data-slot="card-fields"] select option {
+      min-height: 34px;
+      padding: 0 12px;
+      line-height: 1.25rem;
+      border-radius: 3px;
+      color: var(--foreground);
+      font-size: 0.875rem;
+      outline: none;
+    }
+
+    [data-slot="card-fields"] select option:checked {
+      background: var(--accent);
+      font-weight: 600;
+    }
+
+    [data-slot="card-fields"] select option[value=""] {
+      color: var(--muted-foreground);
+    }
+
+    [data-slot="card-fields"] select option:hover {
+      background: var(--panel);
+    }
+
+    [data-slot="card-fields"] select option:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    [data-slot="card-fields"] select option::checkmark {
+      order: 1;
+      width: 16px;
+      height: 16px;
+      margin-left: auto;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2314803e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+      content: "";
+    }
+  }
+}
+
+/*
+ * A searchable select (react-select) in a box or a table of a window, with a list like the one
+ * above. Its own styles are outside the layers of Tailwind, so classes there cannot change them.
+ * `css-` keeps out our own elements with a class like `has-[[data-control]:focus]`.
+ */
+:is([data-slot="card-fields"], [data-slot="dialog-table"]) {
+  [class^="css-"][class*="-control"] {
+    min-height: 2.375rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+
+    > div:first-child {
+      padding: 0;
+    }
+  }
+
+  :is(
+    [class^="css-"][class*="-singleValue"],
+    [class^="css-"][class*="-placeholder"]
+  ) {
+    margin-inline: 0;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  [class^="css-"][class*="-placeholder"] {
+    color: var(--muted-foreground);
+  }
+
+  [class^="css-"][class*="-control"] input {
+    font-size: 0.875rem !important;
+  }
+
+  [class^="css-"][class*="-indicatorSeparator"] {
+    display: none;
+  }
+
+  [class^="css-"][class*="-indicatorContainer"] {
+    padding: 0 0 0 4px;
+    color: var(--foreground-subtle);
+
+    > svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  [class^="css-"][class*="-menu"]:not([class*="-menuPortal"]) {
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    box-shadow: 0 6px 16px -4px rgb(16 32 22 / 0.2);
+  }
+
+  [class^="css-"][class*="-option"] {
+    font-size: 0.875rem;
+  }
+}
+
+[data-slot="dialog-table"] {
+  [class^="css-"][class*="-control"] {
+    min-height: 2rem;
+    padding-inline: 8px;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    background: #ffffff;
+
+    &:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+  }
+}
+
+@media (width < 64rem) {
+  :is([data-slot="card-fields"], [data-slot="dialog-table"]) {
+    [class^="css-"][class*="-control"] {
+      min-height: 2.75rem;
+    }
+
+    :is(
+      [class^="css-"][class*="-singleValue"],
+      [class^="css-"][class*="-placeholder"]
+    ),
+    [class^="css-"][class*="-control"] input {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -158,6 +397,21 @@ body {
   margin: 0;
 }
 
+/* The list and the detail of `TabSplit flush` reach the edges of the page. */
+@media (width >= 64rem) {
+  .app-content:has([data-flush]) {
+    padding: 0;
+
+    > header {
+      margin: 0;
+    }
+
+    [data-slot="tab-error"] {
+      margin: 0.75rem 0.75rem 0;
+    }
+  }
+}
+
 @media (min-width: 64rem) and (max-width: 95.999rem) {
   .app-content > header.app-header-sidebar-overlay-expanded {
     margin-left: 6rem;
@@ -176,6 +430,34 @@ body {
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * Tables: a scrollbar that stays while there is more to see, also where the system hides its own
+ * (tablets, macOS). `scrollbar-width` and `scrollbar-color` must stay unset: they turn this off.
+ * Safari on iPad and iPhone does not support it and keeps the bar that fades.
+ */
+.table-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.table-scroll::-webkit-scrollbar-track,
+.table-scroll::-webkit-scrollbar-corner {
+  background: var(--panel);
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 2px solid var(--panel);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted-foreground) 65%, white);
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover,
+.table-scroll::-webkit-scrollbar-thumb:active {
+  background: var(--muted-foreground);
 }
 
 /* In the base layer so Tailwind min-h-* utilities win. */
@@ -206,6 +488,7 @@ button:disabled {
 .a5-sheet {
   width: 148mm;
   min-height: 210mm;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 /* Preview only: the printed sheet keeps its size. */

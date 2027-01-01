@@ -23,6 +23,7 @@ import {
   type Group,
   type ResultFilter,
 } from "./auction/collectedAuctionDisplay";
+import { RESULT_ROW_LIMIT } from "./auction/collectedAuctionDetailView";
 import { CollectedAuctionAutoMatch } from "./auction/CollectedAuctionAutoMatch";
 import { TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { formatShortDate } from "@/shared/lib/dateFormat";
@@ -45,10 +46,9 @@ const emptyGroupFilters = () => ({
 });
 type GroupFilters = ReturnType<typeof emptyGroupFilters>;
 const groupFilterKeys = Object.keys(emptyGroupFilters());
-const groupDetailParams = ["group", "row", "rowPage", "status"];
+const groupDetailParams = ["group", "row", "status"];
 const groupPageSizes = [10, 20, 50];
 const defaultGroupPageSize = 20;
-const resultRowPageSize = 30;
 
 function writeGroupFilters(params: URLSearchParams, filters: GroupFilters) {
   for (const [key, value] of Object.entries(filters)) {
@@ -58,13 +58,13 @@ function writeGroupFilters(params: URLSearchParams, filters: GroupFilters) {
   }
 }
 
-const selectionLabel = "font-semibold underline-offset-4 hover:underline";
+const selectionLabel = "underline-offset-4 hover:underline";
 
 const groupColumns: ColumnDef<Group>[] = [
   {
     accessorKey: "auctionDate",
     header: "경매일",
-    size: 104,
+    size: 80,
     cell: ({ row }) => (
       <button
         type="button"
@@ -78,25 +78,32 @@ const groupColumns: ColumnDef<Group>[] = [
   {
     accessorKey: "auctionHouseName",
     header: "경매장",
-    size: 88,
+    size: 112,
+    meta: { cellClassName: "font-semibold" },
     cell: ({ row }) => row.original.auctionHouseName ?? "미확인",
   },
   {
     accessorKey: "resultCount",
     header: "결과",
-    size: 40,
+    size: 48,
     meta: { align: "right" },
   },
   {
     accessorKey: "pendingCount",
     header: "대기",
-    size: 40,
+    cell: ({ row }) => (
+      <LeftCount value={row.original.pendingCount} className="text-info" />
+    ),
+    size: 48,
     meta: { align: "right" },
   },
   {
     accessorKey: "reviewCount",
     header: "검토",
-    size: 40,
+    cell: ({ row }) => (
+      <LeftCount value={row.original.reviewCount} className="text-warning" />
+    ),
+    size: 48,
     meta: { align: "right" },
   },
   {
@@ -107,6 +114,25 @@ const groupColumns: ColumnDef<Group>[] = [
     cell: ({ row }) => numberLabel(row.original.totalSaleAmount),
   },
 ];
+
+/** Results still to handle: coloured only while there are any. */
+function LeftCount({
+  value = 0,
+  className,
+}: {
+  value?: number;
+  className: string;
+}) {
+  return (
+    <span
+      className={
+        value > 0 ? `font-semibold ${className}` : "text-muted-foreground"
+      }
+    >
+      {value.toLocaleString("ko-KR")}
+    </span>
+  );
+}
 
 function pageNumber(value: string | null) {
   const page = Number(value);
@@ -170,7 +196,6 @@ export function SalesAuctionResultsPage() {
   const size = groupPageSizes.includes(requestedSize)
     ? requestedSize
     : defaultGroupPageSize;
-  const rowPage = pageNumber(params.get("rowPage"));
   const statusParam = params.get("status");
   const status =
     statusParam === "MATCH_PENDING" ||
@@ -259,11 +284,11 @@ export function SalesAuctionResultsPage() {
     auctionHouseId: selected?.auctionHouseId ?? "",
     auctionNumber,
     status,
-    page: rowPage,
-    size: resultRowPageSize,
+    page: 0,
+    size: RESULT_ROW_LIMIT,
   });
   const rows = useQuery({
-    queryKey: salesQueryKeys.collectedResults.rowPage(
+    queryKey: salesQueryKeys.collectedResults.rowList(
       selectedGroupKey,
       detailQuery,
     ),
@@ -276,15 +301,15 @@ export function SalesAuctionResultsPage() {
     refetchInterval: 30_000,
   });
 
-  // The original sheets stay reachable from an empty status tab or a later page.
+  // The original sheets stay reachable from an empty status tab.
   const documentQuery = groupQueryString({
     auctionDate: selected?.auctionDate ?? "",
     auctionHouseId: selected?.auctionHouseId ?? "",
     page: 0,
-    size: resultRowPageSize,
+    size: RESULT_ROW_LIMIT,
   });
   const documentRows = useQuery({
-    queryKey: salesQueryKeys.collectedResults.rowPage(
+    queryKey: salesQueryKeys.collectedResults.rowList(
       selectedGroupKey,
       documentQuery,
     ),
@@ -308,7 +333,7 @@ export function SalesAuctionResultsPage() {
   function selectGroup(group: Group) {
     write((next) => {
       next.set("group", groupKey(group));
-      for (const name of ["row", "rowPage", "status"]) next.delete(name);
+      for (const name of ["row", "status"]) next.delete(name);
       openMobileDetailParam(next);
     }, "push");
   }
@@ -318,19 +343,14 @@ export function SalesAuctionResultsPage() {
     write((next) => {
       if (value) next.set("status", value);
       else next.delete("status");
-      next.delete("rowPage");
       next.delete("row");
     }, "push");
   }
 
-  /** 직접 추가한 줄은 목록 끝에 붙으므로 마지막 쪽에서 고른다. */
+  /** 직접 추가한 줄은 목록 끝에 붙는다. 상태 탭에 가려지지 않게 전체에서 고른다. */
   function selectAddedRow(resultId: number) {
-    const before =
-      (selected?.resultCount ?? 0) + (selected?.excludedCount ?? 0);
     write((next) => {
       next.delete("status");
-      if (auctionNumber) next.delete("rowPage");
-      else next.set("rowPage", String(Math.floor(before / resultRowPageSize)));
       next.set("row", String(resultId));
     }, "push");
   }
@@ -339,8 +359,10 @@ export function SalesAuctionResultsPage() {
     <main className="h-full min-h-0">
       <TabLayout>
         <TabSplit
+          flush
           mobileDetail
-          columns="lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]"
+          resizeKey="sales.auctionResults"
+          columns="lg:grid-cols-[minmax(20rem,0.8fr)_minmax(0,1.2fr)]"
         >
           <section
             className="flex min-h-0 min-w-0 flex-col"
@@ -348,7 +370,7 @@ export function SalesAuctionResultsPage() {
           >
             <DataTable
               pageList
-              title="경매 결과 목록"
+              title="경매 결과"
               actions={
                 <CollectedAuctionAutoMatch
                   enabled={groups.data?.sourceConfigured === true}
@@ -356,7 +378,7 @@ export function SalesAuctionResultsPage() {
               }
               totalLabel={
                 groups.data?.sourceConfigured
-                  ? `총 ${totalElements.toLocaleString("ko-KR")}건`
+                  ? `${totalElements.toLocaleString("ko-KR")}건`
                   : undefined
               }
               settingsKey="sales.faxAuctionResultGroups"
@@ -407,7 +429,7 @@ export function SalesAuctionResultsPage() {
                       <span
                         className={
                           (group.pendingCount ?? 0) > 0
-                            ? "font-semibold text-warning"
+                            ? "font-semibold text-info"
                             : ""
                         }
                       >
@@ -417,7 +439,7 @@ export function SalesAuctionResultsPage() {
                       <span
                         className={
                           (group.reviewCount ?? 0) > 0
-                            ? "font-semibold text-destructive"
+                            ? "font-semibold text-warning"
                             : ""
                         }
                       >
@@ -502,8 +524,7 @@ export function SalesAuctionResultsPage() {
             loading={rows.isPending}
             error={rows.error?.message}
             status={status}
-            page={rowPage}
-            hasNext={rows.data?.hasNext}
+            truncated={rows.data?.hasNext}
             onStatusChange={selectStatus}
             onRowAdded={selectAddedRow}
             onSelect={(row) =>
@@ -517,12 +538,6 @@ export function SalesAuctionResultsPage() {
               )
             }
             onClearRow={() => write((url) => url.delete("row"))}
-            onPageChange={(value) =>
-              write((url) => {
-                url.set("rowPage", String(value));
-                url.delete("row");
-              }, "push")
-            }
           />
         </TabSplit>
       </TabLayout>

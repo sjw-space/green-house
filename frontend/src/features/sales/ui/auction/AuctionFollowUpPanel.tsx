@@ -58,11 +58,11 @@ export function AuctionFollowUpPanel({
       params.set("arrivalPage", String(value));
     }, "push");
   }
-  const feedback = (
+  const feedback = (state.pendingRequest || state.mutationError) && (
     <>
       {state.pendingRequest ? (
         <div
-          className="rounded border border-amber-300 bg-amber-50 p-3 text-sm"
+          className="rounded-sm border border-warning/40 bg-warning-soft p-3 text-sm"
           role="status"
         >
           <p>
@@ -81,7 +81,10 @@ export function AuctionFollowUpPanel({
         </div>
       ) : null}
       {state.mutationError ? (
-        <p role="alert" className="text-sm whitespace-pre-line text-red-700">
+        <p
+          role="alert"
+          className="text-sm whitespace-pre-line text-destructive"
+        >
           {state.mutationError.message}
         </p>
       ) : null}
@@ -102,17 +105,24 @@ export function AuctionFollowUpPanel({
         selectedMethod: summary?.method ?? null,
       })}
       {state.followUp.isPending ? (
-        <p role="status">후속 처리를 불러오는 중입니다.</p>
+        <p
+          role="status"
+          className="px-(--pane-x) pb-2 text-sm text-muted-foreground"
+        >
+          후속 처리를 불러오는 중입니다.
+        </p>
       ) : null}
       {state.followUp.error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="px-(--pane-x) pb-2 text-sm text-destructive">
           {state.followUp.error.message}{" "}
           <button type="button" onClick={() => void state.followUp.refetch()}>
             다시 조회
           </button>
         </p>
       ) : null}
-      {!showReturnInfo ? feedback : null}
+      {!showReturnInfo && feedback ? (
+        <div className="space-y-2 px-(--pane-x) pb-2">{feedback}</div>
+      ) : null}
       {showReturnInfo && summary ? (
         <AuctionFarmReturnDialog
           lot={lot}
@@ -147,6 +157,7 @@ export function AuctionFollowUpPanel({
           lot={lot}
           summary={summary}
           blocked={blocked}
+          unanswered={state.pendingRequest != null && !state.saving}
           saving={state.saving}
           onClose={() => setDialog(null)}
           onReturnFocus={() => {

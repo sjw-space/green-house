@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Save } from "lucide-react";
 import type {
   BusinessPartner,
   PartnerSettlementSettings,
@@ -10,6 +9,7 @@ import {
   getPartnerSettlementSettings,
   updatePartnerSettlementSettings,
 } from "../../api/salesApi";
+import { DetailField, DetailFields } from "@/shared/ui/DetailCard";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
 import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
@@ -140,7 +140,7 @@ export function PartnerPrintSettingsSection({
       >
         <div>
           {embedded ? (
-            <h3 className="text-sm font-bold text-[#26342b]">
+            <h3 className="text-sm font-bold lg:font-semibold">
               {mode === "edit" ? "인쇄 수정" : "인쇄 설정"}
             </h3>
           ) : (
@@ -164,8 +164,8 @@ export function PartnerPrintSettingsSection({
           {/* TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 정산 값은 기존 값 그대로 저장한다. */}
           {partner.partnerType === "AUCTION_HOUSE" ? (
             <>
-              <section className="rounded-md border border-[#d9e2d7] bg-muted p-3">
-                <h4 className="text-sm font-bold text-[#26342b]">
+              <section>
+                <h4 className="text-sm text-muted-foreground lg:text-meta">
                   출하 전표 인쇄
                 </h4>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -221,12 +221,7 @@ export function PartnerPrintSettingsSection({
           )}
 
           <div className="flex justify-end">
-            <Button
-              className="gap-1.5 px-3 text-xs"
-              type="submit"
-              disabled={saving}
-            >
-              <Save className="h-3.5 w-3.5" />
+            <Button type="submit" disabled={saving}>
               {saving ? "저장 중" : "설정 저장"}
             </Button>
           </div>
@@ -240,7 +235,7 @@ export function PartnerPrintSettingsSection({
 
       {message ? (
         <p
-          className={`${embedded ? "mt-3" : "mx-4 mb-4"} text-xs font-semibold text-[#55645a]`}
+          className={`${embedded ? "mt-3" : "mx-4 mb-4"} text-sm text-foreground-subtle`}
         >
           {message}
         </p>
@@ -264,7 +259,9 @@ function FieldHint({
   return (
     <p
       className={`mt-1 text-[11px] ${
-        tone === "warning" ? "text-[#c26a1a]" : "text-[#7a867d]"
+        tone === "warning"
+          ? "text-warning"
+          : "text-muted-foreground lg:text-meta"
       } ${className}`}
     >
       {children}
@@ -280,22 +277,23 @@ function PrintReadView({
   auctionHouse: boolean;
 }) {
   return (
-    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-      <ReadField
+    <DetailFields inset={false} className="mt-2">
+      <DetailField
         label="전표 기본 양식"
         value={
           auctionHouse ? printTemplateLabel(settings.printTemplate) : "기본 A5"
         }
       />
       {auctionHouse ? (
-        <ReadField
+        <DetailField
           label="출하자 기본값"
           value={[settings.shipperCode, settings.shipperName]
             .filter(Boolean)
             .join(" · ")}
+          hideWhenEmpty={false}
         />
       ) : null}
-    </div>
+    </DetailFields>
   );
 }
 
@@ -306,30 +304,4 @@ function printTemplateLabel(
     return "양재 경매장 출하 양식";
   }
   return "기본 A5";
-}
-
-function ReadField({
-  className = "",
-  hint,
-  label,
-  value,
-}: {
-  className?: string;
-  hint?: string;
-  label: string;
-  value: ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <p className="text-[11px] font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 min-h-[20px] text-sm font-semibold text-foreground">
-        {displayValue(value)}
-      </p>
-      {hint ? <p className="mt-1 text-[11px] text-[#7a867d]">{hint}</p> : null}
-    </div>
-  );
-}
-
-function displayValue(value: ReactNode) {
-  return value == null || value === "" ? "-" : value;
 }

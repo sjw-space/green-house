@@ -63,7 +63,8 @@ function DesktopFarmStatus({
   const [panelPinned, setPanelPinned] = useState(false);
 
   return (
-    <div className="relative h-full min-h-0 overflow-hidden">
+    // `isolate`: the high z-index of the map and its panels stays below the windows.
+    <div className="relative isolate h-full min-h-0 overflow-hidden">
       {map.errorMessage ? (
         <div className="absolute top-3 left-1/2 z-[1200] -translate-x-1/2 rounded-md border border-[#c25a3c] bg-destructive-soft p-3 text-sm text-[#8f2f19] shadow">
           {map.errorMessage}

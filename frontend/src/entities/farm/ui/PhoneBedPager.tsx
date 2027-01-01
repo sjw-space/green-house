@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { OrchidManagementBedOrderItem } from "@/entities/farm/types";
-import { Button } from "@/shared/ui/primitives/button";
+import { cn } from "@/shared/lib/cn";
 
 type BedOrder = Pick<
   OrchidManagementBedOrderItem,
@@ -43,61 +43,62 @@ export function PhoneBedPager({
   }
 
   return (
-    <div className="flex items-center gap-2 lg:hidden">
-      <select
-        aria-label="동 이동"
-        className="h-10 shrink-0 rounded-md border border-input bg-white px-2 font-semibold"
-        value={active?.houseId ?? ""}
-        onChange={(event) => selectHouse(Number(event.target.value))}
-      >
-        {houses.map((house) => (
-          <option key={house.houseId} value={house.houseId}>
-            {house.houseNumber}동
-          </option>
-        ))}
-      </select>
-      <div className="flex min-w-0 flex-1 items-center">
-        <Button
-          aria-label={stops ? "이전 검색 결과" : "이전 다이"}
-          variant="outline"
-          size="icon-sm"
-          className="size-10"
-          disabled={previous == null}
-          type="button"
-          onClick={() => {
-            if (previous != null) onSelectIndex(previous);
-          }}
+    <div className="flex h-11 rounded-sm border border-input bg-white *:border-input *:not-first:border-l lg:hidden">
+      <div className="relative shrink-0">
+        <select
+          aria-label="동 이동"
+          className="h-full appearance-none rounded-l-[3px] bg-transparent pr-8 pl-3 outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+          value={active?.houseId ?? ""}
+          onChange={(event) => selectHouse(Number(event.target.value))}
         >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-        </Button>
-        <p
-          aria-live="polite"
-          className="min-w-0 flex-1 text-center text-sm leading-tight font-bold"
-        >
-          <span className="whitespace-nowrap">
-            {active ? `${active.houseNumber}동 ${active.number}다이` : ""}
-          </span>{" "}
-          <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-            {stops ? "검색 " : ""}
-            {position >= 0 ? `${position + 1} / ` : ""}
-            {counted.length}
-            {stops ? "곳" : ""}
-          </span>
-        </p>
-        <Button
-          aria-label={stops ? "다음 검색 결과" : "다음 다이"}
-          variant="outline"
-          size="icon-sm"
-          className="size-10"
-          disabled={next == null}
-          type="button"
-          onClick={() => {
-            if (next != null) onSelectIndex(next);
-          }}
-        >
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
-        </Button>
+          {houses.map((house) => (
+            <option key={house.houseId} value={house.houseId}>
+              {house.houseNumber}동
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2"
+        />
       </div>
+      <button
+        aria-label={stops ? "이전 검색 결과" : "이전 다이"}
+        className={stepClassName}
+        disabled={previous == null}
+        type="button"
+        onClick={() => {
+          if (previous != null) onSelectIndex(previous);
+        }}
+      >
+        <ChevronLeft className="size-5" aria-hidden="true" />
+      </button>
+      <p
+        aria-live="polite"
+        className="min-w-0 flex-1 self-stretch text-center text-sm leading-[2.625rem] font-semibold whitespace-nowrap"
+      >
+        {active ? `${active.houseNumber}동 ${active.number}다이` : ""}{" "}
+        <span className="text-meta font-normal text-label">
+          {stops ? "검색 " : ""}
+          {position >= 0 ? `${position + 1} / ` : ""}
+          {counted.length}
+          {stops ? "곳" : ""}
+        </span>
+      </p>
+      <button
+        aria-label={stops ? "다음 검색 결과" : "다음 다이"}
+        className={cn(stepClassName, "rounded-r-[3px]")}
+        disabled={next == null}
+        type="button"
+        onClick={() => {
+          if (next != null) onSelectIndex(next);
+        }}
+      >
+        <ChevronRight className="size-5" aria-hidden="true" />
+      </button>
     </div>
   );
 }
+
+const stepClassName =
+  "flex w-11 shrink-0 items-center justify-center text-foreground outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-primary)] disabled:text-foreground-subtle disabled:opacity-50";

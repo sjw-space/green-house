@@ -48,9 +48,10 @@ export function SalesAuctionPage({ actions }: { actions?: ReactNode }) {
         <TabStack>
           <TabError message={tracking.error} />
           <TabSplit
-            columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(420px,0.85fr)]"
-            gap="gap-3"
+            flush
+            columns="lg:grid-cols-[minmax(0,1.86fr)_minmax(26.25rem,1fr)]"
             mobileDetail
+            resizeKey="sales.auction"
           >
             {/* The photo lies over the list, which stays mounted to keep its scroll. */}
             <div className="max-lg:contents lg:relative lg:grid lg:min-h-0 lg:min-w-0">

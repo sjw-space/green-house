@@ -1,6 +1,8 @@
 import { useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { Check } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
+import { folderTabClass } from "@/shared/ui/FilterTabs";
 
 export type WorkRecordNavigationItem = {
   key: string;
@@ -61,7 +63,8 @@ export function WorkRecordVarietyNavigation({
 
   return (
     <div
-      className="flex min-w-0 flex-1 cursor-grab flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 select-none active:cursor-grabbing"
+      data-folder-tabs
+      className="scrollbar-hidden -mb-px flex min-w-0 flex-1 cursor-grab flex-nowrap gap-1 overflow-x-auto overscroll-x-contain select-none active:cursor-grabbing"
       onPointerCancel={stopDrag}
       onPointerDown={startDrag}
       onPointerMove={drag}
@@ -71,11 +74,11 @@ export function WorkRecordVarietyNavigation({
         const active = item.key === activeKey;
         return (
           <button
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
-              active
-                ? "border-primary bg-secondary text-[#10783a]"
-                : "border-[#d4ddd3] bg-white text-foreground-subtle hover:bg-muted"
-            }`}
+            className={cn(
+              folderTabClass(active),
+              "mb-0 inline-flex items-center gap-1.5",
+            )}
+            aria-pressed={active}
             key={item.key}
             style={{ WebkitTapHighlightColor: "transparent" }}
             type="button"
@@ -88,7 +91,10 @@ export function WorkRecordVarietyNavigation({
             }}
           >
             {item.completed ? (
-              <Check className="h-4 w-4 text-primary" aria-hidden="true" />
+              <>
+                <Check className="size-4 text-primary" aria-hidden="true" />
+                <span className="sr-only">입력함</span>
+              </>
             ) : null}
             {item.label}
           </button>

@@ -183,7 +183,7 @@ export const salesQueryKeys = {
     group: (query: string) =>
       ["sales", "fax-auction-result-groups", "one", query] as const,
     rows: ["sales", "fax-auction-result-rows"] as const,
-    rowPage: (groupKey: string | undefined, query: string) =>
+    rowList: (groupKey: string | undefined, query: string) =>
       ["sales", "fax-auction-result-rows", groupKey, query] as const,
     reviews: ["sales", "collected-auction-review"] as const,
     review: (resultId?: number | null) =>

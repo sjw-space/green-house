@@ -584,7 +584,7 @@ src/
 - 작업 유형 응답은 등록 가능 모드, 워크플로, 대상 종류, 설정 수정 가능 여부를 제공한다. 프론트엔드는 작업 코드 목록을 다시 조합하지 않고 이 capability로 등록 화면과 실행 화면을 구성한다.
 - 프론트 API 호출은 인증 요청을 제외하고 공통 `requestApi`를 사용해 쿠키·클라이언트 식별자·인증 만료·오류 메시지 처리를 공유한다.
 - React Query key는 feature별 key factory(`salesQueryKeys`, `workRecordQueryKeys`, `inventoryQueryKeys`)와 `entities/farm`의 `farmQueryKeys`로 만든다. 다른 feature가 무효화하는 key root는 `farmMutationQueryKeys`에 두고 각 feature factory가 이를 파생한다. 컴포넌트에 key 배열 리터럴을 직접 쓰지 않는다.
-- 모달은 공통 Radix Dialog 기반을 우선 사용해 포커스 트랩, Esc 닫기, 포커스 복귀를 보장한다.
+- 창(모달)은 공통 Radix Dialog 기반 위의 `shared/ui/DialogFrame`을 사용해 모양, 닫기 규칙, 포커스 트랩, 포커스 복귀를 맞춘다. 기준은 5.1의 `창`을 따른다.
 - 확인 질문은 `window.confirm` 대신 `shared/ui/ConfirmDialog`의 `useConfirm()`을 사용한다. 작성 중 폼 닫기는 `DISCARD_DRAFT_CONFIRM`을 공유한다.
 - 검증·실패 메시지는 `window.alert` 대신 관련 입력이나 상세 영역 옆에 `shared/ui/InlineError`로 표시한다.
 - 화면별 복잡한 상태는 페이지 내부에 몰아넣지 않는다.
@@ -654,7 +654,8 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - page나 section이 조회 상태, form state, dialog state, 도메인 변환을 모두 소유하면 응집된 feature hook 또는 하위 section으로 나눈다. hook 하나가 모든 화면 상태와 callback을 반환하는 God Object가 되지 않게 한다.
 - 동일한 변경 이유가 두 feature 이상에서 반복될 때만 `shared`로 이동한다. 농장 도메인 공통 타입·UI는 `entities/farm`, 한 feature에만 필요한 추상화는 해당 feature에 유지한다.
 - 작업 등록과 판매 전표의 위치별 난 묶음 다중 선택은 `entities/farm`의 공통 선택 화면을 사용한다. 작업의 자동·사용자 그룹 조회와 선택 계약은 Work feature가 제공하고, 판매는 판매 대상 API의 허용 묶음·가용 수량을 위치 자료에 연결한다. 공통 화면은 선택과 배치 표현만 담당하며 업무 API·예약·배분 처리를 소유하지 않는다.
-- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(primary 강조는 하나)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 다음 기준으로 둔다. 폭이 좁은 패널과 휴대폰에서는 대개 `primaryAction`만 밖에 남는다.
+- 목록과 상세가 나란히 있는 화면은 `TabSplit`에 `resizeKey`를 주어 너비를 조절하게 한다. 끈 너비는 열 설정처럼 그 기기의 localStorage에만 두고 URL이나 서버에 저장하지 않는다.
+- 목록 옆 상세 패널(`shared/ui/DetailCard`)은 `title`에 선택 대상을 식별하는 이름을 두고, 목록과 겹치는 식별자·유형·일자는 `meta`, 상태는 `status`, 핵심 수치는 `DetailStats`(크기는 모두 같고, 남은 일을 세는 수치만 1 이상일 때 색을 쓴다)에 둔다. 속성은 `DetailFields`로 패널 폭에 맞춰 여러 열로 배치하고 빈 값은 숨기며, 등록·수정일은 `DetailFooterMeta`로 내린다. 메모처럼 길이가 다양한 텍스트는 `DetailNote`로 한 줄 표시 후 펼친다. 헤더 작업 버튼은 다음 기준으로 둔다. 폭이 좁은 패널과 휴대폰에서는 대개 `primaryAction`만 밖에 남는다.
   - `primaryAction`은 항상 보이며 하나만 둔다. 지금 가능한 다음 단계 작업(출고·출하 완료, 경매 결과 매칭, 포트 작업 실행, 배분 추가 등)이 있으면 그 작업을 강조색(`tone="primary"`)으로 두고, 없으면 그 패널에서 가장 자주 쓰는 일반 작업(기본 정보는 수정, 전표는 인쇄)을 둔다.
   - `actions`는 폭이 부족하면 뒤에서부터 `⋯` 메뉴로 모인다. 일반 작업 → 되돌릴 수 있는 상태 전환 → 되돌릴 수 없는 작업(취소·삭제, 되살릴 수 없는 비활성화) 순서로 두어 위험한 작업이 먼저 접히게 한다. 되돌릴 수 없는 작업은 `tone="danger"`와 확인 창을 쓴다.
   - 편집 중에는 `primaryAction` 자리에 취소만 두고 `actions`는 숨긴다.
@@ -668,22 +669,34 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 - 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 카드에서 여러 열을 한 줄로 합쳐 보여줄 때는 열의 `meta.cardLine`을 쓴다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
 - 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
 - 휴대폰의 뒤로가기는 한 번에 맨 위에 열린 것 하나만 닫는다(`shared/lib/backLayers.ts`). `Dialog`와 시트는 자동으로 적용되어 `onOpenChange(false)`를 부르므로, 저장 중에 막거나 작성 중인 내용을 버릴지 묻는 규칙은 닫기 버튼과 같은 함수에 둔다. `Dialog`가 아닌 패널과 창 안의 단계는 `useBackLayer(open, onBack)`을 붙이고, 열림 상태가 URL에 있어 자기 기록이 있는 시트는 `backLayer={false}`로 뺀다. 창이 열린 동안에는 방문 기록이 하나씩 더 있으므로 `history.back()`·`go()`·`pushState()`·`replaceState()`를 직접 부르지 않고 `useUrlSearchParamsWriter`나 `backLayers()`의 `write`·`traverse`를 쓴다. 창을 닫으면서 `router.refresh()`를 할 때는 기록 이동이 새로고침을 취소하지 않도록 `afterClosing`으로 미룬다.
-- 휴대폰에서 입력하다가 뒤로가기를 누르면, 바꾼 것이 없으면 그냥 닫고, 있으면 버릴지 묻고, 저장 중이면 닫지 않는다. 입력을 받는 창에는 `Dialog`의 `confirmDiscard`와 `saving`을 넣고, 닫아도 입력이 남는 창은 `onDiscard`에서 비운다. 상세 안에서 바로 고치는 화면은 `useEditBack`을 붙인다. 이때 뒤로가기는 수정만 끝내고 상세에 남으며, `‹ 목록`은 같은 확인을 거쳐 목록으로 간다. 창의 `‹`·`✕`·바깥 누름도 똑같이 묻는다. 상세 안 수정의 취소 버튼, ESC와 PC 화면은 묻지 않는다. PC에서도 묻는 창은 `onOpenChange`에서 직접 처리하고 `confirmDiscard`를 켜지 않는다.
-- 휴대폰의 창은 세 가지 모양만 쓴다. `DialogContent`에 `phoneScreen`이나 `phoneSheet`를 넘기면 1024px 미만에서만 모양이 바뀌고 PC·가로 태블릿은 그대로다.
+- 휴대폰에서 입력하다가 뒤로가기를 누르면, 바꾼 것이 없으면 그냥 닫고, 있으면 버릴지 묻고, 저장 중이면 닫지 않는다. 입력을 받는 창에는 `DialogFrame`의 `form`과 `saving`(직접 만든 창은 `Dialog`의 `confirmDiscard`와 `saving`)을 넣고, 닫아도 입력이 남는 창은 `onDiscard`에서 비운다. 상세 안에서 바로 고치는 화면은 `useEditBack`을 붙인다. 이때 뒤로가기는 수정만 끝내고 상세에 남으며, `‹ 목록`은 같은 확인을 거쳐 목록으로 간다. 창의 `‹`·`✕`·바깥 누름도 똑같이 묻는다. 창은 PC에서도 같은 규칙을 따르며(아래 `창`), 상세 안 수정은 취소 버튼과 PC에서 묻지 않는다.
+- 휴대폰의 창은 세 가지 모양만 쓴다. `DialogFrame`은 `phoneBack`이 있으면 전체 화면, 없으면 아래 시트가 된다. 직접 만든 창은 `DialogContent`에 `phoneScreen`이나 `phoneSheet`를 넘긴다. 1024px 미만에서만 모양이 바뀌고 PC·가로 태블릿은 그대로다.
   - 전체 화면(`phoneScreen`): 여러 칸을 입력하거나 목록·배치도에서 고르는 창. 왼쪽 위 `‹ 이전 화면 이름`으로만 돌아간다. 창 위에 연 창은 바로 아래 창의 이름이 자동으로 붙고, 창 안의 단계는 `Dialog`의 `onStepBack`으로 되돌린다.
   - 아래 시트(`phoneSheet`, 휴대폰 전용이면 `SheetContent title`): 하나를 고르거나 한두 칸을 입력하는 창. 오른쪽 위 `✕`로 닫는다.
   - 가운데 창(둘 다 없음): 예·아니요만 묻는 확인 창.
-  - 본문은 `DialogBody`, 단추는 아래에 붙는 `DialogActions`(시트는 `SheetActions`)에 넣는다. PC용 머리글과 닫기만 하는 단추는 `max-lg:hidden`으로 숨긴다. `‹`·`✕`·바깥 누름은 뒤로가기와 같은 함수를 쓰므로 화면에서 따로 처리하지 않는다.
+  - 직접 만든 창의 본문은 `DialogBody`, 단추는 아래에 붙는 `DialogActions`(시트는 `SheetActions`)에 넣는다. PC용 머리글과 닫기만 하는 단추는 `max-lg:hidden`으로 숨긴다. `‹`·`✕`·바깥 누름은 뒤로가기와 같은 함수를 쓰므로 화면에서 따로 처리하지 않는다.
 - 공통 창(`DialogContent`)은 `translate`가 아니라 여백으로 가운데 맞춘다. `translate`나 `transform`이 있는 창 안에서는 `react-select`의 `position: fixed` 목록이 화면이 아니라 창을 기준으로 놓여 엉뚱한 곳에 열린다. 화면별 `className`에도 `translate-*`를 넣지 않고, 한쪽에 붙이는 창은 `right-auto m-0`처럼 위치와 여백으로 맞춘다. 창 안의 팝오버는 공통 `popover`를 쓰면 창 안에 그려지고 Esc가 팝오버만 닫는다. 도움말은 `InfoPopover`로 넣는다.
 - 조작 방식이 다른 화면(단계 전환, 아래 시트, 한 번에 하나씩 보는 배치도 등)은 같은 route·URL 계약·model hook을 쓰는 휴대폰 전용 화면을 `features/<기능>/ui/mobile/`에 둔다. 페이지는 `useMobileLayout()`으로 둘 중 하나만 mount한다. 서버는 user agent로 짐작한 화면을 먼저 그리고(`guessMobileLayout`), 브라우저가 실제 폭으로 바로잡는다. 짐작할 수 없는 안드로이드 태블릿은 값이 정해지기 전(null)이므로 로딩 상태를 보여준다. CSS로 두 화면을 함께 mount하지 않는다.
 - 휴대폰의 줄바꿈(낱말 단위)과 입력 글자 크기(iOS 확대를 막는 16px 이상)는 `app/globals.css`에서 한 번에 정한다. 화면마다 따로 지정하지 않는다. 글자 크기를 스스로 정하는 `react-select`만 `shared/ui/reactSelectPhoneFont.ts`를 함께 쓴다.
 - 휴대폰 전용 화면도 업무 판단·계산을 새로 만들지 않는다. 필요한 상태가 데스크톱 컴포넌트 안에 있으면 먼저 feature hook으로 꺼내 함께 쓴다(예: `useMatchingSession`, `usePhotoRegistrationScreen`). 저장 전 입력이 있는 화면은 태블릿 회전으로 기준 폭을 넘어도 입력이 사라지지 않게 hook을 두 화면의 공통 부모에서 호출하고 결과를 넘긴다. 휴대폰에서 지원하지 않는 작업은 숨기지 말고 PC·태블릿에서 할 수 있다고 안내한다. 작업 등록이 여기에 해당하며, 세로로 든 태블릿에서는 쓸 수 있도록 이 구분만 768px(Tailwind `md`)을 기준으로 한다.
 
+#### 창
+
+- 묻고, 알리고, 입력을 받는 창은 `shared/ui/DialogFrame`을 쓴다. 제목 한 줄, 요약 수치(`facts`), 본문, 단추 한 줄로 이루어진다. 창이 하는 일을 설명하는 한 문장은 `intro`, 단추 옆에 늘 보일 한 줄은 `note`에 둔다. 입력하면서 계속 봐야 하는 값(대상, 남은 수량, 합계)은 본문이 아니라 `facts`에 둔다. 값이 대상 이름 하나뿐이면 `facts` 대신 제목 옆 `context`에 쓴다. 사진·배치도·인쇄처럼 자기 배치가 있는 창만 `DialogContent`를 직접 쓰되 제목 줄은 `DialogTitleBar`로 맞추고, 예·아니요만 묻는 창은 `useConfirm()`을 쓴다.
+- 창 바탕은 흰색이고, 테두리 있는 상자는 입력하거나 누르는 것에만 쓴다. 읽기만 하는 값·목록·표·안내문에는 상자를 두르지 않는다. 함께 읽는 입력끼리 `CardFields` 하나에 모으고, 그 안은 `CardRow`(한 줄에 하나 또는 `columns={2}`)에 `FormField`를 넣는다. 라벨은 왼쪽에 놓이고 칸마다의 테두리는 없다. 고칠 수 없는 값은 꺼진 입력이 아니라 글자로 보여 준다. 줄 전체를 쓰는 입력은 `CardRow`를 따로 만든다. 상자·입력의 모양과 간격은 이 부품들이 정하므로 창에서 다시 지정하지 않는다.
+- 늘 보여야 하는 선택지가 2~4개면 `SegmentedRadio`, 그보다 많으면 select를 쓴다. 체크박스·단추·문장 한 줄은 `CardLine`, 상자 아래 설명은 `CardHint`, 목록은 `DialogList`, 표는 `DialogTable`(첫 열은 `RowNoHead`·`RowNo`), 그 밖의 내용은 `DialogCard`에 둔다. 표 안에서 바로 입력하는 칸은 `tableControlClassName`을 준다. 구역 제목은 `DialogSection`, 놓치면 안 되는 안내는 `DialogNotice`의 `tone`으로 표시한다.
+- 상자에서 여는 다른 창은 공통 창이 `OutsideCardFields`로 감싸므로 상자 모양을 물려받지 않는다. 상자 안 select의 펼친 목록은 `globals.css`에서 꾸미며, 이를 지원하지 않는 브라우저에서는 브라우저 기본 목록이 나온다.
+- 저장 단추는 `actions`에 두고 `form={id}`로 폼과 연결한다. 저장 실패와 조회 실패는 `error`로 넘겨 단추 옆에서 보이게 하고, 창 안에 다른 `alert`를 만들지 않는다. 필요한 자료를 불러오는 동안은 `DialogStatus`를 쓴다.
+- 저장 단추가 없는 창은 둘로 나눈다. 고르면 바로 다음으로 넘어가는 창(전표 등록 방법, 합칠 품종)은 `picking`을 주어 단추 줄 없이 ✕로 닫고, 읽고 닫는 창(고칠 수 없는 이유, 이력, 처리 결과)은 `actions`를 비워 테두리 있는 `닫기`를 남긴다. 휴대폰은 둘 다 위쪽의 `‹`나 `✕`로 닫는다.
+- 단계마다 상태가 다른 창은 `DialogWindow` 하나 안에서 단계별로 `DialogFrameLayout`을 그린다. 안쪽 단계는 `onStepBack`을 주며, 이때 닫기 단추는 `돌아가기`가 되고 ✕와 ESC는 창을 닫는다.
+- 닫기 규칙은 PC와 휴대폰이 같다. 저장 중에는 닫히지 않는다. 입력한 것이 있으면 ✕·취소·ESC·뒤로가기는 버릴지 묻고, 없으면 바로 닫는다. 바깥을 누르면 휴대폰은 뒤로가기와 같게 처리하고, PC는 입력한 것이 있을 때 무시한다. 화면에서 `onOpenChange`·`onInteractOutside`로 다시 만들지 않는다. 지도에서 칸을 고르는 것처럼 타이핑이 아닌 입력은 `useMarkEntered()`로 알린다. 응답을 받지 못해 같은 요청을 다시 보내야 하는 상태에서는 입력이 남으므로 묻지 않고, 단추 이름도 `취소` 대신 `닫기`로 둔다.
+- 창에는 z-index를 지정하지 않는다. 모두 같은 값을 쓰고 나중에 연 창이 위에 온다(`eslint.config.mjs`의 `greenhouse/windows`가 막는다). 창보다 높은 z-index를 쓰는 지도 화면은 `isolate`로 감싼다.
+
 #### Form, 오류, 접근성
 
 - form draft와 submit/pending/error는 form 또는 응집된 hook 가까이에 둔다. 수정 초기값을 effect로 계속 동기화하지 않고 dialog key, 명시적 open event, form 초기화 함수 중 하나를 사용한다.
 - submit 중복을 막고 서버 validation 메시지를 공통 API 오류 처리로 노출한다. loading, empty, error를 동시에 참으로 만들 수 있는 별도 boolean 조합보다 Query 상태나 명시적 union을 사용한다.
-- dialog는 `shared/ui/primitives/dialog.tsx`를 사용하고 `fixed inset-0` 오버레이를 직접 만들지 않는다. 작성 중인 폼은 `onInteractOutside`에서 바깥 클릭 닫기를 막고, ESC·닫기 버튼은 확인 후 닫는 요청 함수로 연결한다. 입력에는 label, 아이콘 버튼에는 접근 가능한 이름, 비동기 버튼에는 disabled/pending 상태를 제공한다.
+- dialog는 `shared/ui/primitives/dialog.tsx`를 사용하고 `fixed inset-0` 오버레이를 직접 만들지 않는다. 모양과 닫기 규칙은 위의 `창`을 따른다. 입력에는 label, 아이콘 버튼에는 접근 가능한 이름, 비동기 버튼에는 disabled/pending 상태를 제공한다.
 - 폼 컨트롤은 `primitives/input`·`native-select`·`textarea`, 라벨 묶음은 `shared/ui/FormField`를 사용한다. 기능별 `Field`·`inputClass`를 새로 만들지 않는다. select는 태블릿·고령 사용자를 위해 native select를 유지한다.
 - 버튼은 `primitives/button`의 variant(`default`·`outline`·`secondary`·`ghost`·`destructive`·`destructive-outline`·`link`)를 우선 사용하고, 상태 표시는 `shared/ui/StatusBadge`의 tone으로 표현한다. 도메인 상태→tone 매핑만 feature에 둔다.
 - 색상은 `app/globals.css`의 테마 토큰(`primary`, `foreground-subtle`, `border`, `input`, `muted`, `destructive`, `success`·`info`·`warning`·`neutral` 등)을 사용하고 hex 임의값을 새로 추가하지 않는다. 기존 hex는 수정하는 파일부터 토큰으로 옮긴다.

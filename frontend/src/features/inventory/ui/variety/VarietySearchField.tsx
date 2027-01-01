@@ -1,5 +1,6 @@
 "use client";
 
+import { CardCell, CardFields, CardRow } from "@/shared/ui/CardFields";
 import { useId, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Select from "react-select";
@@ -46,56 +47,60 @@ export function VarietySearchField({
     }));
 
   return (
-    <div data-select-field="" className="space-y-1">
-      <label
-        htmlFor={id}
-        className="block text-xs font-semibold text-foreground-subtle"
-      >
-        {label}
-      </label>
-      <Select<Option, false>
-        autoFocus
-        inputId={id}
-        instanceId={id}
-        inputValue={text}
-        value={null}
-        options={options}
-        filterOption={null}
-        isLoading={query.isFetching}
-        menuPosition="fixed"
-        placeholder="품종명, 별칭, 코드로 검색"
-        loadingMessage={() => "품종 검색 중"}
-        noOptionsMessage={() =>
-          query.isError
-            ? "품종을 불러오지 못했습니다."
-            : "검색 결과가 없습니다."
-        }
-        styles={{
-          ...menuAboveBars,
-          control: (base) => ({
-            ...base,
-            minHeight: 40,
-            borderColor: "#cfd8cc",
-            borderRadius: 6,
-          }),
-          input: (base) => ({ ...base, fontSize: 14, ...phoneFontSize }),
-          placeholder: (base) => ({ ...base, fontSize: 14, ...phoneFontSize }),
-          option: (base, state) => ({
-            ...base,
-            fontSize: 14,
-            color: "#17251b",
-            backgroundColor: state.isFocused ? "#f3f9f3" : "#fff",
-          }),
-        }}
-        onInputChange={(value, action) => {
-          if (action.action === "input-change") setText(value);
-          if (action.action === "input-blur") setText("");
-        }}
-        onChange={(option) => {
-          if (option) onSelect(option.value);
-        }}
-        onMenuOpen={() => revealSelectOnPhone(id)}
-      />
+    <div data-select-field="">
+      <CardFields>
+        <CardRow>
+          <CardCell label={<label htmlFor={id}>{label}</label>}>
+            <Select<Option, false>
+              autoFocus
+              inputId={id}
+              instanceId={id}
+              inputValue={text}
+              value={null}
+              options={options}
+              filterOption={null}
+              isLoading={query.isFetching}
+              menuPosition="fixed"
+              placeholder="품종명, 별칭, 코드로 검색"
+              loadingMessage={() => "품종 검색 중"}
+              noOptionsMessage={() =>
+                query.isError
+                  ? "품종을 불러오지 못했습니다."
+                  : "검색 결과가 없습니다."
+              }
+              styles={{
+                ...menuAboveBars,
+                control: (base) => ({
+                  ...base,
+                  minHeight: 40,
+                  borderColor: "#cfd8cc",
+                  borderRadius: 6,
+                }),
+                input: (base) => ({ ...base, fontSize: 14, ...phoneFontSize }),
+                placeholder: (base) => ({
+                  ...base,
+                  fontSize: 14,
+                  ...phoneFontSize,
+                }),
+                option: (base, state) => ({
+                  ...base,
+                  fontSize: 14,
+                  color: "#17251b",
+                  backgroundColor: state.isFocused ? "#f3f9f3" : "#fff",
+                }),
+              }}
+              onInputChange={(value, action) => {
+                if (action.action === "input-change") setText(value);
+                if (action.action === "input-blur") setText("");
+              }}
+              onChange={(option) => {
+                if (option) onSelect(option.value);
+              }}
+              onMenuOpen={() => revealSelectOnPhone(id)}
+            />
+          </CardCell>
+        </CardRow>
+      </CardFields>{" "}
     </div>
   );
 }

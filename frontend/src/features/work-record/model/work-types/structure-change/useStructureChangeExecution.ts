@@ -12,7 +12,7 @@ import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
   collectPriorResultOrchidGroupIds,
   createExecutionPayload,
-  inferPlacement,
+  defaultResultPlacement,
   inferReleasedPlacement,
   newResultRow,
   savedResultReferencePlacements,
@@ -123,11 +123,29 @@ export function useStructureChangeExecution({
   const [releasedPlacements, setReleasedPlacements] = useState<
     Record<number, FarmPlacementSelection | null>
   >(() =>
-    Object.fromEntries(availableSources.map(({ group }) => [group.id, null])),
+    Object.fromEntries(
+      availableSources.map(({ group, inferredQuantity }) => [
+        group.id,
+        inferReleasedPlacement(group, inferredQuantity),
+      ]),
+    ),
   );
+  const resultRowFor = (
+    group: OrchidGroup,
+    quantity: number,
+    released: FarmPlacementSelection | null | undefined,
+  ) => ({
+    ...newResultRow(group, quantity),
+    placement: defaultResultPlacement(
+      group,
+      quantity,
+      released,
+      operation.workTypeCode,
+    ),
+  });
   const [rows, setRows] = useState<ResultRow[]>(() =>
     availableSources.map(({ group, inferredQuantity }) =>
-      resultRowForOperation(group, inferredQuantity, movement),
+      resultRowFor(group, inferredQuantity, releasedPlacements[group.id]),
     ),
   );
   const [completedDate, setCompletedDate] = useState(
@@ -237,7 +255,7 @@ export function useStructureChangeExecution({
       const quantity = Number(inputQuantities[group.id] || group.quantity);
       setRows((current) => [
         ...current,
-        resultRowForOperation(group, quantity, movement),
+        resultRowFor(group, quantity, releasedPlacements[group.id]),
       ]);
     }
   }
@@ -262,13 +280,15 @@ export function useStructureChangeExecution({
           ? {
               ...row,
               quantity: value,
-              placement: movement
-                ? row.placement
-                : Number(value) < (source?.quantity ?? 0)
-                  ? released
-                  : source
-                    ? inferPlacement(source)
-                    : row.placement,
+              placement:
+                movement || !source
+                  ? row.placement
+                  : defaultResultPlacement(
+                      source,
+                      Number(value),
+                      released,
+                      operation.workTypeCode,
+                    ),
             }
           : row,
       ),
@@ -465,15 +485,6 @@ export function useStructureChangeExecution({
     totalResult,
     worker,
   };
-}
-
-function resultRowForOperation(
-  group: OrchidGroup,
-  quantity: number,
-  movement: boolean,
-) {
-  const row = newResultRow(group, quantity);
-  return movement ? { ...row, placement: null } : row;
 }
 
 export function movementDiscardConfirmation(discardQuantity: number) {

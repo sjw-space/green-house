@@ -1,9 +1,11 @@
 "use client";
 
+import { cn } from "@/shared/lib/cn";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/primitives/input";
 
 type TextFieldProps = {
+  className?: string;
   disabled?: boolean;
   label: string;
   max?: string;
@@ -15,6 +17,7 @@ type TextFieldProps = {
 };
 
 export function TextField({
+  className,
   disabled = false,
   label,
   max,
@@ -25,7 +28,7 @@ export function TextField({
   value,
 }: TextFieldProps) {
   return (
-    <FormField className="text-sm" label={label}>
+    <FormField className={cn("text-sm", className)} label={label}>
       <Input
         disabled={disabled}
         max={max}

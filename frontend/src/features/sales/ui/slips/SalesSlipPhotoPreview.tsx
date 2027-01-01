@@ -74,7 +74,8 @@ export function useSalesSlipItemView({
   const infoError = info.isError ? (
     <p
       role="alert"
-      className="border-b border-border-subtle px-3 py-2 text-sm text-[#9b341e]"
+      data-detail-head
+      className="px-(--pane-x) py-2 text-sm text-destructive max-lg:border-b max-lg:border-border-subtle"
     >
       첨부 사진을 확인하지 못했습니다.{" "}
       <button
@@ -140,9 +141,9 @@ function ItemViewPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white shadow-sm">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-3 py-2">
-        <h2 className="flex h-8 items-center text-base font-bold text-foreground">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white lg:rounded-none lg:border-0">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-3 py-2 max-lg:border-b max-lg:border-border-subtle lg:px-(--pane-x) lg:py-1.5">
+        <h2 className="flex h-8 items-center text-base font-semibold text-foreground lg:text-sm">
           {title}
         </h2>
         <div className="ml-auto">{toggle}</div>

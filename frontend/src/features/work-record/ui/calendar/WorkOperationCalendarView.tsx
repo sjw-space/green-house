@@ -4,8 +4,10 @@ import { EmptyListState } from "@/shared/ui/EmptyListState";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { WorkOperationStatus } from "@/entities/farm/types";
+import type { WorkOperationSummary } from "@/entities/farm/types";
+import { cn } from "@/shared/lib/cn";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { calendarCells, includesDate } from "../../lib/workCalendar";
 import { PhoneWorkCalendar } from "../mobile/PhoneWorkCalendar";
@@ -16,6 +18,10 @@ import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { WorkFilters } from "../WorkFilters";
 import { useWorkFilters } from "../../model/operation/useWorkFilters";
 import { FilterResetButton } from "@/shared/ui/FilterControls";
+import {
+  operationStatusLabel,
+  operationStatusTone,
+} from "../common/workOperationLabels";
 import { WorkOperationDetailPanel } from "../detail/WorkOperationDetailPanel";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -36,6 +42,7 @@ export function WorkOperationCalendarView({
   );
   const operations = operationsQuery.data ?? [];
   const actions = useWorkOperationActions();
+  const mobile = useMobileLayout() === true;
   const month = routeState.month;
   const filters = useWorkFilters(routeState);
   const loading = operationsQuery.isFetching || actions.loading;
@@ -61,86 +68,113 @@ export function WorkOperationCalendarView({
   }
 
   const cells = calendarCells(month);
+  const countLabel = loading
+    ? "확인 중"
+    : `${operations.length.toLocaleString()}건`;
+  const monthControl = (
+    <div className="flex items-center gap-1 lg:gap-0">
+      <Button
+        aria-label="이전 달"
+        variant="outline"
+        size="icon-sm"
+        className="lg:rounded-r-none"
+        type="button"
+        onClick={() => changeMonth(-1)}
+      >
+        <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+      </Button>
+      <h2 className="min-w-32 text-center text-base font-bold text-foreground lg:flex lg:h-8 lg:min-w-20 lg:items-center lg:justify-center lg:border-y lg:border-input lg:text-sm lg:font-semibold lg:tabular-nums">
+        {month}
+      </h2>
+      <Button
+        aria-label="다음 달"
+        variant="outline"
+        size="icon-sm"
+        className="lg:rounded-l-none"
+        type="button"
+        onClick={() => changeMonth(1)}
+      >
+        <ChevronRight
+          className="h-4 w-4"
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+      </Button>
+    </div>
+  );
 
   return (
     <TabLayout>
       <TabError message={error} />
 
       <TabSplit
+        flush
         mobileDetail
+        resizeKey="work.calendar"
         selectionInUrl={false}
-        columns="lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] lg:grid-rows-1"
+        columns="lg:grid-cols-[minmax(0,1.42fr)_minmax(22.5rem,1fr)] lg:grid-rows-1"
       >
         <section
           aria-busy={loading}
-          className="flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white shadow-sm max-lg:h-auto max-lg:min-h-full"
+          className="@container flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white max-lg:h-auto max-lg:min-h-full flush:rounded-none flush:border-0 flush:border-r"
         >
-          <div className="shrink-0 border-b border-[#e7ebe5] px-3 py-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1">
-                <Button
-                  aria-label="이전 달"
-                  variant="outline"
-                  size="icon-sm"
-                  type="button"
-                  onClick={() => changeMonth(-1)}
-                >
-                  <ChevronLeft
-                    className="h-4 w-4"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                </Button>
-                <h2 className="min-w-32 text-center text-base font-bold text-foreground">
-                  {month}
-                </h2>
-                <Button
-                  aria-label="다음 달"
-                  variant="outline"
-                  size="icon-sm"
-                  type="button"
-                  onClick={() => changeMonth(1)}
-                >
-                  <ChevronRight
-                    className="h-4 w-4"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                </Button>
-              </div>
-              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
-                <span className="text-xs font-semibold whitespace-nowrap text-primary">
-                  {loading
-                    ? "확인 중"
-                    : `총 ${operations.length.toLocaleString()}건`}
-                </span>
+          <div className="shrink-0 px-3 py-2 max-lg:border-b max-lg:border-border-subtle flush:px-4">
+            <div
+              data-list-header
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+            >
+              {mobile ? (
+                monthControl
+              ) : (
+                <div className="flex h-8 items-center gap-1 text-[0.9375rem]">
+                  <h2 className="font-semibold">작업</h2>
+                  <span className="whitespace-nowrap text-foreground-subtle">
+                    {countLabel}
+                  </span>
+                </div>
+              )}
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3 list-line:order-2">
+                {mobile ? (
+                  <span className="text-xs whitespace-nowrap text-foreground-subtle">
+                    {countLabel}
+                  </span>
+                ) : null}
                 {headerActions}
               </div>
-            </div>
-            <div className="mt-2">
-              <WorkFilters
-                appliedFilters={routeState.filters}
-                appliedScope={routeState.scope}
-                filters={filters.filters}
-                loading={loading}
-                viewControl={viewControl}
-                showSearch={false}
-                showPeriod={false}
-                onChange={filters.updateFilter}
-                onRemove={(key) => {
-                  actions.clearSelection();
-                  filters.removeAppliedFilter(key);
-                }}
-                onReset={resetAllFilters}
-                onResetFilters={() => {
-                  actions.clearSelection();
-                  filters.removeFilters(["status", "scope"]);
-                }}
-                onSearch={() => {
-                  actions.clearSelection();
-                  filters.search();
-                }}
-              />
+              <div className="basis-full list-line:contents">
+                <WorkFilters
+                  appliedFilters={routeState.filters}
+                  appliedScope={routeState.scope}
+                  filters={filters.filters}
+                  loading={loading}
+                  viewControl={
+                    mobile ? (
+                      viewControl
+                    ) : (
+                      <div className="flex items-center gap-4">
+                        {viewControl}
+                        {monthControl}
+                      </div>
+                    )
+                  }
+                  showSearch={false}
+                  showPeriod={false}
+                  onChange={filters.updateFilter}
+                  onRemove={(key) => {
+                    actions.clearSelection();
+                    filters.removeAppliedFilter(key);
+                  }}
+                  onReset={resetAllFilters}
+                  onResetFilters={() => {
+                    actions.clearSelection();
+                    filters.removeFilters(["status", "scope"]);
+                  }}
+                  onSearch={() => {
+                    actions.clearSelection();
+                    filters.search();
+                  }}
+                />
+              </div>
             </div>
           </div>
 
@@ -149,7 +183,7 @@ export function WorkOperationCalendarView({
             !loading &&
             !error &&
             operations.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-6 text-sm text-[#738077]">
+              <div className="flex flex-col items-center gap-3 px-4 py-6 text-sm text-muted-foreground">
                 <EmptyListState
                   message="이번 달에 작업이 없습니다."
                   filteredMessage="조건에 맞는 작업이 없습니다."
@@ -176,10 +210,15 @@ export function WorkOperationCalendarView({
                 pushMobileDetailPanel();
               }}
             />
-            <div className="grid min-w-[700px] grid-cols-7 max-lg:hidden">
+            <div
+              className="grid min-h-full min-w-[560px] grid-cols-7 max-lg:hidden"
+              style={{
+                gridTemplateRows: `1.875rem repeat(${cells.length / 7}, minmax(6rem, auto))`,
+              }}
+            >
               {WEEKDAYS.map((day) => (
                 <div
-                  className="sticky top-0 z-10 border-r border-b border-[#e6ebe3] bg-muted px-2 py-2.5 text-center text-xs font-semibold text-[#4b584f] last:border-r-0"
+                  className="sticky top-0 z-10 flex h-7.5 items-center justify-center border-b border-border-subtle bg-white text-meta text-muted-foreground"
                   key={day}
                 >
                   {day}
@@ -193,28 +232,25 @@ export function WorkOperationCalendarView({
                   : [];
                 return (
                   <div
-                    className="min-h-24 border-r border-b border-border-subtle p-1.5 last:border-r-0"
+                    className="min-w-0 border-r border-b border-border-subtle px-1 py-1.5 [&:nth-child(7n)]:border-r-0"
                     key={date ?? `blank-${index}`}
                   >
                     {date ? (
-                      <p className="text-xs font-semibold text-muted-foreground">
+                      <p className="px-1.5 text-meta text-muted-foreground tabular-nums">
                         {Number(date.slice(-2))}
                       </p>
                     ) : null}
-                    <div className="mt-1 space-y-1">
+                    <div className="mt-0.5 space-y-0.5">
                       {dayOperations.slice(0, 3).map((operation) => (
-                        <button
-                          className={`block w-full truncate rounded px-1.5 py-1 text-left text-[11px] font-semibold ${actions.selectedId === operation.id ? "bg-primary-strong text-white" : statusClass(operation.status)}`}
+                        <CalendarOperation
                           key={operation.id}
-                          title={operation.title}
-                          type="button"
-                          onClick={() => actions.select(operation.id)}
-                        >
-                          {operation.title}
-                        </button>
+                          operation={operation}
+                          selected={actions.selectedId === operation.id}
+                          onSelect={() => actions.select(operation.id)}
+                        />
                       ))}
                       {dayOperations.length > 3 ? (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="px-1.5 text-meta text-muted-foreground">
                           +{dayOperations.length - 3}건
                         </p>
                       ) : null}
@@ -228,18 +264,47 @@ export function WorkOperationCalendarView({
 
         <WorkOperationDetailPanel
           actions={actions}
-          emptyMessage="상세를 확인할 캘린더 작업을 선택하세요."
+          emptyMessage="상세를 확인할 작업을 선택하세요."
         />
       </TabSplit>
     </TabLayout>
   );
 }
 
-function statusClass(status: WorkOperationStatus) {
-  if (status === "COMPLETED") return "bg-[#e7f6eb] text-[#10783a]";
-  if (status === "IN_PROGRESS") return "bg-[#e6f0ff] text-[#246df2]";
-  if (status === "PAUSED") return "bg-warning-soft text-[#8a5a12]";
-  if (status === "STOPPED" || status === "CANCELED")
-    return "bg-[#f2eeee] text-[#765f5a]";
-  return "bg-border-subtle text-[#435047]";
+/** Work still to do is coloured and says its state; finished work is plain text. */
+function CalendarOperation({
+  operation,
+  selected,
+  onSelect,
+}: {
+  operation: WorkOperationSummary;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const tone = operationStatusTone(operation.status);
+  const open = tone === "blue" || tone === "orange";
+  return (
+    <button
+      aria-pressed={selected}
+      className={cn(
+        "block w-full rounded-sm px-1.5 py-1 text-left text-meta leading-4.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        open && "font-semibold",
+        tone === "blue" && "bg-info-soft text-info",
+        tone === "orange" && "bg-warning-soft text-warning",
+        tone === "green" && "text-foreground-subtle hover:bg-panel",
+        tone === "gray" && "text-muted-foreground hover:bg-panel",
+        selected && "bg-accent font-semibold text-foreground hover:bg-accent",
+      )}
+      title={operation.title}
+      type="button"
+      onClick={onSelect}
+    >
+      <span className="line-clamp-2 break-keep">{operation.title}</span>
+      {operation.status !== "COMPLETED" ? (
+        <span className="block font-normal">
+          {operationStatusLabel(operation.status)}
+        </span>
+      ) : null}
+    </button>
+  );
 }

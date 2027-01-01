@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Layers3, LoaderCircle, Users } from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
 import {
   FarmGroupSelectionDialog,
@@ -19,6 +19,10 @@ import type {
 } from "../../model/types";
 
 import { workRecordQueryKeys } from "@/features/work-record/model/workRecordQueryKeys";
+import { cn } from "@/shared/lib/cn";
+import { InlineError } from "@/shared/ui/InlineError";
+import { Button } from "@/shared/ui/primitives/button";
+
 export function WorkTargetSelectionDialog({
   groups,
   houses,
@@ -173,44 +177,39 @@ function WorkGroupSuggestions({
       {loadingGroups ||
       visibleCollections.length > 0 ||
       visibleDerivedGroups.length > 0 ? (
-        <div>
-          <div
-            className={`flex items-center gap-2 text-xs font-semibold text-[#58705e] ${
-              quickSelectionOpen ? "mb-2" : ""
-            }`}
-          >
-            {normalizedKeyword ? (
-              <span>검색된 그룹</span>
-            ) : (
-              <div
-                aria-expanded={quickSelectionOpen}
-                className="inline-flex items-center gap-1 hover:text-primary"
-                role="button"
-                tabIndex={0}
-                onClick={() => setQuickSelectionOpen((current) => !current)}
-              >
-                빠른 선택
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    quickSelectionOpen ? "" : "-rotate-90"
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-            {loadingGroups ? (
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" />
-            ) : null}
-          </div>
+        <div className="flex min-h-8 items-center gap-3 max-lg:flex-wrap">
+          {normalizedKeyword ? (
+            <span className="shrink-0 text-meta text-label">검색된 그룹</span>
+          ) : (
+            <Button
+              variant="outline"
+              type="button"
+              className="shrink-0"
+              aria-expanded={quickSelectionOpen}
+              onClick={() => setQuickSelectionOpen((current) => !current)}
+            >
+              빠른 선택
+              <ChevronDown
+                className={cn(
+                  "size-4 transition-transform",
+                  !quickSelectionOpen && "-rotate-90",
+                )}
+                aria-hidden="true"
+              />
+            </Button>
+          )}
+          {loadingGroups ? (
+            <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+          ) : null}
           {normalizedKeyword || quickSelectionOpen ? (
-            <div className="flex gap-2 overflow-x-auto">
+            <div className="table-scroll flex min-w-0 gap-5 overflow-x-auto">
               {visibleCollections.map((collection) => {
                 const memberIds = collection.members
                   .map((member) => member.orchidGroupId)
                   .filter((id) => selectableIds.has(id));
                 return (
                   <label
-                    className="flex min-w-52 cursor-pointer items-center gap-2 rounded-md border border-[#d7dfd5] bg-muted px-3 py-2 hover:border-primary"
+                    className="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-sm whitespace-nowrap text-foreground max-lg:h-11"
                     key={`collection-${collection.id}`}
                   >
                     <SelectionCheckbox
@@ -235,17 +234,9 @@ function WorkGroupSuggestions({
                         setKeyword("");
                       }}
                     />
-                    <Users
-                      className="h-4 w-4 shrink-0 text-[#3d6f91]"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-[#26352b]">
-                        {collection.name}
-                      </span>
-                      <span className="block text-[11px] text-[#718077]">
-                        사용자 그룹 · {memberIds.length}묶음
-                      </span>
+                    <span>{collection.name}</span>
+                    <span className="text-meta text-label">
+                      사용자 그룹 · {memberIds.length}묶음
                     </span>
                   </label>
                 );
@@ -260,7 +251,7 @@ function WorkGroupSuggestions({
                   : { checked: false, indeterminate: false };
                 return (
                   <label
-                    className="flex min-w-56 cursor-pointer items-center gap-2 rounded-md border border-[#d7dfd5] bg-muted px-3 py-2 hover:border-primary"
+                    className="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-sm whitespace-nowrap text-foreground max-lg:h-11"
                     key={`derived-${group.groupKey}`}
                   >
                     {loadingGroupKey === group.groupKey ? (
@@ -273,19 +264,11 @@ function WorkGroupSuggestions({
                         onChange={() => void toggleDerivedGroup(group)}
                       />
                     )}
-                    <Layers3
-                      className="h-4 w-4 shrink-0 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-[#26352b]">
-                        {group.varietyName}
-                      </span>
-                      <span className="block truncate text-[11px] text-[#718077]">
-                        자동 그룹 · {group.ageYear ?? "년생 미지정"}
-                        {group.ageYear == null ? "" : "년생"} ·{" "}
-                        {group.potSize ?? "화분 미지정"}
-                      </span>
+                    <span>{group.varietyName}</span>
+                    <span className="text-meta text-label">
+                      자동 그룹 · {group.ageYear ?? "년생 미지정"}
+                      {group.ageYear == null ? "" : "년생"} ·{" "}
+                      {group.potSize ?? "화분 미지정"}
                     </span>
                   </label>
                 );
@@ -296,9 +279,9 @@ function WorkGroupSuggestions({
       ) : null}
 
       {groupError || options.isError ? (
-        <p className="rounded-md bg-destructive-soft px-3 py-2 text-xs text-[#8f2f19]">
+        <InlineError>
           {groupError ?? "그룹 목록을 불러오지 못했습니다."}
-        </p>
+        </InlineError>
       ) : null}
     </>
   );

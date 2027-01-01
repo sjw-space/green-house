@@ -26,13 +26,13 @@ export function InfoPopover({
         type="button"
         aria-label={`${label} 설명`}
         className={cn(
-          "relative inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:after:absolute max-lg:after:-inset-3",
+          "relative inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:after:-inset-3",
           className,
         )}
       >
         <CircleHelp className="size-3.5" aria-hidden="true" />
       </PopoverTrigger>
-      {/* Above dialogs, which are at 1001. */}
+      {/* Above dialogs, which are at 1000. */}
       <PopoverContent className="z-[1500] w-auto max-w-72 px-3 py-2 text-sm font-normal">
         {children}
       </PopoverContent>

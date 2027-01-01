@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, List } from "lucide-react";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import {
   businessMonth,
   readWorkRecordUrlState,
@@ -55,18 +55,8 @@ export function WorkRecordPage() {
     <SegmentedControl
       label="보기 방식"
       options={[
-        {
-          label: "목록",
-          value: "LIST",
-          accessibleLabel: "목록 보기",
-          icon: List,
-        },
-        {
-          label: "캘린더",
-          value: "CALENDAR",
-          accessibleLabel: "캘린더 보기",
-          icon: CalendarDays,
-        },
+        { value: "LIST", label: <ViewLabel>목록</ViewLabel> },
+        { value: "CALENDAR", label: <ViewLabel>달력</ViewLabel> },
       ]}
       value={urlState.view}
       onChange={changeView}
@@ -99,65 +89,11 @@ export function WorkRecordPage() {
   );
 }
 
-function SegmentedControl<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: Array<{
-    description?: string;
-    accessibleLabel?: string;
-    icon?: typeof List;
-    label: string;
-    value: T;
-  }>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
+function ViewLabel({ children }: { children: string }) {
   return (
-    <fieldset>
-      <legend className="sr-only">{label}</legend>
-      <div
-        className={`inline-flex rounded-md border ${
-          options.some((option) => option.icon)
-            ? "h-8 border-border bg-white"
-            : "border-[#d7ded5] bg-muted"
-        }`}
-      >
-        {options.map((option) => {
-          const Icon = option.icon;
-          const selected = option.value === value;
-          return (
-            <button
-              aria-pressed={selected}
-              aria-label={option.accessibleLabel}
-              className={`inline-flex items-center justify-center rounded text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong ${Icon ? "h-full w-8 px-0" : "h-8 px-2"} ${
-                selected
-                  ? Icon
-                    ? "bg-secondary text-primary-strong"
-                    : "bg-white text-primary-strong"
-                  : "text-[#5c6960] hover:text-[#26352b]"
-              }`}
-              key={option.value}
-              title={option.description}
-              type="button"
-              onClick={() => onChange(option.value)}
-            >
-              {Icon ? (
-                <Icon
-                  className="h-4 w-4"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-              ) : (
-                option.label
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
+    <>
+      {children}
+      <span className="sr-only"> 보기</span>
+    </>
   );
 }

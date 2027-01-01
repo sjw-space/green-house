@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useId,
   useState,
   useRef,
   useEffect,
@@ -13,13 +14,9 @@ import { ApiError } from "@/shared/api/client";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame } from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/shared/ui/DataTable";
 import { FilterPanel } from "@/shared/ui/FilterControls";
@@ -121,6 +118,7 @@ function ReceiptPanel({
   const [memo, setMemo] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const cancelFormId = useId();
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const historyTitle = useRef<HTMLElement | null>(null);
   const [cancelId, setCancelId] = useState<number | null>(null);
@@ -503,99 +501,70 @@ function ReceiptPanel({
           </section>
         </>
       )}
-      <Dialog
-        open={cancelId != null}
-        confirmDiscard
-        saving={saving}
-        onOpenChange={(open) => {
-          if (!open && !saving) setCancelId(null);
-        }}
-      >
-        <DialogContent
-          showCloseButton={false}
-          className="max-h-[90vh] overflow-auto rounded-md border border-border p-5"
-          phoneSheet={{ title: "수납 오입력 취소" }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
+      {cancelId != null ? (
+        <DialogFrame
+          title="수납 오입력 취소"
+          context="입력 실수를 정정합니다. 실제 돈을 돌려준 기록은 별도입니다."
+          // A request without an answer keeps its input, to be sent again.
+          form={!pending}
+          saving={saving}
+          error={error}
+          closeLabel="닫기"
+          actions={
+            <Button
+              form={cancelFormId}
+              type="submit"
+              disabled={saving || !!pending}
+            >
+              {saving ? "저장 중" : "오입력 취소 확정"}
+            </Button>
+          }
+          returnFocus={() => {
             const target = returnFocus.current;
             if (target?.isConnected && !target.disabled) target.focus();
             else historyTitle.current?.focus();
           }}
-          onEscapeKeyDown={(e) => {
-            if (saving) e.preventDefault();
-          }}
-          onPointerDownOutside={(e) => {
-            if (saving) e.preventDefault();
-          }}
+          onClose={() => setCancelId(null)}
         >
-          <DialogBody>
-            <DialogTitle className="text-base font-bold max-lg:hidden">
-              수납 오입력 취소
-            </DialogTitle>
-            <DialogDescription className="text-sm text-neutral">
-              입력 실수를 정정합니다. 실제 돈을 돌려준 기록은 별도입니다.
-            </DialogDescription>
-            <form
-              className="max-lg:mt-3 max-lg:flex max-lg:flex-1 max-lg:flex-col"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (cancelId && reason.trim())
-                  void execute(
-                    requests.prepare(partnerId, {
-                      operation: "CANCEL",
-                      receiptId: cancelId,
-                      payload: { correctionDate, reason: reason.trim() },
-                    }),
-                  );
-              }}
-            >
-              <fieldset disabled={saving || !!pending} className="space-y-3">
-                <label className="block">
-                  정정일
-                  <Input
-                    className="mt-1"
-                    type="date"
-                    required
-                    value={correctionDate}
-                    onChange={(e) => setCorrectionDate(e.target.value)}
-                  />
-                </label>
-                <label className="block">
-                  정정 사유
-                  <Input
-                    className="mt-1"
-                    required
-                    maxLength={1000}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="max-lg:h-12 max-lg:w-full max-lg:text-base"
-                  type="submit"
-                >
-                  오입력 취소 확정
-                </Button>
-              </fieldset>
-              {error ? (
-                <p role="alert" className="text-red-700">
-                  {error}
-                </p>
-              ) : null}
-              <Button
-                variant="outline"
-                className="mt-3 max-lg:hidden"
-                disabled={saving}
-                type="button"
-                onClick={() => setCancelId(null)}
-              >
-                닫기
-              </Button>
-            </form>
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
+          <form
+            id={cancelFormId}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (cancelId && reason.trim())
+                void execute(
+                  requests.prepare(partnerId, {
+                    operation: "CANCEL",
+                    receiptId: cancelId,
+                    payload: { correctionDate, reason: reason.trim() },
+                  }),
+                );
+            }}
+          >
+            <fieldset disabled={saving || !!pending} className="min-w-0">
+              <CardFields>
+                <CardRow>
+                  <FormField label="정정일">
+                    <Input
+                      type="date"
+                      required
+                      value={correctionDate}
+                      onChange={(e) => setCorrectionDate(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="정정 사유" required>
+                    <Input
+                      required
+                      maxLength={1000}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </FormField>
+                </CardRow>
+              </CardFields>
+            </fieldset>
+          </form>
+        </DialogFrame>
+      ) : null}
     </div>
   );
 }

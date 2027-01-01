@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useRef, useState, type RefObject } from "react";
+import { formatShortDate } from "@/shared/lib/dateFormat";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { DataTable } from "@/shared/ui/DataTable";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/shared/ui/DetailCard";
 import { Button } from "@/shared/ui/primitives/button";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { FilterTabs } from "@/shared/ui/FilterTabs";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { useAuctionResultEntry } from "../../model/useAuctionResultEntry";
 import { MobileCollectedAuctionDetail } from "../mobile/MobileCollectedAuctionDetail";
@@ -40,6 +42,7 @@ import {
 import {
   resultDocuments,
   resultStatusFilters,
+  truncatedRowsText,
   type CollectedAuctionDetailView,
   type ResultView,
 } from "./collectedAuctionDetailView";
@@ -90,7 +93,7 @@ function resultColumns(
     {
       accessorKey: "itemName",
       header: "품목",
-      size: 100,
+      size: 110,
       cell: ({ row }) => {
         const itemName = label(row.original.itemName);
         return <RowText row={row.original}>{itemName}</RowText>;
@@ -100,7 +103,7 @@ function resultColumns(
     {
       accessorKey: "grade",
       header: "등급",
-      size: 56,
+      size: 64,
       cell: ({ row }) => {
         const grade = gradeLabel(row.original);
         return <RowText row={row.original}>{grade}</RowText>;
@@ -109,7 +112,7 @@ function resultColumns(
     {
       accessorKey: "quantity",
       header: "수량",
-      size: 56,
+      size: 62,
       meta: { align: "right", cellClassName: "tabular-nums" },
       cell: ({ row }) => (
         <RowText row={row.original}>
@@ -120,7 +123,7 @@ function resultColumns(
     {
       accessorKey: "unitPrice",
       header: "단가",
-      size: 76,
+      size: 74,
       meta: { align: "right", cellClassName: "tabular-nums" },
       cell: ({ row }) => (
         <RowText row={row.original}>
@@ -132,7 +135,10 @@ function resultColumns(
       accessorKey: "saleAmount",
       header: "금액",
       size: 96,
-      meta: { align: "right", cellClassName: "tabular-nums" },
+      meta: {
+        align: "right",
+        cellClassName: "font-semibold tabular-nums",
+      },
       cell: ({ row }) => (
         <RowText row={row.original}>
           {numberLabel(row.original.saleAmount)}
@@ -142,10 +148,14 @@ function resultColumns(
     {
       accessorKey: "memo",
       header: "메모",
-      size: 106,
+      size: 110,
       cell: ({ row }) => {
         const memo = memoLabel(row.original);
-        return <RowText row={row.original}>{memo}</RowText>;
+        return (
+          <span className={memo === "빈칸" ? "text-muted-foreground" : ""}>
+            <RowText row={row.original}>{memo}</RowText>
+          </span>
+        );
       },
     },
     {
@@ -155,9 +165,7 @@ function resultColumns(
       cell: ({ row }) => {
         const status = rowStatus(row.original);
         return status ? (
-          <span className={`font-semibold ${status.className}`}>
-            {status.text}
-          </span>
+          <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
         ) : (
           <span className="text-muted-foreground">–</span>
         );
@@ -177,13 +185,12 @@ function groupStats(group: Group): DetailStatItem[] {
       value: confirmed.toLocaleString("ko-KR"),
       unit: "건",
       sub: `/ 결과 ${total.toLocaleString("ko-KR")}건`,
-      emphasis: "primary",
-      ratio: { value: confirmed, total },
     },
     {
       label: "매칭 대기",
       value: (group.pendingCount ?? 0).toLocaleString("ko-KR"),
       unit: "건",
+      emphasis: (group.pendingCount ?? 0) > 0 ? "info" : "default",
     },
     {
       label: "검토 필요",
@@ -225,12 +232,10 @@ type DetailPanelProps = {
   | "loading"
   | "error"
   | "status"
-  | "page"
-  | "hasNext"
+  | "truncated"
   | "onSelect"
   | "onClearRow"
   | "onStatusChange"
-  | "onPageChange"
 >;
 
 /**
@@ -355,14 +360,13 @@ function DesktopCollectedAuctionDetail({
     loading,
     error,
     status,
-    page,
-    hasNext,
+    truncated,
+    requested,
     view,
     documents,
     filters,
     onSelect,
     onStatusChange,
-    onPageChange,
     onViewChange,
     onOpenMatching,
     onChangeConnection,
@@ -374,8 +378,6 @@ function DesktopCollectedAuctionDetail({
     () => resultColumns(selectedRowId, showVariety),
     [selectedRowId, showVariety],
   );
-  const filteredCount =
-    filters.find(({ value }) => value === status)?.count ?? 0;
   const viewToggle = (
     <SegmentedControl
       label="결과 행 보기"
@@ -393,7 +395,10 @@ function DesktopCollectedAuctionDetail({
       {group ? (
         <>
           <DetailHeader
-            meta={["경매 결과", group.auctionDate ?? "날짜 미확인"]}
+            meta={[
+              "경매 결과",
+              formatShortDate(group.auctionDate ?? "날짜 미확인"),
+            ]}
             title={group.auctionHouseName ?? "경매장 미확인"}
             status={
               (group.reviewCount ?? 0) > 0 ? (
@@ -415,7 +420,7 @@ function DesktopCollectedAuctionDetail({
             }
           />
           <DetailStats items={groupStats(group)} />
-          <div className="flex min-h-[16rem] flex-1 flex-col px-3 py-2">
+          <div className="flex min-h-[16rem] flex-1 flex-col">
             {view === "source" ? (
               <CollectedAuctionSourcePanel
                 documents={documents}
@@ -432,8 +437,21 @@ function DesktopCollectedAuctionDetail({
               >
                 <div className="min-h-0 flex-1">
                   <DataTable
+                    section
                     title="결과 행"
-                    totalLabel={`${filteredCount.toLocaleString("ko-KR")}건`}
+                    filterTabs={
+                      <FilterTabs
+                        label="연결 상태"
+                        value={status}
+                        onChange={onStatusChange}
+                        disabled={loading}
+                        options={filters.map(({ value, count }) => ({
+                          value,
+                          label: value ? statusLabels[value] : "전체",
+                          count: count ?? 0,
+                        }))}
+                      />
+                    }
                     columns={columns}
                     data={rows}
                     emptyMessage="조건에 맞는 세부 행이 없습니다."
@@ -442,6 +460,7 @@ function DesktopCollectedAuctionDetail({
                     isLoading={loading}
                     onRowClick={onSelect}
                     selectedRowId={selectedRowId}
+                    scrollToSelected={requested !== undefined}
                     settingsKey="sales.faxAuctionResultRows"
                     mobileCard={(row) => (
                       <>
@@ -467,55 +486,19 @@ function DesktopCollectedAuctionDetail({
                         </span>
                       </>
                     )}
-                    actions={
-                      <>
-                        {viewToggle}
-                        <SegmentedControl
-                          label="연결 상태"
-                          value={status}
-                          onChange={onStatusChange}
-                          disabled={loading}
-                          options={filters.map(({ value, count }) => ({
-                            value,
-                            label: value ? statusLabels[value] : "전체",
-                            count: count ?? 0,
-                          }))}
-                        />
-                      </>
-                    }
+                    actions={viewToggle}
                   />
                 </div>
                 {(group.excludedCount ?? 0) > 0 && (
-                  <p className="shrink-0 px-2 pt-1.5 text-xs text-muted-foreground">
+                  <p className="shrink-0 px-(--pane-x) pt-1.5 text-meta text-muted-foreground">
                     제외한 줄은 합계와 매칭에서 빠지고, 목록에는 흐리게
                     남습니다.
                   </p>
                 )}
-                {(page > 0 || hasNext) && (
-                  <div
-                    className="flex shrink-0 items-center justify-end gap-2 px-2 py-1.5 text-xs"
-                    aria-label="페이지 이동"
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={page === 0 || loading}
-                      onClick={() => onPageChange(page - 1)}
-                    >
-                      이전
-                    </Button>
-                    <span>{page + 1}쪽</span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!hasNext || loading}
-                      onClick={() => onPageChange(page + 1)}
-                    >
-                      다음
-                    </Button>
-                  </div>
+                {truncated && (
+                  <p className="shrink-0 px-(--pane-x) py-1.5 text-meta text-muted-foreground">
+                    {truncatedRowsText}
+                  </p>
                 )}
               </div>
             )}

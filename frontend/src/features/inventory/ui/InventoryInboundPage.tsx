@@ -18,12 +18,7 @@ import {
 } from "./inbound/InboundDialogs";
 import { InboundFilters } from "./inbound/InboundFilters";
 import { InboundList } from "./inbound/InboundList";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
-import { Button } from "@/shared/ui/primitives/button";
+import { DialogStatus } from "@/shared/ui/DialogFrame";
 
 export function InventoryInboundPage() {
   const routeState = readInboundRouteState(useSearchParams());
@@ -87,9 +82,10 @@ export function InventoryInboundPage() {
         <TabError message={inbound.error} />
 
         <TabSplit
-          columns="lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,1.5fr)]"
-          gap="gap-3"
+          columns="lg:grid-cols-[minmax(0,1.46fr)_minmax(24rem,1fr)]"
+          flush
           mobileDetail
+          resizeKey="inventory.inbound"
           selectionInUrl={false}
         >
           <InboundList
@@ -153,7 +149,6 @@ export function InventoryInboundPage() {
           houses={inbound.houses}
           key={`${selected?.id ?? "no-inbound-selection"}-${draftKey}`}
           open={dialog === "potting" && !!selected && !placementDialogWaiting}
-          saving={inbound.saving}
           record={selected}
           onClose={() => setDialog(null)}
           onDiscard={discardDraft}
@@ -164,13 +159,15 @@ export function InventoryInboundPage() {
           }}
         />
 
-        <PlacementDataDialog
-          error={inbound.housesError}
-          loading={placementDialogOpen && inbound.housesLoading}
-          open={placementDialogWaiting}
-          onClose={() => setDialog(null)}
-          onRetry={() => void inbound.retryHouses()}
-        />
+        {placementDialogWaiting ? (
+          <DialogStatus
+            title="농장 배치 정보"
+            loading="농장 배치 정보를 불러오는 중입니다."
+            error={inbound.housesError}
+            onClose={() => setDialog(null)}
+            onRetry={() => void inbound.retryHouses()}
+          />
+        ) : null}
 
         <CancelDialog
           key={`cancel-${draftKey}`}
@@ -208,57 +205,5 @@ export function InventoryInboundPage() {
         />
       </TabStack>
     </main>
-  );
-}
-
-function PlacementDataDialog({
-  error,
-  loading,
-  open,
-  onClose,
-  onRetry,
-}: {
-  error: string | null;
-  loading: boolean;
-  open: boolean;
-  onClose: () => void;
-  onRetry: () => void;
-}) {
-  if (!open) return null;
-
-  return (
-    <Dialog
-      open={true}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
-      }}
-    >
-      <DialogContent
-        aria-describedby={undefined}
-        className="z-[1201] max-w-sm rounded-md bg-white p-5 shadow-xl"
-        overlayClassName="z-[1200] bg-black/30"
-        showCloseButton={false}
-      >
-        <DialogTitle className="sr-only">농장 배치 정보</DialogTitle>
-        <h2 className="text-base font-bold text-foreground">농장 배치 정보</h2>
-        <p className="mt-2 text-sm text-[#526057]">
-          {error
-            ? error
-            : loading
-              ? "농장 배치 정보를 불러오는 중입니다."
-              : "농장 배치 정보를 준비하고 있습니다."}
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" type="button" onClick={onClose}>
-            닫기
-          </Button>
-          {error ? (
-            <Button type="button" onClick={onRetry}>
-              다시 시도
-            </Button>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

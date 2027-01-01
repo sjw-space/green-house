@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogWindow } from "@/shared/ui/DialogFrame";
 import type {
   House,
   OrchidGroup,
@@ -22,10 +18,12 @@ import type {
 import { StructureChangeExecutionDialog } from "./StructureChangeExecutionDialog";
 import { movementDiscardConfirmation } from "../../../model/work-types/structure-change/useStructureChangeExecution";
 import {
+  placementCells,
+  resultRowName,
   sourceReferencePlacements,
   type ResultRow,
 } from "../../../model/work-types/structure-change/structureChangeExecutionModel";
-import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
+import { useConfirm } from "@/shared/ui/ConfirmDialog";
 
 type VarietyTargetGroup = {
   key: string;
@@ -68,15 +66,8 @@ export function StructureChangeWorkRecordDialog({
     Map<string, ResultRow[]>
   >(new Map());
   const [saving, setSaving] = useState(false);
-  const [isDirty, setIsDirty] = useState(false);
 
   if (groups.length === 0) return null;
-
-  async function requestClose() {
-    if (!isDirty || (await confirm(DISCARD_DRAFT_CONFIRM))) {
-      onClose();
-    }
-  }
 
   function buildRecord(
     group: VarietyTargetGroup,
@@ -149,108 +140,87 @@ export function StructureChangeWorkRecordDialog({
   }));
 
   return (
-    <Dialog
-      open
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) requestClose();
-      }}
+    <DialogWindow
+      title={`${workType.name} 작업 결과 입력`}
+      phoneBack="작업 등록"
+      width="max-w-5xl"
+      form
+      saving={saving}
+      onClose={onClose}
     >
-      <DialogContent
-        aria-describedby={undefined}
-        className="z-[1301] h-full w-full max-w-none bg-transparent shadow-none"
-        overlayClassName="z-[1300] bg-black/45"
-        phoneScreen={{
-          title: `${workType.name} 작업 결과 입력`,
-          back: "작업 등록",
-        }}
-        showCloseButton={false}
-        onInteractOutside={(event) => {
-          if (isDirty) event.preventDefault();
-        }}
-        onMouseDown={() => {
-          // Panes stop propagation, so this only fires for the backdrop area.
-          if (!isDirty) onClose();
-        }}
-      >
-        <DialogTitle className="sr-only">
-          {workType.name} 작업 결과 입력
-        </DialogTitle>
-        {/* The panes fill it, one on top of the other. */}
-        <div className="contents max-lg:relative max-lg:block max-lg:min-h-0 max-lg:flex-1">
-          {groups.map((group) => (
-            <StructureChangeExecutionDialog
-              active={group.key === activeKey}
-              closeAfterSubmit={false}
-              embedded
-              houses={houses}
-              orchidGroups={orchidGroups}
-              key={group.key}
-              operation={{
-                id: 0,
-                plannedStartDate: baseOperation.plannedStartDate,
-                targets: group.targets,
-                title: baseOperation.title,
-                worker: baseOperation.worker,
-                workType: `${workType.name} · ${group.varietyName}`,
-                workTypeCode: workType.code,
-              }}
-              recordMode
-              hiddenOtherVarietySourceIds={groups.flatMap((relatedGroup) => {
-                if (relatedGroup.key === group.key) return [];
-                return configuredSourceIds(
-                  relatedGroup,
-                  resultRowsByGroup.get(relatedGroup.key) ?? [],
-                );
-              })}
-              otherVarietyReferences={groups.flatMap(
-                (relatedGroup): FarmPlacementReference[] => {
-                  if (relatedGroup.key === group.key) return [];
-                  return otherVarietyPlacementReferences(
-                    relatedGroup,
-                    resultRowsByGroup.get(relatedGroup.key) ?? [],
-                    orchidGroups,
-                  );
-                },
-              )}
-              recordNavigation={{
-                activeKey,
-                allCompleted: records.size === groups.length,
-                items: navigationItems,
-                saving,
-                onSave: saveAll,
-                onSelect: setActiveKey,
-              }}
-              onClose={requestClose}
-              onRecordDirty={() => {
-                setIsDirty(true);
-                setRecords((current) => {
-                  if (!current.has(group.key)) return current;
-                  const next = new Map(current);
-                  next.delete(group.key);
-                  return next;
-                });
-              }}
-              onResultRowsChange={(rows) => {
-                setResultRowsByGroup((current) => {
-                  if (current.get(group.key) === rows) return current;
-                  const next = new Map(current);
-                  next.set(group.key, rows);
-                  return next;
-                });
-              }}
-              onSubmitRecord={async (execution) => {
-                setIsDirty(true);
-                setRecords((current) => {
-                  const next = new Map(current);
-                  next.set(group.key, buildRecord(group, execution));
-                  return next;
-                });
-              }}
-            />
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+      {groups.map((group) => (
+        <StructureChangeExecutionDialog
+          active={group.key === activeKey}
+          closeAfterSubmit={false}
+          embedded
+          houses={houses}
+          orchidGroups={orchidGroups}
+          key={group.key}
+          operation={{
+            id: 0,
+            plannedStartDate: baseOperation.plannedStartDate,
+            targets: group.targets,
+            title: baseOperation.title,
+            worker: baseOperation.worker,
+            workType: `${workType.name} · ${group.varietyName}`,
+            workTypeCode: workType.code,
+          }}
+          recordMode
+          hiddenOtherVarietySourceIds={groups.flatMap((relatedGroup) => {
+            if (relatedGroup.key === group.key) return [];
+            return configuredSourceIds(
+              relatedGroup,
+              resultRowsByGroup.get(relatedGroup.key) ?? [],
+            );
+          })}
+          otherVarietyReferences={groups.flatMap(
+            (relatedGroup): FarmPlacementReference[] => {
+              if (relatedGroup.key === group.key) return [];
+              return otherVarietyPlacementReferences(
+                relatedGroup,
+                resultRowsByGroup.get(relatedGroup.key) ?? [],
+                orchidGroups,
+                workType.code,
+              );
+            },
+          )}
+          recordNavigation={{
+            activeKey,
+            allCompleted: records.size === groups.length,
+            items: navigationItems,
+            saving,
+            onSave: saveAll,
+            onSelect: setActiveKey,
+          }}
+          workTypeName={workType.name}
+          varietyName={group.varietyName}
+          onClose={onClose}
+          onRecordDirty={() => {
+            setRecords((current) => {
+              if (!current.has(group.key)) return current;
+              const next = new Map(current);
+              next.delete(group.key);
+              return next;
+            });
+          }}
+          onResultRowsChange={(rows) => {
+            setResultRowsByGroup((current) => {
+              if (current.get(group.key) === rows) return current;
+              const next = new Map(current);
+              next.set(group.key, rows);
+              return next;
+            });
+          }}
+          onSubmitRecord={async (execution) => {
+            setRecords((current) => {
+              const next = new Map(current);
+              next.set(group.key, buildRecord(group, execution));
+              return next;
+            });
+          }}
+        />
+      ))}
+    </DialogWindow>
   );
 }
 
@@ -277,6 +247,7 @@ function otherVarietyPlacementReferences(
   group: VarietyTargetGroup,
   rows: ResultRow[],
   orchidGroups: OrchidGroup[],
+  workTypeCode: string,
 ): FarmPlacementReference[] {
   const configuredSourceIdSet = new Set(configuredSourceIds(group, rows));
   const sourceReferences = sourceReferencePlacements(
@@ -296,6 +267,8 @@ function otherVarietyPlacementReferences(
     (reference): FarmPlacementReference => ({
       ...reference,
       kind: "OTHER_VARIETY_SOURCE",
+      varietyName: group.varietyName,
+      resultName: resultRowName(workTypeCode),
     }),
   );
   const resultReferences = rows.flatMap(
@@ -303,9 +276,11 @@ function otherVarietyPlacementReferences(
       row.placement != null && row.placementConfigured
         ? [
             {
-              ...row.placement,
-              label: `${group.varietyName} · 결과 ${index + 1} · ${Number(row.quantity || 0).toLocaleString()}분`,
+              ...placementCells(row.placement),
               kind: "OTHER_VARIETY_RESULT",
+              varietyName: group.varietyName,
+              quantity: Number(row.quantity || 0),
+              resultName: `${resultRowName(workTypeCode)} ${index + 1}`,
             },
           ]
         : [],

@@ -7,6 +7,7 @@ import type { Variety } from "../../model/types";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/primitives/input";
 import { phoneFontSize } from "@/shared/ui/reactSelectPhoneFont";
+import { menuAboveBars } from "@/shared/ui/reactSelectPhoneMenu";
 
 type SelectOption = {
   label: string;
@@ -98,6 +99,7 @@ function CreatableField({
       formatCreateLabel={(text) => `"${text}" 추가`}
       inputValue={draft}
       isClearable
+      menuPosition="fixed"
       noOptionsMessage={() => "검색 결과가 없습니다."}
       options={options}
       placeholder={placeholder}
@@ -127,14 +129,15 @@ function readOptionValue(option: SingleValue<SelectOption>) {
 }
 
 const selectStyles = {
+  ...menuAboveBars,
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
     minHeight: 36,
     borderRadius: 6,
-    borderColor: state.isFocused ? "#159447" : "#d7ddd8",
-    boxShadow: state.isFocused ? "0 0 0 1px #159447" : "none",
+    borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
+    boxShadow: state.isFocused ? "0 0 0 1px var(--primary)" : "none",
     "&:hover": {
-      borderColor: state.isFocused ? "#159447" : "#d7ddd8",
+      borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
     },
   }),
   valueContainer: (base: CSSObjectWithLabel) => ({

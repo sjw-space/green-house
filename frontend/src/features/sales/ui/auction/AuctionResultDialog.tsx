@@ -1,14 +1,22 @@
-import { useState, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
 import type { AuctionAttemptStatus, AuctionLot } from "@/entities/farm/types";
 import type { AuctionResultFormPayload } from "../../api/types";
+import { cn } from "@/shared/lib/cn";
 import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrame,
+  DialogSection,
+  DialogTable,
+  RowNo,
+  RowNoHead,
+} from "@/shared/ui/DialogFrame";
+import {
+  CardCell,
+  CardFields,
+  CardRow,
+  SegmentedRadio,
+  tableControlClassName,
+} from "@/shared/ui/CardFields";
 import { FormField } from "@/shared/ui/FormField";
 import { Input } from "@/shared/ui/primitives/input";
 import { Button } from "@/shared/ui/primitives/button";
@@ -34,6 +42,7 @@ export function AuctionResultDialog({
   onRestoreFocus?: () => void;
   onSubmit: (payload: AuctionResultFormPayload) => Promise<void>;
 }) {
+  const formId = useId();
   const [saveError, setSaveError] = useState("");
   const [resultDate, setResultDate] = useState(
     lot.latestAuctionDate ?? lot.shipmentDate,
@@ -141,233 +150,186 @@ export function AuctionResultDialog({
   }
 
   return (
-    <Dialog
-      open
-      confirmDiscard
-      onOpenChange={(open) => {
-        if (!open && !loading) onClose();
-      }}
+    <DialogFrame
+      title="경매 결과 입력"
+      context={`출하 품목 #${lot.id} · ${lot.varietyName} · ${nextAttemptNo}차`}
+      phoneContext={`#${lot.id} · ${lot.varietyName} · ${nextAttemptNo}차`}
+      width="max-w-3xl"
+      phoneBack="출하 품목"
+      form
+      saving={loading}
+      facts={[
+        { label: "대기", value: `${lot.waitingQuantity.toLocaleString()}분` },
+        ...(isSellStatus
+          ? [
+              {
+                label: "입력",
+                value: `${resultLineQuantity.toLocaleString()}분`,
+                tone:
+                  resultLineQuantity === lot.waitingQuantity
+                    ? ("good" as const)
+                    : ("warning" as const),
+              },
+            ]
+          : []),
+      ]}
+      error={saveError}
+      note={
+        resultStatus === "SOLD"
+          ? "낙찰은 대기 수량 전체 입력"
+          : resultStatus === "PARTIALLY_SOLD"
+            ? "부분 낙찰은 잔량이 자동으로 유찰 처리"
+            : resultStatus === "FAILED"
+              ? "대기 수량 전체를 유찰로 기록"
+              : "대기 수량 전체를 반환 추정으로 기록"
+      }
+      actions={
+        <Button form={formId} type="submit" disabled={loading || !resultDate}>
+          {loading ? "저장 중" : "경매 결과 저장"}
+        </Button>
+      }
+      returnFocus={onRestoreFocus}
+      onClose={onClose}
     >
-      <DialogContent
-        className="flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md"
-        phoneScreen={{ title: "경매 결과 입력", back: "출하 품목" }}
-        onCloseAutoFocus={(event) => {
-          if (onRestoreFocus) {
-            event.preventDefault();
-            onRestoreFocus();
-          }
-        }}
-      >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle p-5 max-lg:px-4 max-lg:py-2">
-          <div>
-            <p className="text-sm font-semibold text-[#3d6f91]">
-              출하 품목 #{lot.id}
-            </p>
-            <DialogTitle className="mt-1 text-xl font-semibold max-lg:hidden">
-              경매 결과 입력
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              선택한 출하 품목의 경매 결과를 직접 입력합니다.
-            </DialogDescription>
-          </div>
-        </div>
-
-        <form
-          className="min-h-0 space-y-3 overflow-y-auto p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:px-4 max-lg:pt-3 max-lg:pb-0"
-          onSubmit={submitResult}
-        >
-          {saveError && (
-            <p role="alert" className="text-sm text-[#a64835]">
-              {saveError}
-            </p>
-          )}
-          <div className="grid gap-3 xl:grid-cols-4">
-            <label className="text-xs font-semibold text-[#5b675f]">
-              경매일
-              <input
-                className="mt-1 h-9 w-full rounded-md border border-border bg-white px-3 text-sm"
+      <form id={formId} onSubmit={submitResult}>
+        <CardFields>
+          <CardRow columns={2}>
+            <FormField label="경매일">
+              <Input
                 type="date"
                 required
                 value={resultDate}
                 onChange={(event) => setResultDate(event.target.value)}
               />
-            </label>
-            <label className="text-xs font-semibold text-[#5b675f]">
-              결과
-              <select
-                className="mt-1 h-9 w-full rounded-md border border-border bg-white px-3 text-sm"
+            </FormField>
+            <CardCell label="결과">
+              <SegmentedRadio
+                label="결과"
                 value={resultStatus}
-                onChange={(event) => {
-                  const nextStatus = event.target.value as AuctionAttemptStatus;
-                  setResultStatus(nextStatus);
-                  if (
-                    nextStatus === "SOLD" ||
-                    nextStatus === "PARTIALLY_SOLD"
-                  ) {
-                    setResultLines((current) =>
-                      current.length > 0
-                        ? current
-                        : [createResultLine(lot.waitingQuantity)],
-                    );
-                  }
-                }}
+                options={[
+                  { value: "SOLD", label: "낙찰" },
+                  { value: "PARTIALLY_SOLD", label: "부분 낙찰" },
+                  { value: "FAILED", label: "유찰" },
+                ]}
+                onChange={setResultStatus}
+              />
+            </CardCell>
+          </CardRow>
+        </CardFields>
+        {isSellStatus ? (
+          <DialogSection
+            title="낙찰 결과"
+            action={
+              <Button
+                variant="outline"
+                className="max-lg:h-11"
+                onClick={() =>
+                  setResultLines((current) => [...current, createResultLine(0)])
+                }
               >
-                <option value="SOLD">낙찰</option>
-                <option value="PARTIALLY_SOLD">부분 낙찰</option>
-                <option value="FAILED">유찰</option>
-              </select>
-            </label>
-            <div className="text-xs font-semibold text-[#5b675f]">
-              차수
-              <div className="mt-1 flex h-9 items-center rounded-md border border-border bg-white px-3 text-sm font-bold text-[#233127]">
-                {nextAttemptNo}차
-              </div>
-            </div>
-            <label className="text-xs font-semibold text-[#5b675f]">
-              비고
-              <input
-                className="mt-1 h-9 w-full rounded-md border border-border bg-white px-3 text-sm"
+                행 추가
+              </Button>
+            }
+          >
+            {/* Phones: a line of numbers, and the memo on the next. */}
+            <DialogTable className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_td]:h-auto! max-lg:[&_td]:border-0 max-lg:[&_thead]:hidden max-lg:[&_tr]:border-b max-lg:[&_tr]:border-border-subtle">
+              <thead>
+                <tr>
+                  <RowNoHead />
+                  <th>경매 결과에 표기된 등급</th>
+                  <th className="w-24 text-right">수량</th>
+                  <th className="w-32 text-right">단가</th>
+                  <th>메모</th>
+                  <th className="w-12">
+                    <span className="sr-only">삭제</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultLines.map((line, index) => {
+                  const cell = (
+                    field: keyof Omit<ResultLineForm, "key">,
+                    label: string,
+                    number = false,
+                  ) => (
+                    <Input
+                      aria-label={`${index + 1}행 ${label}`}
+                      placeholder={label}
+                      {...(number ? { type: "number", min: 1 } : {})}
+                      value={line[field]}
+                      onChange={(event) =>
+                        updateResultLine(line.key, field, event.target.value)
+                      }
+                    />
+                  );
+                  return (
+                    <tr
+                      key={line.key}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_5rem_7rem_2.75rem] max-lg:gap-1 max-lg:py-1.5"
+                    >
+                      <RowNo index={index} className="max-lg:hidden" />
+                      <td className={tableControlClassName}>
+                        {cell("auctionGrade", "등급")}
+                      </td>
+                      <td className={tableControlClassName}>
+                        {cell("quantity", "수량", true)}
+                      </td>
+                      <td className={tableControlClassName}>
+                        {cell("unitPrice", "단가", true)}
+                      </td>
+                      <td
+                        className={cn(
+                          tableControlClassName,
+                          "max-lg:col-span-3 max-lg:row-start-2",
+                        )}
+                      >
+                        {cell("note", "메모")}
+                      </td>
+                      <td className="px-1! text-center max-lg:flex max-lg:items-center max-lg:justify-center">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          type="button"
+                          aria-label={`${index + 1}행 삭제`}
+                          disabled={resultLines.length === 1}
+                          onClick={() =>
+                            setResultLines((current) =>
+                              current.filter((item) => item.key !== line.key),
+                            )
+                          }
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </DialogTable>
+          </DialogSection>
+        ) : null}
+        <CardFields>
+          <CardRow>
+            <FormField label="비고">
+              <Input
                 value={failedReason}
                 onChange={(event) => setFailedReason(event.target.value)}
                 placeholder={
-                  resultStatus === "FAILED" ||
-                  resultStatus === "RETURN_INFERRED"
-                    ? "유찰/반환 메모"
-                    : "잔량 유찰 메모"
+                  resultStatus === "FAILED" ? "유찰 메모" : "잔량 유찰 메모"
                 }
               />
-            </label>
-          </div>
-
-          {isSellStatus ? (
-            <div className="rounded-md border border-border bg-white p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold">낙찰 결과 행</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    입력 수량 {resultLineQuantity.toLocaleString()}분 / 대기{" "}
-                    {lot.waitingQuantity.toLocaleString()}분
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1"
-                  type="button"
-                  onClick={() =>
-                    setResultLines((current) => [
-                      ...current,
-                      createResultLine(0),
-                    ])
-                  }
-                >
-                  <Plus className="h-3.5 w-3.5" />행 추가
-                </Button>
-              </div>
-              <div className="mt-3 space-y-2">
-                {resultLines.map((line) => (
-                  <div
-                    key={line.key}
-                    className="grid gap-2 rounded-md border border-[#e5e9e3] p-3 lg:grid-cols-[1fr_100px_120px_1.3fr_40px]"
-                  >
-                    <InputField
-                      label="경매 결과에 표기된 등급"
-                      value={line.auctionGrade}
-                      onChange={(value) =>
-                        updateResultLine(line.key, "auctionGrade", value)
-                      }
-                    />
-                    <InputField
-                      label="수량"
-                      type="number"
-                      min={1}
-                      value={line.quantity}
-                      onChange={(value) =>
-                        updateResultLine(line.key, "quantity", value)
-                      }
-                    />
-                    <InputField
-                      label="단가"
-                      type="number"
-                      min={1}
-                      value={line.unitPrice}
-                      onChange={(value) =>
-                        updateResultLine(line.key, "unitPrice", value)
-                      }
-                    />
-                    <InputField
-                      label="메모"
-                      value={line.note}
-                      onChange={(value) =>
-                        updateResultLine(line.key, "note", value)
-                      }
-                    />
-                    <div className="flex items-end">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        type="button"
-                        disabled={resultLines.length === 1}
-                        onClick={() =>
-                          setResultLines((current) =>
-                            current.filter((item) => item.key !== line.key),
-                          )
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <label className="block text-xs font-semibold text-[#5b675f]">
-            메모
-            <textarea
-              className="mt-1 min-h-20 w-full rounded-md border border-border bg-white p-3 text-sm"
-              value={resultMemo}
-              onChange={(event) => setResultMemo(event.target.value)}
-              placeholder="운영 메모"
-            />
-          </label>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:mt-auto max-lg:border-t max-lg:border-border-subtle max-lg:bg-white max-lg:pt-2">
-            <p className="text-xs text-muted-foreground max-lg:px-4 max-lg:text-sm">
-              {resultStatus === "SOLD"
-                ? "낙찰은 대기 수량 전체 입력"
-                : resultStatus === "PARTIALLY_SOLD"
-                  ? "부분 낙찰은 잔량이 자동으로 유찰 처리"
-                  : resultStatus === "FAILED"
-                    ? "대기 수량 전체를 유찰로 기록"
-                    : "대기 수량 전체를 반환 추정으로 기록"}
-            </p>
-            <DialogActions
-              flush
-              className="flex gap-2 max-lg:w-full max-lg:border-0 max-lg:pt-0"
-            >
-              <Button
-                variant="outline"
-                className="max-lg:hidden"
-                type="button"
-                onClick={onClose}
-                disabled={loading}
-              >
-                취소
-              </Button>
-              <Button
-                className="font-bold"
-                type="submit"
-                disabled={loading || !resultDate}
-              >
-                경매 결과 저장
-              </Button>
-            </DialogActions>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+            </FormField>
+            <FormField label="메모">
+              <Input
+                value={resultMemo}
+                onChange={(event) => setResultMemo(event.target.value)}
+                placeholder="운영 메모"
+              />
+            </FormField>
+          </CardRow>
+        </CardFields>
+      </form>
+    </DialogFrame>
   );
 }
 
@@ -379,30 +341,4 @@ function createResultLine(quantity: number): ResultLineForm {
     unitPrice: "",
     note: "",
   };
-}
-
-function InputField({
-  label,
-  value,
-  onChange,
-  type = "text",
-  min,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: "text" | "number";
-  min?: number;
-}) {
-  return (
-    <FormField label={label}>
-      <Input
-        className="h-9"
-        type={type}
-        min={min}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </FormField>
-  );
 }

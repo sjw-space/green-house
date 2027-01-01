@@ -1,6 +1,7 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Minus, Plus } from "lucide-react";
 import type { FarmPlacementSelection } from "@/entities/farm/model/placement";
 import { FarmPlacementField } from "@/entities/farm/ui/FarmPlacementPicker";
 import {
@@ -18,21 +19,37 @@ import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
-import { DialogActions } from "@/shared/ui/primitives/dialog";
+import {
+  DialogFrameLayout,
+  type DialogFrameLayoutProps,
+} from "@/shared/ui/DialogFrame";
+import {
+  CardCell,
+  CardFields,
+  CardHint,
+  CardRow,
+  SegmentedRadio,
+  cardClassName,
+} from "@/shared/ui/CardFields";
+import { useMarkEntered } from "@/shared/ui/primitives/dialog";
+import { cn } from "@/shared/lib/cn";
 import { salesQueryKeys } from "@/features/sales/model/salesQueryKeys";
+
+/** The inside of the window it is in: a `DialogWindow` gives it the frame's title line and tabs. */
 export function SalesReturnArrivalForm({
+  frame,
   pendingQuantity,
   saving,
   blocked,
-  onClose,
   onSubmit,
 }: {
+  frame: DialogFrameLayoutProps;
   pendingQuantity: number;
   saving: boolean;
   blocked: boolean;
-  onClose: () => void;
   onSubmit: (payload: DirectReturnArrivalPayload) => Promise<void>;
 }) {
+  const formId = useId();
   const { businessDate } = useRuntimeContext();
   const [date, setDate] = useState(businessDate);
   const [quantity, setQuantity] = useState(String(pendingQuantity));
@@ -59,6 +76,7 @@ export function SalesReturnArrivalForm({
     queryFn: ({ signal }) => getAuctionReturnVarieties(signal),
     enabled: !recordOnly,
   });
+  const loading = !recordOnly && (houses.isPending || varieties.isPending);
   const disabled =
     blocked ||
     saving ||
@@ -98,174 +116,261 @@ export function SalesReturnArrivalForm({
       );
     }
   }
+  const loadError = !recordOnly && (houses.error ?? varieties.error);
   return (
-    <form
-      className="mt-4 space-y-4 max-lg:flex max-lg:flex-1 max-lg:flex-col"
-      onSubmit={(event) => void submit(event)}
-    >
-      <fieldset disabled={saving || blocked} className="space-y-3">
-        <legend className="text-sm font-semibold">재고 반영 방법</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="inventoryEffect"
-            checked={!recordOnly}
-            onChange={() => setRecordOnly(false)}
-          />
-          새 난 묶음 생성
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="inventoryEffect"
-            checked={recordOnly}
-            onChange={() => setRecordOnly(true)}
-          />
-          이미 재고에 반영됨 · 기록만 등록
-        </label>
-        <p className="text-xs text-muted-foreground">
-          {recordOnly
-            ? "도착 이력만 남기며 농장 재고를 변경하지 않습니다."
-            : "선택한 구역에 새 난 묶음을 생성합니다."}
-        </p>
-      </fieldset>
-      <fieldset disabled={disabled} className="space-y-4 disabled:opacity-60">
-        <p className="text-sm">
-          도착 대기 {pendingQuantity.toLocaleString()}분 중 실제 도착한 수량을
-          기록합니다.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="실제 도착일">
-            <Input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </FormField>
-          <FormField label="도착 수량">
-            <Input
-              type="number"
-              required
-              min={1}
-              max={pendingQuantity}
-              step={1}
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </FormField>
-          {!recordOnly ? (
-            <>
-              <FormField label="반환품 품종">
-                <NativeSelect
-                  required
-                  value={varietyId}
-                  onChange={(e) => setVarietyId(e.target.value)}
-                >
-                  <option value="">확인한 품종 선택</option>
-                  {varieties.data?.varieties.map((variety) => (
-                    <option key={variety.id} value={variety.id}>
-                      {variety.genus} · {variety.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </FormField>
-              <FormField label="반환품 상태">
-                <NativeSelect
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                >
-                  {["정상", "주의", "이상"].map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </NativeSelect>
-              </FormField>
-              <PotSizeField value={potSize} onChange={setPotSize} />
-              <FormField label="년생">
-                <Input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={ageYear}
-                  onChange={(e) => setAgeYear(e.target.value)}
-                />
-              </FormField>
-              <PlacementTypeField
-                value={placementType}
-                onChange={setPlacementType}
-              />
-              <FormField label="트레이 수 (선택)">
-                <Input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={trayCount}
-                  onChange={(e) => setTrayCount(e.target.value)}
-                />
-              </FormField>
-            </>
-          ) : null}
-        </div>
-        {!recordOnly ? (
+    <DialogFrameLayout
+      {...frame}
+      saving={saving}
+      error={
+        error ??
+        (loadError ? (
           <>
-            {houses.data ? (
-              <FarmPlacementField
-                houses={houses.data}
-                value={placement}
-                onChange={setPlacement}
-                dialogTitle="반환품 배치 칸 선택"
-              />
-            ) : null}
-            <FormField label="반환품 메모 (선택)">
-              <Input value={memo} onChange={(e) => setMemo(e.target.value)} />
-            </FormField>
+            품종·배치를 조회하지 못했습니다.{" "}
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => {
+                void houses.refetch();
+                void varieties.refetch();
+              }}
+            >
+              다시 조회
+            </button>
           </>
-        ) : null}
-
-        <FormField label="담당자 (선택)">
-          <Input
-            maxLength={100}
-            value={worker}
-            onChange={(e) => setWorker(e.target.value)}
-          />
-        </FormField>
-      </fieldset>
-      {!recordOnly && (houses.isPending || varieties.isPending) ? (
-        <p role="status">품종과 농장 배치를 불러오는 중입니다.</p>
-      ) : null}
-      {!recordOnly && (houses.error || varieties.error) ? (
-        <p role="alert">
-          품종·배치를 조회하지 못했습니다.{" "}
-          <button
-            type="button"
-            onClick={() => {
-              void houses.refetch();
-              void varieties.refetch();
-            }}
-          >
-            다시 조회
-          </button>
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      <DialogActions className="flex justify-end gap-2">
-        <Button
-          type="button"
-          className="max-lg:hidden"
-          disabled={saving}
-          variant="outline"
-          onClick={onClose}
-        >
-          닫기
-        </Button>
-        <Button type="submit" disabled={disabled} className="font-bold">
+        ) : null)
+      }
+      actions={
+        <Button form={formId} type="submit" disabled={disabled}>
           {saving ? "저장 중…" : "실제 도착 저장"}
         </Button>
-      </DialogActions>
-    </form>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void submit(event)}>
+        <fieldset
+          disabled={saving || blocked}
+          className="min-w-0 disabled:opacity-60 disabled:[&_fieldset]:opacity-100"
+        >
+          <div className={cn(cardClassName, "flex max-lg:flex-col")}>
+            <ArrivalQuantity
+              pendingQuantity={pendingQuantity}
+              value={quantity}
+              onChange={setQuantity}
+            />
+            <CardFields className="rounded-none border-0 border-border-subtle max-lg:border-t lg:flex-1 lg:border-l">
+              <CardRow>
+                <FormField label="실제 도착일">
+                  <Input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </FormField>
+              </CardRow>
+              <CardRow>
+                <FormField label="담당자">
+                  <Input
+                    maxLength={100}
+                    value={worker}
+                    onChange={(e) => setWorker(e.target.value)}
+                  />
+                </FormField>
+              </CardRow>
+            </CardFields>
+          </div>
+          <div>
+            <SegmentedRadio
+              wide
+              label="재고 반영 방법"
+              value={recordOnly ? "RECORD_ONLY" : "NEW_GROUP"}
+              options={[
+                { value: "NEW_GROUP", label: "새 난 묶음 생성" },
+                {
+                  value: "RECORD_ONLY",
+                  label: (
+                    <span>
+                      이미 재고에 반영됨
+                      <span className="max-lg:hidden"> · </span>
+                      <br className="lg:hidden" />
+                      기록만 등록
+                    </span>
+                  ),
+                },
+              ]}
+              onChange={(value) => setRecordOnly(value === "RECORD_ONLY")}
+            />
+            <CardHint role={loading ? "status" : undefined}>
+              {recordOnly
+                ? "도착 이력만 남기며 농장 재고를 변경하지 않습니다."
+                : loading
+                  ? "품종과 농장 배치를 불러오는 중입니다."
+                  : "선택한 구역에 새 난 묶음을 생성합니다."}
+            </CardHint>
+          </div>
+          {recordOnly ? null : (
+            <fieldset
+              disabled={disabled}
+              className="min-w-0 disabled:opacity-60"
+            >
+              <CardFields>
+                <CardRow columns={2}>
+                  <FormField label="품종">
+                    <NativeSelect
+                      required
+                      value={varietyId}
+                      onChange={(e) => setVarietyId(e.target.value)}
+                    >
+                      <option value="">확인한 품종 선택</option>
+                      {varieties.data?.varieties.map((variety) => (
+                        <option key={variety.id} value={variety.id}>
+                          {variety.genus} · {variety.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </FormField>
+                  <CardCell label="상태">
+                    <SegmentedRadio
+                      label="상태"
+                      value={status}
+                      options={[
+                        { value: "정상", label: "정상" },
+                        { value: "주의", label: "주의" },
+                        { value: "이상", label: "이상" },
+                      ]}
+                      onChange={setStatus}
+                    />
+                  </CardCell>
+                </CardRow>
+                <CardRow columns={2}>
+                  <PotSizeField value={potSize} onChange={setPotSize} />
+                  <FormField label="년생">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={ageYear}
+                      onChange={(e) => setAgeYear(e.target.value)}
+                    />
+                  </FormField>
+                </CardRow>
+                <CardRow columns={2}>
+                  <PlacementTypeField
+                    value={placementType}
+                    onChange={setPlacementType}
+                  />
+                  <FormField label="트레이 수">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="없음"
+                      value={trayCount}
+                      onChange={(e) => setTrayCount(e.target.value)}
+                    />
+                  </FormField>
+                </CardRow>
+                <CardRow>
+                  <FarmPlacementField
+                    houses={houses.data ?? []}
+                    value={placement}
+                    onChange={setPlacement}
+                    dialogTitle="반환품 배치 칸 선택"
+                  />
+                </CardRow>
+                <CardRow>
+                  <FormField label="메모">
+                    <Input
+                      value={memo}
+                      onChange={(e) => setMemo(e.target.value)}
+                    />
+                  </FormField>
+                </CardRow>
+              </CardFields>
+            </fieldset>
+          )}
+        </fieldset>
+      </form>
+    </DialogFrameLayout>
+  );
+}
+
+/** How many of the waiting pots arrived, with what that leaves. */
+function ArrivalQuantity({
+  pendingQuantity,
+  value,
+  onChange,
+}: {
+  pendingQuantity: number;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const markEntered = useMarkEntered();
+  const quantity = Number(value) || 0;
+  const pending = `대기 ${pendingQuantity.toLocaleString()}분`;
+  function step(by: number) {
+    markEntered();
+    onChange(String(Math.min(pendingQuantity, Math.max(1, quantity + by))));
+  }
+  const stepClassName =
+    "flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:w-12";
+  return (
+    <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 max-lg:gap-y-1.5">
+      <label
+        htmlFor={id}
+        className="text-meta text-label max-lg:flex-1 max-lg:text-[0.9375rem] lg:w-full"
+      >
+        도착 수량
+      </label>
+      <span className="flex items-center gap-1.5 text-sm max-lg:order-last max-lg:w-full max-lg:text-base">
+        <span className="flex h-8 divide-x divide-input overflow-hidden rounded-sm border border-input focus-within:border-primary max-lg:h-11">
+          <button
+            type="button"
+            aria-label="1분 줄이기"
+            className={stepClassName}
+            onClick={() => step(-1)}
+          >
+            <Minus className="size-4" aria-hidden="true" />
+          </button>
+          <input
+            id={id}
+            aria-describedby={`${id}-left`}
+            className="w-16 [appearance:textfield] bg-white px-1 text-center text-base font-semibold tabular-nums outline-none max-lg:w-22 max-lg:text-xl! [&::-webkit-inner-spin-button]:appearance-none"
+            max={pendingQuantity}
+            min={1}
+            placeholder="0"
+            required
+            step={1}
+            type="number"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <button
+            type="button"
+            aria-label="1분 늘리기"
+            className={stepClassName}
+            onClick={() => step(1)}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
+        </span>
+        분
+      </span>
+      <p
+        id={`${id}-left`}
+        className={cn(
+          "min-w-0 text-meta break-keep text-label",
+          quantity > pendingQuantity && "text-destructive",
+        )}
+      >
+        {quantity > pendingQuantity
+          ? `${pending}보다 많습니다`
+          : quantity === pendingQuantity
+            ? `${pending}이 모두 도착`
+            : quantity > 0
+              ? `${pending} 중 · ${(pendingQuantity - quantity).toLocaleString()}분은 계속 대기`
+              : pending}
+      </p>
+    </div>
   );
 }

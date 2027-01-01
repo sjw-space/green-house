@@ -7,25 +7,40 @@ import { MOBILE_LAYOUT_QUERY } from "@/shared/config/mobileLayout";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
 import { ConfirmContext, DISCARD_DRAFT_CONFIRM } from "@/shared/ui/confirm";
+import { openSelect } from "@/shared/ui/primitives/native-select";
+import { OutsideCardFields } from "@/shared/ui/CardFields";
 
 type DialogControls = {
   /** Something was entered in the window. */
   markEntered: () => void;
+  /** What was entered is saved or gone. */
+  clearEntered: () => void;
   /** Closes it the way a back press does: waits for a save, asks before dropping input. */
   requestClose: () => void;
+  /** True while a click beside the window must not close it: saving, or something was entered. */
+  holdsInput: () => boolean;
   saving: boolean;
+  /** `requestClose` goes back a step instead of closing the window. */
+  inner: boolean;
 };
 
 const DialogControlsContext = React.createContext<DialogControls>({
   markEntered: () => {},
+  clearEntered: () => {},
   requestClose: () => {},
+  holdsInput: () => false,
   saving: false,
+  inner: false,
 });
 
 /** The name of the window around this one: what `‹` of a window opened inside it says. */
 const PhoneWindowNameContext = React.createContext<string | null>(null);
 
-/** On phones a back press closes it like ✕ does, through `onOpenChange(false)`. */
+/**
+ * Every way out goes through one place: ✕, Escape, a click beside the window, `DialogClose`, and on
+ * phones a back press. It waits for a save, asks before dropping input, then calls
+ * `onOpenChange(false)`.
+ */
 function Dialog({
   backLayer = true,
   saving = false,
@@ -36,11 +51,11 @@ function Dialog({
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
   /** False when the open state is in the URL, so back already closes it. */
   backLayer?: boolean;
-  /** A back press waits for the save. Not needed when `onOpenChange` already refuses. */
+  /** The window stays open until the save ends. */
   saving?: boolean;
   /**
-   * For forms: a back press asks before dropping what was entered. Leave it out when
-   * `onOpenChange` already asks.
+   * For forms: asks before dropping what was entered, and a click beside the window no longer
+   * closes it on wide screens. Leave it out when `onOpenChange` already asks.
    */
   confirmDiscard?: boolean;
   /** Clears input that outlives the window, once the person agreed to drop it. */
@@ -55,26 +70,44 @@ function Dialog({
     entered.current = true;
   }, []);
 
-  React.useEffect(() => {
+  const clearEntered = React.useCallback(() => {
     entered.current = false;
-  }, [open, confirmDiscard]);
+  }, []);
 
-  async function requestClose() {
+  React.useEffect(clearEntered, [open, clearEntered]);
+
+  const holdsInput = () => saving || (confirmDiscard && entered.current);
+
+  async function requestClose(step = true) {
     if (saving) return;
     if (confirmDiscard && entered.current && confirm) {
       if (!(await confirm(DISCARD_DRAFT_CONFIRM))) return;
       onDiscard?.();
     }
-    if (onStepBack) onStepBack();
+    if (step && onStepBack) onStepBack();
     else props.onOpenChange?.(false);
   }
   useBackLayer(backLayer && open, requestClose);
 
   return (
     <DialogControlsContext
-      value={{ markEntered, requestClose: () => void requestClose(), saving }}
+      value={{
+        markEntered,
+        clearEntered,
+        requestClose: () => void requestClose(),
+        holdsInput,
+        saving,
+        inner: onStepBack != null,
+      }}
     >
-      <DialogPrimitive.Root {...props} />
+      <DialogPrimitive.Root
+        {...props}
+        onOpenChange={(next) => {
+          if (next) props.onOpenChange?.(true);
+          // Escape and ✕ leave the window even from an inner step.
+          else void requestClose(false);
+        }}
+      />
     </DialogControlsContext>
   );
 }
@@ -135,9 +168,9 @@ function PhoneSheetBar({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-slot="phone-sheet-bar"
-      className="flex shrink-0 items-center gap-2 pt-2 pr-1.5 pl-4 lg:hidden"
+      className="flex h-12 shrink-0 items-center gap-2 border-b border-border pr-0.5 pl-4 lg:hidden"
     >
-      <div className="min-w-0 flex-1 text-lg font-bold text-foreground">
+      <div className="min-w-0 flex-1 text-[0.9375rem] font-semibold text-foreground">
         {children}
       </div>
       <button
@@ -153,23 +186,41 @@ function PhoneSheetBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** On phones a tap beside the window closes it like a back press does. */
-function usePhoneOutsideTap(
+/**
+ * On phones a tap beside the window closes it like a back press does. On wide screens it closes a
+ * window that has nothing to lose, and does nothing otherwise.
+ */
+function useOutsidePress(
   onInteractOutside: React.ComponentProps<
     typeof DialogPrimitive.Content
   >["onInteractOutside"],
-): typeof onInteractOutside {
-  const { requestClose } = React.useContext(DialogControlsContext);
+): NonNullable<typeof onInteractOutside> {
+  const { requestClose, holdsInput } = React.useContext(DialogControlsContext);
   return (event) => {
     onInteractOutside?.(event);
-    if (
-      event.defaultPrevented ||
-      !window.matchMedia(MOBILE_LAYOUT_QUERY).matches
-    )
-      return;
-    event.preventDefault();
-    requestClose();
+    if (event.defaultPrevented) return;
+    if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
+      event.preventDefault();
+      requestClose();
+    } else if (holdsInput()) event.preventDefault();
   };
+}
+
+/** For a button that does what a back press does: on an inner step it goes back a step. */
+function useDialogBack() {
+  const { requestClose, inner } = React.useContext(DialogControlsContext);
+  return { goBack: requestClose, inner };
+}
+
+/** For the form of one step: when it goes, a form that follows it in the window starts clean. */
+function useClearEnteredOnUnmount() {
+  const { clearEntered } = React.useContext(DialogControlsContext);
+  React.useEffect(() => clearEntered, [clearEntered]);
+}
+
+/** For input that is not typed, such as a place picked on a map: closing then asks first too. */
+function useMarkEntered() {
+  return React.useContext(DialogControlsContext).markEntered;
 }
 
 const DialogClose = DialogPrimitive.Close;
@@ -211,7 +262,29 @@ function DialogContent({
   const parentName = React.useContext(PhoneWindowNameContext);
   const phoneTitle = (phoneScreen ?? phoneSheet)?.title;
   const [element, setElement] = React.useState<HTMLElement | null>(null);
-  const handleInteractOutside = usePhoneOutsideTap(onInteractOutside);
+  const handleInteractOutside = useOutsidePress(onInteractOutside);
+
+  // Escape and a press beside the window close the open list of a select first, and only that. The
+  // browser does it, if Radix does not get the key: it listens on the document, so this stops it one
+  // step before. Radix hears of a press only after the list is gone, so this notes it at the start.
+  const pressClosesList = React.useRef(false);
+  React.useEffect(() => {
+    if (!element) return;
+    const notePress = () => {
+      pressClosesList.current = openSelect(element) != null;
+    };
+    const keepFromWindow = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && openSelect(element))
+        event.stopPropagation();
+    };
+    window.addEventListener("keydown", keepFromWindow, true);
+    window.addEventListener("pointerdown", notePress, true);
+    return () => {
+      window.removeEventListener("keydown", keepFromWindow, true);
+      window.removeEventListener("pointerdown", notePress, true);
+    };
+  }, [element]);
+
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -227,17 +300,21 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           // Centred by margins. Under `translate` the fixed menus of `react-select` would be placed
-          // from this window, not the screen.
-          "fixed inset-0 z-[1001] m-auto h-fit w-[calc(100%-2rem)] bg-white shadow-xl focus:outline-none",
+          // from this window, not the screen. The same z-index as the overlay: a window opened later
+          // comes later in the body, so it covers the ones before it without a number of its own.
+          "fixed inset-0 z-[1000] m-auto h-fit w-[calc(100%-2rem)] bg-white shadow-xl focus:outline-none",
           className,
           (phoneScreen || phoneSheet) &&
             "max-lg:flex max-lg:w-full max-lg:max-w-none max-lg:flex-col max-lg:overflow-hidden max-lg:border-0 max-lg:p-0",
           phoneScreen &&
             "max-lg:inset-0 max-lg:h-dvh max-lg:max-h-dvh max-lg:rounded-none max-lg:shadow-none",
           phoneSheet &&
-            "max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:rounded-t-lg max-lg:rounded-b-none max-lg:shadow-[0_-8px_30px_rgba(0,0,0,0.2)]",
+            "max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:rounded-t-sm max-lg:rounded-b-none max-lg:shadow-[0_-8px_30px_rgba(0,0,0,0.2)]",
         )}
-        onInteractOutside={handleInteractOutside}
+        onInteractOutside={(event) => {
+          if (pressClosesList.current) event.preventDefault();
+          handleInteractOutside(event);
+        }}
         onEscapeKeyDown={(event) => {
           // Radix's popover does not share its stack of layers with the dialog, so both hear the
           // key. The first press closes only the popover.
@@ -268,7 +345,7 @@ function DialogContent({
           value={typeof phoneTitle === "string" ? phoneTitle : parentName}
         >
           <DialogElementContext value={element}>
-            {children}
+            <OutsideCardFields>{children}</OutsideCardFields>
           </DialogElementContext>
         </PhoneWindowNameContext>
         {showCloseButton ? (
@@ -387,5 +464,8 @@ export {
   DialogTitle,
   DialogTrigger,
   PhoneSheetBar,
-  usePhoneOutsideTap,
+  useClearEnteredOnUnmount,
+  useDialogBack,
+  useMarkEntered,
+  useOutsidePress,
 };

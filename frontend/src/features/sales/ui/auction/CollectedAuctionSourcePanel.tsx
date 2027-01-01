@@ -67,10 +67,10 @@ export function CollectedAuctionSourcePanel({
   return (
     <section
       aria-label="원본 결과지"
-      className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white shadow-sm"
+      className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white lg:rounded-none lg:border-0"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-2">
-        <h3 className="flex h-8 items-center text-base font-bold text-foreground">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 max-lg:border-b max-lg:border-border-subtle lg:px-(--pane-x) lg:py-1.5">
+        <h3 className="flex h-8 items-center text-base font-semibold text-foreground lg:text-sm">
           원본 결과지
         </h3>
         {documents.size > 1 && (
@@ -78,7 +78,7 @@ export function CollectedAuctionSourcePanel({
             <span className="sr-only">결과지</span>
             <select
               value={currentDocument}
-              className="h-7 max-w-48 min-w-0 rounded-md border border-input px-1.5 max-lg:h-10 max-lg:text-base"
+              className="h-8 max-w-48 min-w-0 rounded-sm border border-input bg-white px-1.5 max-lg:h-10 max-lg:text-base lg:text-sm"
               onChange={(event) =>
                 setChoice({ documentId: event.target.value })
               }
@@ -94,13 +94,13 @@ export function CollectedAuctionSourcePanel({
           </label>
         )}
         {!numberedDocuments && documents.size === 1 && sourceRows[0] && (
-          <span className="min-w-0 truncate text-xs break-all text-muted-foreground">
+          <span className="min-w-0 truncate text-xs break-all text-muted-foreground lg:text-meta">
             {sourceRows[0].originalPath ?? currentDocument}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2 text-xs">
+        <div className="ml-auto flex items-center gap-2 text-xs lg:text-sm">
           {selectedSource && (
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground lg:text-meta">
               선택한 행 {selectedSource.pageNumber}쪽
             </span>
           )}
