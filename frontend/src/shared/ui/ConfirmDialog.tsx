@@ -6,8 +6,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
 import { ConfirmContext, type Confirm, type ConfirmOptions } from "./confirm";
@@ -21,12 +19,13 @@ export {
 type PendingConfirm = ConfirmOptions & { resolve: (value: boolean) => void };
 
 /**
- * Promise-based replacement for window.confirm. The dialog stacks above other
- * Radix dialogs, so it can be opened while a form dialog is still open.
+ * Promise-based replacement for window.confirm. It can be opened while a form dialog is still open:
+ * the window opened last is on top.
  */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const pendingRef = useRef<PendingConfirm | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   const settle = useCallback((value: boolean) => {
     const current = pendingRef.current;
@@ -42,6 +41,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         pendingRef.current?.resolve(false);
         const next = { ...options, resolve };
         pendingRef.current = next;
+        const focused = document.activeElement;
+        opener.current = focused instanceof HTMLElement ? focused : null;
         setPending(next);
       }),
     [],
@@ -58,23 +59,30 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       >
         {pending ? (
           <DialogContent
-            className="z-[1501] max-w-sm rounded-md p-5"
-            overlayClassName="z-[1500]"
+            className="flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col overflow-hidden rounded-md bg-panel"
             showCloseButton={false}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              // Back to the form that asked, unless it went away or the focus already went on.
+              if (document.activeElement === document.body)
+                opener.current?.focus();
+            }}
             {...(pending.description ? {} : { "aria-describedby": undefined })}
           >
-            <DialogHeader className="pr-0">
-              <DialogTitle className="text-base font-bold text-foreground">
-                {pending.title}
-              </DialogTitle>
-              {pending.description ? (
-                <DialogDescription className="text-sm whitespace-pre-line text-muted-foreground">
-                  {pending.description}
-                </DialogDescription>
-              ) : null}
-            </DialogHeader>
-            <DialogFooter className="mt-5 max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
-              <Button variant="outline" onClick={() => settle(false)}>
+            <DialogTitle className="px-5 pt-4 text-[15px] leading-[22px] font-bold break-keep text-foreground">
+              {pending.title}
+            </DialogTitle>
+            {pending.description ? (
+              <DialogDescription className="min-h-0 overflow-y-auto px-5 pt-1.5 text-sm break-keep whitespace-pre-line text-label">
+                {pending.description}
+              </DialogDescription>
+            ) : null}
+            <div className="flex shrink-0 items-center justify-end gap-1 px-4 pt-4 pb-4 max-lg:gap-2 max-lg:px-3 max-lg:pb-3 [&>button]:rounded-sm max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base lg:[&>button]:h-10 lg:[&>button]:text-[15px]">
+              <Button
+                variant="ghost"
+                className="hover:bg-track max-lg:border max-lg:border-input max-lg:bg-white"
+                onClick={() => settle(false)}
+              >
                 {pending.phoneCancelLabel ? (
                   <>
                     <span className="lg:hidden">
@@ -96,7 +104,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               >
                 {pending.confirmLabel ?? "확인"}
               </Button>
-            </DialogFooter>
+            </div>
           </DialogContent>
         ) : null}
       </Dialog>

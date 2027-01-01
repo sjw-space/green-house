@@ -32,7 +32,7 @@ export function InfoPopover({
       >
         <CircleHelp className="size-3.5" aria-hidden="true" />
       </PopoverTrigger>
-      {/* Above dialogs, which are at 1001. */}
+      {/* Above dialogs, which are at 1000. */}
       <PopoverContent className="z-[1500] w-auto max-w-72 px-3 py-2 text-sm font-normal">
         {children}
       </PopoverContent>

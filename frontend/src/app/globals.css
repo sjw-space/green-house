@@ -41,6 +41,9 @@
   --info-soft: #e9f1fb;
   --warning: #c66f00;
   --warning-soft: #fff1d6;
+  --panel: #f3f5f1;
+  --track: #e8ece5;
+  --label: #5f6b63;
   --neutral: #657169;
   --neutral-soft: #eef1ee;
   --border: #dfe5dc;
@@ -78,6 +81,9 @@
   --color-info-soft: var(--info-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-panel: var(--panel);
+  --color-track: var(--track);
+  --color-label: var(--label);
   --color-neutral: var(--neutral);
   --color-neutral-soft: var(--neutral-soft);
   --color-border: var(--border);
@@ -123,6 +129,185 @@ body {
   select,
   textarea {
     font-size: max(16px, 1rem);
+  }
+}
+
+/*
+ * The list of a select on a card (CardFields), drawn like the card itself. Only where the browser
+ * lets the page draw it, and only on wide screens: phones and other browsers keep the system list.
+ */
+@supports (appearance: base-select) {
+  @media screen and (width >= 64rem) {
+    [data-slot="card-fields"] select,
+    [data-slot="card-fields"] select::picker(select) {
+      appearance: base-select;
+    }
+
+    /* One line in the middle of the row. It cannot be cut off with dots, so it fades at the arrow. */
+    [data-slot="card-fields"] select {
+      display: block;
+      line-height: 2.5rem;
+      white-space: nowrap;
+      mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 2.25rem),
+        transparent calc(100% - 1.25rem)
+      );
+    }
+
+    /* The row draws its own arrow. */
+    [data-slot="card-fields"] select::picker-icon {
+      display: none;
+    }
+
+    [data-slot="card-fields"] select::picker(select) {
+      /* Below the field, above it only without room. The names line up with the chosen one. */
+      position-try-order: normal;
+      margin: 5px 0 5px -15px;
+      min-width: calc(anchor-size(width) + 30px);
+      max-height: min(20rem, 50dvh - 3rem);
+      padding: 3px;
+      border: 0;
+      border-radius: 4px;
+      background: #ffffff;
+      box-shadow:
+        0 0 0 1px rgb(23 37 27 / 0.1),
+        0 12px 28px -8px rgb(16 32 22 / 0.3),
+        0 3px 8px -2px rgb(16 32 22 / 0.14);
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    [data-slot="card-fields"] select option {
+      min-height: 34px;
+      padding: 0 12px;
+      line-height: 1.25rem;
+      border-radius: 3px;
+      color: var(--foreground);
+      font-size: 15px;
+      font-weight: 500;
+      outline: none;
+    }
+
+    [data-slot="card-fields"] select option:checked {
+      font-weight: 600;
+    }
+
+    [data-slot="card-fields"] select option[value=""] {
+      color: var(--muted-foreground);
+      font-weight: 400;
+    }
+
+    [data-slot="card-fields"] select option:hover {
+      background: var(--panel);
+    }
+
+    [data-slot="card-fields"] select option:focus-visible {
+      background: #eaf5ec;
+    }
+
+    [data-slot="card-fields"] select option::checkmark {
+      order: 1;
+      width: 16px;
+      height: 16px;
+      margin-left: auto;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23159447' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+      content: "";
+    }
+  }
+}
+
+/*
+ * A searchable select (react-select) on a card or in its table: no frame, and a list like the one
+ * above. Its own styles are outside the layers of Tailwind, so classes there cannot change them.
+ */
+:is([data-slot="card-fields"], [data-slot="dialog-table"]) {
+  [class*="-control"] {
+    min-height: 2.5rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+
+    > div:first-child {
+      padding: 0;
+    }
+  }
+
+  :is([class*="-singleValue"], [class*="-placeholder"]) {
+    margin-inline: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  [class*="-placeholder"] {
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+
+  [class*="-control"] input {
+    font-size: 15px !important;
+  }
+
+  [class*="-indicatorSeparator"] {
+    display: none;
+  }
+
+  [class*="-indicatorContainer"] {
+    padding: 0 0 0 4px;
+    color: var(--label);
+
+    > svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  [class*="-menu"]:not([class*="-menuPortal"]) {
+    border-radius: 4px;
+    box-shadow:
+      0 0 0 1px rgb(23 37 27 / 0.1),
+      0 12px 28px -8px rgb(16 32 22 / 0.3),
+      0 3px 8px -2px rgb(16 32 22 / 0.14);
+  }
+
+  [class*="-option"] {
+    font-size: 15px;
+  }
+}
+
+[data-slot="dialog-table"] {
+  [class*="-control"] {
+    min-height: 34px;
+    padding-inline: 8px;
+    border-radius: 3px;
+
+    &:hover {
+      background: #f3f6f2;
+    }
+
+    &:focus-within {
+      background: #eaf5ec;
+      box-shadow: inset 0 0 0 1.5px var(--primary);
+    }
+  }
+
+  :is([class*="-singleValue"], [class*="-placeholder"]) {
+    font-size: 14px;
+  }
+}
+
+@media (width < 64rem) {
+  :is([data-slot="card-fields"], [data-slot="dialog-table"]) {
+    [class*="-control"] {
+      min-height: 2.625rem;
+    }
+
+    :is([class*="-singleValue"], [class*="-placeholder"]),
+    [class*="-control"] input {
+      font-size: 16px !important;
+    }
   }
 }
 
