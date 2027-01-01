@@ -204,6 +204,22 @@ export function newResultRow(group: OrchidGroup, quantity: number): ResultRow {
   };
 }
 
+/**
+ * Where a result goes until someone picks a place: the cells that its source leaves. Null when it
+ * leaves none, and for a move, whose place is always picked.
+ */
+export function defaultResultPlacement(
+  source: OrchidGroup,
+  inputQuantity: number,
+  released: FarmPlacementSelection | null | undefined,
+  workTypeCode: string,
+) {
+  if (workTypeCode === "MOVEMENT") return null;
+  return inputQuantity < source.quantity
+    ? (released ?? null)
+    : inferPlacement(source);
+}
+
 export function sourceLocationLabel(group: OrchidGroup) {
   return `${group.houseNumber}동 ${group.physicalBedNumber}다이 ${group.bedZoneName}`;
 }
@@ -370,7 +386,8 @@ export function inferReleasedPlacement(
     startCell,
     endCell,
     startPosition: startCell - 1,
-    endPosition: endCell,
+    // The very end of the source, also when that is not at a full cell.
+    endPosition: group.endPosition,
     label: `${sourceLocationLabel(group)} · ${startCell}~${endCell}칸`,
   };
 }

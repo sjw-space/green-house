@@ -618,7 +618,7 @@ test("a farm return chosen from the expired review still records its arrival", a
   ).toBeEnabled();
 });
 
-test("on a phone the place picker says what is in the way, and opens again at the picked bed", async ({
+test("the place picker says what is in the way, and opens again at the picked bed", async ({
   page,
 }) => {
   const beds = [1, 2, 3, 4].map((number) => ({
@@ -703,5 +703,12 @@ test("on a phone the place picker says what is in the way, and opens again at th
 
   await place.click();
   await expect(picker.getByText("1동 4다이 4 / 4")).toBeVisible();
+  await expect(cell(7)).toBeInViewport();
+
+  // Wide, three beds fit side by side: it opens at the fourth too.
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await place.click();
+  await expect(picker.getByText("4다이 / 4", { exact: true })).toBeVisible();
   await expect(cell(7)).toBeInViewport();
 });

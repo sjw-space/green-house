@@ -99,7 +99,11 @@ export function StructureChangeSourceFields({
                     dialogTitle="원본에서 비울 자리"
                     excludeOrchidGroupIds={[group.id]}
                     fieldLabel="원본에서 비울 자리"
-                    hint="작업 수량 비율에 맞춰 뒤쪽 칸을 자동 선택했습니다. 실제로 비운 범위가 다르면 수정하세요."
+                    hint={
+                      releasedPlacements[group.id]
+                        ? "작업 수량 비율에 맞춰 뒤쪽 칸을 자동 선택했습니다. 실제로 비운 범위가 다르면 수정하세요."
+                        : "고르지 않으면 원본은 지금 칸을 그대로 씁니다."
+                    }
                     houses={houses}
                     value={releasedPlacements[group.id] ?? null}
                     onChange={(placement) =>

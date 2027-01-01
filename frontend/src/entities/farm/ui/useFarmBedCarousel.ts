@@ -1,6 +1,8 @@
 "use client";
 
-import useEmblaCarousel from "embla-carousel-react";
+import useEmblaCarousel, {
+  type UseEmblaCarouselType,
+} from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import type { OrchidManagementBedOrderItem } from "@/entities/farm/types";
 
@@ -8,6 +10,14 @@ export type FarmBedOrder = Pick<
   OrchidManagementBedOrderItem,
   "id" | "houseId" | "houseNumber" | "number"
 >[];
+
+/** How many beds fit side by side. */
+export function visibleBedCount(api: NonNullable<UseEmblaCarouselType[1]>) {
+  const bedWidth = api.slideNodes()[0]?.offsetWidth;
+  return bedWidth
+    ? Math.max(1, Math.round(api.rootNode().clientWidth / bedWidth))
+    : 1;
+}
 
 export type FarmBedCarousel = ReturnType<typeof useFarmBedCarousel>;
 
@@ -30,12 +40,8 @@ export function useFarmBedCarousel(
     if (!api) return;
     const handleSelect = () => {
       const index = api.selectedScrollSnap();
-      const bedWidth = api.slideNodes()[0]?.offsetWidth;
       setActiveIndex(index);
-      if (bedWidth)
-        setVisibleCount(
-          Math.max(1, Math.round(api.rootNode().clientWidth / bedWidth)),
-        );
+      setVisibleCount(visibleBedCount(api));
       onViewportIndexChange(index);
     };
     api.on("reInit", handleSelect);

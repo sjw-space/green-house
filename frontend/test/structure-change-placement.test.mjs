@@ -16,7 +16,11 @@ const hooks = registerHooks({
     );
   },
 });
-const { inferReleasedPlacement, sourceReferencePlacements } =
+const {
+  defaultResultPlacement,
+  inferReleasedPlacement,
+  sourceReferencePlacements,
+} =
   await import("../src/features/work-record/model/work-types/structure-change/structureChangeExecutionModel.ts");
 hooks.deregister();
 
@@ -57,4 +61,26 @@ test("without released cells in the source, nothing of it is free", () => {
   assert.deepEqual(parts("", null), [["SOURCE_REMAINING", 5, 14, 200]]);
   const elsewhere = { bedZoneId: 2, startCell: 8, endCell: 14 };
   assert.deepEqual(parts("80", elsewhere), [["SOURCE_REMAINING", 5, 14, 120]]);
+});
+
+test("a result starts in the cells that its source leaves", () => {
+  const released = inferReleasedPlacement(group, 80);
+  const start = (quantity, workTypeCode = "REPOT") =>
+    defaultResultPlacement(group, quantity, released, workTypeCode);
+  assert.equal(start(200).startCell, 5);
+  assert.equal(start(80).startCell, 11);
+  assert.equal(start(80, "MOVEMENT"), null);
+});
+
+test("a source of one cell leaves none when only some of it is worked", () => {
+  const oneCell = { ...group, endPosition: 5 };
+  const released = inferReleasedPlacement(oneCell, 80);
+  assert.equal(released, null);
+  assert.equal(defaultResultPlacement(oneCell, 80, released, "REPOT"), null);
+});
+
+test("the released cells end where the source ends, also within a cell", () => {
+  const released = inferReleasedPlacement({ ...group, endPosition: 13.5 }, 80);
+  assert.equal(released.endCell, 14);
+  assert.equal(released.endPosition, 13.5);
 });

@@ -369,7 +369,9 @@ export function FarmPlacementPickerDialog({
               bedOrder={bedOrder}
               bedsById={bedsById}
               referencePlacements={referencePlacements}
-              initialBedZoneId={mobile ? initialBedZoneId : null}
+              initialBedZoneId={
+                mobile || initialValue ? initialBedZoneId : null
+              }
               selectedBedZoneId={chosen ? (selected?.zone.id ?? null) : null}
               selectedCells={selectedCells}
               onViewportIndexChange={loadAround}

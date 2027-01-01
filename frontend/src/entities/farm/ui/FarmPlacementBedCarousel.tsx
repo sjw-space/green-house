@@ -9,11 +9,16 @@ import {
   referenceLabel,
   type FarmPlacementReference,
 } from "@/entities/farm/model/placement";
+import { bedPageStart } from "@/entities/farm/model/bedPage";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { CellScale, bedGridClassName, inPairs } from "./FarmBedNavigation";
-import type { FarmBedCarousel, FarmBedOrder } from "./useFarmBedCarousel";
+import {
+  visibleBedCount,
+  type FarmBedCarousel,
+  type FarmBedOrder,
+} from "./useFarmBedCarousel";
 
 export function FarmPlacementBedCarousel({
   carousel,
@@ -39,7 +44,7 @@ export function FarmPlacementBedCarousel({
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   referencePlacements: FarmPlacementReference[];
-  /** Phones: the bed to show first. */
+  /** The zone to show first: the picked one, or on phones the source. */
   initialBedZoneId?: number | null;
   selectedBedZoneId: number | null;
   selectedCells: Set<number>;
@@ -65,14 +70,19 @@ export function FarmPlacementBedCarousel({
     shownInitialBed.current = true;
     // The carousel still counts the beds from before they loaded: this runs before its own effect.
     emblaApi.reInit();
-    emblaApi.scrollTo(initialBedIndex, true);
-    // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
-    scrollToMiddle(
-      rootRef.current?.querySelector(
-        `[data-zone-id="${initialBedZoneId}"] [data-initial-cell]`,
-      ),
+    emblaApi.scrollTo(
+      bedPageStart(bedOrder, initialBedIndex, visibleBedCount(emblaApi)),
+      true,
     );
-  }, [emblaApi, initialBedIndex, initialBedZoneId]);
+    // Cell 1 is at the bottom of the list: bring the picked or source cells into view.
+    const zone = rootRef.current?.querySelector(
+      `[data-zone-id="${initialBedZoneId}"]`,
+    );
+    scrollToMiddle(
+      zone?.querySelector('[aria-pressed="true"]') ??
+        zone?.querySelector("[data-source-start]"),
+    );
+  }, [bedOrder, emblaApi, initialBedIndex, initialBedZoneId]);
 
   return (
     <div ref={rootRef}>
@@ -316,9 +326,7 @@ function ZonePreview({
               key={cell}
               aria-label={`${zone.name} ${cell}칸${spokenLabel}`}
               aria-pressed={cellSelected}
-              data-initial-cell={
-                cellSelected || startsReference ? "" : undefined
-              }
+              data-source-start={startsReference ? "" : undefined}
               className={cn(
                 "flex h-5 w-full min-w-0 items-center gap-1.5 px-2 text-left text-meta leading-4 max-lg:h-8 max-lg:px-1.5",
                 cellSelected
