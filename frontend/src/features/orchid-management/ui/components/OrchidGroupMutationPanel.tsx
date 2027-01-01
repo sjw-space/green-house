@@ -10,6 +10,7 @@ import type {
 import OrchidGroupForm from "./OrchidGroupForm";
 
 export default function OrchidGroupMutationPanel({
+  errorMessage,
   house,
   mapCellRangePick,
   mode,
@@ -23,6 +24,7 @@ export default function OrchidGroupMutationPanel({
   onStartMapCellRangePick,
   onSyncMapCellRangePick,
 }: {
+  errorMessage: string | null;
   house: House;
   mapCellRangePick: MapCellRangePick;
   mode: "CREATE" | "EDIT";
@@ -57,6 +59,7 @@ export default function OrchidGroupMutationPanel({
           ? `edit-${selectedOrchidGroup?.id ?? "none"}`
           : `create-${resolvedZone?.id ?? "none"}-${pasteSourceOrchidGroup?.id ?? "empty"}`
       }
+      errorMessage={errorMessage}
       draft={mode === "CREATE" ? createDraft : null}
       house={house}
       initialValue={

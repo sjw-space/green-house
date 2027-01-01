@@ -1,7 +1,11 @@
 "use client";
 
+import { inPairs } from "@/entities/farm/ui/FarmBedNavigation";
 import type { PhysicalBed } from "@/entities/farm/types";
+import { cn } from "@/shared/lib/cn";
+import type { MapClick } from "../../lib/selectionPath";
 import type { MapCellRangePick, OrchidSelection } from "../../model/types";
+import { resolvePositionUnitCount } from "../../lib/bedLayoutUtils";
 import BedZoneBlock from "./BedZoneBlock";
 
 export default function PhysicalBedBlock({
@@ -15,6 +19,7 @@ export default function PhysicalBedBlock({
   showScale,
   cellRangePick,
   onPickCellRange,
+  onClickEmptyCell,
   onSelectBedZone,
   onSelectPhysicalBed,
   onSelectOrchidGroup,
@@ -29,65 +34,126 @@ export default function PhysicalBedBlock({
   showScale: boolean;
   cellRangePick: MapCellRangePick;
   onPickCellRange: (bedZoneId: number, cell: number) => void;
+  onClickEmptyCell: (bedZoneId: number, click: MapClick) => void;
   onSelectBedZone: (bedZoneId: number) => void;
   onSelectPhysicalBed: (physicalBedId: number) => void;
-  onSelectOrchidGroup: (orchidGroupId: number) => void;
+  onSelectOrchidGroup: (orchidGroupId: number, click: MapClick) => void;
 }) {
-  const selected =
-    selection?.type === "PHYSICAL_BED" && selection.physicalBedId === bed.id;
+  const maxCell = bed.positionUnitCount
+    ? resolvePositionUnitCount(bed.positionUnitCount)
+    : 28;
+  const layoutMaxCell = Math.max(maxCell, layoutMaxPosition ?? maxCell);
+  // A shorter bed beside a longer one takes up only its share of the height.
+  const placementHeight = `${(maxCell / layoutMaxCell) * 100}%`;
+  const bedSelected =
+    !multiSelectEnabled &&
+    selection?.type === "PHYSICAL_BED" &&
+    selection.physicalBedId === bed.id;
+  const houseSelected =
+    !multiSelectEnabled &&
+    selection?.type === "HOUSE" &&
+    selection.houseId === bed.houseId;
 
   return (
     <div
       data-testid={`physical-bed-${bed.id}`}
-      className={`flex h-full min-h-0 cursor-pointer flex-col rounded-md border p-2 transition max-lg:p-1.5 ${
-        selected
-          ? "border-[#246df2] bg-[#f4f8ff] ring-2 ring-[#246df2]/20"
-          : "border-[#cfe0cc] bg-muted hover:border-primary"
-      }`}
-      role="button"
-      tabIndex={0}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelectPhysicalBed(bed.id);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelectPhysicalBed(bed.id);
-        }
-      }}
+      className="flex h-full min-h-0 flex-col"
     >
       {/* Phones name the bed above the map. */}
-      <p className="shrink-0 px-2 text-center text-sm font-semibold max-lg:sr-only">
-        {bed.houseNumber}동 {bed.number}다이
-      </p>
-      <div className="mt-1 grid min-h-0 flex-1 grid-cols-2 gap-2">
-        {bed.bedZones.map((zone) => (
-          <BedZoneBlock
-            key={zone.id}
-            distinguishVarietyColors={distinguishVarietyColors}
-            filteredOrchidGroupIds={filteredOrchidGroupIds}
-            maxPosition={bed.positionUnitCount}
-            layoutMaxPosition={layoutMaxPosition}
-            showScale={showScale}
-            cellRangePick={cellRangePick}
-            zone={zone}
-            selected={
-              selection?.type === "BED_ZONE" && selection.bedZoneId === zone.id
-            }
-            selectedOrchidGroupId={
-              selection?.type === "ORCHID_GROUP"
-                ? selection.orchidGroupId
-                : null
-            }
-            multiSelectEnabled={multiSelectEnabled}
-            selectedOrchidGroupIds={selectedOrchidGroupIds}
-            onPickCellRange={onPickCellRange}
-            onSelectBedZone={onSelectBedZone}
-            onSelectOrchidGroup={onSelectOrchidGroup}
-          />
-        ))}
+      <div className={cn("shrink-0 max-lg:hidden", showScale && "pl-7.5")}>
+        <button
+          type="button"
+          data-testid={`bed-name-${bed.id}`}
+          aria-pressed={bedSelected || houseSelected}
+          className={cn(
+            "h-8 w-full truncate rounded-sm px-2 text-sm font-semibold text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            (bedSelected || houseSelected) &&
+              "bg-map-selected-soft hover:bg-map-selected-soft",
+          )}
+          onClick={() => onSelectPhysicalBed(bed.id)}
+        >
+          {bed.houseNumber}동 {bed.number}다이
+        </button>
       </div>
+      {inPairs(bed.bedZones).map((zones, pair) => (
+        <div key={pair} className="flex min-h-0 flex-1">
+          {showScale ? (
+            <div
+              aria-hidden="true"
+              className="flex w-7.5 shrink-0 flex-col pt-8 max-lg:w-6 max-lg:pt-0"
+            >
+              <div className="min-h-0 flex-1">
+                <CellScale height={placementHeight} maxCell={maxCell} />
+              </div>
+            </div>
+          ) : null}
+          <div className="relative grid min-w-0 flex-1 grid-cols-2 gap-1.5">
+            {zones.map((zone) => (
+              <BedZoneBlock
+                key={zone.id}
+                distinguishVarietyColors={distinguishVarietyColors}
+                filteredOrchidGroupIds={filteredOrchidGroupIds}
+                maxCell={maxCell}
+                layoutMaxCell={layoutMaxCell}
+                placementHeight={placementHeight}
+                cellRangePick={cellRangePick}
+                zone={zone}
+                selected={
+                  !multiSelectEnabled &&
+                  selection?.type === "BED_ZONE" &&
+                  selection.bedZoneId === zone.id
+                }
+                selectedOrchidGroupId={
+                  selection?.type === "ORCHID_GROUP"
+                    ? selection.orchidGroupId
+                    : null
+                }
+                multiSelectEnabled={multiSelectEnabled}
+                selectedOrchidGroupIds={selectedOrchidGroupIds}
+                onPickCellRange={onPickCellRange}
+                onClickEmptyCell={onClickEmptyCell}
+                onSelectBedZone={onSelectBedZone}
+                onSelectOrchidGroup={onSelectOrchidGroup}
+              />
+            ))}
+            {bedSelected ? (
+              <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 z-20 max-lg:top-0">
+                <div
+                  className="border-2 border-map-selected"
+                  style={{ height: placementHeight }}
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The cell numbers, once per bed: its zones have the same cells. */
+function CellScale({ height, maxCell }: { height: string; maxCell: number }) {
+  return (
+    <div
+      className="grid text-meta leading-none text-label tabular-nums"
+      style={{
+        gridTemplateRows: `repeat(${maxCell}, minmax(0, 1fr))`,
+        height,
+      }}
+    >
+      {Array.from({ length: maxCell }, (_, index) => maxCell - index).map(
+        (cell) => (
+          <div
+            key={cell}
+            className="flex min-h-0 items-center justify-end pr-1.5"
+          >
+            {/* 20 right below 21 would run into it. */}
+            {cell === maxCell || (cell % 5 === 0 && maxCell - cell > 1)
+              ? cell
+              : null}
+          </div>
+        ),
+      )}
     </div>
   );
 }

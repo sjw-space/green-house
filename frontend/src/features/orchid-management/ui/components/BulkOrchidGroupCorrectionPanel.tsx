@@ -4,7 +4,8 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { OrchidGroup, VarietyOption } from "@/entities/farm/types";
 import { isStandardPotSize, POT_SIZE_OPTIONS } from "@/entities/farm/potSizes";
 import type { OrchidGroupBatchUpdateItem } from "../../model/types";
-import TextField from "./TextField";
+import MapSidePanel, { PanelWarning } from "./MapSidePanel";
+import TextField, { MemoField, SelectField } from "./TextField";
 import VarietySearchSelect from "./VarietySearchSelect";
 import BulkCorrectionPreviewDialog from "./BulkCorrectionPreviewDialog";
 import { Button } from "@/shared/ui/primitives/button";
@@ -134,35 +135,29 @@ export default function BulkOrchidGroupCorrectionPanel({
   if (!first) return null;
 
   return (
-    <section className="rounded-md border border-[#b9d0ff] bg-white p-3 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[#246df2]">일괄 보정</p>
-          <h3 className="mt-1 text-base font-semibold">
+    <MapSidePanel
+      title="일괄 보정"
+      description={
+        <>
+          <p className="font-semibold text-foreground">
             선택한 난 묶음 {orchidGroups.length}개
-          </h3>
-          <p className="mt-1 text-xs font-semibold text-[#5c6a60]">
-            개별값 유지를 선택한 항목은 각 난 묶음의 기존 값을 유지합니다.
           </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="px-2"
-          onClick={onCancel}
-          type="button"
-        >
-          닫기
-        </Button>
-      </div>
-
-      <form className="mt-3 space-y-2" onSubmit={handleSubmit}>
+          <p className="mt-0.5">
+            개별값 유지를 선택한 항목은 각 난 묶음의 기존 값을 유지합니다.
+            위치와 칸 배치는 바뀌지 않습니다.
+          </p>
+        </>
+      }
+      onClose={onCancel}
+    >
+      <form className="space-y-3" onSubmit={handleSubmit}>
         <KeepableField
           keeping={keepFields.has("varietyId")}
           label="품종"
           onToggle={() => toggleKeep("varietyId")}
         >
           <VarietySearchSelect
+            labelHidden
             disabled={saving || keepFields.has("varietyId")}
             selectedVariety={selectedVariety}
             onSelect={(option) => {
@@ -172,13 +167,14 @@ export default function BulkOrchidGroupCorrectionPanel({
           />
         </KeepableField>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           <KeepableField
             keeping={keepFields.has("quantity")}
             label="수량"
             onToggle={() => toggleKeep("quantity")}
           >
             <TextField
+              labelHidden
               disabled={keepFields.has("quantity")}
               label="수량"
               min={1}
@@ -194,6 +190,7 @@ export default function BulkOrchidGroupCorrectionPanel({
             onToggle={() => toggleKeep("ageYear")}
           >
             <TextField
+              labelHidden
               disabled={keepFields.has("ageYear")}
               label="초기 년생"
               min={0}
@@ -204,7 +201,7 @@ export default function BulkOrchidGroupCorrectionPanel({
           </KeepableField>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           <KeepableSelect
             keeping={keepFields.has("potSize")}
             label="화분 크기"
@@ -274,28 +271,22 @@ export default function BulkOrchidGroupCorrectionPanel({
           label="메모"
           onToggle={() => toggleKeep("memo")}
         >
-          <label className="block">
-            <span className="text-sm font-semibold text-[#435047]">메모</span>
-            <textarea
-              className="mt-1 min-h-16 w-full rounded-md border border-input px-2 py-1.5 text-sm"
-              disabled={keepFields.has("memo")}
-              value={values.memo}
-              onChange={(event) => updateValue("memo", event.target.value)}
-            />
-          </label>
+          <MemoField
+            labelHidden
+            disabled={keepFields.has("memo")}
+            value={values.memo}
+            onChange={(value) => updateValue("memo", value)}
+          />
         </KeepableField>
 
-        <p className="rounded-md border border-[#d9e4f7] bg-[#f5f8ff] px-3 py-2 text-xs font-semibold text-[#526b91]">
-          위치와 칸 배치는 난 묶음별 기존 값을 유지합니다.
-        </p>
         {warningVisible ? (
-          <p className="rounded-md border border-[#f0d299] bg-[#fff8e8] px-3 py-2 text-xs font-semibold text-[#96650f]">
+          <PanelWarning>
             보정은 작업 이력이 남지 않아 추후 문제가 될 수 있습니다. 그래도
             보정하시겠다면 다시 한번 저장을 눌러주세요.
-          </p>
+          </PanelWarning>
         ) : null}
         <Button
-          className="w-full px-3"
+          className="w-full"
           disabled={
             saving || (!keepFields.has("varietyId") && !selectedVariety)
           }
@@ -316,7 +307,7 @@ export default function BulkOrchidGroupCorrectionPanel({
           onConfirm={() => onSubmit(previewItems)}
         />
       ) : null}
-    </section>
+    </MapSidePanel>
   );
 }
 
@@ -332,11 +323,20 @@ function KeepableField({
   onToggle: () => void;
 }) {
   return (
-    <div className={keeping ? "opacity-65" : ""}>
-      <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#526057]">
-        <input checked={keeping} onChange={onToggle} type="checkbox" />
-        {label} 개별값 유지
-      </label>
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2 text-meta text-label">
+        <span aria-hidden="true">{label}</span>
+        <label className="flex items-center gap-1 whitespace-nowrap text-foreground-subtle">
+          <input
+            aria-label={`${label} 개별값 유지`}
+            checked={keeping}
+            className="accent-primary"
+            onChange={onToggle}
+            type="checkbox"
+          />
+          개별값 유지
+        </label>
+      </div>
       <div className={keeping ? "pointer-events-none" : ""}>{children}</div>
     </div>
   );
@@ -360,23 +360,17 @@ function KeepableSelect({
   value: string;
 }) {
   return (
-    <label className="block">
-      <span className="flex items-center justify-between gap-2 text-sm font-semibold text-[#435047]">
-        {label}
-        <span className="flex items-center gap-1 text-xs text-[#526057]">
-          <input checked={keeping} onChange={onToggle} type="checkbox" />
-          개별값 유지
-        </span>
-      </span>
-      <select
-        className="mt-1 w-full rounded-md border border-input bg-white px-2 py-1.5 text-sm disabled:bg-neutral-soft disabled:text-[#879087]"
+    <KeepableField keeping={keeping} label={label} onToggle={onToggle}>
+      <SelectField
+        labelHidden
         disabled={keeping}
+        label={label}
         value={selectValue ?? value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
       >
         {children}
-      </select>
-    </label>
+      </SelectField>
+    </KeepableField>
   );
 }
 

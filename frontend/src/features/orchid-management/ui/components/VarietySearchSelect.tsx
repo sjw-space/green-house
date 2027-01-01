@@ -27,7 +27,7 @@ function VarietyMenu({
       <>
         {children}
         {props.selectProps.inputValue.replace(/\s/g, "").includes("무명") ? (
-          <p className="border-t border-border px-3 py-2.5 text-[13px] break-keep text-muted-foreground">
+          <p className="border-t border-border px-3 py-2.5 text-meta break-keep text-muted-foreground">
             이름 없는 꽃을 새로 기르면 품종 관리에서 먼저 등록하세요.
           </p>
         ) : null}
@@ -38,10 +38,12 @@ function VarietyMenu({
 
 export default function VarietySearchSelect({
   disabled = false,
+  labelHidden = false,
   selectedVariety,
   onSelect,
 }: {
   disabled?: boolean;
+  labelHidden?: boolean;
   selectedVariety: VarietyOption | null;
   onSelect: (value: VarietyOption) => void;
 }) {
@@ -70,27 +72,31 @@ export default function VarietySearchSelect({
 
   return (
     <label className="block">
-      <span className="text-sm font-semibold text-[#435047]">품종</span>
+      <span
+        className={labelHidden ? "sr-only" : "mb-1 block text-meta text-label"}
+      >
+        품종
+      </span>
       <AsyncSelect<VarietySelectOption, false>
         cacheOptions
         components={{ Menu: VarietyMenu }}
         defaultOptions={selectedOption ? [selectedOption] : true}
         formatOptionLabel={(option) => (
-          <div className="py-0.5">
-            <div className="text-sm font-semibold text-foreground">
+          <div className="flex items-baseline gap-1.5 text-sm">
+            <span className="font-semibold text-foreground">
               {option.variety.name}{" "}
               {option.variety.unnamed ? (
-                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                <span className="ml-1.5 text-meta font-normal text-muted-foreground">
                   이름 미정
                 </span>
               ) : null}
-            </div>
-            <div className="text-xs text-muted-foreground">
+            </span>
+            <span className="text-meta text-muted-foreground">
               {option.variety.genus}
               {option.variety.defaultPotSize
                 ? ` · 기본 ${option.variety.defaultPotSize}`
                 : ""}
-            </div>
+            </span>
           </div>
         )}
         isClearable={false}
@@ -118,8 +124,8 @@ function toOption(variety: VarietyOption): VarietySelectOption {
 const selectStyles = {
   control: (base: CSSObjectWithLabel, state: { isFocused: boolean }) => ({
     ...base,
-    minHeight: 42,
-    borderRadius: 8,
+    minHeight: "2rem",
+    borderRadius: "var(--radius-sm)",
     borderColor: state.isFocused ? "var(--primary)" : "var(--input)",
     boxShadow: state.isFocused ? "0 0 0 1px var(--primary)" : "none",
     "&:hover": {
@@ -128,22 +134,28 @@ const selectStyles = {
   }),
   valueContainer: (base: CSSObjectWithLabel) => ({
     ...base,
-    padding: "2px 10px",
+    padding: "0 8px",
+  }),
+  dropdownIndicator: (base: CSSObjectWithLabel) => ({
+    ...base,
+    padding: "0 6px",
   }),
   placeholder: (base: CSSObjectWithLabel) => ({
     ...base,
-    color: "#7d887f",
-    fontSize: 14,
+    color: "var(--muted-foreground)",
+    fontSize: "0.875rem",
     ...phoneFontSize,
   }),
   input: (base: CSSObjectWithLabel) => ({
     ...base,
-    fontSize: 14,
+    margin: 0,
+    padding: 0,
+    fontSize: "0.875rem",
     ...phoneFontSize,
   }),
   menu: (base: CSSObjectWithLabel) => ({
     ...base,
-    borderRadius: 8,
+    borderRadius: "var(--radius-sm)",
     overflow: "hidden",
     zIndex: 20,
   }),
@@ -153,11 +165,11 @@ const selectStyles = {
   ) => ({
     ...base,
     backgroundColor: state.isSelected
-      ? "#eaf7eb"
+      ? "var(--accent)"
       : state.isFocused
-        ? "#f3f9f3"
+        ? "var(--panel)"
         : "#ffffff",
-    color: "#17251b",
-    padding: "8px 12px",
+    color: "var(--foreground)",
+    padding: "6px 8px",
   }),
 } satisfies Record<string, unknown>;

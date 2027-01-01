@@ -15,6 +15,7 @@ import {
   findOrchidGroup,
   findPhysicalBed,
 } from "../lib/orchidManagementUtils";
+import { findSelectionPath, isOnSelectionPath } from "../lib/selectionPath";
 import { useOrchidClipboard } from "./OrchidClipboardContext";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { invalidateWorkAndInboundQueries } from "@/entities/farm/model/farmMutationQueries";
@@ -52,6 +53,9 @@ export function useOrchidManagementMap(
         initialSelectedBedZoneId,
       }).selection,
   );
+  // The deepest unit selected so far on the current path: climbing to its zone, bed or house keeps
+  // it, so the path can lead back down.
+  const [pathEnd, setPathEnd] = useState(selection);
   const [listSelection, setListSelection] = useState<OrchidListSelection>(
     () =>
       createInitialSelections({
@@ -112,23 +116,41 @@ export function useOrchidManagementMap(
       null)
     : selectedBedZone;
   const history = useOrchidManagementHistory(selection, selectedOrchidGroup);
+  const pathToEnd = pathEnd
+    ? findSelectionPath(navigationHouse, pathEnd, selectedOrchidGroupSnapshot)
+    : null;
+  const selectionPath =
+    selection == null || isOnSelectionPath(pathToEnd, selection)
+      ? pathToEnd
+      : findSelectionPath(
+          navigationHouse,
+          selection,
+          selectedOrchidGroupSnapshot,
+        );
+
+  function select(next: OrchidSelection) {
+    setSelection(next);
+    if (!isOnSelectionPath(selectionPath, next)) setPathEnd(next);
+  }
 
   function selectBedZone(bedZoneId: number) {
-    setSelection({ type: "BED_ZONE", bedZoneId });
+    select({ type: "BED_ZONE", bedZoneId });
     setListSelection({ type: "BED_ZONE", bedZoneId });
     setMutationMode(null);
     clearPasteSource();
   }
 
   function selectPhysicalBed(physicalBedId: number) {
-    setSelection({ type: "PHYSICAL_BED", physicalBedId });
+    select({ type: "PHYSICAL_BED", physicalBedId });
     setListSelection({ type: "PHYSICAL_BED", physicalBedId });
     setMutationMode(null);
     clearPasteSource();
   }
 
+  /** Going to a house starts a new path; `selectOnPath` climbs to the house of the current one. */
   function selectHouse(houseId: number) {
     setSelection({ type: "HOUSE", houseId });
+    setPathEnd({ type: "HOUSE", houseId });
     setListSelection({ type: "HOUSE", houseId });
     setMutationMode(null);
     clearPasteSource();
@@ -138,7 +160,7 @@ export function useOrchidManagementMap(
     setSelectedOrchidGroupSnapshot(
       findOrchidGroup(navigationHouse, orchidGroupId),
     );
-    setSelection({ type: "ORCHID_GROUP", orchidGroupId });
+    select({ type: "ORCHID_GROUP", orchidGroupId });
     setMutationMode(null);
     clearPasteSource();
   }
@@ -151,10 +173,30 @@ export function useOrchidManagementMap(
     if (!orchidGroup || !bed) return;
 
     setSelectedOrchidGroupSnapshot(orchidGroup);
-    setSelection({ type: "ORCHID_GROUP", orchidGroupId });
+    select({ type: "ORCHID_GROUP", orchidGroupId });
     setListSelection({ type: "PHYSICAL_BED", physicalBedId: bed.id });
     setMutationMode(null);
     clearPasteSource();
+  }
+
+  /** Selects a unit of the current path and lists what is in it. */
+  function selectOnPath(next: OrchidSelection) {
+    switch (next.type) {
+      case "HOUSE":
+        select(next);
+        setListSelection(next);
+        setMutationMode(null);
+        clearPasteSource();
+        return;
+      case "PHYSICAL_BED":
+        return selectPhysicalBed(next.physicalBedId);
+      case "BED_ZONE":
+        return selectBedZone(next.bedZoneId);
+      case "ORCHID_GROUP":
+        return findOrchidGroup(navigationHouse, next.orchidGroupId)
+          ? selectOrchidGroupOnMap(next.orchidGroupId)
+          : select(next);
+    }
   }
 
   const selectOrchidGroupForEdit = useCallback(
@@ -213,7 +255,7 @@ export function useOrchidManagementMap(
 
   function moveToOrchidGroup(orchidGroup: OrchidGroup) {
     setSelectedOrchidGroupSnapshot(orchidGroup);
-    setSelection({ type: "ORCHID_GROUP", orchidGroupId: orchidGroup.id });
+    select({ type: "ORCHID_GROUP", orchidGroupId: orchidGroup.id });
     setMutationMode(null);
     clearPasteSource();
   }
@@ -350,6 +392,7 @@ export function useOrchidManagementMap(
     selectedPhysicalBed,
     selectedOrchidGroup,
     selection,
+    selectionPath,
     workRecordSummary: history.summary,
     workRecordSummaryLoading: history.summaryLoading,
     orchidGroupHistory: history.history,
@@ -374,6 +417,7 @@ export function useOrchidManagementMap(
       openPaste,
       selectBedZone,
       selectHouse,
+      selectOnPath,
       selectPhysicalBed,
       selectOrchidGroup,
       selectOrchidGroupOnMap,

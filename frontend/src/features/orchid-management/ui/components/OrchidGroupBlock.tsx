@@ -1,215 +1,161 @@
 "use client";
 
-import { Fragment, memo, type MouseEvent } from "react";
+import { memo, type CSSProperties, type MouseEvent } from "react";
+import {
+  formatOrchidSpec,
+  ORCHID_BLOCK_COLORS,
+  ORCHID_STATUS_TEXT_COLORS,
+  orchidBlockLines,
+} from "@/entities/farm/orchidBlock";
 import {
   getOrchidVarietyColor,
   getTextColorForHex,
 } from "@/entities/farm/orchidColors";
 import type { OrchidGroup } from "@/entities/farm/types";
+import { cn } from "@/shared/lib/cn";
+import type { MapClick } from "../../lib/selectionPath";
 
+/**
+ * The text that fits is chosen from the height here and from the width in CSS: 8.125rem is
+ * `WIDE_BLOCK_PX` (docs/05-ui-guide.md).
+ */
 function OrchidGroupBlock({
   distinguishVarietyColors,
-  compactDetails = false,
   heightPx,
   muted,
   orchidGroup,
-  orchidGroupId,
   positionLabel,
   selected,
   onSelect,
 }: {
   distinguishVarietyColors: boolean;
-  /** Phones: a block too low for three lines keeps the size and cells on a second one. */
-  compactDetails?: boolean;
   heightPx: number;
+  /** Not among the results of a search: cannot be picked. */
   muted: boolean;
   orchidGroup: OrchidGroup;
-  orchidGroupId: number;
   positionLabel: string | null;
   selected: boolean;
-  onSelect: (orchidGroupId: number) => void;
+  onSelect: (orchidGroupId: number, click: MapClick) => void;
 }) {
-  const warning = orchidGroup.statusCategory !== "NORMAL";
-  const density = resolveDensity(heightPx, compactDetails);
-  const dotColor = muted
-    ? "bg-[#9aa39a]"
-    : orchidGroup.statusCategory === "ABNORMAL"
-      ? "bg-[#dc2626]"
-      : "bg-[#f59e0b]";
+  const lines = orchidBlockLines(heightPx);
+  const quantity = `${orchidGroup.quantity.toLocaleString("ko-KR")}분`;
+  const spec = formatOrchidSpec(orchidGroup);
   const varietyColor =
     distinguishVarietyColors && !muted && !selected
       ? getOrchidVarietyColor(orchidGroup)
       : null;
-  const textColor = varietyColor
-    ? getTextColorForHex(varietyColor.fill)
-    : undefined;
-  const titleTextClass = varietyColor ? "text-inherit" : "text-[#1e2b21]";
-  const detailTextClass = varietyColor
-    ? "text-inherit opacity-80"
-    : "text-[#435047]";
-  const details = [
-    orchidGroup.ageYear ? `${orchidGroup.ageYear}년생` : null,
-    orchidGroup.potSize,
-    positionLabel,
-  ].filter(Boolean);
+  const blockColor =
+    ORCHID_BLOCK_COLORS[
+      selected ? "SELECTED" : muted ? "MUTED" : orchidGroup.statusCategory
+    ];
+  const style: CSSProperties = varietyColor
+    ? {
+        backgroundColor: varietyColor.fill,
+        borderColor: varietyColor.border,
+        color: getTextColorForHex(varietyColor.fill),
+      }
+    : { backgroundColor: blockColor.fill, borderColor: blockColor.border };
+  const detailClass = cn(
+    "truncate text-meta leading-5",
+    !varietyColor && !muted && "text-foreground-subtle",
+  );
+  const status =
+    orchidGroup.statusCategory === "NORMAL" ? null : (
+      <span
+        className="shrink-0 text-meta font-semibold"
+        style={
+          varietyColor
+            ? undefined
+            : { color: ORCHID_STATUS_TEXT_COLORS[orchidGroup.statusCategory] }
+        }
+      >
+        {orchidGroup.status}
+      </span>
+    );
 
   // Click only: a pointerup also fires when a swipe between beds ends on this block.
-  function handleClick(event: MouseEvent<HTMLDivElement>) {
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
-    if (muted) {
-      return;
-    }
-    onSelect(orchidGroupId);
+    if (!muted) onSelect(orchidGroup.id, event);
   }
 
   return (
-    <div
+    <button
+      type="button"
       data-testid={`orchid-group-${orchidGroup.id}`}
-      className={`h-full w-full min-w-0 touch-manipulation overflow-hidden border transition ${
-        varietyColor
-          ? "hover:brightness-95"
-          : selected
-            ? "border-[#246df2] bg-[#dcecff]"
-            : muted
-              ? "border-[#d6d8d4] bg-border-subtle text-[#8a928a] opacity-80"
-              : "border-[#c8ddc2] bg-[#e4f2d8] hover:border-primary"
-      } ${selected ? "ring-1 ring-[#246df2]/20" : ""} ${
-        muted ? "cursor-default" : "cursor-pointer"
-      }`}
+      aria-disabled={muted || undefined}
+      aria-pressed={selected}
+      title={[
+        orchidGroup.varietyName,
+        quantity,
+        spec,
+        positionLabel,
+        orchidGroup.status,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      className={cn(
+        "@container flex h-full w-full min-w-0 touch-manipulation flex-col overflow-hidden border text-left text-sm leading-5 text-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        selected && "ring-1 ring-map-selected ring-inset",
+        muted ? "cursor-default text-label" : "cursor-pointer",
+        !muted && !selected && "hover:brightness-97",
+        lines <= 1 ? "justify-center" : "justify-start",
+      )}
+      style={style}
       onClick={handleClick}
-      role="button"
-      style={
-        varietyColor
-          ? {
-              backgroundColor: varietyColor.fill,
-              borderColor: varietyColor.border,
-              color: textColor,
-            }
-          : undefined
-      }
-      tabIndex={0}
     >
-      <div className={`flex h-full min-w-0 flex-col ${paddingClass(density)}`}>
-        {density === "dot" ? (
-          <div className="flex h-full items-center justify-end px-1">
-            {warning || muted ? (
-              <span
-                className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
-              />
-            ) : null}
-          </div>
-        ) : density === "compact" || density === "low" ? (
-          <>
-            <div className="flex min-w-0 items-center gap-1">
-              <p
-                className={`min-w-0 flex-1 truncate text-sm font-bold ${titleTextClass}`}
-              >
-                {orchidGroup.varietyName}
-              </p>
-              {warning || muted ? (
-                <span
-                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
-                />
-              ) : null}
-            </div>
-            <p className={`truncate text-xs ${detailTextClass}`}>
-              <span className={`font-bold ${titleTextClass}`}>
-                {orchidGroup.quantity}분
-              </span>
-              {density === "low" && positionLabel ? ` ${positionLabel}` : null}
-            </p>
-            {density === "compact" ? (
-              <p className={`truncate text-xs ${detailTextClass}`}>
-                {[
-                  positionLabel,
-                  ...details.slice(0, positionLabel ? -1 : undefined),
-                ]
-                  .filter(Boolean)
-                  .join(" / ")}
-              </p>
-            ) : null}
-          </>
-        ) : density === "tiny" ? (
-          <div className="flex h-full min-w-0 items-center gap-2">
-            <p
-              className={`min-w-0 flex-1 truncate text-sm font-bold ${titleTextClass}`}
-            >
+      {lines === 0 ? null : (
+        <span
+          className={cn(
+            "block w-full min-w-0 px-1.5 @min-[8.125rem]:px-2",
+            lines >= 3 && "pt-1",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate font-semibold">
               {orchidGroup.varietyName}
-            </p>
-            <p className={`shrink-0 text-xs font-bold ${titleTextClass}`}>
-              {orchidGroup.quantity}분
-            </p>
-            {warning || muted ? (
+            </span>
+            {lines === 1 ? (
               <span
-                className={`inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <>
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <p
-                className={`min-w-0 truncate text-sm font-bold ${titleTextClass}`}
+                className={cn(
+                  "hidden shrink-0 font-semibold",
+                  // The name comes first: with a status next to it, it needs more room.
+                  status ? "@min-[11rem]:inline" : "@min-[8.125rem]:inline",
+                )}
               >
-                {orchidGroup.varietyName}
-              </p>
-              {warning || muted ? (
-                <span
-                  className={`mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full ${dotColor}`}
-                />
-              ) : null}
-            </div>
-            <div className="mt-auto">
-              <p className={`text-xs font-bold ${titleTextClass}`}>
-                {orchidGroup.quantity}분
-              </p>
-              {details.length > 0 ? (
-                <p className={`mt-1 text-xs ${detailTextClass}`}>
-                  {details.map((detail, index) => (
-                    <Fragment key={index}>
-                      {index > 0 ? " / " : null}
-                      <span className="max-lg:whitespace-nowrap">{detail}</span>
-                    </Fragment>
-                  ))}
-                </p>
-              ) : null}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                {quantity}
+              </span>
+            ) : null}
+            {status}
+          </span>
+          {lines >= 2 ? (
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="shrink-0 font-semibold">{quantity}</span>
+              <span className={cn(detailClass, "hidden @min-[8.125rem]:block")}>
+                {spec}
+              </span>
+            </span>
+          ) : null}
+          {lines >= 3 && spec ? (
+            <span className={cn(detailClass, "block @min-[8.125rem]:hidden")}>
+              {spec}
+            </span>
+          ) : null}
+          {lines >= 3 && positionLabel ? (
+            <span
+              className={cn(
+                detailClass,
+                "block",
+                lines === 3 && spec && "hidden @min-[8.125rem]:block",
+              )}
+            >
+              {positionLabel}
+            </span>
+          ) : null}
+        </span>
+      )}
+    </button>
   );
 }
 
 export default memo(OrchidGroupBlock);
-
-function resolveDensity(heightPx: number, compactDetails: boolean) {
-  if (heightPx < 16) {
-    return "dot";
-  }
-  if (heightPx < 70) {
-    return compactDetails && heightPx >= 44
-      ? heightPx >= 62
-        ? "compact"
-        : "low"
-      : "tiny";
-  }
-  // Narrow blocks wrap the details onto a second line.
-  if (compactDetails && heightPx < 96) {
-    return "compact";
-  }
-  return "full";
-}
-
-function paddingClass(density: string) {
-  switch (density) {
-    case "dot":
-      return "px-1 py-0";
-    case "tiny":
-    case "compact":
-    case "low":
-      return "px-2 py-1";
-    default:
-      return "px-3 py-2";
-  }
-}

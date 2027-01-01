@@ -28,8 +28,11 @@ import type {
   MutationPayload,
   OrchidFormState,
 } from "../../model/types";
-import TextField from "./TextField";
+import MapSidePanel, { PanelWarning } from "./MapSidePanel";
+import TextField, { MemoField, SelectField } from "./TextField";
 import VarietySearchSelect from "./VarietySearchSelect";
+import { cn } from "@/shared/lib/cn";
+import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
 
 export default function OrchidGroupForm({
@@ -40,6 +43,7 @@ export default function OrchidGroupForm({
   targetZone,
   mapCellRangePick,
   draft,
+  errorMessage,
   onCancel,
   onDraftChange,
   onStartMapCellRangePick,
@@ -53,6 +57,7 @@ export default function OrchidGroupForm({
   targetZone: BedZone | null;
   mapCellRangePick: MapCellRangePick;
   draft?: OrchidFormDraft | null;
+  errorMessage: string | null;
   onCancel: () => void;
   onDraftChange?: (draft: OrchidFormDraft) => void;
   onStartMapCellRangePick: (options: {
@@ -273,46 +278,33 @@ export default function OrchidGroupForm({
   }
 
   return (
-    <section className="rounded-md border border-[#b9d0ff] bg-white p-3 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[#246df2]">
-            {mode === "CREATE"
-              ? initialValue
-                ? "난 묶음 복사"
-                : "난 묶음 추가"
-              : "난 묶음 보정"}
-          </p>
-          <h3 className="mt-1 text-base font-semibold">
-            {activeZone?.name ?? "맵에서 위치 지정"}
-          </h3>
-          {activeZone ? (
-            <p className="mt-1 text-xs font-semibold text-[#5c6a60]">
-              {activeZone.houseNumber}동 {activeZone.physicalBedNumber}다이
-            </p>
-          ) : mode === "CREATE" ? (
-            <p className="mt-1 text-xs font-semibold text-[#5c6a60]">
-              맵에서 지정 버튼을 누른 뒤 빈 칸을 선택하세요.
-            </p>
-          ) : null}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="px-2"
-          onClick={onCancel}
-          type="button"
-        >
-          닫기
-        </Button>
-      </div>
-      <form className="mt-3 space-y-2" onSubmit={handleSubmit}>
+    <MapSidePanel
+      title={
+        mode === "CREATE"
+          ? initialValue
+            ? "난 묶음 복사"
+            : "난 묶음 추가"
+          : "난 묶음 보정"
+      }
+      description={
+        activeZone ? (
+          <span className="font-semibold text-foreground">
+            {activeZone.houseNumber}동 {activeZone.physicalBedNumber}다이{" "}
+            {activeZone.name}
+          </span>
+        ) : (
+          "맵에서 지정 버튼을 누른 뒤 빈 칸을 선택하세요."
+        )
+      }
+      onClose={onCancel}
+    >
+      <form className="space-y-3" onSubmit={handleSubmit}>
         <VarietySearchSelect
           disabled={saving}
           selectedVariety={selectedVariety}
           onSelect={handleSelectVariety}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           <TextField
             label="수량"
             required
@@ -327,38 +319,35 @@ export default function OrchidGroupForm({
             onChange={(value) => updateField("ageYear", value)}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           <PotSizeField
             value={form.potSize}
             onChange={(value) => updateField("potSize", value)}
           />
-          <label className="block">
-            <span className="text-sm font-semibold text-[#435047]">상태</span>
-            <select
-              className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm"
-              value={form.status}
-              onChange={(event) => updateField("status", event.target.value)}
-            >
-              <option value="정상">정상</option>
-              <option value="주의">주의</option>
-              <option value="이상">이상</option>
-              <option value="판매 가능">판매 가능</option>
-            </select>
-          </label>
+          <SelectField
+            label="상태"
+            value={form.status}
+            onChange={(value) => updateField("status", value)}
+          >
+            <option value="정상">정상</option>
+            <option value="주의">주의</option>
+            <option value="이상">이상</option>
+            <option value="판매 가능">판매 가능</option>
+          </SelectField>
         </div>
         <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-end gap-2">
-          <button
-            className={`mb-px h-[34px] rounded-md border px-3 text-xs font-semibold transition ${
-              rangePickActive
-                ? "border-primary bg-primary text-white"
-                : "border-input bg-white text-[#36513d] hover:bg-secondary"
-            }`}
+          <Button
+            aria-pressed={rangePickActive}
+            variant="outline"
+            size="sm"
+            className={cn(
+              rangePickActive && "bg-accent font-semibold hover:bg-accent",
+            )}
             disabled={saving || (mode === "EDIT" && !activeZone)}
-            type="button"
             onClick={handleToggleMapCellRangePick}
           >
             {rangePickButtonLabel}
-          </button>
+          </Button>
           <TextField
             label="시작 칸"
             max={maxCell}
@@ -381,38 +370,26 @@ export default function OrchidGroupForm({
           />
         </div>
         {rangeBlocked ? (
-          <p className="rounded-md border border-[#f0d299] bg-[#fff8e8] px-3 py-2 text-xs font-semibold text-[#96650f]">
+          <PanelWarning>
             선택 범위 중간에 이미 배치된 난 묶음이 있습니다.
-          </p>
+          </PanelWarning>
         ) : null}
-        <div>
-          <label className="block">
-            <span className="text-sm font-semibold text-[#435047]">
-              배치 규격
-            </span>
-            <select
-              className="mt-1 w-full rounded-md border border-input px-2 py-1.5 text-sm"
-              value={resolvePlacementSelectValue(form.placementType)}
-              onChange={(event) =>
-                updateField(
-                  "placementType",
-                  event.target.value === "CUSTOM"
-                    ? "CUSTOM:"
-                    : event.target.value,
-                )
-              }
-            >
-              <option value="">선택</option>
-              <option value="TRAY_12">12구 트레이</option>
-              <option value="TRAY_15">15구 트레이</option>
-              <option value="TRAY_20">20구 트레이</option>
-              <option value="TRAY_24">24구 트레이</option>
-              <option value="SINGLE_POT">단독 화분</option>
-              <option value="HANGING">행잉</option>
-              <option value="CUSTOM">기타</option>
-            </select>
-          </label>
-        </div>
+        <SelectField
+          label="배치 규격"
+          value={resolvePlacementSelectValue(form.placementType)}
+          onChange={(value) =>
+            updateField("placementType", value === "CUSTOM" ? "CUSTOM:" : value)
+          }
+        >
+          <option value="">선택</option>
+          <option value="TRAY_12">12구 트레이</option>
+          <option value="TRAY_15">15구 트레이</option>
+          <option value="TRAY_20">20구 트레이</option>
+          <option value="TRAY_24">24구 트레이</option>
+          <option value="SINGLE_POT">단독 화분</option>
+          <option value="HANGING">행잉</option>
+          <option value="CUSTOM">기타</option>
+        </SelectField>
         {form.placementType.startsWith("CUSTOM:") ? (
           <TextField
             label="기타 배치 규격명"
@@ -423,29 +400,26 @@ export default function OrchidGroupForm({
             }
           />
         ) : null}
-        <label className="block">
-          <span className="text-sm font-semibold text-[#435047]">메모</span>
-          <textarea
-            className="mt-1 min-h-16 w-full rounded-md border border-input px-2 py-1.5 text-sm"
-            value={form.memo}
-            onChange={(event) => updateField("memo", event.target.value)}
-          />
-        </label>
+        <MemoField
+          value={form.memo}
+          onChange={(value) => updateField("memo", value)}
+        />
         {mode === "EDIT" && correctionSaveConfirmed ? (
-          <p className="rounded-md border border-[#f0d299] bg-[#fff8e8] px-3 py-2 text-xs font-semibold text-[#96650f]">
+          <PanelWarning>
             보정은 작업 이력이 남지 않아 추후 문제가 될 수 있습니다. 그래도
             보정하시겠다면 다시 한번 저장을 눌러주세요.
-          </p>
+          </PanelWarning>
         ) : null}
+        <InlineError>{errorMessage}</InlineError>
         <Button
-          className="w-full px-3"
+          className="w-full"
           disabled={saving || !activeZone || !form.varietyId || submitBlocked}
           type="submit"
         >
           {saving ? "저장 중..." : mode === "EDIT" ? "보정 저장" : "저장"}
         </Button>
       </form>
-    </section>
+    </MapSidePanel>
   );
 }
 
@@ -494,24 +468,17 @@ function PotSizeField({
   value: string;
 }) {
   return (
-    <label className="block">
-      <span className="text-sm font-semibold text-[#435047]">화분 크기</span>
-      <select
-        className="mt-1 w-full rounded-md border border-input bg-white px-2 py-1.5 text-sm"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {!isStandardPotSize(value) ? (
-          <option disabled value={value}>
-            검수 필요: {value}
-          </option>
-        ) : null}
-        {POT_SIZE_OPTIONS.map((option) => (
-          <option key={option.value || "unspecified"} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SelectField label="화분 크기" value={value} onChange={onChange}>
+      {!isStandardPotSize(value) ? (
+        <option disabled value={value}>
+          검수 필요: {value}
+        </option>
+      ) : null}
+      {POT_SIZE_OPTIONS.map((option) => (
+        <option key={option.value || "unspecified"} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </SelectField>
   );
 }

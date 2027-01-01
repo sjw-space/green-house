@@ -11,6 +11,7 @@ import OrchidSelectionPanel from "./components/OrchidSelectionPanel";
 import OrchidGroupStockCountDialog from "./components/OrchidGroupStockCountDialog";
 import SelectedOrchidGroupsInfo from "./components/SelectedOrchidGroupsInfo";
 import SelectedZoneInfo from "./components/SelectedZoneInfo";
+import { useMapClicks } from "./useMapClicks";
 import { MobileOrchidManagement } from "./mobile/MobileOrchidManagement";
 import {
   useOrchidManagementScreen,
@@ -77,13 +78,17 @@ function DesktopOrchidManagement({
     startMapCellRangePick,
     syncMapCellRangePick,
     clearMapCellRangePick,
-    handleSelectOrchidGroup,
     pickMapCellRange,
   } = screen;
+  const mapClicks = useMapClicks(screen);
 
   return (
-    <div className="grid h-full min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(280px,28%,440px)]">
-      <section className="flex h-full min-h-0 flex-col gap-3">
+    // `data-flush` drops the space that the app leaves around a page (globals.css).
+    <div
+      data-flush
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_clamp(20rem,28%,25.25rem)] grid-rows-[minmax(0,1fr)] bg-white"
+    >
+      <section className="flex min-h-0 min-w-0 flex-col">
         <BedNavigationToolbar
           createActive={
             orchidManagement.mutationMode === "CREATE" &&
@@ -138,7 +143,8 @@ function DesktopOrchidManagement({
               clearMapCellRangePick();
               orchidManagement.actions.selectPhysicalBed(physicalBedId);
             }}
-            onSelectOrchidGroup={handleSelectOrchidGroup}
+            onClickEmptyCell={mapClicks.clickEmptyCell}
+            onSelectOrchidGroup={mapClicks.clickOrchidGroup}
           />
         </div>
         {multiSelection.enabled ? (
@@ -169,6 +175,11 @@ function DesktopOrchidManagement({
             selectedOrchidGroup={orchidManagement.selectedOrchidGroup}
             selectedPhysicalBed={orchidManagement.selectedPhysicalBed}
             selection={orchidManagement.selection}
+            selectionPath={orchidManagement.selectionPath}
+            onSelect={(selection) => {
+              clearMapCellRangePick();
+              orchidManagement.actions.selectOnPath(selection);
+            }}
             workRecordSummary={orchidManagement.workRecordSummary}
             workRecordSummaryLoading={orchidManagement.workRecordSummaryLoading}
             orchidGroupHistory={orchidManagement.orchidGroupHistory}
@@ -195,7 +206,10 @@ function DesktopOrchidManagement({
         )}
         {/* <BedPrecisionSettings zone={orchidManagement.resolvedZone} /> 26.07.11 비활성화*/}
       </section>
-      <div className="flex h-full min-h-0 flex-col gap-3">
+      <aside
+        aria-label="난 묶음 목록과 입력"
+        className="flex min-h-0 min-w-0 flex-col border-l border-border"
+      >
         {showBulkCorrection &&
         multiSelection.enabled &&
         multiSelection.selectedOrchidGroups.length > 0 ? (
@@ -306,7 +320,7 @@ function DesktopOrchidManagement({
             onUpdateSearchFilter={orchidManagement.actions.updateSearchFilter}
           />
         )}
-      </div>
+      </aside>
     </div>
   );
 }

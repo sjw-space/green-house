@@ -9,6 +9,7 @@ import type {
 } from "@/entities/farm/types";
 import type { MapCellRangePick, OrchidSelection } from "../../model/types";
 import { resolveActualPlacementMaxPosition } from "../../lib/bedLayoutUtils";
+import type { MapClick } from "../../lib/selectionPath";
 import PhysicalBedBlock from "./PhysicalBedBlock";
 
 // A finger moves a little during a tap; for touch use the carousel's own drag threshold.
@@ -31,6 +32,7 @@ export default function ContinuousBedMap({
   slideCount,
   onStartBedIndexChange,
   onPickCellRange,
+  onClickEmptyCell,
   onSelectBedZone,
   onSelectPhysicalBed,
   onSelectOrchidGroup,
@@ -51,9 +53,11 @@ export default function ContinuousBedMap({
   slideCount?: number;
   onStartBedIndexChange: (index: number) => void;
   onPickCellRange: (bedZoneId: number, cell: number) => void;
+  /** A click on an empty cell, selects the zone by default. */
+  onClickEmptyCell?: (bedZoneId: number, click: MapClick) => void;
   onSelectBedZone: (bedZoneId: number) => void;
   onSelectPhysicalBed: (physicalBedId: number) => void;
-  onSelectOrchidGroup: (orchidGroupId: number) => void;
+  onSelectOrchidGroup: (orchidGroupId: number, click: MapClick) => void;
 }) {
   const perView = slideCount ?? visibleBedCount;
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -99,7 +103,7 @@ export default function ContinuousBedMap({
 
   return (
     <section
-      className="h-full min-h-0 overflow-hidden rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm max-lg:border-0 max-lg:p-0 max-lg:shadow-none"
+      className="h-full min-h-0 touch-manipulation overflow-hidden bg-white lg:px-4 lg:pt-2 lg:pb-2.5"
       data-testid="map-root"
     >
       <div
@@ -137,13 +141,13 @@ export default function ContinuousBedMap({
           pointerDraggedRef.current = false;
         }}
       >
-        <div className="-ml-3 flex h-full touch-pan-y">
+        <div className="-ml-5 flex h-full touch-pan-y max-lg:-ml-3">
           {bedOrder.map((bedOrderItem, index) => {
             const bed = bedsById.get(bedOrderItem.id);
             return (
               <div
                 key={bedOrderItem.id}
-                className="min-w-0 shrink-0 pl-3"
+                className="min-w-0 shrink-0 pl-5 max-lg:pl-3"
                 style={{ flexBasis: `${100 / perView}%` }}
               >
                 {bed && index >= renderStartIndex && index < renderEndIndex ? (
@@ -158,6 +162,7 @@ export default function ContinuousBedMap({
                     showScale={showScale}
                     cellRangePick={cellRangePick}
                     onPickCellRange={onPickCellRange}
+                    onClickEmptyCell={onClickEmptyCell ?? onSelectBedZone}
                     onSelectBedZone={onSelectBedZone}
                     onSelectPhysicalBed={onSelectPhysicalBed}
                     onSelectOrchidGroup={onSelectOrchidGroup}
@@ -165,7 +170,7 @@ export default function ContinuousBedMap({
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="flex h-full items-center justify-center rounded-md bg-muted text-sm text-[#839087]"
+                    className="flex h-full items-center justify-center bg-neutral-soft text-sm text-label"
                   >
                     {index >= renderStartIndex && index < renderEndIndex
                       ? `${bedOrderItem.houseNumber}동 ${bedOrderItem.number}다이 불러오는 중`
@@ -178,7 +183,7 @@ export default function ContinuousBedMap({
           {Array.from({ length: Math.max(0, perView - 1) }, (_, index) => (
             <div
               aria-hidden="true"
-              className="min-w-0 shrink-0 pl-3"
+              className="min-w-0 shrink-0 pl-5 max-lg:pl-3"
               key={`end-placeholder-${index}`}
               style={{ flexBasis: `${100 / perView}%` }}
             />
