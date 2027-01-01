@@ -109,7 +109,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    name: "greenhouse/windows-without-translate",
+    name: "greenhouse/windows",
     files: ["src/**/*.tsx"],
     rules: {
       "no-restricted-syntax": [
@@ -121,6 +121,14 @@ const eslintConfig = defineConfig([
           selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.object.name="DialogPrimitive"][name.property.name="Content"]) ${classNames}`,
           message:
             "Place windows by inset and margin: under translate the fixed menus of react-select open away from their field.",
+        })),
+        ...[
+          "Literal[value=/(^|[\\s:])z-(\\[|\\d)/]",
+          "TemplateElement[value.raw=/(^|[\\s:])z-(\\[|\\d)/]",
+        ].map((classNames) => ({
+          selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.name="SheetContent"]) ${classNames}`,
+          message:
+            "Windows share one z-index: the one opened last is on top. A number of its own puts a later window behind it.",
         })),
       ],
     },
