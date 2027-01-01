@@ -47,8 +47,7 @@ export function SalesSlipRegionEditor({
     >
       <DialogContent
         showCloseButton={false}
-        overlayClassName="z-[1050]"
-        className="z-[1051] flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden bg-white"
+        className="flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden bg-white"
         phoneScreen={{
           title: regions.length ? "전표 영역 수정" : "직접 영역 선택",
         }}

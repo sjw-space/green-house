@@ -4,10 +4,12 @@ import { InfoPopover } from "@/shared/ui/InfoPopover";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Label } from "@/shared/ui/primitives/label";
+import { CardCell, useInCard } from "@/shared/ui/CardFields";
 import { cn } from "@/shared/lib/cn";
 
 export function TextField({
   disabled = false,
+  hint,
   info,
   label,
   maxLength,
@@ -20,6 +22,7 @@ export function TextField({
   value,
 }: {
   disabled?: boolean;
+  hint?: ReactNode;
   /** Shown from the `?` beside the label. */
   info?: ReactNode;
   label: string;
@@ -33,6 +36,41 @@ export function TextField({
   value: string;
 }) {
   const id = useId();
+  const inCard = useInCard();
+  const popover = info ? <InfoPopover label={label}>{info}</InfoPopover> : null;
+  const input = (
+    <Input
+      id={id}
+      aria-describedby={inCard ? undefined : `${id}-review`}
+      className={cn(
+        !inCard && "mt-1",
+        review && "border-amber-500 bg-amber-50",
+      )}
+      disabled={disabled}
+      maxLength={maxLength}
+      min={type === "number" ? (min ?? 0) : undefined}
+      placeholder={placeholder}
+      required={required}
+      type={type}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+
+  if (inCard)
+    return (
+      <CardCell
+        hint={hint}
+        label={
+          <>
+            <CellLabel id={id} label={label} required={required} />
+            {popover}
+          </>
+        }
+      >
+        {input}
+      </CardCell>
+    );
   return (
     <ReviewField id={`${id}-review`} review={review} className="block w-full">
       <div className="flex items-center gap-0.5 whitespace-nowrap">
@@ -40,22 +78,35 @@ export function TextField({
           {label}
           {required ? <span aria-hidden="true"> *</span> : null}
         </Label>
-        {info ? <InfoPopover label={label}>{info}</InfoPopover> : null}
+        {popover}
       </div>
-      <Input
-        id={id}
-        aria-describedby={`${id}-review`}
-        className={cn("mt-1", review && "border-amber-500 bg-amber-50")}
-        disabled={disabled}
-        maxLength={maxLength}
-        min={type === "number" ? (min ?? 0) : undefined}
-        placeholder={placeholder}
-        required={required}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {input}
+      {hint ? (
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </ReviewField>
+  );
+}
+
+function CellLabel({
+  id,
+  label,
+  required,
+}: {
+  id: string;
+  label: string;
+  required: boolean;
+}) {
+  return (
+    <label htmlFor={id}>
+      {label}
+      {required ? (
+        <span aria-hidden="true" className="text-destructive">
+          {" "}
+          *
+        </span>
+      ) : null}
+    </label>
   );
 }
 
@@ -77,6 +128,21 @@ export function SelectField({
   value: string;
 }) {
   const id = useId();
+  const inCard = useInCard();
+  if (inCard)
+    return (
+      <CardCell label={<CellLabel id={id} label={label} required={required} />}>
+        <NativeSelect
+          id={id}
+          required={required}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {children}
+        </NativeSelect>
+      </CardCell>
+    );
   return (
     <ReviewField id={`${id}-review`} review={review} className="block">
       <div className="flex items-center whitespace-nowrap">

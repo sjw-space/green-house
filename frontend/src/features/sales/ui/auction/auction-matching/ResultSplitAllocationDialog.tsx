@@ -1,11 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/shared/ui/primitives/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogTable } from "@/shared/ui/DialogFrame";
+import { tableControlClassName } from "@/shared/ui/CardFields";
+import { Input } from "@/shared/ui/primitives/input";
 import type {
   CollectedAuctionConfirmation,
   CollectedAuctionReviewDetail,
@@ -35,6 +32,7 @@ export function ResultSplitAllocationDialog({
   onRestoreFocus: () => void;
   onConfirm: (confirmation: CollectedAuctionConfirmation) => void;
 }) {
+  const formId = useId();
   const version = `${review?.observationId}/${review?.correctionId}`;
   const [draft, setDraft] = useState<{
     version: string;
@@ -84,128 +82,98 @@ export function ResultSplitAllocationDialog({
   }
 
   return (
-    <Dialog
-      open
-      confirmDiscard
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
+    <DialogFrame
+      title="여러 품목으로 나누기"
+      context={`${resultNumber ? `${resultNumber} · ` : ""}경매 결과 ${formatAmount(quantity)}분`}
+      form
+      saving={pending}
+      facts={[
+        {
+          label: "배분",
+          value: `${formatAmount(allocated)} / ${formatAmount(quantity)}분`,
+          tone: allocated === quantity ? "good" : "warning",
+        },
+      ]}
+      error={
+        error ??
+        (confirmable
+          ? null
+          : "경매 결과나 후보가 변경되었습니다. 선택을 다시 확인해 주세요.")
+      }
+      actions={
+        <Button form={formId} type="submit" disabled={!valid || pending}>
+          {pending ? "연결 중…" : "배분 확정"}
+        </Button>
+      }
+      returnFocus={onRestoreFocus}
+      onClose={onClose}
     >
-      <DialogContent
-        showCloseButton={false}
-        overlayClassName="z-[1010]"
-        className="z-[1011] flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col rounded-lg border border-border bg-white"
-        phoneSheet={{ title: "여러 품목으로 나누기" }}
-        onPointerDownOutside={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onRestoreFocus();
-        }}
-      >
-        <header className="space-y-1 border-b border-border px-4 py-3 max-lg:pt-0">
-          <DialogTitle className="font-semibold max-lg:hidden">
-            여러 품목으로 나누기
-          </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
-            {resultNumber && `${resultNumber} · `}경매 결과{" "}
-            {formatAmount(quantity)}분
-          </DialogDescription>
-        </header>
-        <form className="flex min-h-0 flex-col" onSubmit={submit}>
-          <div className="min-h-0 overflow-y-auto px-4 text-xs max-lg:text-sm">
-            <ul className="divide-y divide-border">
-              {candidates.map(
-                ({
-                  lotId,
-                  varietyName,
-                  availableQuantity,
-                  shipmentDate,
-                  grade,
-                  normalizedGrade,
-                  auctionRound,
-                  gradeMatches,
-                }) => (
-                  <li
-                    key={lotId}
-                    className="flex items-center justify-between gap-2 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        출하 품목 #{lotId}
-                        {varietyName && ` · ${varietyName}`}
-                        {recommended[lotId] && " · 추천"}
-                      </p>
-                      <p className="text-[#5c6960]">
-                        {shipmentDate && `${shipmentDate} 출하 · `}연결 가능{" "}
-                        {formatAmount(availableQuantity)}분
-                        {grade && ` · 출하 규격 ${grade}`}
-                        {normalizedGrade &&
-                          normalizedGrade !== grade &&
-                          ` · 비교용 ${normalizedGrade}`}
-                        {auctionRound && ` · 출하 후 ${auctionRound}회차`}
-                        {gradeMatches && " · 등급 일치"}
-                      </p>
-                    </div>
-                    <label className="flex shrink-0 items-center gap-1">
-                      배분
-                      <input
-                        aria-label={`출하 품목 #${lotId} 배분 수량`}
-                        type="number"
-                        min={0}
-                        max={availableQuantity}
-                        value={requested[lotId] ?? ""}
-                        disabled={pending}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          setDraft((current) => ({
-                            version,
-                            amounts: {
-                              ...(current?.version === version
-                                ? current.amounts
-                                : recommended),
-                              [lotId]: value,
-                            },
-                          }));
-                        }}
-                        className="w-16 rounded border border-input bg-white px-2 py-1.5 max-lg:h-11"
-                      />
-                      분
-                    </label>
-                  </li>
-                ),
-              )}
-            </ul>
-          </div>
-          <footer className="space-y-2 border-t border-border px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            {(error || !confirmable) && (
-              <p role="alert" className="text-sm text-destructive">
-                {error ??
-                  "경매 결과나 후보가 변경되었습니다. 선택을 다시 확인해 주세요."}
-              </p>
+      <form id={formId} onSubmit={submit}>
+        <DialogTable>
+          <thead>
+            <tr>
+              <th>출하 품목</th>
+              <th className="w-28 text-right">배분(분)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {candidates.map(
+              ({
+                lotId,
+                varietyName,
+                availableQuantity,
+                shipmentDate,
+                grade,
+                normalizedGrade,
+                auctionRound,
+                gradeMatches,
+              }) => (
+                <tr key={lotId}>
+                  <td className="py-1.5">
+                    <p className="font-medium">
+                      출하 품목 #{lotId}
+                      {varietyName && ` · ${varietyName}`}
+                      {recommended[lotId] && " · 추천"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {shipmentDate && `${shipmentDate} 출하 · `}연결 가능{" "}
+                      {formatAmount(availableQuantity)}분
+                      {grade && ` · 출하 규격 ${grade}`}
+                      {normalizedGrade &&
+                        normalizedGrade !== grade &&
+                        ` · 비교용 ${normalizedGrade}`}
+                      {auctionRound && ` · 출하 후 ${auctionRound}회차`}
+                      {gradeMatches && " · 등급 일치"}
+                    </p>
+                  </td>
+                  <td className={tableControlClassName}>
+                    <Input
+                      aria-label={`출하 품목 #${lotId} 배분 수량`}
+                      type="number"
+                      min={0}
+                      max={availableQuantity}
+                      value={requested[lotId] ?? ""}
+                      disabled={pending}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setDraft((current) => ({
+                          version,
+                          amounts: {
+                            ...(current?.version === version
+                              ? current.amounts
+                              : recommended),
+                            [lotId]: value,
+                          },
+                        }));
+                      }}
+                    />
+                  </td>
+                </tr>
+              ),
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold tabular-nums">
-                배분 {formatAmount(allocated)} / {formatAmount(quantity)}분
-              </p>
-              <div className="flex gap-2 max-lg:w-full max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="max-lg:hidden"
-                  disabled={pending}
-                  onClick={onClose}
-                >
-                  취소
-                </Button>
-                <Button type="submit" size="sm" disabled={!valid || pending}>
-                  {pending ? "연결 중…" : "배분 확정"}
-                </Button>
-              </div>
-            </div>
-          </footer>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </tbody>
+        </DialogTable>
+      </form>
+    </DialogFrame>
   );
 }

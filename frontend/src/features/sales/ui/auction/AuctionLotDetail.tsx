@@ -32,13 +32,8 @@ import {
   DetailHeader,
   DetailStats,
 } from "@/shared/ui/DetailCard";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogList } from "@/shared/ui/DialogFrame";
+import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import {
   AuctionLotReviewBadge,
   AuctionLotStageBadge,
@@ -139,8 +134,7 @@ export function AuctionLotDetail({
   const failureTrigger = useRef<HTMLButtonElement>(null);
   const timelineHeading = useRef<HTMLHeadingElement>(null);
   const mobileLayout = useMobileLayout();
-  function restoreFailureFocus(event: Event) {
-    event.preventDefault();
+  function focusFailureTrigger() {
     const trigger = failureTrigger.current;
     (trigger?.isConnected ? trigger : timelineHeading.current)?.focus();
   }
@@ -511,17 +505,21 @@ export function AuctionLotDetail({
         </AuctionFollowUpPanel>
       </DetailCard>
 
-      <Dialog
-        open={failure !== null}
-        onOpenChange={(open) => {
-          if (!open && !confirmation.isPending) setFailureTarget(null);
-        }}
-      >
-        {failure && mobileLayout ? (
-          // Phones: the two choices as large buttons, each saying what it does.
+      {failure && mobileLayout ? (
+        <Dialog
+          open
+          saving={confirmation.isPending}
+          onOpenChange={(open) => {
+            if (!open) setFailureTarget(null);
+          }}
+        >
+          {/* Phones: the two choices as large buttons, each saying what it does. */}
           <SheetContent
             title="유찰 확인"
-            onCloseAutoFocus={restoreFailureFocus}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusFailureTrigger();
+            }}
           >
             <DialogDescription className="text-sm text-foreground-subtle">
               {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
@@ -574,52 +572,22 @@ export function AuctionLotDetail({
               </p>
             )}
           </SheetContent>
-        ) : failure ? (
-          <DialogContent
-            className="max-w-sm space-y-4 rounded-lg p-5"
-            showCloseButton={false}
-            onCloseAutoFocus={restoreFailureFocus}
-          >
-            <DialogTitle className="text-lg font-bold">유찰 확인</DialogTitle>
-            <DialogDescription className="text-sm text-[#435047]">
-              {formatShortDate(failure.auctionDate)} 경매의 유찰 추정{" "}
-              {failure.quantity.toLocaleString()}분을 확인해 주세요.
-            </DialogDescription>
-            <ul className="space-y-2 text-sm text-[#435047]">
-              <li>
-                <span className="font-semibold text-[#1f2a22]">
-                  실제 유찰로 확인
-                </span>{" "}
-                · 이 수량이 실제로 유찰된 것으로 고정합니다.
-              </li>
-              <li>
-                <span className="font-semibold text-[#1f2a22]">유찰 취소</span>{" "}
-                · 이 경매에 내지 않았거나 유찰이 아니었다면 추정을 지웁니다.
-                회차는 경매 이력에서 빠지고 이후 회차 번호가 당겨집니다.
-              </li>
-            </ul>
-            {confirmation.error && (
-              <p role="alert" className="text-sm text-red-700">
-                {confirmation.error.message}
-              </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              <DialogClose asChild>
-                <Button
-                  type="button"
-                  disabled={confirmation.isPending}
-                  variant="outline"
-                  className="px-3"
-                >
-                  닫기
-                </Button>
-              </DialogClose>
+        </Dialog>
+      ) : failure ? (
+        <DialogFrame
+          title="유찰 확인"
+          context={`${formatShortDate(failure.auctionDate)} 경매의 유찰 추정 ${failure.quantity.toLocaleString()}분을 확인해 주세요.`}
+          width="max-w-lg"
+          saving={confirmation.isPending}
+          error={confirmation.error?.message}
+          closeLabel="닫기"
+          actions={
+            <>
               {failure.cancelAllowed && (
                 <Button
                   type="button"
                   disabled={confirmation.isPending}
                   variant="destructive-outline"
-                  className="px-3"
                   onClick={() =>
                     confirmation.mutate({ failure, action: "cancel" })
                   }
@@ -631,10 +599,9 @@ export function AuctionLotDetail({
                 </Button>
               )}
               {failure.confirmAllowed && (
-                <button
+                <Button
                   type="button"
                   disabled={confirmation.isPending}
-                  className="rounded-md bg-[#246b38] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   onClick={() =>
                     confirmation.mutate({ failure, action: "confirm" })
                   }
@@ -643,12 +610,28 @@ export function AuctionLotDetail({
                   confirmation.variables?.action === "confirm"
                     ? "확인 중…"
                     : "실제 유찰로 확인"}
-                </button>
+                </Button>
               )}
-            </div>
-          </DialogContent>
-        ) : null}
-      </Dialog>
+            </>
+          }
+          returnFocus={focusFailureTrigger}
+          onClose={() => setFailureTarget(null)}
+        >
+          <DialogList>
+            <li className="break-keep text-foreground-subtle">
+              <span className="font-semibold text-foreground">
+                실제 유찰로 확인
+              </span>{" "}
+              · 이 수량이 실제로 유찰된 것으로 고정합니다.
+            </li>
+            <li className="break-keep text-foreground-subtle">
+              <span className="font-semibold text-foreground">유찰 취소</span> ·
+              이 경매에 내지 않았거나 유찰이 아니었다면 추정을 지웁니다. 회차는
+              경매 이력에서 빠지고 이후 회차 번호가 당겨집니다.
+            </li>
+          </DialogList>
+        </DialogFrame>
+      ) : null}
 
       {showMatching && (
         <AuctionMatchingDialog

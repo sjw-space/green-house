@@ -2,10 +2,12 @@
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { cn } from "@/shared/lib/cn";
 import { FormField } from "@/shared/ui/FormField";
-import { InlineError } from "@/shared/ui/InlineError";
+import { cn } from "@/shared/lib/cn";
+import { DialogFrame, DialogNotice, FactItem } from "@/shared/ui/DialogFrame";
+import { cardClassName, CardFields, CardRow } from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
+import { Input } from "@/shared/ui/primitives/input";
 import {
   addedRowAmounts,
   addedRowValues,
@@ -16,8 +18,6 @@ import {
 import {
   Change,
   ChangesSection,
-  correctionInput as input,
-  DialogFrame,
   ReasonField,
 } from "../common/CorrectionDialogParts";
 import { CollectedAuctionSourcePanel } from "./CollectedAuctionSourcePanel";
@@ -96,13 +96,19 @@ export function CollectedAuctionAddRowDialog({
 
   return (
     <DialogFrame
-      eyebrow={`${group.auctionDate} · ${group.auctionHouseName ?? "경매장 미확인"}`}
+      context={`${group.auctionDate} · ${group.auctionHouseName ?? "경매장 미확인"}`}
       title="결과 줄 추가"
       form
+      error={
+        existing ??
+        save.error?.message ??
+        (amounts ? preview.error?.message : undefined)
+      }
+      closeLabel="돌아가기"
       width="max-w-6xl"
       saving={save.isPending}
       onClose={onClose}
-      onRestoreFocus={onRestoreFocus}
+      returnFocus={onRestoreFocus}
       actions={
         <Button
           type="submit"
@@ -113,8 +119,13 @@ export function CollectedAuctionAddRowDialog({
         </Button>
       }
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="flex h-[32rem] min-w-0 flex-col max-lg:h-72">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div
+          className={cn(
+            cardClassName,
+            "flex h-[32rem] min-w-0 flex-col p-1.5 max-lg:h-72",
+          )}
+        >
           <CollectedAuctionSourcePanel
             documents={documents}
             selected={selected}
@@ -122,38 +133,48 @@ export function CollectedAuctionAddRowDialog({
             toggle={null}
           />
         </div>
-        <form id={formId} className="min-w-0 space-y-4" onSubmit={submit}>
-          <div className="grid grid-cols-3 gap-3 max-lg:grid-cols-2">
-            {fields.map(({ key, name, required, maxLength, min, hint }) => (
-              <FormField key={key} label={name} required={required} hint={hint}>
-                <input
-                  className={input}
-                  type={min === undefined ? "text" : "number"}
-                  min={min}
+        <form id={formId} className="min-w-0" onSubmit={submit}>
+          <CardFields>
+            <CardRow columns={2}>
+              {fields.map(({ key, name, required, maxLength, min, hint }) => (
+                <FormField
+                  key={key}
+                  label={name}
                   required={required}
-                  maxLength={maxLength}
-                  value={draft[key]}
-                  onChange={(event) =>
-                    setDraft({ ...draft, [key]: event.target.value })
-                  }
-                />
+                  hint={hint}
+                >
+                  <Input
+                    type={min === undefined ? "text" : "number"}
+                    min={min}
+                    required={required}
+                    maxLength={maxLength}
+                    value={draft[key]}
+                    onChange={(event) =>
+                      setDraft({ ...draft, [key]: event.target.value })
+                    }
+                  />
+                </FormField>
+              ))}
+              <FormField label="판매금액" hint="수량 × 단가">
+                <output className="flex min-h-10 items-center font-medium tabular-nums">
+                  {counted ? numberLabel(counted.saleAmount, "원") : "–"}
+                </output>
               </FormField>
-            ))}
-            <FormField label="판매금액" hint="수량 × 단가">
-              <output
-                className={cn(input, "flex items-center bg-muted tabular-nums")}
-              >
-                {counted ? numberLabel(counted.saleAmount, "원") : "–"}
-              </output>
-            </FormField>
-          </div>
-          <ReasonField label="추가 사유" value={reason} onChange={setReason} />
-          {existing ? (
-            <InlineError>{existing}</InlineError>
-          ) : !amounts ? (
-            <p className="text-sm text-muted-foreground">
+            </CardRow>
+          </CardFields>
+          <CardFields>
+            <CardRow>
+              <ReasonField
+                label="추가 사유"
+                value={reason}
+                onChange={setReason}
+              />
+            </CardRow>
+          </CardFields>
+          {existing ? null : !amounts ? (
+            <DialogNotice>
               경매번호·수량·단가를 입력하면 바뀌는 내용을 볼 수 있습니다.
-            </p>
+            </DialogNotice>
           ) : preview.error ? null : (
             <ChangesSection
               title="저장하면 이렇게 바뀝니다"
@@ -166,21 +187,15 @@ export function CollectedAuctionAddRowDialog({
                     before={numberLabel(counted.groupTotalBefore)}
                     after={numberLabel(counted.groupTotalAfter, "원")}
                   />
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-foreground-subtle">이 줄의 상태</dt>
-                    <dd className="font-bold">매칭 대기</dd>
-                  </div>
+                  <FactItem label="이 줄의 상태">매칭 대기</FactItem>
                 </>
               )}
             </ChangesSection>
           )}
-          <p className="text-sm text-muted-foreground">
+          <DialogNotice>
             같은 경매번호가 이미 있으면 추가할 수 없습니다. 나중에 결과표를 다시
             읽어 같은 번호가 나와도 두 줄이 되지 않습니다.
-          </p>
-          <InlineError>
-            {save.error?.message ?? (amounts && preview.error?.message)}
-          </InlineError>
+          </DialogNotice>
         </form>
       </div>
     </DialogFrame>

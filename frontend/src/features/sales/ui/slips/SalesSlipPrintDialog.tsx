@@ -98,8 +98,7 @@ export function SalesSlipPrintDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="sales-slip-print-dialog z-[1001] flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-md bg-muted shadow-xl print:h-auto"
-        overlayClassName="z-[1000] bg-black/35"
+        className="sales-slip-print-dialog flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-lg bg-muted print:h-auto"
         phoneScreen={{
           title: previewTitle,
           back: "전표 상세",

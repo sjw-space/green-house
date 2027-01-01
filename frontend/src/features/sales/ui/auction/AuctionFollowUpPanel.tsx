@@ -58,7 +58,7 @@ export function AuctionFollowUpPanel({
       params.set("arrivalPage", String(value));
     }, "push");
   }
-  const feedback = (
+  const feedback = (state.pendingRequest || state.mutationError) && (
     <>
       {state.pendingRequest ? (
         <div
@@ -147,6 +147,7 @@ export function AuctionFollowUpPanel({
           lot={lot}
           summary={summary}
           blocked={blocked}
+          unanswered={state.pendingRequest != null && !state.saving}
           saving={state.saving}
           onClose={() => setDialog(null)}
           onReturnFocus={() => {

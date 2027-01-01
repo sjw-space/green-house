@@ -1,15 +1,27 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
-import { DialogActions } from "@/shared/ui/primitives/dialog";
+import {
+  DialogFrameLayout,
+  DialogList,
+  DialogNotice,
+  DialogSection,
+  type DialogFrameLayoutProps,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
+import { Button } from "@/shared/ui/primitives/button";
+import { Input } from "@/shared/ui/primitives/input";
 import type {
   DirectReturnArrivalState,
   DirectPendingReturn,
   DirectReturnArrival,
   DirectArrivalCancellationPayload,
 } from "../../api/directChangeTypes";
-const buttonClass =
-  "rounded-md border border-border bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50";
+
+const rowClass = "flex items-center justify-between gap-3";
+const rowButtonClass = "shrink-0 max-lg:h-10 max-lg:px-3";
+
 export function DirectReturnArrivalsPanel({
   query,
   page,
@@ -26,119 +38,153 @@ export function DirectReturnArrivalsPanel({
   onCancel: (arrival: DirectReturnArrival) => void;
 }) {
   const data = query.data;
-  return (
-    <div className="space-y-4 text-sm">
-      {query.isPending ? (
+  if (query.isPending)
+    return (
+      <DialogNotice>
         <p role="status">반품 도착을 불러오는 중입니다.</p>
-      ) : null}
-      {query.error ? (
-        <p role="alert">
-          {query.error.message}{" "}
-          <button onClick={() => void query.refetch()}>다시 조회</button>
-        </p>
-      ) : null}
-      {data ? (
-        <>
-          <h3 className="font-semibold">반품 도착 대기</h3>
-          {data.pendingReturns.length === 0 ? (
-            <p>등록된 반품이 없습니다.</p>
-          ) : (
-            data.pendingReturns.map((pending) => (
-              <div
-                key={pending.returnChangeId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border p-3"
-              >
-                <span>
+      </DialogNotice>
+    );
+  if (!data) return null;
+  return (
+    <>
+      <DialogSection title="반품 도착 대기">
+        {data.pendingReturns.length === 0 ? (
+          <DialogNotice>등록된 반품이 없습니다.</DialogNotice>
+        ) : (
+          <DialogList>
+            {data.pendingReturns.map((pending) => (
+              <li key={pending.returnChangeId} className={rowClass}>
+                <span className="min-w-0">
                   {pending.itemName} · 반품 #{pending.returnChangeId} · 도착
                   대기 {pending.pendingQuantity.toLocaleString()}분
                 </span>
-                <button
-                  className={buttonClass}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={rowButtonClass}
                   disabled={blocked || !pending.arrivalAllowed}
                   onClick={() => onArrival(pending)}
                 >
                   실제 도착 등록
-                </button>
-              </div>
-            ))
-          )}
-          <h3 className="font-semibold">실제 도착 이력</h3>
-          {data.history.content.length === 0 ? (
-            <p>기록된 실제 도착이 없습니다.</p>
-          ) : (
-            data.history.content.map((arrival) => (
-              <div key={arrival.id} className="space-y-2 rounded border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
+                </Button>
+              </li>
+            ))}
+          </DialogList>
+        )}
+      </DialogSection>
+      <DialogSection
+        title="실제 도착 이력"
+        action={
+          <HistoryPages
+            label="반품 도착 이력 페이지"
+            page={page}
+            pageCount={data.history.totalPages}
+            busy={query.isFetching}
+            onPage={onPage}
+          />
+        }
+      >
+        {data.history.content.length === 0 ? (
+          <DialogNotice>기록된 실제 도착이 없습니다.</DialogNotice>
+        ) : (
+          <DialogList>
+            {data.history.content.map((arrival) => (
+              <li key={arrival.id} className={rowClass}>
+                <div className="min-w-0">
+                  <p>
                     {arrival.arrivalDate} · 반품 #{arrival.returnChangeId} ·{" "}
                     {arrival.quantity.toLocaleString()}분
                     {arrival.canceledAt ? " · 도착 취소됨" : ""}
-                  </span>
-                  <button
-                    className={buttonClass}
-                    disabled={blocked || !arrival.cancellationAllowed}
-                    onClick={() => onCancel(arrival)}
-                  >
-                    도착 취소 정정
-                  </button>
+                  </p>
+                  <p className="text-xs text-label">
+                    {arrival.recordOnly
+                      ? "재고 반영 없이 기록만 등록"
+                      : `생성 난 묶음 #${arrival.orchidGroupId}`}
+                  </p>
+                  {arrival.cancellationReason ? (
+                    <p className="text-xs">
+                      취소 사유: {arrival.cancellationReason}
+                    </p>
+                  ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {arrival.recordOnly
-                    ? "재고 반영 없이 기록만 등록"
-                    : `생성 난 묶음 #${arrival.orchidGroupId}`}
-                </p>
-                {arrival.cancellationReason ? (
-                  <p>취소 사유: {arrival.cancellationReason}</p>
-                ) : null}
-              </div>
-            ))
-          )}
-          {data.history.totalPages > 1 ? (
-            <nav
-              aria-label="반품 도착 이력 페이지"
-              className="flex justify-end gap-3"
-            >
-              <button
-                className={buttonClass}
-                disabled={page <= 0 || query.isFetching}
-                onClick={() => onPage(page - 1)}
-              >
-                이전
-              </button>
-              <span>
-                {page + 1} / {data.history.totalPages}
-              </span>
-              <button
-                className={buttonClass}
-                disabled={
-                  page + 1 >= data.history.totalPages || query.isFetching
-                }
-                onClick={() => onPage(page + 1)}
-              >
-                다음
-              </button>
-            </nav>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={rowButtonClass}
+                  disabled={blocked || !arrival.cancellationAllowed}
+                  onClick={() => onCancel(arrival)}
+                >
+                  도착 취소 정정
+                </Button>
+              </li>
+            ))}
+          </DialogList>
+        )}
+      </DialogSection>
+    </>
   );
 }
+
+/** `이전 1 / 3 다음` at the end of a section's title line. Nothing for a single page. */
+export function HistoryPages({
+  label,
+  page,
+  pageCount,
+  busy = false,
+  onPage,
+}: {
+  label: string;
+  page: number;
+  pageCount: number;
+  busy?: boolean;
+  onPage: (page: number) => void;
+}) {
+  if (pageCount <= 1) return null;
+  return (
+    <nav aria-label={label} className="flex items-center gap-1 text-[13px]">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={page <= 0 || busy}
+        onClick={() => onPage(page - 1)}
+      >
+        이전
+      </Button>
+      <span className="tabular-nums">
+        {page + 1} / {pageCount}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={page + 1 >= pageCount || busy}
+        onClick={() => onPage(page + 1)}
+      >
+        다음
+      </Button>
+    </nav>
+  );
+}
+
 export function DirectArrivalCancelForm({
+  frame,
   arrival,
   saving,
   blocked,
   error,
-  onClose,
   onSubmit,
 }: {
+  frame: DialogFrameLayoutProps;
   arrival: DirectReturnArrival;
   saving: boolean;
   blocked: boolean;
   error?: string;
-  onClose: () => void;
   onSubmit: (payload: DirectArrivalCancellationPayload) => Promise<void>;
 }) {
+  const formId = useId();
   const { businessDate } = useRuntimeContext();
   const [date, setDate] = useState(businessDate);
   const [reason, setReason] = useState("");
@@ -152,63 +198,51 @@ export function DirectArrivalCancelForm({
     }
   }
   return (
-    <form
-      className="space-y-3 p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:p-0"
-      onSubmit={(event) => void submit(event)}
+    <DialogFrameLayout
+      {...frame}
+      saving={saving}
+      error={error}
+      actions={
+        <Button form={formId} type="submit" disabled={saving || blocked}>
+          {saving ? "저장 중" : "도착 취소 저장"}
+        </Button>
+      }
     >
-      <h3 className="font-semibold">도착 취소 정정</h3>
-      <p>
-        도착 #{arrival.id} · {arrival.quantity}분
-        {arrival.recordOnly
-          ? " · 도착 기록만 취소합니다."
-          : " · 새 묶음의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다."}
-      </p>
-      <fieldset disabled={saving || blocked} className="space-y-3">
-        <label className="block">
-          정정일
-          <input
-            autoFocus
-            required
-            className="mt-1 h-9 w-full rounded border px-2"
-            type="date"
-            min={arrival.arrivalDate}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          도착 취소 사유
-          <textarea
-            required
-            maxLength={1000}
-            className="mt-1 min-h-20 w-full rounded border p-2"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </label>
-      </fieldset>
-      {error ? (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      ) : null}
-      <DialogActions className="flex justify-end gap-2">
-        <button
-          className={`${buttonClass} max-lg:hidden`}
-          type="button"
-          disabled={saving}
-          onClick={onClose}
+      <form id={formId} onSubmit={(event) => void submit(event)}>
+        <DialogSection
+          title={`도착 취소 정정 · 도착 #${arrival.id} · ${arrival.quantity.toLocaleString()}분`}
         >
-          닫기
-        </button>
-        <button
-          className={buttonClass}
-          type="submit"
-          disabled={saving || blocked}
-        >
-          도착 취소 저장
-        </button>
-      </DialogActions>
-    </form>
+          <DialogNotice tone="warning">
+            {arrival.recordOnly
+              ? "도착 기록만 취소합니다."
+              : "새 묶음의 재고 효과도 취소합니다. 후속 사용을 먼저 정정해야 합니다."}
+          </DialogNotice>
+          <fieldset disabled={saving || blocked} className="min-w-0">
+            <CardFields>
+              <CardRow>
+                <FormField label="정정일">
+                  <Input
+                    autoFocus
+                    required
+                    type="date"
+                    min={arrival.arrivalDate}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="도착 취소 사유" required>
+                  <Input
+                    required
+                    maxLength={1000}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </FormField>
+              </CardRow>
+            </CardFields>
+          </fieldset>
+        </DialogSection>
+      </form>
+    </DialogFrameLayout>
   );
 }

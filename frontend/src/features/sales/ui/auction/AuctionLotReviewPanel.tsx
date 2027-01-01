@@ -1,16 +1,11 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useId, useRef, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AuctionLot } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
-import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
+import { Input } from "@/shared/ui/primitives/input";
 import { Button } from "@/shared/ui/primitives/button";
 import { dismissAuctionLotReview } from "../../api/salesApi";
 import {
@@ -32,6 +27,7 @@ export function AuctionLotReviewPanel({
   /** 유찰 결과가 없어 타임라인에서 처리할 수 없는 잔량일 때만 넘긴다. */
   onDecideRemainder?: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
+  const formId = useId();
   const [target, setTarget] = useState<DismissTarget | null>(null);
   const [reason, setReason] = useState("");
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -121,79 +117,55 @@ export function AuctionLotReviewPanel({
         ))}
       </ul>
 
-      <Dialog
-        open={review !== null}
-        confirmDiscard
-        onOpenChange={(open) => {
-          if (!open && !dismissal.isPending) setTarget(null);
-        }}
-      >
-        {review && (
-          <DialogContent
-            className="max-w-sm rounded-lg p-5"
-            phoneSheet={{ title: "검토 닫기" }}
-            showCloseButton={false}
-            onCloseAutoFocus={(event) => {
+      {review ? (
+        <DialogFrame
+          title="검토 닫기"
+          context={auctionReviewLabel(review)}
+          width="max-w-md"
+          form
+          saving={dismissal.isPending}
+          error={dismissal.error?.message}
+          actions={
+            <Button
+              form={formId}
+              type="submit"
+              disabled={dismissal.isPending || reason.trim() === ""}
+            >
+              {dismissal.isPending ? "닫는 중…" : "검토 닫기"}
+            </Button>
+          }
+          returnFocus={() => {
+            const button = trigger.current;
+            (button?.isConnected ? button : heading.current)?.focus();
+          }}
+          onClose={() => setTarget(null)}
+        >
+          <form
+            id={formId}
+            onSubmit={(event) => {
               event.preventDefault();
-              const button = trigger.current;
-              (button?.isConnected ? button : heading.current)?.focus();
+              if (!target || reason.trim() === "") return;
+              dismissal.mutate(target);
             }}
           >
-            <DialogBody className="space-y-4 max-lg:pt-0">
-              <DialogTitle className="text-lg font-bold max-lg:hidden">
-                검토 닫기
-              </DialogTitle>
-              <DialogDescription className="text-sm text-[#435047]">
-                {auctionReviewLabel(review)} 검토를 수량 변경 없이 닫습니다.
-                닫는 사유를 남겨 주세요.
-              </DialogDescription>
-              <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!target || reason.trim() === "") return;
-                  dismissal.mutate(target);
-                }}
-              >
-                <label className="block text-xs font-semibold">
-                  닫는 사유
-                  <textarea
+            <DialogNotice>
+              수량 변경 없이 닫습니다. 닫는 사유를 남겨 주세요.
+            </DialogNotice>
+            <CardFields>
+              <CardRow>
+                <FormField label="닫는 사유" required>
+                  <Input
                     value={reason}
                     required
                     maxLength={500}
                     onChange={(event) => setReason(event.target.value)}
-                    className="mt-1 min-h-16 w-full rounded border border-border p-2 text-sm"
                   />
-                </label>
-                {dismissal.error && (
-                  <p role="alert" className="text-sm text-red-700">
-                    {dismissal.error.message}
-                  </p>
-                )}
-                <DialogActions className="flex justify-end gap-2">
-                  <DialogClose asChild>
-                    <Button
-                      type="button"
-                      className="max-lg:hidden"
-                      variant="outline"
-                      disabled={dismissal.isPending}
-                    >
-                      취소
-                    </Button>
-                  </DialogClose>
-                  <Button
-                    type="submit"
-                    className="font-bold"
-                    disabled={dismissal.isPending || reason.trim() === ""}
-                  >
-                    {dismissal.isPending ? "닫는 중…" : "검토 닫기"}
-                  </Button>
-                </DialogActions>
-              </form>
-            </DialogBody>
-          </DialogContent>
-        )}
-      </Dialog>
+                </FormField>
+              </CardRow>
+            </CardFields>
+          </form>
+        </DialogFrame>
+      ) : null}
     </section>
   );
 }

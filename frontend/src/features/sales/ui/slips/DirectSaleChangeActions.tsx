@@ -1,21 +1,26 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleDollarSign } from "lucide-react";
 import { DetailActionButton } from "@/shared/ui/DetailCard";
 import type { Route } from "next";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrameLayout,
+  DialogList,
+  DialogNotice,
+  DialogSection,
+  DialogTable,
+  DialogWindow,
+  type DialogFrameLayoutProps,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import type {
   DirectPendingReturn,
   DirectReturnArrival,
   DirectChangeHistory,
+  DirectSaleChangeState,
   DirectPricePortion,
 } from "../../api/directChangeTypes";
 import { useDirectSaleChanges } from "../../model/useDirectSaleChanges";
@@ -25,6 +30,7 @@ import { SalesReturnArrivalForm } from "../SalesReturnArrivalForm";
 import {
   DirectReturnArrivalsPanel,
   DirectArrivalCancelForm,
+  HistoryPages,
 } from "./DirectReturnArrivalsPanel";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
@@ -37,8 +43,6 @@ const labels: Record<DirectChangeInput["operation"], string> = {
   ARRIVAL: "농장 도착",
   ARRIVAL_CANCEL: "도착 취소 정정",
 };
-const buttonClass =
-  "rounded-md border border-border bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50";
 type Action =
   | { type: "PRICE_ADJUSTMENT" | "RETURN" }
   | { type: "CANCEL"; change: DirectChangeHistory };
@@ -82,7 +86,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
     }
     setAction(next);
   }
-  function restoreFocus(event: Event) {
+  function restoreFocus() {
     const visible = (element: HTMLElement) =>
       element.isConnected &&
       !element.closest('[aria-hidden="true"]') &&
@@ -91,11 +95,7 @@ export function useDirectSaleChangeActions(documentId: number | null) {
     const fallback = Array.from(
       header.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
     ).find(visible);
-    const target = original && visible(original) ? original : fallback;
-    if (target) {
-      event.preventDefault();
-      target.focus();
-    }
+    (original && visible(original) ? original : fallback)?.focus();
   }
   function goPage(next: number, key = "changePage") {
     const query = new URLSearchParams(params.toString());
@@ -128,425 +128,425 @@ export function useDirectSaleChangeActions(documentId: number | null) {
       가격 조정 및 반품
     </DetailActionButton>
   ) : null;
-  const dialogs = (
-    <>
-      {action ? (
-        <Dialog
-          open
-          confirmDiscard={
-            action.type !== "HISTORY" && action.type !== "ARRIVALS"
-          }
-          saving={changes.saving}
-          onStepBack={
-            action.type === "CANCEL"
-              ? () => setAction({ type: "HISTORY" })
-              : action.type === "ARRIVAL" || action.type === "ARRIVAL_CANCEL"
-                ? () => setAction({ type: "ARRIVALS" })
-                : undefined
-          }
-          onOpenChange={(opened) => {
-            if (!opened && !changes.saving) setAction(null);
-          }}
-        >
-          <DialogContent
-            className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col rounded-md"
-            showCloseButton={false}
-            onCloseAutoFocus={restoreFocus}
-            phoneScreen={{
-              title: "가격 조정 및 반품",
-              back:
-                action.type === "CANCEL"
-                  ? "변경 이력"
-                  : action.type === "ARRIVAL" ||
-                      action.type === "ARRIVAL_CANCEL"
-                    ? "농장 도착"
-                    : "전표 상세",
+  const toArrivals = () => setAction({ type: "ARRIVALS" });
+  const toHistory = () => setAction({ type: "HISTORY" });
+  const atArrivals =
+    action?.type === "ARRIVALS" ||
+    action?.type === "ARRIVAL" ||
+    action?.type === "ARRIVAL_CANCEL";
+  const busy = changes.saving || !!changes.pending;
+  const frame: DialogFrameLayoutProps | null = action && {
+    title: "가격 조정 및 반품",
+    context: atArrivals
+      ? "반품의 농장 도착과 재고 반영을 별도로 기록합니다."
+      : action.type === "HISTORY"
+        ? "현재 가격별 수량과 가격 조정·반품·취소 기록을 확인합니다."
+        : action.type === "RETURN"
+          ? "반품 수량과 금액을 기록합니다. 실제 농장 도착·재고 반영·환불은 별도 처리입니다."
+          : action.type === "CANCEL"
+            ? "원기록을 보존하고 취소 이력을 추가합니다."
+            : "원품목은 유지하고 선택한 수량의 단가를 조정합니다.",
+    phoneBack:
+      action.type === "CANCEL"
+        ? "변경 이력"
+        : atArrivals && action.type !== "ARRIVALS"
+          ? "농장 도착"
+          : "전표 상세",
+    saving: changes.saving,
+    // `취소` would say that the request without an answer is taken back.
+    closeLabel:
+      changes.pending &&
+      !changes.saving &&
+      (action.type === "PRICE_ADJUSTMENT" || action.type === "RETURN")
+        ? "닫기"
+        : undefined,
+    tabs: (
+      <SegmentedControl
+        label="가격 조정 및 반품 메뉴"
+        value={
+          atArrivals
+            ? "ARRIVALS"
+            : action.type === "CANCEL"
+              ? "HISTORY"
+              : action.type
+        }
+        disabled={changes.saving}
+        options={[
+          {
+            value: "PRICE_ADJUSTMENT",
+            label: "가격 조정",
+            disabled: !canAdjust || busy,
+          },
+          { value: "RETURN", label: "반품 등록", disabled: !canReturn || busy },
+          { value: "HISTORY", label: "변경 이력" },
+          { value: "ARRIVALS", label: "농장 도착" },
+        ]}
+        onChange={(type) => setAction({ type })}
+      />
+    ),
+  };
+  const dialogs =
+    action && frame ? (
+      <DialogWindow
+        title={frame.title}
+        context={frame.context}
+        phoneBack={frame.phoneBack}
+        width="max-w-3xl"
+        // A request without an answer keeps its input, to be sent again.
+        form={!changes.pending}
+        saving={changes.saving}
+        returnFocus={restoreFocus}
+        onStepBack={
+          action.type === "CANCEL"
+            ? toHistory
+            : action.type === "ARRIVAL" || action.type === "ARRIVAL_CANCEL"
+              ? toArrivals
+              : undefined
+        }
+        onClose={() => setAction(null)}
+      >
+        {action.type === "ARRIVAL" ? (
+          <SalesReturnArrivalForm
+            frame={frame}
+            pendingQuantity={action.returned.pendingQuantity}
+            saving={changes.saving}
+            blocked={!!changes.pending}
+            onSubmit={async (payload) => {
+              await changes.submit({
+                operation: "ARRIVAL",
+                returnId: action.returned.returnChangeId,
+                payload,
+              });
+              toArrivals();
             }}
+          />
+        ) : action.type === "ARRIVAL_CANCEL" ? (
+          <DirectArrivalCancelForm
+            frame={frame}
+            arrival={action.arrival}
+            saving={changes.saving}
+            blocked={!!changes.pending}
+            error={changes.error?.message}
+            onSubmit={async (payload) => {
+              await changes.submit({
+                operation: "ARRIVAL_CANCEL",
+                arrivalId: action.arrival.id,
+                payload,
+              });
+              toArrivals();
+            }}
+          />
+        ) : action.type === "ARRIVALS" ? (
+          <DialogFrameLayout
+            {...frame}
+            error={
+              changes.error?.message ??
+              (changes.arrivals.error ? (
+                <RetryMessage
+                  message={changes.arrivals.error.message}
+                  label="다시 조회"
+                  onRetry={() => void changes.arrivals.refetch()}
+                />
+              ) : null)
+            }
           >
-            <div className="shrink-0 border-b border-border-subtle p-5 max-lg:border-b-0 max-lg:px-4 max-lg:pt-3 max-lg:pb-0">
-              <DialogTitle className="text-xl font-semibold max-lg:hidden">
-                가격 조정 및 반품
-              </DialogTitle>
-              <DialogDescription className="mt-2 text-sm text-muted-foreground max-lg:mt-0">
-                {action.type === "ARRIVALS" ||
-                action.type === "ARRIVAL" ||
-                action.type === "ARRIVAL_CANCEL"
-                  ? "반품의 농장 도착과 재고 반영을 별도로 기록합니다."
-                  : action.type === "HISTORY"
-                    ? "현재 가격별 수량과 가격 조정·반품·취소 기록을 확인합니다."
-                    : action.type === "RETURN"
-                      ? "반품 수량과 금액을 기록합니다. 실제 농장 도착·재고 반영·환불은 별도 처리입니다."
-                      : action.type === "CANCEL"
-                        ? "원기록을 보존하고 취소 이력을 추가합니다."
-                        : "원품목은 유지하고 선택한 수량의 단가를 조정합니다."}
-              </DialogDescription>
-            </div>
-            <div
-              className="flex shrink-0 flex-wrap gap-2 border-b border-border-subtle px-5 py-3 max-lg:px-4"
-              role="group"
-              aria-label="가격 조정 및 반품 메뉴"
-            >
-              <button
-                type="button"
-                className={`${buttonClass} aria-pressed:border-green-600 aria-pressed:bg-green-50 aria-pressed:text-green-800`}
-                aria-pressed={action.type === "PRICE_ADJUSTMENT"}
-                disabled={!canAdjust || changes.saving || !!changes.pending}
-                onClick={() => setAction({ type: "PRICE_ADJUSTMENT" })}
-              >
-                가격 조정
-              </button>
-              <button
-                type="button"
-                className={`${buttonClass} aria-pressed:border-green-600 aria-pressed:bg-green-50 aria-pressed:text-green-800`}
-                aria-pressed={action.type === "RETURN"}
-                disabled={!canReturn || changes.saving || !!changes.pending}
-                onClick={() => setAction({ type: "RETURN" })}
-              >
-                반품 등록
-              </button>
-              <button
-                type="button"
-                className={`${buttonClass} aria-pressed:border-green-600 aria-pressed:bg-green-50 aria-pressed:text-green-800`}
-                aria-pressed={
-                  action.type === "HISTORY" || action.type === "CANCEL"
-                }
-                disabled={changes.saving}
-                onClick={() => setAction({ type: "HISTORY" })}
-              >
-                변경 이력
-              </button>
-              <button
-                type="button"
-                className={`${buttonClass} aria-pressed:border-green-600 aria-pressed:bg-green-50 aria-pressed:text-green-800`}
-                aria-pressed={
-                  action.type === "ARRIVALS" ||
-                  action.type === "ARRIVAL" ||
-                  action.type === "ARRIVAL_CANCEL"
-                }
-                disabled={changes.saving}
-                onClick={() => setAction({ type: "ARRIVALS" })}
-              >
-                농장 도착
-              </button>
-            </div>
-            {action.type === "ARRIVAL" ? (
-              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto lg:p-5">
-                <SalesReturnArrivalForm
-                  pendingQuantity={action.returned.pendingQuantity}
-                  saving={changes.saving}
-                  blocked={!!changes.pending}
-                  onClose={() => setAction({ type: "ARRIVALS" })}
-                  onSubmit={async (payload) => {
-                    await changes.submit({
-                      operation: "ARRIVAL",
-                      returnId: action.returned.returnChangeId,
-                      payload,
-                    });
-                    setAction({ type: "ARRIVALS" });
-                  }}
-                />
-              </DialogBody>
-            ) : action.type === "ARRIVAL_CANCEL" ? (
-              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto">
-                <DirectArrivalCancelForm
-                  arrival={action.arrival}
-                  saving={changes.saving}
-                  blocked={!!changes.pending}
-                  error={changes.error?.message}
-                  onClose={() => setAction({ type: "ARRIVALS" })}
-                  onSubmit={async (payload) => {
-                    await changes.submit({
-                      operation: "ARRIVAL_CANCEL",
-                      arrivalId: action.arrival.id,
-                      payload,
-                    });
-                    setAction({ type: "ARRIVALS" });
-                  }}
-                />
-              </DialogBody>
-            ) : action.type === "ARRIVALS" ? (
-              <div className="min-h-0 space-y-3 overflow-y-auto p-5 max-lg:flex-1 max-lg:p-4">
-                {changes.pending ? (
-                  <div role="status">
-                    <p>완료 여부를 확인하지 못한 요청이 있습니다.</p>
-                    <button
-                      className={buttonClass}
-                      disabled={changes.saving}
-                      onClick={() =>
-                        void changes.retry().catch(() => undefined)
-                      }
-                    >
-                      이전 요청 다시 확인
-                    </button>
-                  </div>
-                ) : null}
-                {changes.error ? (
-                  <p role="alert">{changes.error.message}</p>
-                ) : null}
-                <DirectReturnArrivalsPanel
-                  query={changes.arrivals}
-                  page={arrivalPage}
-                  blocked={
-                    changes.saving ||
-                    !!changes.pending ||
-                    changes.arrivals.isFetching
-                  }
-                  onPage={(next) => goPage(next, "returnArrivalPage")}
-                  onArrival={(returned) =>
-                    setAction({ type: "ARRIVAL", returned })
-                  }
-                  onCancel={(arrival) =>
-                    setAction({ type: "ARRIVAL_CANCEL", arrival })
-                  }
-                />
-                <div className="flex justify-end max-lg:hidden">
-                  <button
-                    className={buttonClass}
-                    disabled={changes.saving}
-                    onClick={() => setAction(null)}
-                  >
-                    닫기
-                  </button>
-                </div>
-              </div>
-            ) : action.type === "HISTORY" ? (
-              <>
-                <div className="min-h-0 space-y-3 overflow-y-auto p-5 text-sm max-lg:flex-1 max-lg:p-4">
-                  {changes.query.isPending ? (
-                    <p>가격 조정·반품을 불러오는 중입니다.</p>
-                  ) : null}
-                  {changes.query.error ? (
-                    <div role="alert">
-                      <p>{changes.query.error.message}</p>
-                      <button
-                        className={buttonClass}
-                        onClick={() => void changes.query.refetch()}
-                      >
-                        다시 불러오기
-                      </button>
-                    </div>
-                  ) : null}
-                  {changes.error ? (
-                    <p role="alert" className="text-red-700">
-                      {changes.error.message}
-                    </p>
-                  ) : null}
-                  {changes.pending ? (
-                    <div className="rounded-md bg-amber-50 p-3">
-                      <p>
-                        이전 {labels[changes.pending.operation]} 요청의 결과를
-                        확인해야 합니다. 원래 입력으로 다시 확인합니다.
-                      </p>
-                      <button
-                        className={`${buttonClass} mt-2`}
-                        disabled={changes.saving}
-                        onClick={() => {
-                          void changes.retry().catch(() => undefined);
-                        }}
-                      >
-                        요청 결과 확인
-                      </button>
-                    </div>
-                  ) : null}
-                  {data ? (
-                    <>
-                      <p className="text-muted-foreground max-lg:hidden">
-                        원판매 금액 {data.originalAmount.toLocaleString()}원 ·
-                        현재 거래금액 {data.currentAmount.toLocaleString()}원
-                      </p>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 lg:hidden">
-                        <dt className="text-muted-foreground">원판매 금액</dt>
-                        <dd className="text-right">
-                          {data.originalAmount.toLocaleString()}원
-                        </dd>
-                        <dt className="text-muted-foreground">현재 거래금액</dt>
-                        <dd className="text-right font-bold">
-                          {data.currentAmount.toLocaleString()}원
-                        </dd>
-                      </dl>
-                      <p className="text-xs text-muted-foreground">
-                        전표 품목에서도 현재 가격 구성을 확인할 수 있습니다.
-                        원판매 기록은 보존됩니다.
-                      </p>
-                      {/* Phones: five number columns run together, so one card per line. */}
-                      <ul className="divide-y divide-border-subtle rounded-md border border-border-subtle lg:hidden">
-                        {data.portions.map((portion) => (
-                          <li key={portionKey(portion)} className="px-3 py-2">
-                            <p className="flex justify-between gap-3">
-                              <span className="min-w-0 font-semibold">
-                                {portion.itemName}
-                                {portion.spec ? ` · ${portion.spec}` : ""}
-                              </span>
-                              <span className="shrink-0 text-xs text-muted-foreground">
-                                {portion.sourceChangeId == null
-                                  ? "원가격"
-                                  : `조정 #${portion.sourceChangeId}`}
-                              </span>
-                            </p>
-                            <p className="mt-0.5 flex flex-wrap justify-end gap-x-1.5 tabular-nums">
-                              <span className="whitespace-nowrap">
-                                {portion.quantity.toLocaleString()} ×{" "}
-                                {portion.unitPrice.toLocaleString()} =
-                              </span>
-                              <strong className="whitespace-nowrap">
-                                {portion.amount.toLocaleString()}원
-                              </strong>
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="overflow-auto">
-                        <table className="w-full text-left max-lg:hidden">
-                          <thead>
-                            <tr className="border-b border-border-subtle">
-                              <th className="py-2">품목</th>
-                              <th>가격 구간</th>
-                              <th className="text-right">수량</th>
-                              <th className="text-right">단가</th>
-                              <th className="text-right">금액</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {data.portions.map((portion) => (
-                              <tr
-                                className="border-b border-border-subtle"
-                                key={portionKey(portion)}
-                              >
-                                <td className="py-2">
-                                  {portion.itemName}
-                                  {portion.spec ? ` · ${portion.spec}` : ""}
-                                </td>
-                                <td>
-                                  {portion.sourceChangeId == null
-                                    ? "원가격"
-                                    : `조정 #${portion.sourceChangeId}`}
-                                </td>
-                                <td className="text-right">
-                                  {portion.quantity.toLocaleString()}
-                                </td>
-                                <td className="text-right">
-                                  {portion.unitPrice.toLocaleString()}
-                                </td>
-                                <td className="text-right">
-                                  {portion.amount.toLocaleString()}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        {data.portions.length === 0 ? (
-                          <p className="py-2">표시할 가격 구간이 없습니다.</p>
-                        ) : null}
-                      </div>
-                      <div className="space-y-2">
-                        {data.history.content.length === 0 ? (
-                          <p className="text-muted-foreground">
-                            가격 조정·반품 이력이 없습니다.
-                          </p>
-                        ) : null}
-                        {data.history.content.map((change) => (
-                          <div
-                            key={change.id}
-                            className="rounded-md border border-border-subtle p-3"
-                          >
-                            <div className="flex flex-wrap justify-between gap-2">
-                              <strong>
-                                {labels[change.type]} #{change.id}
-                                {change.canceled ? " · 취소됨" : ""}
-                              </strong>
-                              <span>{change.changeDate}</span>
-                            </div>
-                            <p className="mt-1">
-                              {change.itemName} · {change.quantity}개
-                              {change.type === "PRICE_ADJUSTMENT"
-                                ? ` · ${change.previousUnitPrice.toLocaleString()}원 → ${change.nextUnitPrice.toLocaleString()}원`
-                                : ""}{" "}
-                              · {change.amountDelta > 0 ? "+" : ""}
-                              {change.amountDelta.toLocaleString()}원
-                            </p>
-                            <p className="mt-1 text-muted-foreground">
-                              {change.reason}
-                              {change.canceledChangeId == null
-                                ? ""
-                                : ` · 원이력 #${change.canceledChangeId}`}
-                            </p>
-                            {change.cancelAllowed ? (
-                              <button
-                                className={`${buttonClass} mt-2`}
-                                disabled={changes.saving || !!changes.pending}
-                                onClick={() =>
-                                  setAction({ type: "CANCEL", change })
-                                }
-                              >
-                                처리 취소
-                              </button>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                      {data.history.totalPages > 1 ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            className={buttonClass}
-                            disabled={page <= 0}
-                            onClick={() => goPage(page - 1)}
-                          >
-                            이전
-                          </button>
-                          <span>
-                            {page + 1} / {data.history.totalPages}
-                          </span>
-                          <button
-                            className={buttonClass}
-                            disabled={page + 1 >= data.history.totalPages}
-                            onClick={() => goPage(page + 1)}
-                          >
-                            다음
-                          </button>
-                        </div>
-                      ) : null}
-                      {/* TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 실제 환불 처리와 수납 이력은 노출하지 않는다. */}
-                    </>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 justify-end border-t border-border-subtle p-4 max-lg:hidden">
-                  <button
-                    className={buttonClass}
-                    disabled={changes.saving}
-                    type="button"
-                    onClick={() => setAction(null)}
-                  >
-                    닫기
-                  </button>
-                </div>
-              </>
-            ) : data ? (
-              <DialogBody className="lg:block lg:min-h-0 lg:overflow-y-auto">
-                <DirectSaleChangeForm
-                  key={
-                    action.type === "CANCEL"
-                      ? `cancel-${action.change.id}`
-                      : action.type
-                  }
-                  action={action}
-                  portions={data.portions}
-                  saving={changes.saving}
-                  blocked={!!changes.pending}
-                  error={changes.error?.message}
-                  onClose={() => setAction(null)}
-                  onSubmit={async (input) => {
-                    await changes.submit(input);
-                    setAction({ type: "HISTORY" });
-                  }}
-                />
-              </DialogBody>
+            {changes.pending ? (
+              <PendingRequest
+                message="완료 여부를 확인하지 못한 요청이 있습니다."
+                label="이전 요청 다시 확인"
+                saving={changes.saving}
+                onRetry={() => void changes.retry().catch(() => undefined)}
+              />
             ) : null}
-          </DialogContent>
-        </Dialog>
-      ) : null}
+            <DirectReturnArrivalsPanel
+              query={changes.arrivals}
+              page={arrivalPage}
+              blocked={busy || changes.arrivals.isFetching}
+              onPage={(next) => goPage(next, "returnArrivalPage")}
+              onArrival={(returned) => setAction({ type: "ARRIVAL", returned })}
+              onCancel={(arrival) =>
+                setAction({ type: "ARRIVAL_CANCEL", arrival })
+              }
+            />
+          </DialogFrameLayout>
+        ) : action.type === "HISTORY" || !data ? (
+          <DialogFrameLayout
+            {...frame}
+            facts={
+              data && [
+                {
+                  label: "원판매 금액",
+                  value: `${data.originalAmount.toLocaleString()}원`,
+                },
+                {
+                  label: "현재 거래금액",
+                  value: `${data.currentAmount.toLocaleString()}원`,
+                },
+              ]
+            }
+            error={
+              changes.query.error ? (
+                <RetryMessage
+                  message={changes.query.error.message}
+                  label="다시 불러오기"
+                  onRetry={() => void changes.query.refetch()}
+                />
+              ) : (
+                changes.error?.message
+              )
+            }
+          >
+            {changes.query.isPending ? (
+              <DialogNotice>
+                <p role="status">가격 조정·반품을 불러오는 중입니다.</p>
+              </DialogNotice>
+            ) : null}
+            {changes.pending ? (
+              <PendingRequest
+                message={`이전 ${labels[changes.pending.operation]} 요청의 결과를 확인해야 합니다. 원래 입력으로 다시 확인합니다.`}
+                label="요청 결과 확인"
+                saving={changes.saving}
+                onRetry={() => void changes.retry().catch(() => undefined)}
+              />
+            ) : null}
+            {data ? (
+              <DirectSaleHistory
+                data={data}
+                page={page}
+                blocked={busy}
+                onPage={goPage}
+                onCancel={(change) => setAction({ type: "CANCEL", change })}
+              />
+            ) : null}
+          </DialogFrameLayout>
+        ) : (
+          <DirectSaleChangeForm
+            key={
+              action.type === "CANCEL"
+                ? `cancel-${action.change.id}`
+                : action.type
+            }
+            frame={frame}
+            action={action}
+            portions={data.portions}
+            saving={changes.saving}
+            blocked={!!changes.pending}
+            error={changes.error?.message}
+            onSubmit={async (input) => {
+              await changes.submit(input);
+              toHistory();
+            }}
+          />
+        )}
+      </DialogWindow>
+    ) : null;
+  return { actions, dialogs, priceQuery: changes.query };
+}
+
+function RetryMessage({
+  message,
+  label,
+  onRetry,
+}: {
+  message: string;
+  label: string;
+  onRetry: () => void;
+}) {
+  return (
+    <>
+      {message}{" "}
+      <button type="button" className="font-bold underline" onClick={onRetry}>
+        {label}
+      </button>
     </>
   );
-  return { actions, dialogs, priceQuery: changes.query };
+}
+
+function PendingRequest({
+  message,
+  label,
+  saving,
+  onRetry,
+}: {
+  message: string;
+  label: string;
+  saving: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <DialogNotice tone="warning">
+      <div
+        role="status"
+        className="flex flex-wrap items-center justify-between gap-2"
+      >
+        <p className="min-w-0">{message}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-lg:h-10"
+          disabled={saving}
+          onClick={onRetry}
+        >
+          {label}
+        </Button>
+      </div>
+    </DialogNotice>
+  );
+}
+
+function DirectSaleHistory({
+  data,
+  page,
+  blocked,
+  onPage,
+  onCancel,
+}: {
+  data: DirectSaleChangeState;
+  page: number;
+  blocked: boolean;
+  onPage: (page: number) => void;
+  onCancel: (change: DirectChangeHistory) => void;
+}) {
+  const source = (portion: DirectPricePortion) =>
+    portion.sourceChangeId == null
+      ? "원가격"
+      : `조정 #${portion.sourceChangeId}`;
+  return (
+    <>
+      <DialogSection title="현재 가격 구성">
+        {/* Phones: five number columns run together, so one card per line. */}
+        <DialogList className="lg:hidden">
+          {data.portions.map((portion) => (
+            <li key={portionKey(portion)}>
+              <p className="flex justify-between gap-3">
+                <span className="min-w-0 font-semibold">
+                  {portion.itemName}
+                  {portion.spec ? ` · ${portion.spec}` : ""}
+                </span>
+                <span className="shrink-0 text-xs text-label">
+                  {source(portion)}
+                </span>
+              </p>
+              <p className="mt-0.5 flex flex-wrap justify-end gap-x-1.5 tabular-nums">
+                <span className="whitespace-nowrap">
+                  {portion.quantity.toLocaleString()} ×{" "}
+                  {portion.unitPrice.toLocaleString()} =
+                </span>
+                <strong className="whitespace-nowrap">
+                  {portion.amount.toLocaleString()}원
+                </strong>
+              </p>
+            </li>
+          ))}
+        </DialogList>
+        {data.portions.length === 0 ? (
+          <DialogNotice>표시할 가격 구간이 없습니다.</DialogNotice>
+        ) : (
+          <div className="max-lg:hidden">
+            <DialogTable>
+              <thead>
+                <tr>
+                  <th>품목</th>
+                  <th>가격 구간</th>
+                  <th className="text-right">수량</th>
+                  <th className="text-right">단가</th>
+                  <th className="text-right">금액</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.portions.map((portion) => (
+                  <tr key={portionKey(portion)}>
+                    <td>
+                      {portion.itemName}
+                      {portion.spec ? ` · ${portion.spec}` : ""}
+                    </td>
+                    <td>{source(portion)}</td>
+                    <td className="text-right">
+                      {portion.quantity.toLocaleString()}
+                    </td>
+                    <td className="text-right">
+                      {portion.unitPrice.toLocaleString()}
+                    </td>
+                    <td className="text-right">
+                      {portion.amount.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DialogTable>
+          </div>
+        )}
+      </DialogSection>
+      <DialogSection
+        title="처리 기록"
+        action={
+          <HistoryPages
+            label="처리 기록 페이지"
+            page={page}
+            pageCount={data.history.totalPages}
+            onPage={onPage}
+          />
+        }
+      >
+        {data.history.content.length === 0 ? (
+          <DialogNotice>가격 조정·반품 이력이 없습니다.</DialogNotice>
+        ) : (
+          <DialogList>
+            {data.history.content.map((change) => (
+              <li
+                key={change.id}
+                className="flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p>
+                    <strong>
+                      {labels[change.type]} #{change.id}
+                      {change.canceled ? " · 취소됨" : ""}
+                    </strong>{" "}
+                    <span className="text-xs text-label">
+                      {change.changeDate}
+                    </span>
+                  </p>
+                  <p>
+                    {change.itemName} · {change.quantity}개
+                    {change.type === "PRICE_ADJUSTMENT"
+                      ? ` · ${change.previousUnitPrice.toLocaleString()}원 → ${change.nextUnitPrice.toLocaleString()}원`
+                      : ""}{" "}
+                    · {change.amountDelta > 0 ? "+" : ""}
+                    {change.amountDelta.toLocaleString()}원
+                  </p>
+                  <p className="text-xs text-label">
+                    {change.reason}
+                    {change.canceledChangeId == null
+                      ? ""
+                      : ` · 원이력 #${change.canceledChangeId}`}
+                  </p>
+                </div>
+                {change.cancelAllowed ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 max-lg:h-10 max-lg:px-3"
+                    disabled={blocked}
+                    onClick={() => onCancel(change)}
+                  >
+                    처리 취소
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </DialogList>
+        )}
+      </DialogSection>
+      {/* TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 실제 환불 처리와 수납 이력은 노출하지 않는다. */}
+      <DialogNotice>
+        전표 품목에서도 현재 가격 구성을 확인할 수 있습니다. 원판매 기록은
+        보존됩니다.
+      </DialogNotice>
+    </>
+  );
 }
 
 function portionKey(portion: DirectPricePortion) {
@@ -554,22 +554,23 @@ function portionKey(portion: DirectPricePortion) {
 }
 
 function DirectSaleChangeForm({
+  frame,
   action,
   portions,
   saving,
   blocked,
   error,
-  onClose,
   onSubmit,
 }: {
+  frame: DialogFrameLayoutProps;
   action: Action;
   portions: DirectPricePortion[];
   saving: boolean;
   blocked: boolean;
   error?: string;
-  onClose: () => void;
   onSubmit: (input: DirectChangeInput) => Promise<void>;
 }) {
+  const formId = useId();
   const { businessDate } = useRuntimeContext();
   const [selected, setSelected] = useState(
     portions[0] ? portionKey(portions[0]) : "",
@@ -608,21 +609,25 @@ function DirectSaleChangeForm({
       /* The hook retains uncertain requests and exposes server errors. */
     }
   }
-  return (
-    <form
-      className="space-y-3 p-5 max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:p-0"
-      onSubmit={(event) => void submit(event)}
-    >
-      {action.type === "CANCEL" ? (
-        <h3 className="font-semibold">처리 취소</h3>
-      ) : null}
-      <fieldset disabled={saving || blocked} className="space-y-3">
-        {action.type !== "CANCEL" ? (
-          <>
-            <label className="block text-sm font-semibold">
-              품목 · 가격 구간
+  const dateField = (
+    <FormField label="처리일">
+      <Input
+        type="date"
+        autoFocus={action.type === "CANCEL"}
+        required
+        value={date}
+        onChange={(event) => setDate(event.target.value)}
+      />
+    </FormField>
+  );
+  const fields = (
+    <>
+      {action.type === "CANCEL" ? null : (
+        <CardFields>
+          <CardRow>
+            <FormField label="품목">
               <NativeSelect
-                className="mt-1 h-9 px-2"
+                aria-label="품목 · 가격 구간"
                 value={selected}
                 onChange={(event) => {
                   setSelected(event.target.value);
@@ -641,11 +646,13 @@ function DirectSaleChangeForm({
                   </option>
                 ))}
               </NativeSelect>
-            </label>
-            <label className="block text-sm font-semibold">
-              {action.type === "RETURN" ? "반품 수량" : "조정 수량"}
+            </FormField>
+          </CardRow>
+          <CardRow columns={2}>
+            <FormField
+              label={action.type === "RETURN" ? "반품 수량" : "조정 수량"}
+            >
               <Input
-                className="mt-1 h-9 px-2"
                 type="number"
                 min="1"
                 max={portion?.quantity}
@@ -654,12 +661,10 @@ function DirectSaleChangeForm({
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value)}
               />
-            </label>
+            </FormField>
             {action.type === "PRICE_ADJUSTMENT" ? (
-              <label className="block text-sm font-semibold">
-                변경 단가
+              <FormField label="변경 단가" required>
                 <Input
-                  className="mt-1 h-9 px-2"
                   type="number"
                   min="0"
                   max="2147483647"
@@ -668,60 +673,57 @@ function DirectSaleChangeForm({
                   value={unitPrice}
                   onChange={(event) => setUnitPrice(event.target.value)}
                 />
-              </label>
-            ) : null}
-          </>
-        ) : (
-          <p>
-            {action.change.itemName} · {labels[action.change.type]} #
-            {action.change.id}
-          </p>
-        )}
-        <label className="block text-sm font-semibold">
-          처리일
-          <Input
-            className="mt-1 h-9 px-2"
-            type="date"
-            autoFocus={action.type === "CANCEL"}
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </label>
-        <label className="block text-sm font-semibold">
-          사유
-          <textarea
-            className="mt-1 min-h-20 w-full rounded-md border border-border p-2 text-sm"
-            required
-            maxLength={500}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </label>
-      </fieldset>
-      {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {blocked ? (
-        <p className="text-sm text-amber-800">
-          변경 이력에서 이전 요청의 결과를 확인하세요.
-        </p>
-      ) : null}
-      <DialogActions className="flex justify-end gap-2">
-        <button
-          className={`${buttonClass} max-lg:hidden`}
-          type="button"
-          disabled={saving}
-          onClick={onClose}
-        >
-          닫기
-        </button>
-        <Button type="submit" disabled={saving || blocked}>
+              </FormField>
+            ) : (
+              dateField
+            )}
+          </CardRow>
+        </CardFields>
+      )}
+      <CardFields>
+        <CardRow>
+          {action.type === "RETURN" ? null : dateField}
+          <FormField label="사유" required>
+            <Input
+              required
+              maxLength={500}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </FormField>
+        </CardRow>
+      </CardFields>
+    </>
+  );
+  return (
+    <DialogFrameLayout
+      {...frame}
+      saving={saving}
+      error={error}
+      actions={
+        <Button form={formId} type="submit" disabled={saving || blocked}>
           {saving ? "저장 중" : "기록"}
         </Button>
-      </DialogActions>
-    </form>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void submit(event)}>
+        {blocked ? (
+          <DialogNotice tone="warning">
+            변경 이력에서 이전 요청의 결과를 확인하세요.
+          </DialogNotice>
+        ) : null}
+        <fieldset disabled={saving || blocked} className="min-w-0">
+          {action.type === "CANCEL" ? (
+            <DialogSection
+              title={`처리 취소 · ${action.change.itemName} · ${labels[action.change.type]} #${action.change.id}`}
+            >
+              {fields}
+            </DialogSection>
+          ) : (
+            fields
+          )}
+        </fieldset>
+      </form>
+    </DialogFrameLayout>
   );
 }

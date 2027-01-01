@@ -1,10 +1,23 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { FormField } from "@/shared/ui/FormField";
-import { InlineError } from "@/shared/ui/InlineError";
+import { DialogFrame, DialogNotice } from "@/shared/ui/DialogFrame";
+import {
+  CardFields,
+  CardLine,
+  CardRow,
+  changedCellClassName,
+} from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
+import { Input } from "@/shared/ui/primitives/input";
 import {
   blockerCards,
   correctionDraft,
@@ -18,8 +31,6 @@ import {
   BlockerCards,
   Change,
   ChangesSection,
-  correctionInput as input,
-  DialogFrame,
   ReasonField,
 } from "../common/CorrectionDialogParts";
 import { label, numberLabel, type Result } from "./collectedAuctionDisplay";
@@ -88,10 +99,10 @@ function UnlinkDialog({
   if (cards.length)
     return (
       <DialogFrame
-        eyebrow="막힌 이유와 먼저 할 일을 알려줍니다"
+        context="막힌 이유와 먼저 할 일을 알려줍니다"
         title="지금은 취소할 수 없습니다"
         onClose={onClose}
-        onRestoreFocus={onRestoreFocus}
+        returnFocus={onRestoreFocus}
       >
         <BlockerCards cards={cards} onRefresh={onRefresh} />
       </DialogFrame>
@@ -105,12 +116,15 @@ function UnlinkDialog({
   const values = review.values;
   return (
     <DialogFrame
-      eyebrow={`경매 결과 ${label(values?.auctionNumber)}`}
+      context={`경매 결과 ${label(values?.auctionNumber)}`}
       title="이 연결을 취소할까요?"
+      facts={rowFacts(values)}
       form
+      error={save.error?.message ?? preview.error?.message}
+      closeLabel="돌아가기"
       saving={save.isPending}
       onClose={onClose}
-      onRestoreFocus={onRestoreFocus}
+      returnFocus={onRestoreFocus}
       actions={
         <Button
           type="submit"
@@ -122,17 +136,16 @@ function UnlinkDialog({
         </Button>
       }
     >
-      <form id={formId} className="space-y-4" onSubmit={submit}>
-        <div className="rounded-md bg-muted px-3.5 py-3 text-sm">
-          <RowSummary values={values} />
+      <form id={formId} onSubmit={submit}>
+        <DialogNotice>
           {review.connection?.lots?.map((lot) => (
-            <p key={lot.lotId} className="mt-0.5">
+            <p key={lot.lotId}>
               {lot.documentId == null ? "" : `전표 #${lot.documentId} `}(
               {lot.shipmentDate})의 {lotName(lot)}에{" "}
               {numberLabel(lot.quantity, "분")} 연결되어 있습니다.
             </p>
           ))}
-        </div>
+        </DialogNotice>
         <Changes
           title="취소하면 이렇게 바뀝니다"
           preview={preview.data}
@@ -144,14 +157,19 @@ function UnlinkDialog({
             )
           }
         />
-        <ReasonField label="취소 사유" value={reason} onChange={setReason} />
-        <p className="text-sm text-muted-foreground">
+        <CardFields>
+          <CardRow>
+            <ReasonField
+              label="취소 사유"
+              value={reason}
+              onChange={setReason}
+            />
+          </CardRow>
+        </CardFields>
+        <DialogNotice>
           이 줄은 자동 매칭에서 빠집니다. 다시 연결하려면 매칭 화면에서 직접
           고릅니다. 취소한 기록은 남습니다.
-        </p>
-        <InlineError>
-          {save.error?.message ?? preview.error?.message}
-        </InlineError>
+        </DialogNotice>
       </form>
     </DialogFrame>
   );
@@ -189,10 +207,10 @@ function ExcludeDialog({
   if (cards.length)
     return (
       <DialogFrame
-        eyebrow="막힌 이유와 먼저 할 일을 알려줍니다"
+        context="막힌 이유와 먼저 할 일을 알려줍니다"
         title="지금은 제외할 수 없습니다"
         onClose={onClose}
-        onRestoreFocus={onRestoreFocus}
+        returnFocus={onRestoreFocus}
       >
         <BlockerCards cards={cards} onRefresh={onRefresh} />
       </DialogFrame>
@@ -206,12 +224,15 @@ function ExcludeDialog({
   const values = review.values;
   return (
     <DialogFrame
-      eyebrow={`경매 결과 ${label(values?.auctionNumber)}`}
+      context={`경매 결과 ${label(values?.auctionNumber)}`}
       title="이 줄을 제외할까요?"
+      facts={rowFacts(values)}
       form
+      error={save.error?.message ?? preview.error?.message}
+      closeLabel="돌아가기"
       saving={save.isPending}
       onClose={onClose}
-      onRestoreFocus={onRestoreFocus}
+      returnFocus={onRestoreFocus}
       actions={
         <Button
           type="submit"
@@ -223,16 +244,21 @@ function ExcludeDialog({
         </Button>
       }
     >
-      <form id={formId} className="space-y-4" onSubmit={submit}>
-        <div className="rounded-md bg-muted px-3.5 py-3 text-sm">
-          <RowSummary values={values} />
-          <p className="mt-0.5">
-            {review.connection
-              ? "연결된 줄입니다. 연결 취소까지 함께 처리합니다."
-              : "연결되지 않은 줄입니다."}
-          </p>
-        </div>
-        <ReasonField label="제외 사유" value={reason} onChange={setReason} />
+      <form id={formId} onSubmit={submit}>
+        <DialogNotice>
+          {review.connection
+            ? "연결된 줄입니다. 연결 취소까지 함께 처리합니다."
+            : "연결되지 않은 줄입니다."}
+        </DialogNotice>
+        <CardFields>
+          <CardRow>
+            <ReasonField
+              label="제외 사유"
+              value={reason}
+              onChange={setReason}
+            />
+          </CardRow>
+        </CardFields>
         <Changes
           title="제외하면 이렇게 바뀝니다"
           preview={linked}
@@ -255,28 +281,25 @@ function ExcludeDialog({
             )
           }
         />
-        <p className="text-sm text-muted-foreground">
+        <DialogNotice>
           지우지 않고 남겨두며, 언제든 되돌릴 수 있습니다.
           {review.connection && " 되돌려도 취소한 연결은 다시 직접 고릅니다."}
-        </p>
-        <InlineError>
-          {save.error?.message ?? preview.error?.message}
-        </InlineError>
+        </DialogNotice>
       </form>
     </DialogFrame>
   );
 }
 
-/** 경매번호 · 품종 등급 · 수량 × 단가 = 금액. */
-function RowSummary({ values }: { values: Review["values"] }) {
-  return (
-    <p className="font-bold">
-      {label(values?.auctionNumber)} · {label(values?.itemName)}{" "}
-      {values?.grade ?? ""} · {numberLabel(values?.quantity, "분")} ×{" "}
-      {numberLabel(values?.unitPrice, "원")} ={" "}
-      {numberLabel(values?.saleAmount, "원")}
-    </p>
-  );
+function rowFacts(values: Review["values"]) {
+  return [
+    {
+      label: "품종",
+      value: [label(values?.itemName), values?.grade].filter(Boolean).join(" "),
+    },
+    { label: "수량", value: numberLabel(values?.quantity, "분") },
+    { label: "단가", value: numberLabel(values?.unitPrice, "원") },
+    { label: "금액", value: numberLabel(values?.saleAmount, "원") },
+  ];
 }
 
 const correctionFields: {
@@ -333,10 +356,10 @@ function CorrectionDialog({
   if (cards.length)
     return (
       <DialogFrame
-        eyebrow="막힌 이유와 먼저 할 일을 알려줍니다"
+        context="막힌 이유와 먼저 할 일을 알려줍니다"
         title="지금은 고칠 수 없습니다"
         onClose={onClose}
-        onRestoreFocus={onRestoreFocus}
+        returnFocus={onRestoreFocus}
       >
         <BlockerCards cards={cards} onRefresh={onRefresh} />
       </DialogFrame>
@@ -363,13 +386,20 @@ function CorrectionDialog({
   ].join(", ");
   return (
     <DialogFrame
-      eyebrow={`경매 결과 ${label(review.values?.auctionNumber)}`}
+      context={`경매 결과 ${label(review.values?.auctionNumber)}`}
       title="판독값 정정"
       form
+      error={
+        values && preview.data?.relinkIssue
+          ? relinkIssueMessage(preview.data.relinkIssue)
+          : (save.error?.message ??
+            (values ? preview.error?.message : undefined))
+      }
+      closeLabel="돌아가기"
       width="max-w-2xl"
       saving={save.isPending}
       onClose={onClose}
-      onRestoreFocus={onRestoreFocus}
+      returnFocus={onRestoreFocus}
       actions={
         <Button
           type="submit"
@@ -380,85 +410,92 @@ function CorrectionDialog({
         </Button>
       }
     >
-      <form id={formId} className="space-y-4" onSubmit={submit}>
-        <p className="rounded-md bg-info-soft px-3.5 py-3 text-sm font-semibold text-info">
+      <form id={formId} onSubmit={submit}>
+        <DialogNotice tone="info">
           이 줄은 전표 {slips}에 연결되어 있습니다. 저장하면 연결을 취소하고
           값을 고칩니다.
-        </p>
-        <div className="grid grid-cols-3 gap-x-3 gap-y-3 max-lg:grid-cols-2">
-          {correctionFields.map(
-            ({ key, name, required, maxLength, numeric }) => {
-              const changed = draft[key].trim() !== read[key];
-              return (
-                <FormField
-                  key={key}
-                  label={name}
-                  required={required}
-                  hint={
-                    changed ? (
-                      <span className="text-xs font-semibold text-warning">
-                        판독값 {readText(read[key], numeric)}
-                      </span>
-                    ) : null
-                  }
-                >
-                  <input
-                    className={`${input} ${changed ? "border-warning bg-warning-soft/40" : ""}`}
-                    type={
-                      key === "shipmentDate"
-                        ? "date"
-                        : numeric
-                          ? "number"
-                          : "text"
-                    }
-                    min={numeric ? (key === "quantity" ? 1 : 0) : undefined}
+        </DialogNotice>
+        <CardFields>
+          <CardRow columns={2}>
+            {correctionFields.map(
+              ({ key, name, required, maxLength, numeric }) => {
+                const changed = draft[key].trim() !== read[key];
+                return (
+                  <FormField
+                    key={key}
+                    label={name}
                     required={required}
-                    maxLength={maxLength}
-                    value={draft[key]}
-                    onChange={(event) =>
-                      setDraft({ ...draft, [key]: event.target.value })
+                    className={changed ? changedCellClassName : undefined}
+                    hint={
+                      changed ? (
+                        <span className="text-xs font-semibold text-warning">
+                          판독값 {readText(read[key], numeric)}
+                        </span>
+                      ) : null
                     }
-                  />
-                </FormField>
-              );
-            },
-          )}
-          <FormField label="메모" className="col-span-full">
-            <input
-              className={input}
-              maxLength={1000}
-              value={draft.memo}
-              onChange={(event) =>
-                setDraft({ ...draft, memo: event.target.value })
-              }
+                  >
+                    <Input
+                      type={
+                        key === "shipmentDate"
+                          ? "date"
+                          : numeric
+                            ? "number"
+                            : "text"
+                      }
+                      min={numeric ? (key === "quantity" ? 1 : 0) : undefined}
+                      required={required}
+                      maxLength={maxLength}
+                      value={draft[key]}
+                      onChange={(event) =>
+                        setDraft({ ...draft, [key]: event.target.value })
+                      }
+                    />
+                  </FormField>
+                );
+              },
+            )}
+          </CardRow>
+          <CardRow>
+            <FormField label="메모">
+              <Input
+                maxLength={1000}
+                value={draft.memo}
+                onChange={(event) =>
+                  setDraft({ ...draft, memo: event.target.value })
+                }
+              />
+            </FormField>
+          </CardRow>
+        </CardFields>
+        <CardFields>
+          <CardRow>
+            <ReasonField
+              label="정정 사유"
+              value={reason}
+              onChange={setReason}
             />
-          </FormField>
-        </div>
-        <ReasonField label="정정 사유" value={reason} onChange={setReason} />
-        <label className="flex min-h-9 items-center gap-2.5 text-sm font-semibold">
-          <input
-            type="checkbox"
-            className="size-5 accent-primary"
-            checked={relink}
-            onChange={(event) => setRelink(event.target.checked)}
-          />
-          고친 뒤 같은 출하 품목에 다시 연결
-        </label>
+            <CardLine as="label" className="font-semibold">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                checked={relink}
+                onChange={(event) => setRelink(event.target.checked)}
+              />
+              고친 뒤 같은 출하 품목에 다시 연결
+            </CardLine>
+          </CardRow>
+        </CardFields>
         {!relink && (
-          <p className="text-sm text-muted-foreground">
+          <DialogNotice>
             값만 고치고 매칭 대기로 둡니다. 자동 매칭에서 빠지므로 매칭 화면에서
             직접 연결합니다.
-          </p>
+          </DialogNotice>
         )}
         {values == null ? (
-          <p className="text-sm text-muted-foreground">
+          <DialogNotice>
             품종·수량·판매금액을 모두 입력하면 바뀌는 내용을 볼 수 있습니다.
-          </p>
-        ) : preview.data?.relinkIssue ? (
-          <InlineError>
-            {relinkIssueMessage(preview.data.relinkIssue)}
-          </InlineError>
-        ) : preview.error ? null : (
+          </DialogNotice>
+        ) : preview.data?.relinkIssue || preview.error ? null : (
           <Changes
             title="저장하면 이렇게 바뀝니다"
             preview={preview.data}
@@ -466,9 +503,6 @@ function CorrectionDialog({
             waiting={!relink}
           />
         )}
-        <InlineError>
-          {save.error?.message ?? (values && preview.error?.message)}
-        </InlineError>
       </form>
     </DialogFrame>
   );
@@ -517,7 +551,7 @@ function Changes({
       {(preview || extra) && (
         <>
           {preview?.lots?.map((lot) => (
-            <div key={lot.lotId} className="space-y-1.5">
+            <Fragment key={lot.lotId}>
               <Change
                 name={`${lotName(lot)} 판매 수량`}
                 before={numberLabel(lot.soldBefore)}
@@ -530,7 +564,7 @@ function Changes({
                   after={numberLabel(lot.waitingAfter, "분")}
                 />
               )}
-            </div>
+            </Fragment>
           ))}
           {preview?.documents?.map((document) => (
             <Change
