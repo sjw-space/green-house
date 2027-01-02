@@ -233,7 +233,7 @@ export function PhotoRegistrationWindow({
                         ) : (
                           <PhotoSavedNotice
                             entry={selected}
-                            className="rounded-sm border-[#a9cfb4] bg-success-soft px-3 py-2 text-primary-strong"
+                            className="rounded-sm py-2 text-sm"
                           />
                         )}
                       </div>

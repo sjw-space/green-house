@@ -283,7 +283,11 @@ export function hasNoSalesItems(form: SalesSlipForm): boolean {
 }
 
 /** What has to be chosen before the slip can be saved, as one sentence. */
-export function salesSlipMissing(form: SalesSlipForm): string | null {
+export function salesSlipMissing(
+  form: SalesSlipForm,
+  /** For the narrow line above a phone's button. */
+  short = false,
+): string | null {
   const partner = form.partnerId
     ? null
     : form.salesType === "AUCTION"
@@ -294,12 +298,40 @@ export function salesSlipMissing(form: SalesSlipForm): string | null {
     : form.recordOnly && form.items.some((item) => !item.itemName)
       ? "품종"
       : null;
+  const end = short ? "고르세요" : "고르면 저장할 수 있습니다.";
   const partnerParticle = partner === "경매장" ? ["과", "을"] : ["와", "를"];
   if (partner && items)
-    return `${partner}${partnerParticle[0]} ${items}을 고르면 저장할 수 있습니다.`;
-  if (partner)
-    return `${partner}${partnerParticle[1]} 고르면 저장할 수 있습니다.`;
-  return items ? `${items}을 고르면 저장할 수 있습니다.` : null;
+    return `${partner}${partnerParticle[0]} ${items}을 ${end}`;
+  if (partner) return `${partner}${partnerParticle[1]} ${end}`;
+  return items ? `${items}을 ${end}` : null;
+}
+
+/**
+ * What an item still needs, for a list that does not show its inputs. The same as the browser says
+ * at the inputs, and as `salesAllocationIssue` for the whole slip.
+ */
+export function salesItemProblem(
+  form: Pick<SalesSlipForm, "recordOnly" | "salesType">,
+  item: SalesItemForm,
+): string | null {
+  const whole = (value: string, least: number) =>
+    Number.isSafeInteger(Number(value)) && Number(value) >= least;
+  if (!item.itemName || (form.recordOnly && !isSelectedVariety(item.varietyId)))
+    return "품종을 고르세요";
+  if (!form.recordOnly && item.allocations.length === 0)
+    return "난 묶음을 연결하세요";
+  if (!item.quantity.trim() || !whole(item.quantity, 1))
+    return "수량을 입력하세요";
+  if (item.unit.trim() && !whole(item.unit, 1)) return "단위를 확인하세요";
+  if (item.boxes.trim() && !whole(item.boxes, 0)) return "상자 수를 확인하세요";
+  if (form.salesType === "DIRECT") {
+    if (!item.unitPrice.trim()) return "단가를 입력하세요";
+    if (!whole(item.unitPrice, 0)) return "단가를 확인하세요";
+  }
+  const allocated = calculateSalesItemAllocated(item);
+  return form.recordOnly || allocated === Number(item.quantity)
+    ? null
+    : `배분 ${allocated.toLocaleString()} / ${Number(item.quantity).toLocaleString()}분`;
 }
 
 export function salesAllocationIssue(

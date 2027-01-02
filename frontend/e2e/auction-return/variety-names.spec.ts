@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installFarmSelectionFixture } from "./farm-selection-fixture";
-import { chooseSlipOption, openSlipForm } from "./slip-form";
+import { chooseSlipOption, openPhoneItem, openSlipForm } from "./slip-form";
 
 // The genus and the variety that the fixture server names as registered.
 const genus = "호접란";
@@ -113,7 +113,8 @@ for (const viewport of [
       await page.goto("/sales/slips");
       const form = await openSlipForm(page);
       await chooseSlipOption(form, "기록만 등록");
-      const field = form.getByRole("combobox", { name: /^품종명 \/ 속/ });
+      const item = viewport.width < 1024 ? await openPhoneItem(page) : form;
+      const field = item.getByRole("combobox", { name: /^품종명 \/ 속/ });
       const group = page.getByRole("group", {
         name: "품종을 하나로 못 적을 때",
       });
@@ -135,23 +136,21 @@ for (const viewport of [
 
       const mixed = page.getByRole("option", { name: /^혼합 \/ 호접란/ });
       await mixed.click();
-      await expect(form.getByText(/연결이 끊겼습니다/)).toBeVisible();
+      await expect(item.getByText(/연결이 끊겼습니다/)).toBeVisible();
       await field.fill("혼합");
       await mixed.click();
       await expect(
-        viewport.width < 1024
-          ? form.getByText("혼합 / 호접란", { exact: true })
-          : form.getByTitle("혼합 / 호접란", { exact: true }),
+        item.getByTitle("혼합 / 호접란", { exact: true }),
       ).toBeVisible();
-      await expect(form.getByText(/연결이 끊겼습니다/)).toHaveCount(0);
+      await expect(item.getByText(/연결이 끊겼습니다/)).toHaveCount(0);
       expect(chosen).toEqual([
         { genus, kind: "SLIP_MIXED" },
         { genus, kind: "SLIP_MIXED" },
       ]);
       await expect(
-        form.getByText("섞인 품종과 수량을 품목 메모에 적어 주세요."),
+        item.getByText("섞인 품종과 수량을 품목 메모에 적어 주세요."),
       ).toBeVisible();
-      await expect(form.getByLabel("품목 메모")).toHaveAttribute(
+      await expect(item.getByLabel("품목 메모")).toHaveAttribute(
         "placeholder",
         "예: 저녁놀 12, 노을빛 8",
       );
@@ -160,7 +159,7 @@ for (const viewport of [
       // A registered entry needs no request, and the genus alone asks for no memo.
       await field.click();
       await group.getByRole("option", { name: /^호접란/ }).click();
-      await expect(form.getByLabel("품목 메모")).not.toHaveAttribute(
+      await expect(item.getByLabel("품목 메모")).not.toHaveAttribute(
         "placeholder",
         /^예:/,
       );

@@ -1,36 +1,68 @@
-import { salesDispatchLabel } from "../../lib/salesDisplay";
-import { useId, useRef, type SubmitEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import type { SalesOrchidGroupOption } from "@/entities/farm/types";
+import { cn } from "@/shared/lib/cn";
+import {
+  CardCell,
+  CardFields,
+  CardRow,
+  SegmentedRadio,
+} from "@/shared/ui/CardFields";
+import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
+import { salesDispatchLabel } from "../../lib/salesDisplay";
+import {
+  hasNoSalesItems,
+  salesItemProblem,
+  salesSlipMissing,
+} from "../../lib/salesForm";
+import {
+  salesItemGroups,
+  salesReviewEntries,
+  salesReviewItems,
+  salesReviewLine,
+} from "../../lib/salesPhotoReviews";
 import type {
   SalesAllocationForm,
   SalesItemForm,
+  SalesReviewField,
   SalesSlipForm,
   SalesSlipFormMode,
-  SalesNameCandidate,
-  SalesReviewField,
 } from "../../model/types";
 import { BusinessPartnerSelect } from "../common/BusinessPartnerSelect";
 import { SelectField, TextField } from "../common/FormFields";
-import { ReviewField, useActiveReview } from "../common/InputReview";
-import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
+import {
+  ActiveReviewContext,
+  ReviewReason,
+  useReviewCell,
+} from "../common/InputReview";
+import { PhoneReviewLines } from "../mobile/PhoneReviewLines";
+import { PhoneSlipItemRow } from "../mobile/PhoneSlipItemRow";
+import { PhoneSlipItemSheet } from "../mobile/PhoneSlipItemSheet";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
-import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
-import { salesItemGroups } from "../../lib/salesPhotoReviews";
-import { slipReview, slipVarietyReview } from "./slipInputReviews";
-import { Button } from "@/shared/ui/primitives/button";
-import { cn } from "@/shared/lib/cn";
+import type { SalesReviewActions } from "./SalesSlipReviewList";
+import { slipReview } from "./slipInputReviews";
 
 /**
- * The slip form on phones, and inside the photo window (`embedded`). Wide screens have
- * `SalesSlipWindow`.
+ * The slip form on phones, and inside their photo window (`embedded`): the facts in one box, then a
+ * line for each item, whose fields open in a sheet. Wide screens have `SalesSlipWindow`.
  */
 export function SalesSlipCreateForm({
   embedded = false,
+  before,
+  after,
+  photo,
+  reviewActions,
   readOnly = false,
   submitLabel,
   pendingLabel = "저장 중",
@@ -57,13 +89,22 @@ export function SalesSlipCreateForm({
   onUpdateItem,
   onConfirmReview,
 }: {
+  /** Part of the photo window instead of a window of its own. */
   embedded?: boolean;
+  /** Above the fields, scrolling with them. */
+  before?: ReactNode;
+  /** Below the items. */
+  after?: ReactNode;
+  /** The paper it was read from, for the sheet of an item. */
+  photo?: ReactNode;
+  /** Settles what has to be looked at. */
+  reviewActions?: SalesReviewActions;
   readOnly?: boolean;
   submitLabel?: string;
   pendingLabel?: string;
   onConnectGroups?: (
     indices: number[],
-    groups: import("@/entities/farm/types").SalesOrchidGroupOption[],
+    groups: SalesOrchidGroupOption[],
   ) => void;
   errorMessage: string | null;
   form: SalesSlipForm;
@@ -71,9 +112,7 @@ export function SalesSlipCreateForm({
   saving: boolean;
   totalAmount: number;
   onAddItem: (index: number) => void;
-  onSelectGroups: (
-    groups: import("@/entities/farm/types").SalesOrchidGroupOption[],
-  ) => void;
+  onSelectGroups: (groups: SalesOrchidGroupOption[]) => void;
   onRemoveGroup: (id: string) => void;
   onAutomaticAllocation: (index: number) => void;
   onResetAllocation: (index: number) => void;
@@ -101,535 +140,400 @@ export function SalesSlipCreateForm({
   ) => void;
   onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
 }) {
-  const reviewId = useId();
-  const reviewFor = (field: SalesReviewField) =>
-    slipReview(form, field, onConfirmReview);
-  const varietyReview = (indices: number[]) =>
-    slipVarietyReview(form, indices, onConfirmReview);
-  const typeReview = reviewFor("SALES_TYPE");
-  const typeActive = useActiveReview(typeReview);
+  const id = useId();
+  const factsRef = useRef<HTMLDivElement>(null);
+  const [openItem, setOpenItem] = useState<number | null>(null);
+  const [reviewed, setReviewed] = useState<string | null>(null);
   const openerRef = useRef<HTMLElement | null>(
     typeof document !== "undefined" &&
       document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null,
   );
-  const itemGroups = salesItemGroups(form);
-
-  const busy = saving;
-  const inputsDisabled = saving || readOnly;
-  function selectVariety(index: number, variety: SalesNameCandidate) {
-    onUpdateItem(index, "itemName", variety.name);
-    onUpdateItem(index, "genus", variety.genus);
-    onUpdateItem(index, "varietyId", variety.id);
-  }
+  const auction = form.salesType === "AUCTION";
+  const editing = mode === "edit";
+  const disabled = saving || readOnly;
+  const noItems = hasNoSalesItems(form);
+  const groups = salesItemGroups(form);
+  /** In the order of the list: lines of one variety together. */
+  const order = groups.flatMap((group) => group.rows.map((row) => row.index));
   const totalQuantity = form.items.reduce(
     (sum, item) => sum + (Number(item.quantity) || 0),
     0,
   );
 
+  const reviewFor = (field: SalesReviewField) =>
+    slipReview(form, field, onConfirmReview);
+  const typeReview = reviewFor("SALES_TYPE");
+  const typeCell = useReviewCell(typeReview);
+  const entries = reviewActions ? salesReviewEntries(form) : [];
+  const active = entries.find((entry) => entry.key === reviewed);
+  const reviewsOf = (index: number) =>
+    entries.filter((entry) => salesReviewItems(form, entry).includes(index));
+
+  const missing = salesSlipMissing(form, true);
+  const problem = form.items
+    .map((item) => salesItemProblem(form, item))
+    .find(Boolean);
+  const blocked =
+    missing != null || Boolean(problem) || allocationIssue != null;
+
+  function openNextReview() {
+    const at = entries.findIndex((entry) => entry.key === reviewed);
+    const next = entries[(at + 1) % entries.length];
+    const [index] = salesReviewItems(form, next);
+    setReviewed(next.key);
+    if (index === undefined)
+      factsRef.current?.scrollIntoView({ block: "start" });
+    else setOpenItem(index);
+  }
+
+  const openGroup =
+    openItem != null &&
+    groups.find((group) => group.rows.some((row) => row.index === openItem));
+  const openAt = openItem == null ? -1 : order.indexOf(openItem);
+
+  const groupSelect = (
+    <SalesOrchidGroupSearchSelect
+      buttonClassName={cn(
+        buttonVariants({ variant: "outline" }),
+        "h-9 px-3 [&>svg]:hidden",
+      )}
+      disabled={disabled}
+      selectedIds={selectedGroups.map((group) => group.orchidGroupId)}
+      onSelect={onSelectGroups}
+    />
+  );
+
   const content = (
-    <>
+    <ActiveReviewContext value={active?.target ?? null}>
       {!embedded ? (
         <DialogTitle className="sr-only">
-          {mode === "edit" ? "전표 수정" : "전표 작성"}
+          {editing ? "전표 수정" : "전표 작성"}
         </DialogTitle>
       ) : null}
-
-      {/* relative: absolutely positioned descendants (sr-only text) stay inside
-          this scroll area instead of stretching and scrolling the dialog.
-          Phones: 16px inputs and selects keep iOS from zooming in on focus. */}
       <form
-        className={cn(
-          "relative min-h-0 overflow-y-auto max-lg:[&_input]:text-base max-lg:[&_select]:text-base",
-          !embedded &&
-            "max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:overscroll-contain",
-        )}
-        aria-busy={busy}
+        className="flex min-h-0 flex-1 flex-col"
+        aria-busy={saving}
         onSubmit={(event) => {
-          if (busy) {
-            event.preventDefault();
-            return;
-          }
-          onSubmit(event);
+          if (saving || blocked) event.preventDefault();
+          else onSubmit(event);
         }}
       >
-        <div
-          className={cn(
-            "space-y-4 p-5 max-lg:space-y-3 max-lg:p-3",
-            !embedded &&
-              "max-lg:flex max-lg:flex-1 max-lg:flex-col max-lg:pb-0",
-          )}
-        >
-          <fieldset
-            disabled={inputsDisabled || mode === "edit"}
-            data-review-target={typeReview?.target}
-            aria-describedby={typeReview ? `${reviewId}-type` : undefined}
-            className={cn(
-              "min-w-0 rounded-md border bg-white p-4 max-lg:p-3",
-              typeReview ? "border-amber-500" : "border-[#cfe0d2]",
-              typeActive &&
-                "outline-3 outline-offset-2 outline-amber-400/60 outline-solid",
-            )}
-          >
-            <legend className="sr-only">판매 유형</legend>
-            <h3 className="mb-3 text-sm font-bold text-[#26352b]">
-              판매 유형 선택
-            </h3>
-            <div className="flex flex-wrap gap-2 max-lg:flex-nowrap">
-              <TypeButton
-                active={form.salesType === "DIRECT"}
-                disabled={inputsDisabled || mode === "edit"}
-                label="일반 판매"
-                onClick={() => {
-                  onSalesTypeChange("DIRECT");
-                  onConfirmReview?.("SALES_TYPE");
-                }}
-              />
-              <TypeButton
-                active={form.salesType === "AUCTION"}
-                disabled={inputsDisabled || mode === "edit"}
-                label="경매 판매"
-                onClick={() => {
-                  onSalesTypeChange("AUCTION");
-                  onConfirmReview?.("SALES_TYPE");
-                }}
-              />
-            </div>
-            {typeReview ? (
-              <span id={`${reviewId}-type`} className="sr-only">
-                확인 필요 · {typeReview.reason}
-              </span>
-            ) : null}
-          </fieldset>
-          {mode === "create" ? (
-            <fieldset
-              disabled={inputsDisabled}
-              className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
+        {entries.length ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-warning-soft px-3 py-1.5">
+            <p className="text-base font-semibold text-warning">
+              확인할 것 {entries.length}개
+            </p>
+            <Button
+              variant="outline"
+              className="h-9 gap-1 px-3"
+              onClick={openNextReview}
             >
-              <legend className="sr-only">등록 방식</legend>
-              <h3 className="mb-3 text-sm font-bold text-[#26352b]">
-                등록 방법 선택
-              </h3>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <MethodButton
-                  title="난 묶음 연결"
-                  description="난 묶음을 선택하고 출고·출하 상태에 따라 재고 반영"
-                  selected={!form.recordOnly}
-                  disabled={inputsDisabled}
-                  onClick={() => onRecordingModeChange(false)}
-                />
-                <MethodButton
-                  title="기록만 등록"
-                  description="이미 완료된 판매·출하를 재고 변경 없이 기록"
-                  selected={form.recordOnly}
-                  disabled={inputsDisabled}
-                  onClick={() => onRecordingModeChange(true)}
-                />
-              </div>
-            </fieldset>
-          ) : null}
-          <fieldset
-            disabled={inputsDisabled}
-            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
+              다음 확인
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+        {/* relative: text for screen readers only stays inside this part. */}
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {before}
+          <div
+            ref={factsRef}
+            className="border-b border-border-strong px-3 pt-3 pb-2"
           >
-            <legend className="sr-only">전표 기본 정보</legend>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h3 className="text-sm font-bold text-[#26352b]">기본 정보</h3>
-              <span className="text-xs text-muted-foreground">* 필수 입력</span>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <TextField
-                label={form.salesType === "AUCTION" ? "출하일" : "판매일"}
-                required
-                type="date"
-                review={reviewFor("SALE_DATE")}
-                value={form.saleDate}
-                onChange={(value) => onChange("saleDate", value)}
-              />
-              <BusinessPartnerSelect
-                key={form.salesType}
-                label={form.salesType === "AUCTION" ? "경매장" : "거래처"}
-                value={form.partnerId}
-                onChange={(value) => onChange("partnerId", value)}
-                auctionHouse={form.salesType === "AUCTION"}
-                activeOnly
-                creatable
-                writtenName={form.writtenPartnerName}
-                suggestions={form.partnerCandidates}
-                required
-                disabled={inputsDisabled}
-                review={reviewFor("PARTNER")}
-              />
-              <SelectField
-                label="출고·출하"
-                required
-                disabled={mode === "edit" || form.recordOnly}
-                value={form.salesStatus}
-                onChange={(value) => onChange("salesStatus", value)}
-              >
-                {form.salesType === "AUCTION" ? (
-                  <>
-                    <option value="출하 완료">출하 완료</option>
-                    <option value="작성중">
-                      {salesDispatchLabel("작성중", form.salesType)}
-                    </option>
-                  </>
-                ) : (
-                  <>
-                    <option value="작성중">
-                      {salesDispatchLabel("작성중", form.salesType)}
-                    </option>
-                    <option value="출고 완료">출고 완료</option>
-                  </>
-                )}
-              </SelectField>
-            </div>
-
-            {form.recordOnly ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                실제 판매·출하일과 품목을 입력하세요. 재고는 예약하거나 차감하지
-                않습니다. 이미 등록된 전표·경매 출하는 다시 등록하지 마세요.
-              </p>
-            ) : null}
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <TextField
-                label="메모"
-                info="인쇄물에 함께 나옵니다."
-                review={reviewFor("SLIP_MEMO")}
-                value={form.memo}
-                onChange={(value) => onChange("memo", value)}
-              />
-              <TextField
-                label="내부 메모"
-                info="인쇄되지 않습니다. 사진과 다르게 입력한 이유 등을 적어두세요."
-                maxLength={1000}
-                value={form.internalMemo}
-                onChange={(value) => onChange("internalMemo", value)}
-              />
-            </div>
-          </fieldset>
-          <fieldset
-            disabled={inputsDisabled}
-            className="min-w-0 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:p-3"
-          >
-            <legend className="sr-only">판매 품목 입력</legend>
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-bold text-foreground">판매 품목</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {form.recordOnly
-                    ? "품종을 선택하고 수량과 품목 정보를 입력하세요."
-                    : "판매할 난 묶음을 선택하고 수량과 품목 정보를 입력하세요."}
-                </p>
-              </div>
-              {!form.recordOnly ? (
-                <div className="w-full sm:w-auto">
-                  <SalesOrchidGroupSearchSelect
-                    disabled={inputsDisabled}
-                    selectedIds={selectedGroups.map(
-                      (group) => group.orchidGroupId,
-                    )}
-                    onSelect={onSelectGroups}
+            <fieldset disabled={disabled} className="min-w-0">
+              <legend className="sr-only">전표 기본 정보</legend>
+              <CardFields className={cn(readOnly && "bg-panel")}>
+                <CardRow>
+                  {editing ? null : (
+                    <CardCell
+                      {...typeCell}
+                      label="판매 유형"
+                      // The choice shows the focus itself.
+                      className={cn("shadow-none!", typeCell.className)}
+                    >
+                      <SegmentedRadio
+                        label="판매 유형"
+                        describedBy={typeReview && `${id}-type`}
+                        value={form.salesType}
+                        options={[
+                          {
+                            value: "DIRECT",
+                            label: <TypeLabel>일반</TypeLabel>,
+                          },
+                          {
+                            value: "AUCTION",
+                            label: <TypeLabel>경매</TypeLabel>,
+                          },
+                        ]}
+                        onChange={(type) => {
+                          onSalesTypeChange(type);
+                          onConfirmReview?.("SALES_TYPE");
+                        }}
+                      />
+                      <ReviewReason id={`${id}-type`} review={typeReview} />
+                    </CardCell>
+                  )}
+                  {editing ? null : (
+                    <CardCell label="등록 방법" className="shadow-none!">
+                      <SegmentedRadio
+                        label="등록 방법"
+                        value={form.recordOnly ? "RECORD" : "GROUP"}
+                        options={[
+                          { value: "GROUP", label: "난 묶음 연결" },
+                          {
+                            value: "RECORD",
+                            label: (
+                              <>
+                                기록만<span className="sr-only"> 등록</span>
+                              </>
+                            ),
+                          },
+                        ]}
+                        onChange={(value) =>
+                          onRecordingModeChange(value === "RECORD")
+                        }
+                      />
+                    </CardCell>
+                  )}
+                  <TextField
+                    label={auction ? "출하일" : "판매일"}
+                    required
+                    type="date"
+                    review={reviewFor("SALE_DATE")}
+                    disabled={disabled}
+                    value={form.saleDate}
+                    onChange={(value) => onChange("saleDate", value)}
                   />
-                </div>
-              ) : null}
-            </div>
-            {!form.recordOnly && selectedGroups.length > 0 ? (
-              <details open className="group mb-4 rounded-md bg-muted p-3">
-                <summary className="flex cursor-pointer list-none items-start gap-2 text-sm text-[#26352b] [&::-webkit-details-marker]:hidden">
-                  <ChevronDown
-                    className="mt-0.5 h-4 w-4 shrink-0 -rotate-90 transition-transform group-open:rotate-0"
-                    aria-hidden="true"
+                  <BusinessPartnerSelect
+                    key={form.salesType}
+                    layout="cell"
+                    label={auction ? "경매장" : "거래처"}
+                    value={form.partnerId}
+                    onChange={(value) => onChange("partnerId", value)}
+                    auctionHouse={auction}
+                    activeOnly
+                    creatable
+                    writtenName={form.writtenPartnerName}
+                    suggestions={form.partnerCandidates}
+                    review={reviewFor("PARTNER")}
+                    required
+                    disabled={disabled}
                   />
-                  <span>
-                    <span className="block font-semibold">
-                      선택한 난 묶음 {selectedGroups.length}개
-                    </span>
-                    <span className="mt-1 block text-xs text-[#526158]">
-                      판매 가능 수량 총{" "}
-                      {selectedGroups
-                        .reduce(
-                          (sum, group) => sum + group.availableQuantity,
-                          0,
-                        )
-                        .toLocaleString()}
-                      분
-                    </span>
-                  </span>
-                </summary>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {selectedGroups.map((group) => {
-                    return (
-                      <div
-                        key={group.orchidGroupId}
-                        className="flex items-center justify-between gap-3 rounded-md border border-border bg-white px-3 py-3 text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold">
-                            {group.varietyName}
-                            {group.genus ? ` / ${group.genus}` : ""}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {group.locationLabel} · 가용{" "}
-                            {group.availableQuantity.toLocaleString()}분
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className="h-7 shrink-0 rounded-md border border-[#d9dfda] bg-muted px-3 text-xs text-[#435047] max-lg:h-9"
-                          onClick={() => onRemoveGroup(group.orchidGroupId)}
-                        >
-                          제거
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </details>
-            ) : null}
-
-            <div className="space-y-3">
-              {itemGroups.map((group) => {
-                const allocations = new Map(
-                  group.rows.flatMap(({ item }) =>
-                    item.allocations.map(
-                      (allocation) =>
-                        [allocation.orchidGroupId, allocation] as const,
-                    ),
-                  ),
-                );
-                const availableQuantity = [...allocations.values()].reduce(
-                  (sum, allocation) => sum + allocation.availableQuantity,
-                  0,
-                );
-                return (
-                  <section
-                    key={group.key}
-                    aria-label={`${group.itemName || "미선택"}${group.genus ? ` / ${group.genus}` : ""} 품목`}
-                    className="rounded-md border border-border bg-white p-4 max-lg:p-2.5"
+                  <SelectField
+                    label="출고·출하"
+                    required
+                    disabled={disabled || editing || form.recordOnly}
+                    value={form.salesStatus}
+                    onChange={(value) => onChange("salesStatus", value)}
                   >
-                    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-                      {form.recordOnly ? (
-                        <SalesRecordedVarietySelect
-                          review={varietyReview(
-                            group.rows.map((row) => row.index),
-                          )}
-                          varietyId={group.varietyId}
-                          name={group.itemName}
-                          genus={group.genus}
-                          suggestions={group.rows[0].item.varietyCandidates}
-                          disabled={inputsDisabled}
-                          onSelect={(variety) => {
-                            group.rows.forEach(({ index }) =>
-                              selectVariety(index, {
-                                id: String(variety.id),
-                                name: variety.name,
-                                genus: variety.genus,
-                              }),
-                            );
-                          }}
-                        />
-                      ) : (
-                        <ReviewField
-                          id={`${reviewId}-variety-${group.rows[0].index}`}
-                          review={varietyReview(
-                            group.rows.map((row) => row.index),
-                          )}
-                        >
-                          <h3
-                            id={`${reviewId}-variety-control-${group.rows[0].index}`}
-                            tabIndex={
-                              !inputsDisabled &&
-                              varietyReview(group.rows.map((row) => row.index))
-                                ? 0
-                                : -1
-                            }
-                            aria-describedby={`${reviewId}-variety-${group.rows[0].index}`}
-                            className="text-base font-bold text-foreground"
-                          >
-                            {group.itemName || "난 묶음을 선택하세요"}
-                            {group.genus ? ` / ${group.genus}` : ""}
-                          </h3>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            선택된 난 묶음 {allocations.size}개 · 판매 가능{" "}
-                            {availableQuantity.toLocaleString()}분
-                          </p>
-                        </ReviewField>
-                      )}
-                      <div className="ml-auto flex shrink-0 items-center gap-2">
-                        {!form.recordOnly && onConnectGroups ? (
-                          <SalesOrchidGroupSearchSelect
-                            label="난 묶음 연결"
-                            buttonClassName="inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#10783a] disabled:opacity-50 max-lg:h-9"
-                            initialKeyword={group.itemName}
-                            disabled={inputsDisabled}
-                            selectedIds={selectedGroups.map(
-                              (group) => group.orchidGroupId,
-                            )}
-                            onSelect={(groups) =>
-                              onConnectGroups(
-                                group.rows.map((row) => row.index),
-                                groups,
-                              )
-                            }
-                          />
-                        ) : null}
-                        {mode === "create" && group.itemName ? (
-                          <Button
-                            type="button"
-                            disabled={inputsDisabled}
-                            variant="outline"
-                            size="sm"
-                            className="h-7 max-lg:h-9"
-                            onClick={() => onAddItem(group.rows.at(-1)!.index)}
-                          >
-                            품목 분리
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      {group.rows.map(({ item, index }) => (
-                        <SalesSlipItemEditor
-                          key={index}
-                          item={item}
-                          disabled={inputsDisabled}
-                          index={index}
-                          showPricing={form.salesType === "DIRECT"}
-                          showAllocations={!form.recordOnly}
-                          canRemove={
-                            mode === "create" &&
-                            (form.recordOnly
-                              ? form.items.length > 1
-                              : group.rows.length > 1)
-                          }
-                          onAutomaticAllocation={onAutomaticAllocation}
-                          onResetAllocation={onResetAllocation}
-                          onAllocationChange={onAllocationChange}
-                          onChange={onUpdateItem}
-                          onRemove={onRemoveItem}
-                          onConfirmReview={onConfirmReview}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-              {mode === "create" && form.recordOnly ? (
-                <button
-                  type="button"
-                  disabled={inputsDisabled}
-                  className="flex h-8 w-full items-center justify-center rounded-md border border-dashed border-input text-sm font-semibold text-[#29422e] disabled:opacity-50 max-lg:h-11"
-                  onClick={() => onAddItem(-1)}
-                >
-                  + 품종 추가
-                </button>
-              ) : null}
-            </div>
-          </fieldset>
-          <footer
-            className={cn(
-              "space-y-3 rounded-md border border-[#cfe0d2] bg-white p-4 max-lg:space-y-2 max-lg:p-3",
-              // Phones, in the dialog: a save bar pinned to the bottom of the
-              // scrolling form. Embedded forms grow with the page instead.
-              !embedded &&
-                "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-3 max-lg:mt-auto max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:pt-2.5 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_16px_rgba(31,42,36,0.08)]",
-            )}
-          >
-            {allocationIssue || errorMessage ? (
-              <div
-                role="alert"
-                className="space-y-1 rounded-md bg-destructive-soft px-3 py-2 text-sm text-[#9b341e] max-lg:py-1.5"
-              >
-                {allocationIssue ? <p>{allocationIssue}</p> : null}
-                {errorMessage ? <p>{errorMessage}</p> : null}
-              </div>
+                    {(auction
+                      ? (["출하 완료", "작성중"] as const)
+                      : (["작성중", "출고 완료"] as const)
+                    ).map((status) => (
+                      <option key={status} value={status}>
+                        {status === "작성중"
+                          ? salesDispatchLabel(status, form.salesType)
+                          : status}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <TextField
+                    label="메모"
+                    placeholder="전표에 인쇄됨"
+                    review={reviewFor("SLIP_MEMO")}
+                    disabled={disabled}
+                    value={form.memo}
+                    onChange={(value) => onChange("memo", value)}
+                  />
+                  <TextField
+                    label="내부 메모"
+                    placeholder="인쇄 안 됨"
+                    maxLength={1000}
+                    disabled={disabled}
+                    value={form.internalMemo}
+                    onChange={(value) => onChange("internalMemo", value)}
+                  />
+                </CardRow>
+              </CardFields>
+            </fieldset>
+            {reviewActions ? (
+              <PhoneReviewLines
+                entries={entries.filter(
+                  (entry) => salesReviewItems(form, entry).length === 0,
+                )}
+                actions={reviewActions}
+                disabled={disabled}
+              />
             ) : null}
-            {!form.partnerId && !inputsDisabled ? (
-              <p
-                role="status"
-                className="text-sm font-semibold text-warning lg:hidden"
-              >
-                {form.salesType === "AUCTION" ? "경매장" : "거래처"}를
-                선택하세요.
+            <p className="mt-2 text-sm break-keep text-muted-foreground">
+              {editing
+                ? `${auction ? "경매 판매" : "일반 판매"} · ${form.recordOnly ? "기록만 등록" : "난 묶음 연결"}`
+                : form.recordOnly
+                  ? "이미 끝난 판매·출하를 재고 변경 없이 기록합니다. 등록한 전표는 다시 등록하지 마세요."
+                  : "난 묶음을 고르고 출고·출하 상태에 따라 재고에 반영합니다."}
+            </p>
+          </div>
+          <section aria-label="판매 품목">
+            <div className="flex min-h-12 items-center gap-2 border-b border-border px-3 py-1.5">
+              <h3 className="text-base font-semibold">판매 품목</h3>
+              {noItems ? null : (
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {form.items.length}건 · {totalQuantity.toLocaleString()}분
+                </span>
+              )}
+              <span className="ml-auto">
+                {!form.recordOnly ? (
+                  groupSelect
+                ) : editing ? null : (
+                  <Button
+                    variant="outline"
+                    className="h-9 gap-1 px-3"
+                    disabled={disabled}
+                    onClick={() => {
+                      onAddItem(-1);
+                      setOpenItem(form.items.length);
+                    }}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    품목 추가
+                  </Button>
+                )}
+              </span>
+            </div>
+            {noItems ? (
+              <p className="px-3 py-8 text-center text-[0.9375rem] break-keep text-muted-foreground">
+                난 묶음을 고르면 품목이 줄로 들어옵니다.
               </p>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3 max-lg:gap-2">
-              {/* Phones: counts and total share one line above the buttons. */}
-              <div className="min-w-0 max-lg:flex max-lg:w-full max-lg:items-baseline max-lg:justify-between max-lg:gap-3">
-                <p className="text-xs text-muted-foreground">
-                  판매 품목 {form.items.length}건 · 총 수량{" "}
-                  {totalQuantity.toLocaleString()}
-                </p>
-                {form.salesType === "DIRECT" ? (
-                  <p className="mt-1 text-sm text-[#435047] max-lg:mt-0">
-                    합계{" "}
-                    <strong className="ml-1 text-lg text-primary-strong">
-                      {totalAmount.toLocaleString()}원
-                    </strong>
-                  </p>
-                ) : null}
-              </div>
-              <div className="ml-auto flex items-center gap-2 max-lg:w-full">
-                <Button
-                  variant="outline"
-                  className="h-10 max-lg:hidden"
-                  disabled={busy}
-                  onClick={onCancel}
-                  type="button"
-                >
-                  취소
-                </Button>
-                <Button
-                  className="h-10 px-5 max-lg:h-12 max-lg:flex-1 max-lg:text-base"
-                  disabled={
-                    busy ||
-                    !form.partnerId ||
-                    form.items.length === 0 ||
-                    allocationIssue != null
-                  }
-                  type="submit"
-                >
-                  {saving
-                    ? pendingLabel
-                    : (submitLabel ??
-                      (mode === "edit"
-                        ? "판매 전표 수정"
-                        : form.salesType === "AUCTION"
-                          ? "경매 출하 전표 저장"
-                          : "판매 전표 저장"))}
-                </Button>
-              </div>
-            </div>
-          </footer>
+            ) : (
+              <ol>
+                {order.map((index, at) => (
+                  <PhoneSlipItemRow
+                    key={index}
+                    form={form}
+                    item={form.items[index]}
+                    index={index}
+                    number={at + 1}
+                    reasons={reviewsOf(index).map(salesReviewLine)}
+                    onOpen={() => setOpenItem(index)}
+                  />
+                ))}
+              </ol>
+            )}
+          </section>
+          {after}
         </div>
+        <footer className="shrink-0 border-t border-border bg-white px-3 pt-2 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          {errorMessage ? (
+            <p
+              role="alert"
+              className="-mx-3 -mt-2 mb-2 bg-destructive-soft px-3 py-2 text-sm break-keep text-destructive"
+            >
+              {errorMessage}
+            </p>
+          ) : null}
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <p
+              role="status"
+              className="min-w-0 font-semibold break-keep text-warning"
+            >
+              {disabled
+                ? null
+                : (missing ??
+                  problem ??
+                  allocationIssue ??
+                  (entries.length
+                    ? `확인할 것이 ${entries.length}개 남았습니다`
+                    : null))}
+            </p>
+            {auction ? null : (
+              <p className="shrink-0 tabular-nums">
+                합계{" "}
+                <strong className="text-lg font-semibold">
+                  {totalAmount.toLocaleString()}원
+                </strong>
+              </p>
+            )}
+          </div>
+          <Button
+            className="mt-1.5 h-12 w-full text-base"
+            disabled={saving || blocked}
+            type="submit"
+          >
+            {saving
+              ? pendingLabel
+              : (submitLabel ??
+                (editing
+                  ? "판매 전표 수정"
+                  : auction
+                    ? "경매 출하 전표 저장"
+                    : "판매 전표 저장"))}
+          </Button>
+        </footer>
       </form>
-    </>
+      {openItem != null && openGroup ? (
+        <PhoneSlipItemSheet
+          form={form}
+          index={openItem}
+          group={openGroup}
+          position={openAt + 1}
+          total={order.length}
+          editable={!editing}
+          disabled={disabled}
+          photo={photo}
+          reviews={
+            reviewActions ? (
+              <PhoneReviewLines
+                entries={reviewsOf(openItem)}
+                actions={reviewActions}
+                disabled={disabled}
+              />
+            ) : null
+          }
+          onConfirmReview={onConfirmReview}
+          onConnectGroups={onConnectGroups}
+          onAddItem={onAddItem}
+          onRemoveItem={onRemoveItem}
+          onUpdateItem={onUpdateItem}
+          onRemoveGroup={onRemoveGroup}
+          onAutomaticAllocation={onAutomaticAllocation}
+          onResetAllocation={onResetAllocation}
+          onAllocationChange={onAllocationChange}
+          onNext={
+            openAt < order.length - 1
+              ? () => setOpenItem(order[openAt + 1])
+              : undefined
+          }
+          onOpenItem={setOpenItem}
+          onClose={() => setOpenItem(null)}
+        />
+      ) : null}
+    </ActiveReviewContext>
   );
   if (embedded) return content;
 
   return (
     <Dialog
       open
+      saving={saving}
       onOpenChange={(open) => {
-        if (!open && !busy) onCancel();
+        if (!open) onCancel();
       }}
     >
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-md bg-[#f5fbf5]"
         phoneScreen={
-          mode === "edit"
+          editing
             ? { title: "전표 수정", back: "전표 상세" }
             : { title: "전표 작성", back: "전표 목록" }
         }
         onEscapeKeyDown={(event) => {
-          if (busy) event.preventDefault();
+          if (saving) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
+          if (saving) event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -642,55 +546,12 @@ export function SalesSlipCreateForm({
   );
 }
 
-function TypeButton({
-  active,
-  disabled = false,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  disabled?: boolean;
-  label: string;
-  onClick: () => void;
-}) {
+/** Short on the screen, and the whole name for screen readers. */
+function TypeLabel({ children }: { children: ReactNode }) {
   return (
-    <button
-      aria-pressed={active}
-      className={`rounded-md border px-3 py-2 text-sm font-semibold max-lg:h-11 max-lg:flex-1 ${active ? "border-primary bg-primary text-white" : "border-[#d5ddd6] bg-white text-foreground-subtle hover:border-primary"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60`}
-      disabled={disabled}
-      type="button"
-      onClick={onClick}
-    >
-      {label}
-    </button>
-  );
-}
-
-function MethodButton({
-  title,
-  description,
-  selected,
-  disabled,
-  onClick,
-}: {
-  title: string;
-  description: string;
-  selected: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onClick}
-      className={`rounded-md border px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-45 ${selected ? "border-primary bg-[#e8f6eb] text-[#10783a]" : "border-[#d5ddd6] bg-white text-foreground-subtle hover:border-primary"}`}
-    >
-      <span className="block text-sm font-bold">{title}</span>
-      <span className="mt-1 block text-xs font-medium text-muted-foreground">
-        {description}
-      </span>
-    </button>
+    <>
+      {children}
+      <span className="sr-only"> 판매</span>
+    </>
   );
 }

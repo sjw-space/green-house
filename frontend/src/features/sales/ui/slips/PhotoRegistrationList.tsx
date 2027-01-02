@@ -124,7 +124,6 @@ export function PhotoRegistrationList({
                 active={activeReview}
                 onActivate={onActivateReview}
                 followsForm
-                rows
               />
             ) : null}
           </div>
