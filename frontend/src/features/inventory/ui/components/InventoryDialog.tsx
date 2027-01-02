@@ -1,12 +1,20 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import {
+  useId,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import type {
+  Material,
   MaterialPayload,
   Variety,
   VarietyPayload,
 } from "../../model/types";
-
+import { withParticle } from "@/shared/lib/koreanParticle";
+import { findTakenName, namingNote } from "../../lib/varietyNaming";
 import { ColorField } from "../common/ColorField";
 import { PotSizeInput } from "../common/PotSizeInput";
 import { VarietyCreatableFields } from "../common/VarietyCreatableFields";
@@ -15,7 +23,12 @@ import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
 import { DialogFrame } from "@/shared/ui/DialogFrame";
 import { FormField } from "@/shared/ui/FormField";
-import { CardFields, CardLine, CardRow } from "@/shared/ui/CardFields";
+import {
+  CardFields,
+  CardHint,
+  CardLine,
+  CardRow,
+} from "@/shared/ui/CardFields";
 import { Button } from "@/shared/ui/primitives/button";
 
 type InventoryDialogProps =
@@ -47,16 +60,22 @@ export function InventoryDialog(props: InventoryDialogProps) {
   );
 }
 
-/** The window of both forms. It stays open with the message when the save fails. */
-function RegisterFrame({
+/** The window of every form here. It stays open with the message when the save fails. */
+function FormFrame({
   title,
+  context,
   phoneBack,
+  submitLabel = "등록",
+  disabled = false,
   onClose,
   onSubmit,
   children,
 }: {
   title: string;
+  context?: string;
   phoneBack: string;
+  submitLabel?: "등록" | "저장";
+  disabled?: boolean;
   onClose: () => void;
   /** A message instead of a promise when the form is not ready. */
   onSubmit: () => Promise<void> | string;
@@ -77,7 +96,11 @@ function RegisterFrame({
     try {
       await result;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "등록하지 못했습니다.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : `${submitLabel}하지 못했습니다.`,
+      );
     } finally {
       setSaving(false);
     }
@@ -86,14 +109,15 @@ function RegisterFrame({
   return (
     <DialogFrame
       title={title}
+      context={context}
       width="max-w-2xl"
       phoneBack={phoneBack}
       form
       saving={saving}
       error={error}
       actions={
-        <Button form={formId} type="submit" disabled={saving}>
-          {saving ? "등록 중" : "등록"}
+        <Button form={formId} type="submit" disabled={saving || disabled}>
+          {saving ? `${submitLabel} 중` : submitLabel}
         </Button>
       }
       onClose={onClose}
@@ -144,7 +168,7 @@ function VarietyDialogForm({
   }
 
   return (
-    <RegisterFrame
+    <FormFrame
       title="새 품종 등록"
       phoneBack="품종 목록"
       onClose={onClose}
@@ -182,6 +206,179 @@ function VarietyDialogForm({
           </CardLine>
         </CardRow>
       </CardFields>
+      <VarietyDetailFields form={form} setForm={setForm} />
+    </FormFrame>
+  );
+}
+
+function MaterialDialogForm({
+  onClose,
+  onSubmit,
+}: {
+  onClose: () => void;
+  onSubmit: (values: MaterialPayload) => Promise<void>;
+}) {
+  const [form, setForm] = useState<MaterialPayload>({
+    category: "자재",
+    name: "",
+    manufacturer: "",
+    specification: "",
+    stockQuantity: "",
+    storageLocation: "",
+    usage: "",
+  });
+
+  return (
+    <FormFrame
+      title="새 자재 등록"
+      phoneBack="자재 목록"
+      onClose={onClose}
+      onSubmit={() => onSubmit(form)}
+    >
+      <MaterialFields form={form} setForm={setForm} />
+    </FormFrame>
+  );
+}
+
+/** The window of the detail's `수정`, filled with what is stored. */
+export function VarietyEditDialog({
+  variety,
+  lookup,
+  connectedGroupCount,
+  onClose,
+  onMerge,
+  onSubmit,
+}: {
+  variety: Variety;
+  /** Every active variety, to notice a name that is taken. */
+  lookup: Variety[];
+  connectedGroupCount: number;
+  onClose: () => void;
+  onMerge: (taken: Variety) => void;
+  onSubmit: (values: VarietyPayload) => Promise<void>;
+}) {
+  const [form, setForm] = useState<VarietyPayload>({
+    genus: variety.genus,
+    name: variety.name,
+    alias: variety.alias,
+    defaultPotSize: variety.potSize,
+    color: variety.color,
+    description: variety.description,
+    memo: variety.memo,
+  });
+  const nameTaken = findTakenName(variety, form, lookup);
+  const named =
+    variety.unnamed && form.name.trim() && form.name.trim() !== variety.name;
+
+  return (
+    <FormFrame
+      title="품종 수정"
+      context={variety.code}
+      phoneBack={variety.name}
+      submitLabel="저장"
+      disabled={nameTaken != null}
+      onClose={onClose}
+      onSubmit={() => onSubmit(form)}
+    >
+      <div>
+        <CardFields>
+          <CardRow columns={2}>
+            <FormField label="속" required>
+              <Input
+                required
+                value={form.genus}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    genus: event.target.value,
+                  }))
+                }
+              />
+            </FormField>
+            <FormField label="품종명" required>
+              <Input
+                required
+                value={form.name}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+              />
+            </FormField>
+          </CardRow>
+        </CardFields>
+        {nameTaken ? (
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-sm bg-warning-soft px-3 py-2 text-sm text-warning">
+            <p role="status" className="min-w-0 break-words">
+              <strong className="block">
+                {withParticle(nameTaken.name, "은/는")} 이미 있습니다.
+              </strong>
+              같은 꽃이면 합쳐 주세요.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onMerge(nameTaken)}
+            >
+              {withParticle(nameTaken.name, "와/과")} 합치기
+            </Button>
+          </div>
+        ) : named ? (
+          <CardHint>
+            {namingNote(
+              withParticle(variety.name, "은/는"),
+              connectedGroupCount,
+            )}
+          </CardHint>
+        ) : null}
+      </div>
+      <VarietyDetailFields form={form} setForm={setForm} />
+    </FormFrame>
+  );
+}
+
+/** The window of the detail's `수정`, filled with what is stored. */
+export function MaterialEditDialog({
+  material,
+  onClose,
+  onSubmit,
+}: {
+  material: Material;
+  onClose: () => void;
+  onSubmit: (values: MaterialPayload) => Promise<void>;
+}) {
+  const [form, setForm] = useState<MaterialPayload>({
+    category: material.category,
+    name: material.name,
+    manufacturer: material.manufacturer,
+    specification: material.specification,
+    stockQuantity: material.stockQuantity,
+    storageLocation: material.storageLocation,
+    usage: material.usage,
+  });
+
+  return (
+    <FormFrame
+      title="자재 수정"
+      context={material.code}
+      phoneBack={material.name}
+      submitLabel="저장"
+      onClose={onClose}
+      onSubmit={() => onSubmit(form)}
+    >
+      <MaterialFields form={form} setForm={setForm} />
+    </FormFrame>
+  );
+}
+
+type FieldsProps<T> = { form: T; setForm: Dispatch<SetStateAction<T>> };
+
+/** Everything about a variety but its name. */
+function VarietyDetailFields({ form, setForm }: FieldsProps<VarietyPayload>) {
+  return (
+    <>
       <CardFields>
         <CardRow columns={2}>
           <FormField label="별칭">
@@ -240,37 +437,15 @@ function VarietyDialogForm({
           </FormField>
         </CardRow>
       </CardFields>
-    </RegisterFrame>
+    </>
   );
 }
 
-function MaterialDialogForm({
-  onClose,
-  onSubmit,
-}: {
-  onClose: () => void;
-  onSubmit: (values: MaterialPayload) => Promise<void>;
-}) {
-  const [form, setForm] = useState<MaterialPayload>({
-    category: "자재",
-    name: "",
-    manufacturer: "",
-    specification: "",
-    stockQuantity: "",
-    storageLocation: "",
-    usage: "",
-  });
-
+function MaterialFields({ form, setForm }: FieldsProps<MaterialPayload>) {
   return (
-    <RegisterFrame
-      title="새 자재 등록"
-      phoneBack="자재 목록"
-      onClose={onClose}
-      onSubmit={() => onSubmit(form)}
-    >
+    <>
       <CardFields>
         <CardRow columns={2}>
-          {" "}
           <FormField label="자재 종류">
             <NativeSelect
               value={form.category}
@@ -361,6 +536,6 @@ function MaterialDialogForm({
           </FormField>
         </CardRow>
       </CardFields>
-    </RegisterFrame>
+    </>
   );
 }
