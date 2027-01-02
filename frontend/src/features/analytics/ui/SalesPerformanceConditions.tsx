@@ -73,6 +73,7 @@ export function SalesPerformanceConditions({
   const periodControls = (
     <div className="flex flex-wrap items-center gap-2">
       <PeriodForm
+        key={`${appliedFrom}~${appliedTo}`}
         appliedFrom={appliedFrom}
         appliedTo={appliedTo}
         loading={loading}
