@@ -56,6 +56,7 @@ function DesktopOrchidManagement({
   const {
     bedViewport,
     currentBedOrder,
+    navigationHouse,
     scopedHouse,
     orchidManagement,
     multiSelection,
@@ -75,9 +76,10 @@ function DesktopOrchidManagement({
     mapCellRangePick,
     toggleVarietyColors,
     openWorkRegistration,
-    startMapCellRangePick,
+    startForm,
+    closeForm,
+    markFormEntered,
     syncMapCellRangePick,
-    clearMapCellRangePick,
     pickMapCellRange,
   } = screen;
   const mapClicks = useMapClicks(screen);
@@ -105,8 +107,9 @@ function DesktopOrchidManagement({
           onToggleVarietyColors={toggleVarietyColors}
           onToggleActualPlacement={() => setActualPlacement(!actualPlacement)}
           onToggleScale={() => setShowScale(!showScale)}
-          onOpenCreate={() => {
-            clearMapCellRangePick();
+          onOpenCreate={async () => {
+            if (!(await closeForm())) return;
+            startForm();
             orchidManagement.actions.openCreate();
           }}
           onPrevious={bedViewport.actions.previousHouse}
@@ -133,14 +136,8 @@ function DesktopOrchidManagement({
             cellRangePick={mapCellRangePick}
             onStartBedIndexChange={bedViewport.actions.setStartIndex}
             onPickCellRange={pickMapCellRange}
-            onSelectBedZone={(bedZoneId) => {
-              clearMapCellRangePick();
-              orchidManagement.actions.selectBedZone(bedZoneId);
-            }}
-            onSelectPhysicalBed={(physicalBedId) => {
-              clearMapCellRangePick();
-              orchidManagement.actions.selectPhysicalBed(physicalBedId);
-            }}
+            onSelectBedZone={orchidManagement.actions.selectBedZone}
+            onSelectPhysicalBed={orchidManagement.actions.selectPhysicalBed}
             onClickEmptyCell={mapClicks.clickEmptyCell}
             onSelectOrchidGroup={mapClicks.clickOrchidGroup}
           />
@@ -148,22 +145,26 @@ function DesktopOrchidManagement({
         {multiSelection.enabled ? (
           <SelectedOrchidGroupsInfo
             orchidGroups={multiSelection.selectedOrchidGroups}
-            onBulkCorrection={() => setShowBulkCorrection(true)}
-            onCreateMovement={() =>
+            onBulkCorrection={async () => {
+              if (await closeForm()) setShowBulkCorrection(true);
+            }}
+            onCreateMovement={async () => {
+              if (!(await closeForm())) return;
               openWorkRegistration(
                 multiSelection.selectedOrchidGroups.map(
                   (orchidGroup) => orchidGroup.id,
                 ),
                 "MOVEMENT",
-              )
-            }
-            onCreateWork={() =>
+              );
+            }}
+            onCreateWork={async () => {
+              if (!(await closeForm())) return;
               openWorkRegistration(
                 multiSelection.selectedOrchidGroups.map(
                   (orchidGroup) => orchidGroup.id,
                 ),
-              )
-            }
+              );
+            }}
             onRemove={multiSelection.toggleOrchidGroup}
           />
         ) : (
@@ -174,9 +175,9 @@ function DesktopOrchidManagement({
             selectedPhysicalBed={orchidManagement.selectedPhysicalBed}
             selection={orchidManagement.selection}
             selectionPath={orchidManagement.selectionPath}
-            onSelect={(selection) => {
-              clearMapCellRangePick();
-              orchidManagement.actions.selectOnPath(selection);
+            onSelect={async (selection) => {
+              if (await closeForm())
+                orchidManagement.actions.selectOnPath(selection);
             }}
             workRecordSummary={orchidManagement.workRecordSummary}
             workRecordSummaryLoading={orchidManagement.workRecordSummaryLoading}
@@ -195,9 +196,9 @@ function DesktopOrchidManagement({
             onOrchidGroupHistoryPageChange={
               orchidManagement.actions.loadOrchidGroupHistoryPage
             }
-            onOpenCorrection={(workOperationId) => {
+            onOpenCorrection={async (workOperationId) => {
               if (!orchidManagement.selectedOrchidGroup) return;
-              clearMapCellRangePick();
+              if (!(await closeForm())) return;
               setCorrectionOperationId(workOperationId);
             }}
           />
@@ -238,6 +239,7 @@ function DesktopOrchidManagement({
             errorMessage={orchidManagement.errorMessage}
             hasActiveSearch={orchidManagement.hasActiveSearch}
             house={scopedHouse}
+            loadedHouse={navigationHouse}
             listSelection={orchidManagement.listSelection}
             mutationMode={orchidManagement.mutationMode}
             pasteSourceOrchidGroup={orchidManagement.pasteSourceOrchidGroup}
@@ -250,29 +252,16 @@ function DesktopOrchidManagement({
             mapCellRangePick={mapCellRangePick}
             multiSelectEnabled={multiSelection.enabled}
             selectedOrchidGroupIds={multiSelection.selectedIds}
-            onCancelMutation={() => {
-              clearMapCellRangePick();
-              orchidManagement.actions.cancelMutation();
-            }}
-            onClearCopiedOrchidGroup={() => {
-              clearMapCellRangePick();
-              orchidManagement.actions.clearCopiedOrchidGroup();
-            }}
+            onCancelMutation={() => void closeForm()}
+            onClearCopiedOrchidGroup={
+              orchidManagement.actions.clearCopiedOrchidGroup
+            }
             onCopyOrchidGroup={orchidManagement.actions.copyOrchidGroup}
-            onCreate={async (payload) => {
-              await orchidManagement.actions.create(payload);
-              clearMapCellRangePick();
-            }}
-            onDelete={async (orchidGroupId) => {
-              await orchidManagement.actions.delete(orchidGroupId);
-              clearMapCellRangePick();
-            }}
-            onEdit={async (payload) => {
-              await orchidManagement.actions.edit(payload);
-              clearMapCellRangePick();
-            }}
+            onCreate={orchidManagement.actions.create}
+            onDelete={orchidManagement.actions.delete}
+            onEdit={orchidManagement.actions.edit}
             onOpenEdit={(orchidGroupId) => {
-              clearMapCellRangePick();
+              startForm();
               orchidManagement.actions.selectOrchidGroupForEdit(orchidGroupId);
             }}
             onOpenMovementRecord={() => {
@@ -286,7 +275,7 @@ function DesktopOrchidManagement({
               if (orchidGroup) setReconciliationGroup(orchidGroup);
             }}
             onOpenPaste={() => {
-              clearMapCellRangePick();
+              startForm();
               orchidManagement.actions.openPaste();
             }}
             onOpenWorkRecord={() => {
@@ -294,7 +283,6 @@ function DesktopOrchidManagement({
               if (orchidGroupId) openWorkRegistration([orchidGroupId]);
             }}
             onSelectOrchidGroup={(orchidGroupId) => {
-              clearMapCellRangePick();
               if (multiSelection.enabled) {
                 multiSelection.toggleOrchidGroup(orchidGroupId);
                 return;
@@ -307,10 +295,9 @@ function DesktopOrchidManagement({
                 orchidGroupIds ? new Set(orchidGroupIds) : null,
               )
             }
-            onStartMapCellRangePick={startMapCellRangePick}
+            onFormEntered={markFormEntered}
             onSyncMapCellRangePick={syncMapCellRangePick}
             onToggleMultiSelect={() => {
-              clearMapCellRangePick();
               setShowBulkCorrection(false);
               orchidManagement.actions.cancelMutation();
               multiSelection.toggleEnabled();

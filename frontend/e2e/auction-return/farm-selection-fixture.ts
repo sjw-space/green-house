@@ -8,6 +8,7 @@ export const selectionGroups = [99, 100, 101, 102].map((id, index) => ({
   genus: "호접란",
   quantity: id === 100 ? 50 : 100,
   status: "정상",
+  statusCategory: "NORMAL",
   color: null,
   potSize: "3호",
   potSizeCode: "3",

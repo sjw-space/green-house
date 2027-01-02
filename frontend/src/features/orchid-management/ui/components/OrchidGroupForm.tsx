@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useId, useMemo, useRef, useState } from "react";
 import type {
   BedZone,
   House,
@@ -23,6 +23,7 @@ import {
   startCellToPosition,
 } from "../../lib/orchidManagementUtils";
 import type {
+  CellRange,
   MapCellRangePick,
   OrchidFormDraft,
   MutationPayload,
@@ -31,7 +32,12 @@ import type {
 import MapSidePanel, { PanelWarning } from "./MapSidePanel";
 import TextField, { MemoField, SelectField } from "./TextField";
 import VarietySearchSelect from "./VarietySearchSelect";
-import { cn } from "@/shared/lib/cn";
+import {
+  CardCell,
+  CardFields,
+  CardHint,
+  CardRow,
+} from "@/shared/ui/CardFields";
 import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -46,7 +52,6 @@ export default function OrchidGroupForm({
   errorMessage,
   onCancel,
   onDraftChange,
-  onStartMapCellRangePick,
   onSyncMapCellRangePick,
   onSubmit,
 }: {
@@ -60,20 +65,7 @@ export default function OrchidGroupForm({
   errorMessage: string | null;
   onCancel: () => void;
   onDraftChange?: (draft: OrchidFormDraft) => void;
-  onStartMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number | null;
-  }) => void;
-  onSyncMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number;
-  }) => void;
+  onSyncMapCellRangePick: (range: CellRange) => void;
   onSubmit: (payload: MutationPayload) => Promise<void>;
 }) {
   const initialVariety = useMemo<VarietyOption | null>(
@@ -127,6 +119,8 @@ export default function OrchidGroupForm({
       ),
     [activeZone, excludedOrchidGroupId, maxCell],
   );
+  const formId = useId();
+  const cellsTypedRef = useRef(false);
   const [ignoredMapPickVersion, setIgnoredMapPickVersion] = useState(0);
   const [
     correctionConfirmedMapPickVersion,
@@ -134,13 +128,6 @@ export default function OrchidGroupForm({
   ] = useState<number | null>(null);
   const correctionSaveConfirmed =
     correctionConfirmedMapPickVersion === mapCellRangePick.version;
-  const rangePickActive =
-    mapCellRangePick.active &&
-    (mapCellRangePick.targetBedZoneId == null ||
-      mapCellRangePick.targetBedZoneId === activeZone?.id);
-  const rangePickButtonLabel = rangePickActive
-    ? "맵에서 지정 끄기"
-    : "맵에서 지정 켜기";
   const mapPickedRange =
     activeZone != null &&
     mapCellRangePick.targetBedZoneId === activeZone.id &&
@@ -181,38 +168,28 @@ export default function OrchidGroupForm({
     saveFormDraft(next);
   }
 
-  function updateStartCell(value: string) {
+  /** Typing replaces what was picked on the map, both cells of it. */
+  function typeCells(startPosition: string, endPosition: string) {
+    cellsTypedRef.current = true;
     setIgnoredMapPickVersion(mapCellRangePick.version);
-    updateField("startPosition", value);
-  }
-
-  function updateEndCell(value: string) {
-    setIgnoredMapPickVersion(mapCellRangePick.version);
-    updateField("endPosition", value);
+    saveFormDraft({ ...form, startPosition, endPosition });
   }
 
   function commitCellRange() {
-    if (!activeZone) {
+    if (!activeZone || !cellsTypedRef.current) {
       return;
     }
-    const range = normalizeCellRange(
-      startPositionValue,
-      endPositionValue,
-      maxCell,
-    );
-    setIgnoredMapPickVersion(mapCellRangePick.version);
-    const next = {
+    cellsTypedRef.current = false;
+    const { startCell, endCell } = normalizedRange;
+    saveFormDraft({
       ...form,
-      startPosition: String(range.startCell),
-      endPosition: String(range.endCell),
-    };
-    saveFormDraft(next);
+      startPosition: String(startCell),
+      endPosition: String(endCell),
+    });
     onSyncMapCellRangePick({
       targetBedZoneId: activeZone.id,
-      excludeOrchidGroupId: excludedOrchidGroupId,
-      maxCell,
-      startCell: String(range.startCell),
-      endCell: String(range.endCell),
+      startCell,
+      endCell,
     });
   }
 
@@ -227,23 +204,6 @@ export default function OrchidGroupForm({
       potSize: form.potSize || option.defaultPotSize || "",
     };
     saveFormDraft(next, option);
-  }
-
-  function handleToggleMapCellRangePick() {
-    if (rangePickActive && mapPickedRange) {
-      saveFormDraft({
-        ...form,
-        startPosition: mapPickedRange.startPosition,
-        endPosition: mapPickedRange.endPosition,
-      });
-    }
-    onStartMapCellRangePick({
-      targetBedZoneId: null,
-      excludeOrchidGroupId: mode === "EDIT" ? (initialValue?.id ?? null) : null,
-      maxCell,
-      startCell: startPositionValue,
-      endCell: endPositionValue,
-    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -286,138 +246,175 @@ export default function OrchidGroupForm({
             : "난 묶음 추가"
           : "난 묶음 보정"
       }
-      description={
-        activeZone ? (
-          <span className="font-semibold text-foreground">
-            {activeZone.houseNumber}동 {activeZone.physicalBedNumber}다이{" "}
-            {activeZone.name}
-          </span>
-        ) : (
-          "맵에서 지정 버튼을 누른 뒤 빈 칸을 선택하세요."
-        )
+      context={initialValue?.varietyName}
+      closeDisabled={saving}
+      error={
+        errorMessage || (mode === "EDIT" && correctionSaveConfirmed) ? (
+          <div className="space-y-2">
+            {mode === "EDIT" && correctionSaveConfirmed ? (
+              <PanelWarning>
+                보정은 작업 이력이 남지 않아 추후 문제가 될 수 있습니다. 그래도
+                보정하시겠다면 다시 한번 저장을 눌러주세요.
+              </PanelWarning>
+            ) : null}
+            <InlineError>{errorMessage}</InlineError>
+          </div>
+        ) : null
       }
-      onClose={onCancel}
-    >
-      <form className="space-y-3" onSubmit={handleSubmit}>
-        <VarietySearchSelect
-          disabled={saving}
-          selectedVariety={selectedVariety}
-          onSelect={handleSelectVariety}
-        />
-        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
-          <TextField
-            label="수량"
-            required
-            type="number"
-            value={form.quantity}
-            onChange={(value) => updateField("quantity", value)}
-          />
-          <TextField
-            label="초기 년생"
-            type="number"
-            value={form.ageYear}
-            onChange={(value) => updateField("ageYear", value)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
-          <PotSizeField
-            value={form.potSize}
-            onChange={(value) => updateField("potSize", value)}
-          />
-          <SelectField
-            label="상태"
-            value={form.status}
-            onChange={(value) => updateField("status", value)}
-          >
-            <option value="정상">정상</option>
-            <option value="주의">주의</option>
-            <option value="이상">이상</option>
-            <option value="판매 가능">판매 가능</option>
-          </SelectField>
-        </div>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-end gap-2">
-          <Button
-            aria-pressed={rangePickActive}
-            variant="outline"
-            size="sm"
-            className={cn(
-              rangePickActive && "bg-accent font-semibold hover:bg-accent",
-            )}
-            disabled={saving || (mode === "EDIT" && !activeZone)}
-            onClick={handleToggleMapCellRangePick}
-          >
-            {rangePickButtonLabel}
-          </Button>
-          <TextField
-            label="시작 칸"
-            max={maxCell}
-            min={1}
-            step={1}
-            type="number"
-            value={startPositionValue}
-            onBlur={commitCellRange}
-            onChange={updateStartCell}
-          />
-          <TextField
-            label="끝 칸"
-            max={maxCell}
-            min={1}
-            step={1}
-            type="number"
-            value={endPositionValue}
-            onBlur={commitCellRange}
-            onChange={updateEndCell}
-          />
-        </div>
-        {rangeBlocked ? (
-          <PanelWarning>
-            선택 범위 중간에 이미 배치된 난 묶음이 있습니다.
-          </PanelWarning>
-        ) : null}
-        <SelectField
-          label="배치 규격"
-          value={resolvePlacementSelectValue(form.placementType)}
-          onChange={(value) =>
-            updateField("placementType", value === "CUSTOM" ? "CUSTOM:" : value)
-          }
-        >
-          <option value="">선택</option>
-          <option value="TRAY_12">12구 트레이</option>
-          <option value="TRAY_15">15구 트레이</option>
-          <option value="TRAY_20">20구 트레이</option>
-          <option value="TRAY_24">24구 트레이</option>
-          <option value="SINGLE_POT">단독 화분</option>
-          <option value="HANGING">행잉</option>
-          <option value="CUSTOM">기타</option>
-        </SelectField>
-        {form.placementType.startsWith("CUSTOM:") ? (
-          <TextField
-            label="기타 배치 규격명"
-            required
-            value={form.placementType.slice(7)}
-            onChange={(value) =>
-              updateField("placementType", `CUSTOM:${value}`)
-            }
-          />
-        ) : null}
-        <MemoField
-          value={form.memo}
-          onChange={(value) => updateField("memo", value)}
-        />
-        {mode === "EDIT" && correctionSaveConfirmed ? (
-          <PanelWarning>
-            보정은 작업 이력이 남지 않아 추후 문제가 될 수 있습니다. 그래도
-            보정하시겠다면 다시 한번 저장을 눌러주세요.
-          </PanelWarning>
-        ) : null}
-        <InlineError>{errorMessage}</InlineError>
+      actions={
         <Button
-          className="w-full"
           disabled={saving || !activeZone || !form.varietyId || submitBlocked}
+          form={formId}
           type="submit"
         >
           {saving ? "저장 중..." : mode === "EDIT" ? "보정 저장" : "저장"}
         </Button>
+      }
+      onClose={onCancel}
+    >
+      <form id={formId} className="space-y-3" onSubmit={handleSubmit}>
+        <CardFields>
+          <CardRow>
+            <CardCell
+              label={
+                <>
+                  품종
+                  <span aria-hidden="true" className="text-destructive">
+                    {" "}
+                    *
+                  </span>
+                </>
+              }
+            >
+              <VarietySearchSelect
+                disabled={saving}
+                labelHidden
+                selectedVariety={selectedVariety}
+                onSelect={handleSelectVariety}
+              />
+            </CardCell>
+          </CardRow>
+          <CardRow columns={2}>
+            <TextField
+              label="수량"
+              required
+              type="number"
+              value={form.quantity}
+              onChange={(value) => updateField("quantity", value)}
+            />
+            <TextField
+              label="초기 년생"
+              type="number"
+              value={form.ageYear}
+              onChange={(value) => updateField("ageYear", value)}
+            />
+          </CardRow>
+          <CardRow>
+            <PotSizeField
+              value={form.potSize}
+              onChange={(value) => updateField("potSize", value)}
+            />
+            <SelectField
+              label="상태"
+              value={form.status}
+              onChange={(value) => updateField("status", value)}
+            >
+              <option value="정상">정상</option>
+              <option value="주의">주의</option>
+              <option value="이상">이상</option>
+              <option value="판매 가능">판매 가능</option>
+            </SelectField>
+          </CardRow>
+        </CardFields>
+        <div>
+          <CardFields>
+            <CardRow>
+              <CardCell label="배치 칸">
+                {activeZone ? (
+                  <span className="font-semibold text-foreground">
+                    {activeZone.houseNumber}동 {activeZone.physicalBedNumber}
+                    다이 {activeZone.name}
+                  </span>
+                ) : (
+                  <span className="text-label">배치도에서 누르세요</span>
+                )}
+              </CardCell>
+            </CardRow>
+            <CardRow columns={2}>
+              <TextField
+                label="시작 칸"
+                max={maxCell}
+                min={1}
+                step={1}
+                type="number"
+                value={startPositionValue}
+                onBlur={commitCellRange}
+                onChange={(value) => typeCells(value, endPositionValue)}
+              />
+              <TextField
+                label="끝 칸"
+                max={maxCell}
+                min={1}
+                step={1}
+                type="number"
+                value={endPositionValue}
+                onBlur={commitCellRange}
+                onChange={(value) => typeCells(startPositionValue, value)}
+              />
+            </CardRow>
+            <CardRow>
+              <SelectField
+                label="배치 규격"
+                value={resolvePlacementSelectValue(form.placementType)}
+                onChange={(value) =>
+                  updateField(
+                    "placementType",
+                    value === "CUSTOM" ? "CUSTOM:" : value,
+                  )
+                }
+              >
+                <option value="">선택</option>
+                <option value="TRAY_12">12구 트레이</option>
+                <option value="TRAY_15">15구 트레이</option>
+                <option value="TRAY_20">20구 트레이</option>
+                <option value="TRAY_24">24구 트레이</option>
+                <option value="SINGLE_POT">단독 화분</option>
+                <option value="HANGING">행잉</option>
+                <option value="CUSTOM">기타</option>
+              </SelectField>
+              {form.placementType.startsWith("CUSTOM:") ? (
+                <TextField
+                  label="기타 배치 규격명"
+                  required
+                  value={form.placementType.slice(7)}
+                  onChange={(value) =>
+                    updateField("placementType", `CUSTOM:${value}`)
+                  }
+                />
+              ) : null}
+            </CardRow>
+          </CardFields>
+          <CardHint>
+            {activeZone
+              ? "배치도의 다른 칸을 누르면 바뀝니다."
+              : "배치도에서 빈 칸을 시작 칸, 끝 칸 순서로 누르면 여기에 들어옵니다."}
+          </CardHint>
+          {rangeBlocked ? (
+            <div className="mt-1.5">
+              <PanelWarning>
+                선택 범위 중간에 이미 배치된 난 묶음이 있습니다.
+              </PanelWarning>
+            </div>
+          ) : null}
+        </div>
+        <CardFields>
+          <CardRow>
+            <MemoField
+              value={form.memo}
+              onChange={(value) => updateField("memo", value)}
+            />
+          </CardRow>
+        </CardFields>
       </form>
     </MapSidePanel>
   );

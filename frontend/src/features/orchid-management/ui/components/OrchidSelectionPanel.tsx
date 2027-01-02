@@ -13,6 +13,7 @@ import {
 } from "../../api/orchidManagementApi";
 import { findBedZone } from "../../lib/orchidManagementUtils";
 import type {
+  CellRange,
   MutationMode,
   MapCellRangePick,
   MutationPayload,
@@ -44,6 +45,7 @@ export default function OrchidSelectionPanel({
   errorMessage,
   hasActiveSearch,
   house,
+  loadedHouse,
   listSelection,
   mutationMode,
   pasteSourceOrchidGroup,
@@ -70,7 +72,7 @@ export default function OrchidSelectionPanel({
   onSelectOrchidGroup,
   onSelectSearchResult,
   onSearchGroupSelectionChange,
-  onStartMapCellRangePick,
+  onFormEntered,
   onSyncMapCellRangePick,
   onToggleMultiSelect,
   onUpdateSearchFilter,
@@ -79,6 +81,8 @@ export default function OrchidSelectionPanel({
   errorMessage: string | null;
   hasActiveSearch: boolean;
   house: House;
+  /** Also the beds that are out of sight: a picked place stays when the map moves on. */
+  loadedHouse: House;
   listSelection: OrchidListSelection;
   mutationMode: MutationMode;
   pasteSourceOrchidGroup: OrchidGroup | null;
@@ -105,20 +109,8 @@ export default function OrchidSelectionPanel({
   onSelectOrchidGroup: (orchidGroupId: number) => void;
   onSelectSearchResult: (orchidGroup: OrchidGroup) => void;
   onSearchGroupSelectionChange: (orchidGroupIds: number[] | null) => void;
-  onStartMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number | null;
-  }) => void;
-  onSyncMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number;
-  }) => void;
+  onFormEntered: () => void;
+  onSyncMapCellRangePick: (range: CellRange) => void;
   onToggleMultiSelect: () => void;
   onUpdateSearchFilter: <K extends keyof OrchidManagementSearchState>(
     field: K,
@@ -360,7 +352,7 @@ export default function OrchidSelectionPanel({
         ) : null}
         <OrchidGroupMutationPanel
           errorMessage={errorMessage}
-          house={house}
+          house={loadedHouse}
           mode={mutationMode}
           mapCellRangePick={mapCellRangePick}
           pasteSourceOrchidGroup={pasteSourceOrchidGroup}
@@ -370,7 +362,7 @@ export default function OrchidSelectionPanel({
           onCancel={onCancelMutation}
           onCreate={onCreate}
           onEdit={onEdit}
-          onStartMapCellRangePick={onStartMapCellRangePick}
+          onEntered={onFormEntered}
           onSyncMapCellRangePick={onSyncMapCellRangePick}
         />
       </div>

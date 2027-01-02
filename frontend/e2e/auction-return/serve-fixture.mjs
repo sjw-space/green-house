@@ -89,6 +89,66 @@ const bed = {
   memo: null,
   bedZones: [zone],
 };
+// The plan of beds: an empty zone beside one with a group, and a bed of another house.
+const managedBeds = [
+  {
+    ...bed,
+    bedZones: [
+      zone,
+      {
+        ...zone,
+        id: 16,
+        name: "보정 구역",
+        side: "RIGHT",
+        sortOrder: 2,
+        orchidGroups: [
+          {
+            id: 99,
+            bedZoneId: 16,
+            varietyId: 9,
+            varietyName: "반환 테스트 품종",
+            genus: "호접란",
+            quantity: 100,
+            status: "정상",
+            statusCategory: "NORMAL",
+            color: null,
+            potSize: '3"',
+            potSizeCode: "3",
+            ageYear: 1,
+            placementType: null,
+            trayCount: null,
+            startPosition: 0,
+            endPosition: 3,
+            sortOrder: 0,
+            houseId: 1,
+            houseNumber: 1,
+            physicalBedNumber: 1,
+            bedZoneName: "보정 구역",
+            memo: null,
+          },
+        ],
+      },
+    ],
+  },
+  ...[3, 4, 5].map((id) => ({
+    ...bed,
+    id,
+    houseId: 2,
+    houseNumber: 2,
+    number: id - 2,
+    bedZones: [
+      {
+        ...zone,
+        id: id * 10,
+        physicalBedId: id,
+        physicalBedNumber: id - 2,
+        houseId: 2,
+        houseNumber: 2,
+        name: "둘째 동 구역",
+      },
+    ],
+  })),
+];
 let auctionDocumentSeed = false;
 let lotOverride = {};
 // How many lots the list shows before lot 42, and the list and position requests it answered.
@@ -673,12 +733,19 @@ const server = http.createServer(async (req, res) => {
       slipVarieties: [{ id: 40, genus: "호접란", name: "호접란" }],
     });
   if (url.pathname === "/api/farm-status/orchid-management/bed-order")
-    return send([{ id: 2, houseId: 1, houseNumber: 1, number: 1 }]);
+    return send(
+      managedBeds.map(({ id, houseId, houseNumber, number }) => ({
+        id,
+        houseId,
+        houseNumber,
+        number,
+      })),
+    );
   if (url.pathname === "/api/farm-status/orchid-management")
     return send({
       startBedId: bed.id,
       bedCount: 3,
-      beds: [bed],
+      beds: managedBeds,
       hasPrevious: false,
       hasNext: false,
       summary: { orchidGroupCount: 0, totalQuantity: 0, warningCount: 0 },

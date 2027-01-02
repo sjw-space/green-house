@@ -51,13 +51,6 @@ export default function BedZoneBlock({
   const [measureRef, measuredHeight] = useTextScaledHeight();
   const textCellHeight = measuredHeight / layoutMaxCell;
   const cells = buildCells(maxCell);
-  const canRestartPickInAnyZone =
-    cellRangePick.active && cellRangePick.completed;
-  const rangePickActive =
-    cellRangePick.active &&
-    (cellRangePick.targetBedZoneId == null ||
-      canRestartPickInAnyZone ||
-      cellRangePick.targetBedZoneId === zone.id);
   const pickedStartCell =
     cellRangePick.targetBedZoneId === zone.id ? cellRangePick.startCell : null;
   const pickedEndCell =
@@ -99,7 +92,7 @@ export default function BedZoneBlock({
         <div
           className={cn(
             "relative grid min-w-0 overflow-hidden border border-border bg-white",
-            rangePickActive && "cursor-crosshair border-primary",
+            cellRangePick.active && "cursor-crosshair",
           )}
           style={{
             gridTemplateRows: `repeat(${maxCell}, minmax(0, 1fr))`,
@@ -135,20 +128,17 @@ export default function BedZoneBlock({
               <div
                 key={cell}
                 className={`${cellClass} appearance-none p-0 transition ${
-                  rangePickActive ? "hover:bg-primary/15" : ""
+                  cellRangePick.active ? "hover:bg-primary/15" : ""
                 }`}
                 style={cellStyle}
                 onClick={(event) => {
-                  if (!rangePickActive) {
+                  if (!cellRangePick.active) {
                     return;
                   }
                   event.preventDefault();
                   event.stopPropagation();
                   const selectingStart =
-                    cellRangePick.completed ||
-                    pickedStartCell == null ||
-                    (pickedEndCell != null &&
-                      pickedStartCell !== pickedEndCell);
+                    cellRangePick.completed || pickedStartCell == null;
                   if (selectingStart && occupiedCells.has(cell)) {
                     return;
                   }
@@ -157,12 +147,6 @@ export default function BedZoneBlock({
               />
             );
           })}
-
-          {rangePickActive && !pickedRange ? (
-            <div className="pointer-events-none absolute inset-x-1 top-1 z-20 rounded-sm border border-primary bg-white px-1 py-1 text-center text-meta text-primary-strong">
-              시작 칸을 선택하세요
-            </div>
-          ) : null}
 
           {zone.orchidGroups.map((orchidGroup) => {
             const matched = filteredOrchidGroupIds.has(orchidGroup.id);
@@ -194,7 +178,7 @@ export default function BedZoneBlock({
             const displayRange = previewMoved ? previewRange : range;
             const rangePickExcluded =
               cellRangePick.excludeOrchidGroupId === orchidGroup.id &&
-              (rangePickActive || previewMoved);
+              (cellRangePick.active || previewMoved);
             const gridRowStart = maxCell - displayRange.endCell + 1;
             const gridRowEnd = maxCell - displayRange.startCell + 2;
             const heightPx =
@@ -205,7 +189,7 @@ export default function BedZoneBlock({
               <div
                 key={orchidGroup.id}
                 className={`z-10 min-h-0 min-w-0 pb-px ${
-                  rangePickActive
+                  cellRangePick.active
                     ? "pointer-events-none"
                     : "pointer-events-auto"
                 } ${rangePickExcluded ? "opacity-30" : ""} ${

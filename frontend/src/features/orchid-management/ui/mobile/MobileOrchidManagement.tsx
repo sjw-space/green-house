@@ -23,7 +23,10 @@ import {
   OrchidStatusBadge,
   formatOrchidMeta,
 } from "../components/OrchidGroupList";
-import type { OrchidManagementScreen } from "../useOrchidManagementScreen";
+import {
+  NO_CELL_PICK,
+  type OrchidManagementScreen,
+} from "../useOrchidManagementScreen";
 
 const VIEW_PARAM = "view";
 const LIST_VIEW = "list";
@@ -223,15 +226,13 @@ function BedMap({
           selectedOrchidGroupIds={multiSelection.selectedIds}
           selection={orchidManagement.selection}
           showScale={screen.showScale}
-          cellRangePick={screen.mapCellRangePick}
+          cellRangePick={NO_CELL_PICK}
           onStartBedIndexChange={bedViewport.actions.setStartIndex}
           onPickCellRange={screen.pickMapCellRange}
           onSelectBedZone={(bedZoneId) => {
-            screen.clearMapCellRangePick();
             orchidManagement.actions.selectBedZone(bedZoneId);
           }}
           onSelectPhysicalBed={(physicalBedId) => {
-            screen.clearMapCellRangePick();
             orchidManagement.actions.selectPhysicalBed(physicalBedId);
           }}
           onSelectOrchidGroup={onOpen}
@@ -347,7 +348,6 @@ function HouseGroupList({
           type="button"
           aria-pressed={multiSelection.enabled}
           onClick={() => {
-            screen.clearMapCellRangePick();
             screen.setShowBulkCorrection(false);
             multiSelection.toggleEnabled();
           }}

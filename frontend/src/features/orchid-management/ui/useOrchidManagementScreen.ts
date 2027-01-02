@@ -2,20 +2,32 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { useWorkRecordInvalidation } from "@/features/work-record";
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
-import { normalizeCellRange } from "../lib/orchidManagementUtils";
 import { useBedViewport } from "../model/useBedViewport";
 import { useOrchidManagementMap } from "../model/useOrchidManagementMap";
 import { useOrchidMultiSelection } from "../model/useOrchidMultiSelection";
 import type {
+  CellRange,
   MapCellRangePick,
   OrchidManagementMapProps,
 } from "../model/types";
 import { backLayers } from "@/shared/lib/backLayers";
 import { useStoredFlag } from "@/shared/lib/useStoredChoice";
+import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/confirm";
+
+/** No form is open: a press on the map selects. */
+export const NO_CELL_PICK: MapCellRangePick = {
+  active: false,
+  completed: false,
+  excludeOrchidGroupId: null,
+  targetBedZoneId: null,
+  startCell: null,
+  endCell: null,
+  version: 0,
+};
 
 /**
  * Screen state of 난 묶음 관리 shared by the desktop map and the phone screen:
@@ -97,15 +109,28 @@ export function useOrchidManagementScreen({
   } | null>(null);
   const [searchGroupOrchidGroupIds, setSearchGroupOrchidGroupIds] =
     useState<Set<number> | null>(null);
-  const [mapCellRangePick, setMapCellRangePick] = useState<MapCellRangePick>({
-    active: false,
-    completed: false,
-    excludeOrchidGroupId: null,
-    targetBedZoneId: null,
-    startCell: null,
-    endCell: null,
-    version: 0,
-  });
+  const [pickedCells, setPickedCells] = useState(NO_CELL_PICK);
+  const formEnteredRef = useRef(false);
+  const confirm = useConfirm();
+  const { mutationMode, selectedOrchidGroup } = orchidManagement;
+  const formOpen =
+    mutationMode != null &&
+    !(
+      showBulkCorrection &&
+      multiSelection.enabled &&
+      multiSelection.selectedOrchidGroups.length > 0
+    ) &&
+    !(correctionOperationId != null && selectedOrchidGroup);
+  // Cells are picked for as long as the form is open: there is nothing to switch on.
+  const mapCellRangePick: MapCellRangePick = formOpen
+    ? {
+        ...pickedCells,
+        active: true,
+        excludeOrchidGroupId:
+          mutationMode === "EDIT" ? (selectedOrchidGroup?.id ?? null) : null,
+      }
+    : NO_CELL_PICK;
+
   function toggleVarietyColors() {
     setDistinguishVarietyColors(!distinguishVarietyColors);
   }
@@ -115,144 +140,90 @@ export function useOrchidManagementScreen({
     workTypeCode?: string,
   ) {
     if (orchidGroupIds.length === 0) return;
-    clearMapCellRangePick();
     setShowBulkCorrection(false);
     orchidManagement.actions.cancelMutation();
     setWorkRegistrationPreset({ orchidGroupIds, workTypeCode });
   }
 
-  function startMapCellRangePick({
-    targetBedZoneId,
-    excludeOrchidGroupId,
-  }: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number | null;
-  }) {
-    const nextExcludeOrchidGroupId = excludeOrchidGroupId ?? null;
-    setMapCellRangePick((current) => {
-      const sameTarget =
-        (targetBedZoneId == null ||
-          current.targetBedZoneId === targetBedZoneId) &&
-        current.excludeOrchidGroupId === nextExcludeOrchidGroupId;
-
-      if (current.active && sameTarget) {
-        return {
-          active: false,
-          completed: false,
-          excludeOrchidGroupId: null,
-          targetBedZoneId: null,
-          startCell: null,
-          endCell: null,
-          version: current.version + 1,
-        };
-      }
-
-      return {
-        active: true,
-        completed: false,
-        excludeOrchidGroupId: nextExcludeOrchidGroupId,
-        targetBedZoneId,
-        startCell: null,
-        endCell: null,
-        version: current.version + 1,
-      };
-    });
-  }
-
-  function syncMapCellRangePick({
-    endCell,
-    excludeOrchidGroupId,
-    maxCell,
-    startCell,
-    targetBedZoneId,
-  }: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number;
-  }) {
-    const range = normalizeCellRange(startCell, endCell, maxCell);
-    setMapCellRangePick((current) => ({
-      active: true,
-      completed: true,
-      excludeOrchidGroupId: excludeOrchidGroupId ?? null,
-      targetBedZoneId,
-      startCell: range.startCell,
-      endCell: range.endCell,
+  /** Before a form opens: nothing is picked or entered yet. */
+  function startForm() {
+    formEnteredRef.current = false;
+    setPickedCells((current) => ({
+      ...NO_CELL_PICK,
       version: current.version + 1,
     }));
   }
 
-  const clearMapCellRangePick = useCallback(() => {
-    setMapCellRangePick((current) => ({
-      active: false,
-      completed: false,
-      excludeOrchidGroupId: null,
-      targetBedZoneId: null,
-      startCell: null,
-      endCell: null,
-      version: current.version + 1,
-    }));
+  /** Resolves to whether no form is open any more. Asks before dropping what was entered. */
+  async function closeForm() {
+    if (mutationMode == null) return true;
+    if (orchidManagement.saving) return false;
+    if (
+      (formEnteredRef.current || pickedCells.startCell != null) &&
+      !(await confirm(DISCARD_DRAFT_CONFIRM))
+    )
+      return false;
+    orchidManagement.actions.cancelMutation();
+    return true;
+  }
+
+  const markFormEntered = useCallback(() => {
+    formEnteredRef.current = true;
   }, []);
+
+  /** Shows the cells typed in the form on the map. */
+  function syncMapCellRangePick(range: CellRange) {
+    setPickedCells((current) => ({
+      ...current,
+      ...range,
+      completed: true,
+      version: current.version + 1,
+    }));
+  }
 
   const selectOrchidGroupOnMap =
     orchidManagement.actions.selectOrchidGroupOnMap;
   const handleSelectOrchidGroup = useCallback(
     (orchidGroupId: number) => {
-      clearMapCellRangePick();
       if (multiSelection.enabled) {
         multiSelection.toggleOrchidGroup(orchidGroupId);
         return;
       }
       selectOrchidGroupOnMap(orchidGroupId);
     },
-    [clearMapCellRangePick, multiSelection, selectOrchidGroupOnMap],
+    [multiSelection, selectOrchidGroupOnMap],
   );
 
+  /** The first press is one end and the second the other. Another zone, or a third, starts anew. */
   function pickMapCellRange(bedZoneId: number, cell: number) {
-    setMapCellRangePick((current) => {
-      if (!current.active) {
-        return current;
-      }
-      const targetBedZoneId = current.targetBedZoneId ?? bedZoneId;
-      if (targetBedZoneId !== bedZoneId && !current.completed) {
-        return current;
-      }
-
+    setPickedCells((current) => {
+      const version = current.version + 1;
+      const { startCell } = current;
       if (
-        current.startCell == null ||
         current.completed ||
-        (current.endCell != null && current.startCell !== current.endCell)
-      ) {
+        startCell == null ||
+        current.targetBedZoneId !== bedZoneId
+      )
         return {
           ...current,
           completed: false,
           targetBedZoneId: bedZoneId,
           startCell: cell,
           endCell: cell,
-          version: current.version + 1,
+          version,
         };
-      }
-
       return {
-        active: true,
+        ...current,
         completed: true,
-        excludeOrchidGroupId: current.excludeOrchidGroupId,
-        targetBedZoneId,
-        startCell: Math.min(current.startCell, cell),
-        endCell: Math.max(current.startCell, cell),
-        version: current.version + 1,
+        startCell: Math.min(startCell, cell),
+        endCell: Math.max(startCell, cell),
+        version,
       };
     });
   }
 
   /** Selects an orchid group that may sit outside the loaded beds and shows its bed. */
   function selectSearchResult(orchidGroup: OrchidGroup) {
-    clearMapCellRangePick();
     const targetBed = bedViewport.bedOrder.find(
       (bed) =>
         bed.houseId === orchidGroup.houseId &&
@@ -266,6 +237,8 @@ export function useOrchidManagementScreen({
 
   function goToHouse(houseId: number) {
     bedViewport.actions.goToHouse(houseId);
+    // While a form is open this only looks for a place in another house.
+    if (formOpen) return;
     orchidManagement.actions.selectHouse(houseId);
   }
 
@@ -304,9 +277,10 @@ export function useOrchidManagementScreen({
     mapCellRangePick,
     toggleVarietyColors,
     openWorkRegistration,
-    startMapCellRangePick,
+    startForm,
+    closeForm,
+    markFormEntered,
     syncMapCellRangePick,
-    clearMapCellRangePick,
     handleSelectOrchidGroup,
     pickMapCellRange,
     selectSearchResult,
