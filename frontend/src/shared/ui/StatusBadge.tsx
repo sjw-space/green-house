@@ -18,13 +18,13 @@ const statusBadgeVariants = cva(
         gray: "text-muted-foreground",
       },
       size: {
-        default: "px-2 py-1 text-[11px] lg:px-1.5 lg:py-0.5 lg:text-meta",
-        compact: "px-1.5 py-0.5 text-[10px] lg:px-1 lg:py-0 lg:text-meta",
+        default: "px-1.5 py-0.5 text-meta",
+        compact: "px-1 py-0 text-meta",
       },
     },
     compoundVariants: [
-      { tone: ["green", "gray"], className: "px-0 lg:px-0" },
-      { tone: ["green", "gray"], size: "default", className: "lg:text-sm" },
+      { tone: ["green", "gray"], className: "px-0" },
+      { tone: ["green", "gray"], size: "default", className: "text-sm" },
     ],
     defaultVariants: { size: "default" },
   },

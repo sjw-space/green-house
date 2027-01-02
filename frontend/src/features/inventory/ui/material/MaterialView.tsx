@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import {
   DetailActionButton,
@@ -160,26 +161,24 @@ export function MaterialView({
             pushMobileDetailPanel();
           }}
           mobileCard={(row) => (
-            <>
-              <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-base font-bold">
-                  {row.name}
-                </span>
+            <PhoneRow
+              title={row.name}
+              status={
                 <StatusBadge tone={row.status === "ACTIVE" ? "green" : "gray"}>
                   {row.status === "ACTIVE" ? "활성" : "비활성"}
                 </StatusBadge>
-              </span>
-              <span className="mt-1 block truncate text-sm text-muted-foreground">
-                {[
-                  row.code,
-                  row.category,
-                  row.specification,
-                  row.storageLocation,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </>
+              }
+              sub={[
+                row.code,
+                row.category,
+                row.specification,
+                row.storageLocation,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              value={row.stockQuantity || null}
+              muted={row.status !== "ACTIVE"}
+            />
           )}
         />
 

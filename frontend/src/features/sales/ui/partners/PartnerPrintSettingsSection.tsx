@@ -18,12 +18,15 @@ export function PartnerPrintSettingsSection({
   partner,
   embedded = false,
   mode = "read",
+  action,
   onSaved,
   onCancel,
 }: {
   partner: BusinessPartner | null;
   embedded?: boolean;
   mode?: "read" | "edit";
+  /** A button next to the name of the section. */
+  action?: ReactNode;
   onSaved?: () => void;
   onCancel?: () => void;
 }) {
@@ -140,7 +143,7 @@ export function PartnerPrintSettingsSection({
       >
         <div>
           {embedded ? (
-            <h3 className="text-sm font-bold lg:font-semibold">
+            <h3 className="text-sm font-semibold max-lg:text-base">
               {mode === "edit" ? "인쇄 수정" : "인쇄 설정"}
             </h3>
           ) : (
@@ -150,6 +153,7 @@ export function PartnerPrintSettingsSection({
             </>
           )}
         </div>
+        {action}
       </div>
 
       {loading || !settings ? (
@@ -258,10 +262,8 @@ function FieldHint({
 }) {
   return (
     <p
-      className={`mt-1 text-[11px] ${
-        tone === "warning"
-          ? "text-warning"
-          : "text-muted-foreground lg:text-meta"
+      className={`mt-1 text-meta ${
+        tone === "warning" ? "text-warning" : "text-muted-foreground"
       } ${className}`}
     >
       {children}

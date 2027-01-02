@@ -167,8 +167,16 @@ body {
  * In a detail panel the title, the figures and the notes belong together (`data-detail-head`): no
  * rule between them, one across the panel before what follows.
  */
-@media (width >= 64rem) {
+@media screen and (width >= 64rem) {
   [data-detail-head] + :not([data-detail-head], [data-detail-foot]) {
+    border-top: 1px solid var(--border-strong);
+  }
+}
+
+/* On phones the header draws the line below itself (`DetailHeader`). */
+@media screen and (width < 64rem) {
+  :not(header)[data-detail-head]
+    + :not([data-detail-head], [data-detail-foot]) {
     border-top: 1px solid var(--border-strong);
   }
 }
@@ -433,17 +441,15 @@ body {
 }
 
 /* The list and the detail of `TabSplit flush` reach the edges of the page. */
-@media (width >= 64rem) {
-  .app-content:has([data-flush]) {
-    padding: 0;
+.app-content:has([data-flush]) {
+  padding: 0;
 
-    > header {
-      margin: 0;
-    }
+  > header {
+    margin: 0;
+  }
 
-    [data-slot="tab-error"] {
-      margin: 0.75rem 0.75rem 0;
-    }
+  [data-slot="tab-error"] {
+    margin: 0.75rem 0.75rem 0;
   }
 }
 

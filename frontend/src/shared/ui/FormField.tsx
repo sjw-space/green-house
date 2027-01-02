@@ -63,7 +63,7 @@ export function FormField({
       </span>
       {children}
       {hint ? (
-        <span className="text-[11px] font-normal text-muted-foreground">
+        <span className="text-[11px] font-normal text-muted-foreground max-lg:text-meta">
           {hint}
         </span>
       ) : null}

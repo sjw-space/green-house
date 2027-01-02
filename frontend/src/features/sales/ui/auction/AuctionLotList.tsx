@@ -3,6 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { AuctionLot } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow, PhoneRowValue } from "@/shared/ui/PhoneRow";
 import { auctionReviewLabel } from "../../lib/auctionDisplay";
 import {
   AuctionLotReviewBadge,
@@ -146,30 +147,33 @@ export function AuctionLotList({
       pageList
       title="출하 품목"
       totalLabel={`${totalElements.toLocaleString()}건`}
+      phoneLabel={`출하 품목 ${totalElements.toLocaleString()}건`}
       totalPages={totalPages}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
       mobileCard={(row) => (
-        <>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-bold">
-              {row.varietyName}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                {row.itemName}
-              </span>
-            </span>
-            {row.openReviews.length > 0 ? (
-              <AuctionLotReviewBadge count={row.openReviews.length} />
-            ) : null}
-            <AuctionLotStageBadge stage={row.stage} />
-          </span>
-          <span className="mt-1 block truncate text-sm text-muted-foreground">
-            {formatShortDate(row.shipmentDate)} · {row.auctionMarket}
-            {row.shipmentGrade ? ` · ${row.shipmentGrade}` : ""}
-          </span>
-          <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
-            <span className="min-w-0 text-foreground-subtle">
+        <PhoneRow
+          title={row.varietyName}
+          note={row.itemName}
+          status={
+            <>
+              {row.openReviews.length > 0 ? (
+                <AuctionLotReviewBadge count={row.openReviews.length} />
+              ) : null}
+              <AuctionLotStageBadge stage={row.stage} />
+            </>
+          }
+          sub={[
+            formatShortDate(row.shipmentDate),
+            row.auctionMarket,
+            row.shipmentGrade,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <span className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground tabular-nums">
+            <span className="min-w-0">
               <span className="whitespace-nowrap">
                 출하 {row.shippedQuantity.toLocaleString()} ·
               </span>{" "}
@@ -190,15 +194,11 @@ export function AuctionLotList({
                 반환 {row.returnedQuantity.toLocaleString()}
               </span>
             </span>
-            <span className="shrink-0 font-bold">
+            <PhoneRowValue unit="원">
               {row.totalAmount.toLocaleString()}
-              <span className="text-xs font-medium text-muted-foreground">
-                {" "}
-                원
-              </span>
-            </span>
+            </PhoneRowValue>
           </span>
-        </>
+        </PhoneRow>
       )}
     />
   );

@@ -10,6 +10,7 @@ import { useUrlPagedListState } from "@/shared/api/useUrlPagedListState";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { openMobileDetailParam } from "@/shared/lib/mobileDetailPanel";
 import { DataTable } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { FilterCheck, FilterDateRange } from "@/shared/ui/FilterControls";
 import { ListFilterToolbar } from "@/shared/ui/ListFilterToolbar";
 import {
@@ -414,43 +415,35 @@ export function SalesAuctionResultsPage() {
               scrollToSelected
               onRowClick={selectGroup}
               mobileCard={(group) => (
-                <>
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate text-base font-bold">
-                      {group.auctionHouseName ?? "경매장 미확인"}
-                    </span>
-                    <span className="shrink-0 text-sm text-muted-foreground">
-                      {formatShortDate(group.auctionDate ?? "날짜 미확인")}
-                    </span>
-                  </span>
-                  <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
-                    <span className="text-foreground-subtle">
-                      결과 {group.resultCount} ·{" "}
-                      <span
-                        className={
-                          (group.pendingCount ?? 0) > 0
-                            ? "font-semibold text-info"
-                            : ""
-                        }
-                      >
-                        대기 {group.pendingCount}
-                      </span>{" "}
-                      ·{" "}
-                      <span
-                        className={
-                          (group.reviewCount ?? 0) > 0
-                            ? "font-semibold text-warning"
-                            : ""
-                        }
-                      >
-                        검토 {group.reviewCount}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-bold tabular-nums">
-                      {numberLabel(group.totalSaleAmount)}
-                    </span>
-                  </span>
-                </>
+                <PhoneRow
+                  title={group.auctionHouseName ?? "경매장 미확인"}
+                  status={formatShortDate(group.auctionDate ?? "날짜 미확인")}
+                  sub={
+                    <>
+                      결과 {group.resultCount}
+                      {(group.pendingCount ?? 0) > 0 ? (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <span className="font-semibold text-info">
+                            대기 {group.pendingCount}
+                          </span>
+                        </>
+                      ) : null}
+                      {(group.reviewCount ?? 0) > 0 ? (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <span className="font-semibold text-warning">
+                            검토 {group.reviewCount}
+                          </span>
+                        </>
+                      ) : null}
+                    </>
+                  }
+                  value={numberLabel(group.totalSaleAmount)}
+                  unit={group.totalSaleAmount == null ? undefined : "원"}
+                />
               )}
               toolbar={(columnSettings) => (
                 <ListFilterToolbar

@@ -65,31 +65,36 @@ export function CardFields({
  */
 export function CardRow({
   columns = 1,
+  phonePairs = false,
   children,
 }: {
   /** Of three, the middle one is the widest: a name between two short values. */
   columns?: 1 | 2 | 3;
+  /** Two in a line on phones too, for short numbers. */
+  phonePairs?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
       className={cn(
         "grid border-border-subtle not-first:border-t [&>*]:border-border-subtle",
-        columns === 1
-          ? "[&>*+*]:border-t"
-          : columns === 3
-            ? [
-                "max-lg:[&>*+*]:border-t",
-                "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]",
-                "lg:[&>*+*]:before:absolute lg:[&>*+*]:before:top-1/2 lg:[&>*+*]:before:left-0 lg:[&>*+*]:before:h-3.5 lg:[&>*+*]:before:w-px lg:[&>*+*]:before:-translate-y-1/2 lg:[&>*+*]:before:bg-input",
-              ]
-            : [
-                "max-lg:[&>*+*]:border-t",
-                "lg:grid-cols-2 lg:[&>*:nth-child(n+3)]:border-t",
-                // The last of an odd number takes the whole line, and so does the rule above it.
-                "lg:[&>*:last-child:nth-child(odd)]:col-span-2",
-                "lg:[&>*:nth-child(even)]:before:absolute lg:[&>*:nth-child(even)]:before:top-1/2 lg:[&>*:nth-child(even)]:before:left-0 lg:[&>*:nth-child(even)]:before:h-3.5 lg:[&>*:nth-child(even)]:before:w-px lg:[&>*:nth-child(even)]:before:-translate-y-1/2 lg:[&>*:nth-child(even)]:before:bg-input",
-              ],
+        phonePairs
+          ? "grid-cols-2 [--card-label:3.25rem] [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t"
+          : columns === 1
+            ? "[&>*+*]:border-t"
+            : columns === 3
+              ? [
+                  "max-lg:[&>*+*]:border-t",
+                  "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]",
+                  "lg:[&>*+*]:before:absolute lg:[&>*+*]:before:top-1/2 lg:[&>*+*]:before:left-0 lg:[&>*+*]:before:h-3.5 lg:[&>*+*]:before:w-px lg:[&>*+*]:before:-translate-y-1/2 lg:[&>*+*]:before:bg-input",
+                ]
+              : [
+                  "max-lg:[&>*+*]:border-t",
+                  "lg:grid-cols-2 lg:[&>*:nth-child(n+3)]:border-t",
+                  // The last of an odd number takes the whole line, and so does the rule above it.
+                  "lg:[&>*:last-child:nth-child(odd)]:col-span-2",
+                  "lg:[&>*:nth-child(even)]:before:absolute lg:[&>*:nth-child(even)]:before:top-1/2 lg:[&>*:nth-child(even)]:before:left-0 lg:[&>*:nth-child(even)]:before:h-3.5 lg:[&>*:nth-child(even)]:before:w-px lg:[&>*:nth-child(even)]:before:-translate-y-1/2 lg:[&>*:nth-child(even)]:before:bg-input",
+                ],
       )}
     >
       {children}

@@ -6,6 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { WorkCorrectionBadge } from "../common/WorkCorrectionBadge";
 import type { WorkOperationSummary } from "@/entities/farm/types";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import {
   plannedPeriod,
   workOperationScopeLabel,
@@ -147,24 +148,15 @@ export function WorkOperationDataTable({
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
       mobileCard={(row) => (
-        <>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-bold">
-              {row.title}
-            </span>
-            <WorkStatusBadge status={row.status} />
-          </span>
-          <span className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
-            <span className="min-w-0 truncate text-muted-foreground">
-              {plannedPeriod(row)} · {row.workType} ·{" "}
-              {workOperationScopeLabel(row)}
-            </span>
-            <span className="shrink-0 font-semibold">
-              {row.progress.progressPercent}%
-            </span>
-          </span>
+        <PhoneRow
+          title={row.title}
+          status={<WorkStatusBadge status={row.status} />}
+          sub={`${plannedPeriod(row)} · ${row.workType}`}
+          value={`${row.progress.progressPercent}%`}
+          muted={row.status === "CANCELED"}
+        >
           <PhoneRelationSummary operation={row} />
-        </>
+        </PhoneRow>
       )}
     />
   );
@@ -181,14 +173,14 @@ function PhoneRelationSummary({
   if (together <= 0 && linked <= 0 && operation.correctionCount <= 0)
     return null;
   return (
-    <span className="mt-1.5 flex flex-wrap gap-1">
+    <span className="mt-1 flex flex-wrap gap-1">
       {together > 0 ? (
-        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+        <span className="rounded-sm bg-secondary px-1.5 text-meta text-secondary-foreground">
           함께 등록 {together}건
         </span>
       ) : null}
       {linked > 0 ? (
-        <span className="rounded bg-secondary px-1.5 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+        <span className="rounded-sm bg-secondary px-1.5 text-meta text-secondary-foreground">
           연관 작업 {linked}건
         </span>
       ) : null}

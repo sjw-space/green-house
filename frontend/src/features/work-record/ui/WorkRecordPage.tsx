@@ -37,30 +37,30 @@ export function WorkRecordPage() {
   }
 
   const headerActions = (
-    <>
-      <DataTableCreateButton
-        className="max-md:hidden"
-        onClick={() => setShowOperationForm(true)}
-      >
-        작업 등록
-      </DataTableCreateButton>
-      {/* The registration form has no phone version yet (docs/08-roadmap.md). */}
-      <span className="text-xs text-muted-foreground md:hidden">
-        등록은 PC·태블릿에서
-      </span>
-    </>
+    <DataTableCreateButton
+      className="max-md:hidden"
+      onClick={() => setShowOperationForm(true)}
+    >
+      작업 등록
+    </DataTableCreateButton>
   );
 
   const viewControl = (
-    <SegmentedControl
-      label="보기 방식"
-      options={[
-        { value: "LIST", label: <ViewLabel>목록</ViewLabel> },
-        { value: "CALENDAR", label: <ViewLabel>달력</ViewLabel> },
-      ]}
-      value={urlState.view}
-      onChange={changeView}
-    />
+    <div className="flex items-center justify-between gap-3">
+      <SegmentedControl
+        label="보기 방식"
+        options={[
+          { value: "LIST", label: <ViewLabel>목록</ViewLabel> },
+          { value: "CALENDAR", label: <ViewLabel>달력</ViewLabel> },
+        ]}
+        value={urlState.view}
+        onChange={changeView}
+      />
+      {/* The registration form has no phone version yet (docs/08-roadmap.md). */}
+      <span className="text-sm text-muted-foreground md:hidden">
+        등록은 PC·태블릿에서
+      </span>
+    </div>
   );
 
   return (

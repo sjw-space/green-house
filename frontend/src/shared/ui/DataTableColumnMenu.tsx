@@ -124,7 +124,7 @@ export function DataTableColumnMenu<TData>({
       }}
     >
       <button
-        className={`flex h-8 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:relative focus-visible:z-1 ${label && !iconOnly ? "gap-1.5 px-3 text-xs lg:text-sm" : "w-8"}`}
+        className={`flex h-8 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:relative focus-visible:z-1 max-lg:h-11 ${label && !iconOnly ? "gap-1.5 px-3 text-sm" : "w-8 max-lg:w-11"}`}
         type="button"
         aria-label={label ?? "열 설정"}
         aria-expanded={open}
@@ -144,14 +144,14 @@ export function DataTableColumnMenu<TData>({
         <Settings2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="absolute top-9 right-0 z-30 w-80 max-w-[calc(100vw-1.5rem)] rounded-sm border border-input bg-white text-sm text-foreground shadow-lg">
+        <div className="absolute top-full right-0 z-30 mt-1 w-80 max-w-[calc(100vw-1.5rem)] rounded-sm border border-input bg-white text-sm text-foreground shadow-lg">
           {pageSize ? (
             <div
               className={`flex flex-wrap items-center justify-between gap-2 border-border px-4 py-2.5 ${columnsOnMobile ? "border-b" : "lg:border-b"}`}
             >
               <div>
                 <p className="font-semibold">페이지당 표시</p>
-                <p className="text-xs text-muted-foreground lg:text-meta">
+                <p className="text-meta text-muted-foreground">
                   이 목록에만 적용
                 </p>
               </div>

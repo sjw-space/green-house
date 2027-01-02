@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import {
   DetailActionButton,
@@ -243,20 +244,23 @@ export function VarietyView({
             pushMobileDetailPanel();
           }}
           mobileCard={(row) => (
-            <>
-              <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-base font-bold">
+            <PhoneRow
+              title={
+                <>
                   {row.name}
                   {row.unnamed ? <UnnamedNote /> : null}
-                </span>
+                </>
+              }
+              status={
                 <StatusBadge tone={row.status === "ACTIVE" ? "green" : "gray"}>
                   {row.status === "ACTIVE" ? "활성" : "비활성"}
                 </StatusBadge>
-              </span>
-              <span className="mt-1 block truncate text-sm text-muted-foreground">
-                {[row.code, row.genus, row.potSize].filter(Boolean).join(" · ")}
-              </span>
-            </>
+              }
+              sub={[row.code, row.genus, row.potSize]
+                .filter(Boolean)
+                .join(" · ")}
+              muted={row.status !== "ACTIVE"}
+            />
           )}
         />
 
@@ -552,12 +556,12 @@ export function VarietyView({
                 {merges.length ? (
                   <section
                     aria-label="이름 기록"
-                    className="px-(--pane-x) py-2 max-lg:border-t max-lg:border-border-subtle lg:py-2.5"
+                    className="px-(--pane-x) py-2.5"
                   >
-                    <h3 className="text-sm font-bold lg:font-semibold">
+                    <h3 className="text-sm font-semibold max-lg:text-base">
                       이름 기록
                     </h3>
-                    <ul className="mt-1 max-h-40 divide-y divide-border-subtle overflow-y-auto text-sm">
+                    <ul className="mt-1 divide-y divide-border-subtle text-sm lg:max-h-40 lg:overflow-y-auto">
                       {merges.map((record) => (
                         <li key={record.id} className="flex gap-3 py-1.5">
                           <span className="shrink-0 text-muted-foreground tabular-nums lg:text-meta">
@@ -572,7 +576,7 @@ export function VarietyView({
                   </section>
                 ) : null}
                 {/* 연결된 난 묶음 표는 패널의 남은 높이를 모두 차지하고 그 안에서 스크롤한다. */}
-                <div className="flex min-h-[16rem] flex-1 flex-col max-lg:px-3 max-lg:py-2 lg:border-t lg:border-border-strong">
+                <div className="flex flex-col border-t border-border-strong lg:min-h-[16rem] lg:flex-1">
                   <div className="min-h-0 flex-1">
                     <DataTable
                       section
