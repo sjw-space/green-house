@@ -1,11 +1,13 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/error";
 import { backLayers } from "@/shared/lib/backLayers";
-import { cn } from "@/shared/lib/cn";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { SETTINGS_ROUTE, SETTINGS_TABS } from "@/shared/config/routes";
+import { DISCARD_EDIT_CONFIRM, useConfirm } from "@/shared/ui/confirm";
+import { PhoneBack } from "@/shared/ui/PhoneTopBar";
 import { Button } from "@/shared/ui/primitives/button";
 import { SettingTitle } from "@/shared/ui/SettingRows";
 import { useEditBack } from "@/shared/ui/useEditBack";
@@ -38,11 +40,7 @@ import {
   houseRuleStages,
   type HouseLinksState,
 } from "./auction-rules/AuctionRulePanels";
-import {
-  RuleHelpContainer,
-  RuleStageLinks,
-  RuleStageNav,
-} from "./auction-rules/RuleStages";
+import { RuleHelpContainer, RuleStageLinks } from "./auction-rules/RuleStages";
 
 const RULES_CHANGED = "AUCTION_MATCHING_RULES_CHANGED";
 
@@ -50,13 +48,20 @@ export function AuctionMatchingRulesSection() {
   const { rules, save } = useAuctionMatchingRules();
   return (
     // Phones: 16px inputs and selects keep iOS from zooming in on focus.
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col max-lg:rounded-md max-lg:border max-lg:border-[#d7ddd4] max-lg:bg-white max-lg:shadow-sm max-lg:[&_input]:text-base max-lg:[&_select]:text-base">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col max-lg:[&_input]:text-base max-lg:[&_select]:text-base">
+      {rules.data ? null : (
+        <PhoneBack
+          label="설정"
+          title={SETTINGS_TABS["auction-matching"].label}
+          href={SETTINGS_ROUTE.root}
+        />
+      )}
       {rules.isPending ? (
         <p role="status" className="p-5 text-sm text-muted-foreground">
           규칙을 불러오고 있습니다.
         </p>
       ) : rules.error ? (
-        <p role="alert" className="p-5 text-sm text-[#9b341e]">
+        <p role="alert" className="p-5 text-sm text-destructive">
           {rules.error.message}
         </p>
       ) : (
@@ -102,6 +107,8 @@ function RulesEditor({
     {},
   );
   const saveLinks = useSaveAuctionHouseSettings();
+  const router = useRouter();
+  const confirm = useConfirm();
   const ruleChanges = countDraftChanges(rules, draft);
   const pendingLinks = changedHouseLinks(linkEdits);
   const changes = ruleChanges + pendingLinks.length;
@@ -122,6 +129,15 @@ function RulesEditor({
       backLayers().leaveEntry();
     },
   });
+  // The list of settings is another screen here, so it loses the changes of every scope.
+  async function leaveToList() {
+    if (busy) return;
+    if (changes > 0) {
+      if (!(await confirm(DISCARD_EDIT_CONFIRM))) return;
+      revert();
+    }
+    backLayers().write(() => router.push(SETTINGS_ROUTE.root));
+  }
   const conflict =
     saveError instanceof ApiError && saveError.code === RULES_CHANGED;
   const houseNames = Object.fromEntries(
@@ -205,44 +221,18 @@ function RulesEditor({
 
   return (
     <>
+      <PhoneBack
+        label="설정"
+        title={scopeName}
+        onBack={() => void leaveToList()}
+      />
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* Phones: a row of scope chips. Wide screens have the scopes in the list of settings. */}
-        <nav
-          aria-label="적용 범위"
-          className="scrollbar-hidden flex shrink-0 gap-1.5 overflow-x-auto border-b border-border-subtle p-2 lg:hidden"
-        >
-          <ScopeButton
-            name="공통 규칙"
-            badge="전체 적용"
-            selected={scope.kind === "common"}
-            onClick={() => selectScope(COMMON_SCOPE)}
-          />
-          {houses.map((candidate) => (
-            <ScopeButton
-              key={auctionRuleScopeKey(candidate)}
-              name={candidate.name ?? ""}
-              badge={candidate.autoMatching ? "자동 매칭" : "미지원"}
-              muted={!candidate.autoMatching}
-              selected={house === candidate}
-              onClick={() => selectScope(auctionRuleScopeKey(candidate))}
-            />
-          ))}
-          {houses.length === 0 ? (
-            <p className="px-2 text-sm text-muted-foreground">
-              등록된 경매장이 없습니다.
-            </p>
-          ) : null}
-        </nav>
-
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex flex-wrap items-baseline gap-x-3 border-b border-border-subtle px-4 py-2.5 lg:hidden">
-            <h2 className="text-lg font-semibold">{scopeName}</h2>
-            <p className="text-xs text-muted-foreground">
-              {house
-                ? "ⓘ에서 언제 쓰이는지와 예시를 볼 수 있습니다."
-                : "자동 매칭하는 모든 경매장에 함께 적용합니다."}
-            </p>
-          </header>
+          <p className="border-b border-border px-3 py-2.5 text-sm break-keep text-muted-foreground lg:hidden">
+            {house
+              ? "설명 아이콘에서 언제 쓰이는지와 예시를 볼 수 있습니다."
+              : "자동 매칭하는 모든 경매장에 함께 적용합니다."}
+          </p>
           <div className="max-lg:hidden">
             <SettingTitle
               title={scopeName}
@@ -254,17 +244,10 @@ function RulesEditor({
               aside={<RuleStageLinks enabled={stages} />}
             />
           </div>
-          <RuleStageNav
-            key={houseKey}
-            enabled={stages}
-            note={
-              house ? undefined : "점선 단계는 경매장 화면에서만 설정합니다."
-            }
-          />
           {/* contain: paint makes this the popovers' containing block and clips them to it. */}
           <div
             ref={setScrollArea}
-            className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-3 [contain:paint] lg:border-t lg:border-border-strong lg:px-0"
+            className="relative min-h-0 flex-1 overflow-y-auto pb-3 [contain:paint] max-lg:pb-0 lg:border-t lg:border-border-strong"
           >
             <RuleHelpContainer.Provider value={scrollArea}>
               {!house ? (
@@ -296,10 +279,10 @@ function RulesEditor({
       </div>
 
       {/* Phones: the save bar stays at the bottom while the page scrolls. */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-2 max-lg:sticky max-lg:-bottom-3 max-lg:z-10 max-lg:gap-2 max-lg:rounded-b-md max-lg:bg-white max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:min-h-12.25 lg:flex-nowrap lg:border-border lg:px-5 lg:py-1">
-        <div className="min-w-0 text-sm text-[#5c6a60] max-lg:text-xs lg:text-meta lg:break-keep lg:text-foreground-subtle">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-white px-(--pane-x) py-1 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:pt-2.5 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))] lg:min-h-12.25 lg:flex-nowrap lg:gap-3">
+        <div className="min-w-0 text-meta break-keep text-foreground-subtle max-lg:text-sm">
           {errorMessage ? (
-            <p role="alert" className="font-semibold text-[#9b341e]">
+            <p role="alert" className="font-semibold text-destructive">
               {errorMessage}
             </p>
           ) : null}
@@ -311,12 +294,12 @@ function RulesEditor({
             팩스 발신 번호는 다음 수집부터 적용됩니다.
           </p>
         </div>
-        <div className="flex gap-2 max-lg:w-full lg:shrink-0 lg:gap-3 max-lg:[&>button]:h-11 max-lg:[&>button]:flex-1">
+        <div className="flex gap-2 max-lg:w-full max-lg:*:flex-1 lg:shrink-0 lg:gap-3">
           {conflict ? (
             <Button
               type="button"
               variant="outline"
-              className="h-9 lg:h-8"
+              className="h-8 max-lg:h-12 max-lg:px-2 max-lg:text-base"
               disabled={refreshing}
               onClick={onReload}
             >
@@ -326,7 +309,7 @@ function RulesEditor({
           <Button
             type="button"
             variant="outline"
-            className="h-9 lg:h-8"
+            className="h-8 max-lg:h-12 max-lg:px-2 max-lg:text-base"
             disabled={busy || changes === 0}
             onClick={revert}
           >
@@ -334,7 +317,7 @@ function RulesEditor({
           </Button>
           <Button
             type="button"
-            className="h-9 lg:h-8"
+            className="h-8 max-lg:h-12 max-lg:px-2 max-lg:text-base"
             disabled={busy || changes === 0}
             onClick={() => void submit()}
           >
@@ -343,41 +326,5 @@ function RulesEditor({
         </div>
       </footer>
     </>
-  );
-}
-
-function ScopeButton({
-  name,
-  badge,
-  selected,
-  muted = false,
-  onClick,
-}: {
-  name: string;
-  badge: string;
-  selected: boolean;
-  muted?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-current={selected ? "page" : undefined}
-      className={cn(
-        "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-md border border-border-subtle px-2.5 py-1.5 text-left",
-        selected ? "bg-secondary text-[#246b38]" : "hover:bg-neutral-soft",
-      )}
-      onClick={onClick}
-    >
-      <span className="min-w-0 truncate text-sm font-semibold">{name}</span>
-      <span
-        className={cn(
-          "shrink-0 text-xs",
-          muted ? "text-muted-foreground" : "text-[#246b38]",
-        )}
-      >
-        {badge}
-      </span>
-    </button>
   );
 }

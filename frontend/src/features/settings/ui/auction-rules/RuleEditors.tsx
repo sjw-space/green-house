@@ -1,11 +1,14 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { PhoneSwitchTrack } from "@/shared/ui/PhoneSwitch";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { cn } from "@/shared/lib/cn";
 import type { AliasRow } from "../../lib/auctionRulesDraft";
+import { PhoneAliasRows, PhoneValueList } from "./PhoneRuleList";
 
 export function AliasRowsEditor({
   label,
@@ -19,36 +22,42 @@ export function AliasRowsEditor({
   withGenus?: boolean;
   onChange: (rows: AliasRow[]) => void;
 }) {
+  if (useMobileLayout() === true)
+    return (
+      <PhoneAliasRows
+        label={label}
+        rows={rows}
+        withGenus={withGenus}
+        onChange={onChange}
+      />
+    );
   function update(index: number, patch: Partial<AliasRow>) {
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
   const columns = withGenus
-    ? "grid-cols-[8rem_minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem] max-sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]"
+    ? "grid-cols-[8rem_minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]"
     : "grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)_2.25rem]";
-  // Phones: the genus takes its own line above the two names, the delete button beside it.
-  const genusCell = "max-sm:col-span-3";
-  const deleteCell = withGenus ? "max-sm:col-start-4 max-sm:row-start-1" : "";
   return (
-    <div className="lg:max-w-[47.5rem]">
+    <div className="max-w-[47.5rem]">
       <div
         aria-hidden="true"
         className={cn(
-          "grid gap-1.5 px-1 pb-0.5 text-xs font-semibold text-muted-foreground lg:px-0 lg:text-meta lg:font-normal",
+          "grid gap-1.5 pb-0.5 text-meta text-muted-foreground",
           columns,
         )}
       >
-        {withGenus ? <span className={genusCell}>속 (선택)</span> : null}
+        {withGenus ? <span>속 (선택)</span> : null}
         <span>결과지 표기</span>
         <span />
         <span>바꿀 이름</span>
-        <span className={deleteCell} />
+        <span />
       </div>
-      <ul className={cn("space-y-1", withGenus && "max-sm:space-y-2.5")}>
+      <ul className={"space-y-1"}>
         {rows.map((row, index) => (
           <li key={index} className={cn("grid items-center gap-1.5", columns)}>
             {withGenus ? (
               <Input
-                className={cn("h-9 lg:h-8", genusCell)}
+                className="h-8"
                 aria-label={`${label} ${index + 1}행 속`}
                 placeholder="전체"
                 value={row.genus ?? ""}
@@ -58,7 +67,7 @@ export function AliasRowsEditor({
               />
             ) : null}
             <Input
-              className="h-9 lg:h-8"
+              className="h-8"
               aria-label={`${label} ${index + 1}행 결과지 표기`}
               value={row.source}
               onChange={(event) =>
@@ -72,7 +81,7 @@ export function AliasRowsEditor({
               →
             </span>
             <Input
-              className="h-9 lg:h-8"
+              className="h-8"
               aria-label={`${label} ${index + 1}행 바꿀 이름`}
               value={row.target}
               onChange={(event) =>
@@ -80,7 +89,6 @@ export function AliasRowsEditor({
               }
             />
             <DeleteRowButton
-              className={deleteCell}
               label={`${label} ${index + 1}행 삭제`}
               onClick={() => onChange(rows.filter((_, i) => i !== index))}
             />
@@ -111,10 +119,10 @@ export function AddRowButton({ onClick }: { onClick: () => void }) {
     <Button
       type="button"
       variant="outline"
-      className="mt-1.5 h-9 lg:h-8"
+      className="mt-1.5 h-8"
       onClick={onClick}
     >
-      <Plus className="h-4 w-4 lg:hidden" aria-hidden="true" />한 줄 추가
+      한 줄 추가
     </Button>
   );
 }
@@ -132,7 +140,7 @@ export function DeleteRowButton({
     <Button
       type="button"
       variant="outline"
-      className={cn("h-9 w-9 px-0 lg:h-8 lg:w-8", className)}
+      className={cn("size-8 px-0", className)}
       aria-label={label}
       title="삭제"
       onClick={onClick}
@@ -145,15 +153,30 @@ export function DeleteRowButton({
 export function TagListEditor({
   label,
   placeholder,
+  name,
+  entry,
   items,
   onChange,
 }: {
   label: string;
   placeholder: string;
+  /** What the list and one entry are called on a phone. */
+  name: string;
+  entry: string;
   items: string[];
   onChange: (items: string[]) => void;
 }) {
   const [value, setValue] = useState("");
+  const phone = useMobileLayout() === true;
+  if (phone)
+    return (
+      <PhoneValueList
+        label={name}
+        field={entry}
+        items={items}
+        onChange={onChange}
+      />
+    );
   const trimmed = value.trim();
   function add() {
     if (!trimmed || items.includes(trimmed)) return;
@@ -166,7 +189,7 @@ export function TagListEditor({
         {items.map((item) => (
           <li
             key={item}
-            className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-white pl-2.5 text-sm font-semibold lg:border-input lg:font-normal"
+            className="inline-flex h-8 items-center rounded-md border border-input bg-white pl-2.5 text-sm"
           >
             {item}
             <button
@@ -242,24 +265,11 @@ export function ToggleButton({
         role="switch"
         aria-checked={pressed}
         aria-label={ariaLabel}
-        className="inline-flex h-8 items-center gap-2 text-sm font-semibold lg:hidden"
+        className="inline-flex h-11 items-center gap-2 text-sm text-muted-foreground lg:hidden"
         onClick={() => onChange(!pressed)}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors",
-            pressed ? "bg-primary" : "bg-neutral-soft ring-1 ring-input",
-          )}
-        >
-          <span
-            className={cn(
-              "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left]",
-              pressed ? "left-[1.125rem]" : "left-0.5",
-            )}
-          />
-        </span>
         {label}
+        <PhoneSwitchTrack checked={pressed} />
       </button>
     </>
   );

@@ -16,11 +16,7 @@ export function FontScaleSettings() {
     >
       <SettingRow label="크기">
         <div className="lg:flex lg:flex-wrap lg:items-center lg:gap-3">
-          <div
-            role="group"
-            aria-label="글자 크기"
-            className="grid gap-3 sm:grid-cols-4 lg:flex lg:gap-0 lg:pl-px"
-          >
+          <div role="group" aria-label="글자 크기" className="lg:flex lg:pl-px">
             {FONT_SCALE_OPTIONS.map((option) => {
               const selected = Math.abs(fontScale - option.value) < 0.01;
               // Fixed px so each sample shows its own size, not the current scale.
@@ -32,24 +28,24 @@ export function FontScaleSettings() {
                   key={option.value}
                   aria-pressed={selected}
                   className={cn(
-                    "flex items-center justify-center max-lg:h-22 max-lg:flex-col max-lg:gap-1 max-lg:rounded-md max-lg:border max-lg:px-4",
-                    "lg:-ml-px lg:h-9 lg:border lg:border-input lg:px-3 lg:whitespace-nowrap lg:first:rounded-l-sm lg:last:rounded-r-sm lg:focus-visible:z-1",
+                    "flex items-center max-lg:min-h-15 max-lg:w-full max-lg:gap-2.5 max-lg:border-b max-lg:border-border-subtle max-lg:px-3 max-lg:text-left",
+                    "lg:-ml-px lg:h-9 lg:justify-center lg:border lg:border-input lg:px-3 lg:whitespace-nowrap lg:first:rounded-l-sm lg:last:rounded-r-sm lg:focus-visible:z-1",
                     selected
-                      ? "max-lg:border-2 max-lg:border-primary max-lg:bg-secondary max-lg:text-[#246b38] lg:bg-accent lg:font-semibold"
-                      : "max-lg:border-[#d7ddd4] max-lg:bg-white max-lg:text-[#435047] lg:bg-white lg:text-foreground-subtle lg:hover:bg-panel",
+                      ? "bg-accent font-semibold"
+                      : "bg-white active:bg-panel lg:text-foreground-subtle lg:hover:bg-panel",
                   )}
                   type="button"
                   onClick={() => updateFontScale(option.value)}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="leading-none font-bold lg:hidden"
-                    style={size(20)}
-                  >
-                    가나다
+                  <span className="min-w-0 flex-1 lg:hidden" style={size(16)}>
+                    <span aria-hidden="true">가나다 </span>
+                    {option.label}
                   </span>
-                  <span className="text-sm font-semibold lg:hidden">
-                    {option.label} {formatFontScale(option.value)}
+                  <span className="text-sm font-normal text-muted-foreground tabular-nums lg:hidden">
+                    {formatFontScale(option.value)}
+                  </span>
+                  <span className="w-12 text-right text-sm text-primary-strong lg:hidden">
+                    {selected ? "사용 중" : null}
                   </span>
                   <span className="max-lg:hidden" style={size(14)}>
                     {option.label} {formatFontScale(option.value)}
@@ -60,7 +56,7 @@ export function FontScaleSettings() {
           </div>
 
           <Button
-            className="max-lg:mt-5 max-lg:h-11"
+            className="max-lg:m-3 max-lg:h-11 max-lg:text-[0.9375rem]"
             variant="outline"
             type="button"
             onClick={resetFontScale}

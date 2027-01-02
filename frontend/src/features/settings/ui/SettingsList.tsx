@@ -31,7 +31,7 @@ type SettingsListProps = {
   username: string | null;
 };
 
-/** Every setting with what it is set to. Phones choose the setting in the menu instead. */
+/** Every setting with what it is set to. Phones have it as a screen of its own (`PhoneSettingsList`). */
 export function SettingsList(props: SettingsListProps) {
   return useMobileLayout() === false ? <WideSettingsList {...props} /> : null;
 }
@@ -71,7 +71,8 @@ function WideSettingsList({ activeTab, tabs, username }: SettingsListProps) {
   );
 }
 
-function TabState({
+/** What a setting is set to now. */
+export function TabState({
   tab,
   username,
 }: {
