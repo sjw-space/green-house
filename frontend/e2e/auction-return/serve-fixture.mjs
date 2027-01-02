@@ -675,7 +675,45 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/farm-status/orchid-management/bed-order")
     return send([{ id: 2, houseId: 1, houseNumber: 1, number: 1 }]);
   if (url.pathname === "/api/farm-status/orchid-management")
-    return send({ beds: [bed], bedOrder: [], totalBeds: 1 });
+    return send({
+      startBedId: bed.id,
+      bedCount: 3,
+      beds: [bed],
+      hasPrevious: false,
+      hasNext: false,
+      summary: { orchidGroupCount: 0, totalQuantity: 0, warningCount: 0 },
+    });
+  if (url.pathname === "/api/farm-status/map")
+    return send({
+      houses: [
+        {
+          houseId: 1,
+          houseNumber: 1,
+          houseName: "1동",
+          orchidGroupCount: 0,
+          warningCount: 0,
+          repotDueCount: 0,
+          latestWorkDate: null,
+          physicalBeds: [bed],
+        },
+      ],
+      orchidGroups: [],
+    });
+  if (url.pathname === "/api/farm-status/zoom")
+    return send({
+      level: "HOUSE",
+      houseId: 1,
+      houseNumber: 1,
+      physicalBeds: [bed],
+      bedZones: [zone],
+    });
+  if (url.pathname === "/api/farm-status/orchid-groups")
+    return send({
+      targetType: url.searchParams.get("targetType"),
+      targetId: Number(url.searchParams.get("targetId")),
+      targetName: "1동",
+      items: [],
+    });
   if (url.pathname === "/api/auction-lots/42/follow-up" && req.method === "GET")
     return send(summary);
   if (url.pathname === "/api/auction-lots/42/arrivals" && req.method === "GET")

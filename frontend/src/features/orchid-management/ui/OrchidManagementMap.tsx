@@ -103,10 +103,8 @@ function DesktopOrchidManagement({
           hasNextHouse={bedViewport.hasNextHouse}
           showScale={showScale}
           onToggleVarietyColors={toggleVarietyColors}
-          onToggleActualPlacement={() =>
-            setActualPlacement((current) => !current)
-          }
-          onToggleScale={() => setShowScale((current) => !current)}
+          onToggleActualPlacement={() => setActualPlacement(!actualPlacement)}
+          onToggleScale={() => setShowScale(!showScale)}
           onOpenCreate={() => {
             clearMapCellRangePick();
             orchidManagement.actions.openCreate();

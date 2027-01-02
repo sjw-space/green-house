@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { useWorkRecordInvalidation } from "@/features/work-record";
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
@@ -15,11 +15,7 @@ import type {
   OrchidManagementMapProps,
 } from "../model/types";
 import { backLayers } from "@/shared/lib/backLayers";
-
-const VARIETY_COLOR_STORAGE_KEY =
-  "orchid-management:distinguish-variety-colors";
-const VARIETY_COLOR_CHANGE_EVENT =
-  "orchid-management:distinguish-variety-colors-change";
+import { useStoredFlag } from "@/shared/lib/useStoredChoice";
 
 /**
  * Screen state of 난 묶음 관리 shared by the desktop map and the phone screen:
@@ -76,8 +72,18 @@ export function useOrchidManagementScreen({
     };
   }, [bedViewport.loadedBeds, navigationHouse, orchidManagement.selection]);
   const historyHouse = selectedHistoryHouse ?? scopedHouse;
-  const [showScale, setShowScale] = useState(true);
-  const [actualPlacement, setActualPlacement] = useState(false);
+  const [showScale, setShowScale] = useStoredFlag(
+    "orchid-management:show-scale",
+    true,
+  );
+  const [actualPlacement, setActualPlacement] = useStoredFlag(
+    "orchid-management:actual-placement",
+    false,
+  );
+  const [distinguishVarietyColors, setDistinguishVarietyColors] = useStoredFlag(
+    "orchid-management:distinguish-variety-colors",
+    false,
+  );
   const [correctionOperationId, setCorrectionOperationId] = useState<
     number | null
   >(null);
@@ -91,11 +97,6 @@ export function useOrchidManagementScreen({
   } | null>(null);
   const [searchGroupOrchidGroupIds, setSearchGroupOrchidGroupIds] =
     useState<Set<number> | null>(null);
-  const distinguishVarietyColors = useSyncExternalStore(
-    subscribeVarietyColorPreference,
-    getVarietyColorPreference,
-    getServerVarietyColorPreference,
-  );
   const [mapCellRangePick, setMapCellRangePick] = useState<MapCellRangePick>({
     active: false,
     completed: false,
@@ -106,9 +107,7 @@ export function useOrchidManagementScreen({
     version: 0,
   });
   function toggleVarietyColors() {
-    const next = !distinguishVarietyColors;
-    window.localStorage.setItem(VARIETY_COLOR_STORAGE_KEY, String(next));
-    window.dispatchEvent(new Event(VARIETY_COLOR_CHANGE_EVENT));
+    setDistinguishVarietyColors(!distinguishVarietyColors);
   }
 
   function openWorkRegistration(
@@ -319,21 +318,3 @@ export function useOrchidManagementScreen({
 export type OrchidManagementScreen = ReturnType<
   typeof useOrchidManagementScreen
 >;
-
-function subscribeVarietyColorPreference(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  window.addEventListener(VARIETY_COLOR_CHANGE_EVENT, onStoreChange);
-
-  return () => {
-    window.removeEventListener("storage", onStoreChange);
-    window.removeEventListener(VARIETY_COLOR_CHANGE_EVENT, onStoreChange);
-  };
-}
-
-function getServerVarietyColorPreference() {
-  return false;
-}
-
-function getVarietyColorPreference() {
-  return window.localStorage.getItem(VARIETY_COLOR_STORAGE_KEY) === "true";
-}

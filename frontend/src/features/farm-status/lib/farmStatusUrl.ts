@@ -1,5 +1,4 @@
 import type { FarmStatusTargetType } from "@/entities/farm/types";
-import type { FarmStatusColorMode, FarmStatusLayoutMode } from "../model/types";
 
 /** What the phone summary panel shows: a place in the farm and, inside it, one orchid group. */
 export type FarmStatusTarget = {
@@ -10,29 +9,16 @@ export type FarmStatusTarget = {
 
 type ReadableParams = Pick<URLSearchParams, "get">;
 
-const LAYOUT_PARAM = "layout";
-const COLOR_PARAM = "color";
 const ORCHID_GROUP_PARAM = "orchidGroupId";
 const TARGET_PARAMS = {
   HOUSE: "houseId",
   PHYSICAL_BED: "physicalBedId",
   BED_ZONE: "bedZoneId",
 } as const satisfies Record<FarmStatusTargetType, string>;
-const LAYOUT_VALUES = { NORMALIZED: null, ACTUAL: "actual" } as const;
-const COLOR_VALUES = { STATUS: null, VARIETY: "variety", AGE: "age" } as const;
 
 function readId(params: ReadableParams, name: string) {
   const value = Number(params.get(name));
   return Number.isSafeInteger(value) && value > 0 ? value : null;
-}
-
-function readMode<T extends string>(
-  values: Record<T, string | null>,
-  fallback: T,
-  value: string | null,
-) {
-  const modes = Object.keys(values) as T[];
-  return modes.find((mode) => value && values[mode] === value) ?? fallback;
 }
 
 function writeValue(
@@ -42,36 +28,6 @@ function writeValue(
 ) {
   if (value == null) params.delete(name);
   else params.set(name, value);
-}
-
-export function readLayoutMode(params: ReadableParams): FarmStatusLayoutMode {
-  return readMode<FarmStatusLayoutMode>(
-    LAYOUT_VALUES,
-    "NORMALIZED",
-    params.get(LAYOUT_PARAM),
-  );
-}
-
-export function writeLayoutMode(
-  params: URLSearchParams,
-  mode: FarmStatusLayoutMode,
-) {
-  writeValue(params, LAYOUT_PARAM, LAYOUT_VALUES[mode]);
-}
-
-export function readColorMode(params: ReadableParams): FarmStatusColorMode {
-  return readMode<FarmStatusColorMode>(
-    COLOR_VALUES,
-    "STATUS",
-    params.get(COLOR_PARAM),
-  );
-}
-
-export function writeColorMode(
-  params: URLSearchParams,
-  mode: FarmStatusColorMode,
-) {
-  writeValue(params, COLOR_PARAM, COLOR_VALUES[mode]);
 }
 
 export function readTarget(params: ReadableParams): FarmStatusTarget | null {
