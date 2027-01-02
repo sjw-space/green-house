@@ -2,8 +2,11 @@ import type { Route } from "next";
 import { COMMON_ROUTES } from "@/shared/config/routes";
 import type {
   NotificationContent,
+  NotificationFigure,
   NotificationRenderer,
   NotificationRenderers,
+  NotificationSummaryText,
+  NotificationTargetColumn,
   NotificationTargetText,
 } from "../model/renderers";
 import type {
@@ -100,9 +103,35 @@ export function notificationListHref(
   return rendererOf(renderers, item.type)?.open(contentOf(item)) ?? null;
 }
 
+/** How a type looks beside the list; types this app does not know have only their targets. */
+export type NotificationLayout = {
+  /** What the notification itself counts and names, when its type has such values. */
+  summary: NotificationSummaryText | null;
+  /** What its targets are called. */
+  targetName: string;
+  targetColumns: NotificationTargetColumn[];
+  /** Name of the button that opens the one thing it is about. */
+  openLabel: string;
+};
+
+export function notificationLayout(
+  item: NotificationItem,
+  renderers: Partial<NotificationRenderers>,
+): NotificationLayout {
+  const renderer = rendererOf(renderers, item.type);
+  return {
+    summary: renderer?.summarize?.(contentOf(item)) ?? null,
+    targetName: renderer?.targetName ?? "대상",
+    targetColumns: renderer?.targetColumns ?? [],
+    openLabel: renderer?.openLabel ?? "열기",
+  };
+}
+
 export type NotificationTargetRow = NotificationTargetText & {
   key: string;
   state: NotificationTargetState;
+  /** The values its module sent, for the columns of the type. */
+  facts: Record<string, string>;
   /** Null for targets that no longer exist. */
   href: Route | null;
 };
@@ -123,12 +152,61 @@ export function describeTargets(
       ...text,
       key: `${target.kind} ${target.ref}`,
       state: target.state,
+      facts: target.facts,
       href:
         target.state === "GONE"
           ? null
           : (renderer?.openTarget?.(target) ?? null),
     };
   });
+}
+
+/** Targets without anything to handle (NONE) carry no badge. */
+export const TARGET_STATE_BADGE: Partial<
+  Record<
+    NotificationTargetState,
+    { label: string; tone: "orange" | "green" | "gray" }
+  >
+> = {
+  OPEN: { label: "남음", tone: "orange" },
+  CLOSED: { label: "처리됨", tone: "green" },
+  GONE: { label: "없어짐", tone: "gray" },
+};
+
+const STATE_ORDER: Record<NotificationTargetState, number> = {
+  OPEN: 0,
+  NONE: 1,
+  CLOSED: 2,
+  GONE: 3,
+};
+
+/** What is left to handle comes first; the recorded order stays within each state. */
+export function sortTargets<T extends { state: NotificationTargetState }>(
+  targets: T[],
+) {
+  return targets.toSorted(
+    (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state],
+  );
+}
+
+/** The figures of the detail when the type has none of its own: its targets by state. */
+export function targetFigures(
+  targetName: string,
+  targets: { state: NotificationTargetState }[],
+): NotificationFigure[] {
+  const counts = countTargetStates(targets);
+  return [
+    { label: targetName, value: targets.length, unit: "건" },
+    ...(counts.NONE < targets.length
+      ? [
+          { label: "남음", value: counts.OPEN, unit: "건", leftToDo: true },
+          { label: "처리됨", value: counts.CLOSED, unit: "건" },
+        ]
+      : []),
+    ...(counts.GONE > 0
+      ? [{ label: "없어짐", value: counts.GONE, unit: "건" }]
+      : []),
+  ];
 }
 
 /** How many targets are in each state. */
@@ -154,9 +232,14 @@ export function notificationTypeName(
 }
 
 /**
- * "12-20 14:30" in the farm time zone. The server sends UTC date-times without an offset.
+ * "12-20 14:30" in the farm time zone, with `year` "26-12-20 14:30". The server sends UTC
+ * date-times without an offset.
  */
-export function formatOccurredAt(utcDateTime: string, timeZone: string) {
+export function formatOccurredAt(
+  utcDateTime: string,
+  timeZone: string,
+  { year = false }: { year?: boolean } = {},
+) {
   const date = new Date(
     /[zZ]|[+-]\d\d:\d\d$/.test(utcDateTime) ? utcDateTime : `${utcDateTime}Z`,
   );
@@ -164,6 +247,7 @@ export function formatOccurredAt(utcDateTime: string, timeZone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone,
+      year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
@@ -173,7 +257,8 @@ export function formatOccurredAt(utcDateTime: string, timeZone: string) {
       .formatToParts(date)
       .map((part) => [part.type, part.value]),
   );
-  return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+  const time = `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+  return year ? `${parts.year.slice(2)}-${time}` : time;
 }
 
 /** Badge text: hides zero and caps large counts. */

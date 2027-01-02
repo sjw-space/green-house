@@ -8,13 +8,13 @@ import {
   useMarkNotificationRead,
   useNotificationPages,
   useNotificationSummary,
-} from "../model/useNotifications";
-import { NotificationRow } from "./NotificationRow";
+} from "../../model/useNotifications";
+import { NotificationRow } from "../NotificationRow";
 
 const DEFAULT_TIME_ZONE = "Asia/Seoul";
 
-/** Notifications on a page of their own; the phone header bell opens it. */
-export function NotificationListPage() {
+/** The notification page on a phone; the header bell opens it. */
+export function MobileNotificationList() {
   const summary = useNotificationSummary(true);
   const list = useNotificationPages();
   const markRead = useMarkNotificationRead();

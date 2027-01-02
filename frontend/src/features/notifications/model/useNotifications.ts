@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -46,7 +47,17 @@ export function useNotificationList(open: boolean) {
   });
 }
 
-/** The notification page: older notifications are added page by page. */
+/** One page of the list on wide screens. */
+export function useNotificationPage(page: number, size: number) {
+  return useQuery({
+    queryKey: notificationQueryKeys.page(page, size),
+    queryFn: ({ signal }) => getNotifications(page, size, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
+}
+
+/** The notification page on a phone: older notifications are added page by page. */
 export function useNotificationPages() {
   return useInfiniteQuery({
     queryKey: notificationQueryKeys.pages(NOTIFICATION_PAGE_SIZE),
@@ -65,10 +76,11 @@ export function useNotificationPages() {
   });
 }
 
-export function useNotification(id: number) {
+export function useNotification(id: number, enabled = true) {
   return useQuery({
     queryKey: notificationQueryKeys.detail(id),
     queryFn: ({ signal }) => getNotification(id, signal),
+    enabled,
     retry: false,
   });
 }

@@ -15,6 +15,8 @@ export const notificationQueryKeys = {
   all: ["notifications"] as const,
   summary: () => [...notificationQueryKeys.all, "summary"] as const,
   list: (size: number) => [...notificationQueryKeys.all, "list", size] as const,
+  page: (page: number, size: number) =>
+    [...notificationQueryKeys.all, "page", page, size] as const,
   pages: (size: number) =>
     [...notificationQueryKeys.all, "pages", size] as const,
   detail: (id: number) => [...notificationQueryKeys.all, "detail", id] as const,
@@ -25,6 +27,9 @@ export const notificationQueryKeys = {
 export const pushQueryKeys = {
   config: () => ["push", "config"] as const,
   preferences: () => ["push", "preferences"] as const,
+  /** Of this browser, as the account sees it. */
+  subscription: (username: string | null) =>
+    ["push", "subscription", username] as const,
 };
 
 export function getNotificationSummary(signal?: AbortSignal) {

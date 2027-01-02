@@ -35,6 +35,32 @@ export type NotificationTargetOf<T extends NotificationType> = NonNullable<
  */
 export type NotificationTargetText = { label: string; details: string[] };
 
+/** A count of the notification, large under its name. */
+export type NotificationFigure = {
+  label: string;
+  value: number;
+  unit: string;
+  /** Counts what someone still has to do: coloured, and beside the name, while above zero. */
+  leftToDo?: boolean;
+};
+
+/** What a notification says about itself: counts, then names and dates. */
+export type NotificationSummaryText = {
+  figures: NotificationFigure[];
+  fields: { label: string; value: string | undefined }[];
+  /** E.g. that the counts are those of the moment it was sent. */
+  note?: string;
+};
+
+/** A column of the table of targets, after their name; `value` reads the facts of one. */
+export type NotificationTargetColumn = {
+  label: string;
+  align?: "right";
+  /** Left out where the table is narrower; always shown without it. */
+  showFrom?: "medium" | "wide";
+  value: (facts: Record<string, string>) => string | undefined;
+};
+
 /**
  * How the app shows one type. The feature that owns the type's screens provides it; it alone
  * knows their URL parameters.
@@ -46,6 +72,13 @@ export type NotificationRenderer<T extends NotificationType> =
      * none. It shows the current state, not the state then.
      */
     open: (item: NotificationContent<T>) => Route;
+    /** Beside the list on wide screens: shown instead of a table of its targets. */
+    summarize?: (item: NotificationContent<T>) => NotificationSummaryText;
+    /** What the targets are called there, e.g. "출하 품목". */
+    targetName?: string;
+    targetColumns?: NotificationTargetColumn[];
+    /** The button that opens the one thing the notification is about. */
+    openLabel?: string;
   } & ([NotificationTargetOf<T>] extends [never]
       ? unknown
       : {

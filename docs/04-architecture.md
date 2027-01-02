@@ -250,7 +250,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 생산자는 묶음 범위(`scope`)만 넘기고, `groupKey`는 종류 코드·받는 사람·범위로 만든다. 같은 `groupKey`의 발행은 한 알림으로 묶어 건수를 합산하고 다시 안 읽음으로 만든다. 같은 발생에 나중에 알게 된 건수는 `supplement`로 더하며 읽음·발생 횟수·푸시를 바꾸지 않는다. 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
 - 받는 대상은 종류가 정한 방식으로 저장한다. 역할 대상은 계정 역할, 사람 대상은 발행 때 지정한 사람(프로필 ID 또는 계정)이다. 둘 중 하나만 둔다. 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
 - Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 `common`의 `SignInDirectory`로 계정·프로필을 확인한다.
-- 표시 문구와 이동 화면(대상이 하나면 그 대상, 여럿이면 알림 상세, 기록이 없으면 목록), 상세의 대상 행 문구는 종류를 소유한 프론트 기능이 렌더러로 내놓고, `widgets/app-shell`이 모아 빠짐을 타입으로 검사한 뒤 provider로 넘긴다. `features/notifications`는 업무 화면을 모른다. 푸시 문구는 같은 문구 모듈을 `pwa/notification-wording.json` 목록으로 모아 서비스워커를 생성한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
+- 표시 문구와 이동 화면(대상이 하나면 그 대상, 여럿이면 알림 상세, 기록이 없으면 목록), 상세의 수치와 대상 표의 열·행 문구는 종류를 소유한 프론트 기능이 렌더러로 내놓고, `widgets/app-shell`이 모아 빠짐을 타입으로 검사한 뒤 provider로 넘긴다. `features/notifications`는 업무 화면을 모른다. 푸시 문구는 같은 문구 모듈을 `pwa/notification-wording.json` 목록으로 모아 서비스워커를 생성한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
 
 ### dashboard / analytics
 

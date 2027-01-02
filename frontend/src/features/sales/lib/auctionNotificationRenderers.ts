@@ -1,5 +1,8 @@
 import type { Route } from "next";
-import type { NotificationRenderers } from "@/features/notifications";
+import type {
+  NotificationRenderers,
+  NotificationTargetColumn,
+} from "@/features/notifications";
 import { salesHref } from "@/shared/config/routes";
 import { MOBILE_DETAIL_LINK } from "@/shared/lib/mobileDetailLink";
 import { auctionResultGroupKey } from "./auctionResultGroupKey";
@@ -50,6 +53,21 @@ function lotText(ref: string, facts: Record<string, string>, extra: Part[]) {
   };
 }
 
+const LOT_COLUMNS: NotificationTargetColumn[] = [
+  { label: "경매장", value: (facts) => facts.auctionHouseName },
+  {
+    label: "출하일",
+    showFrom: "medium",
+    value: (facts) => shortDate(facts.shipmentDate),
+  },
+];
+
+const SHIPPED_POTS: NotificationTargetColumn = {
+  label: "출하 수량",
+  align: "right",
+  value: (facts) => pots(facts.quantity),
+};
+
 /**
  * Auction notifications open the item they point at; with several, the auction screens with the
  * filter that lists them.
@@ -64,6 +82,31 @@ export const auctionNotificationRenderers = {
         ...(date ? { from: date, to: date } : {}),
       }) as Route;
     },
+    openLabel: "경매 결과 보기",
+    summarize: ({ counts, attributes }) => ({
+      figures: [
+        { label: "결과", value: counts.results ?? 0, unit: "건" },
+        // Older notifications have no auto-match counts.
+        ...(counts.matched == null
+          ? []
+          : [{ label: "자동 연결", value: counts.matched, unit: "건" }]),
+        ...(counts.review == null
+          ? []
+          : [
+              {
+                label: "검토 필요",
+                value: counts.review,
+                unit: "건",
+                leftToDo: true,
+              },
+            ]),
+      ],
+      fields: [
+        { label: "경매장", value: attributes.auctionHouseName },
+        { label: "경매일", value: shortDate(attributes.auctionDate) },
+      ],
+      note: "알림을 받았을 때의 건수입니다. 지금 상태는 경매 결과에서 확인합니다.",
+    }),
     // `<houseId>:<date|none>`: the results screen opens that group directly.
     openTarget: ({ ref }) => {
       const [house, date] = ref.split(":");
@@ -89,6 +132,20 @@ export const auctionNotificationRenderers = {
   AUCTION_ROUND_FAILURE_INFERRED: {
     ...wording.AUCTION_ROUND_FAILURE_INFERRED,
     open: () => salesHref("auction", { waitingOnly: "true" }) as Route,
+    openLabel: "출하 품목 보기",
+    targetName: "출하 품목",
+    targetColumns: [
+      ...LOT_COLUMNS,
+      { ...SHIPPED_POTS, showFrom: "wide" },
+      {
+        label: "유찰 추정",
+        value: (facts) =>
+          present([
+            shortDate(facts.auctionDate),
+            pots(facts.failedQuantity),
+          ]).join(" · ") || undefined,
+      },
+    ],
     openTarget: ({ ref }) => lotHref(ref),
     describeTarget: ({ ref, facts }) =>
       lotText(ref, facts, [
@@ -102,6 +159,16 @@ export const auctionNotificationRenderers = {
   AUCTION_WINDOW_EXPIRED: {
     ...wording.AUCTION_WINDOW_EXPIRED,
     open: () => salesHref("auction", { reviewOnly: "true" }) as Route,
+    openLabel: "출하 품목 보기",
+    targetName: "출하 품목",
+    targetColumns: [
+      ...LOT_COLUMNS,
+      SHIPPED_POTS,
+      {
+        label: "기간 종료일",
+        value: (facts) => shortDate(facts.windowEndDate),
+      },
+    ],
     openTarget: ({ ref }) => lotHref(ref),
     describeTarget: ({ ref, facts }) =>
       lotText(ref, facts, [

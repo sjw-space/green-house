@@ -6,45 +6,31 @@ import { COMMON_ROUTES } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { InlineError } from "@/shared/ui/InlineError";
-import { StatusBadge, type StatusBadgeTone } from "@/shared/ui/StatusBadge";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import {
   countTargetStates,
   describeNotification,
   describeTargets,
   formatOccurredAt,
   notificationListHref,
+  sortTargets,
+  TARGET_STATE_BADGE,
   type NotificationTargetRow,
-} from "../lib/notificationView";
-import type { NotificationTargetState } from "../model/types";
+} from "../../lib/notificationView";
+import type { NotificationTargetState } from "../../model/types";
 import {
   useNotification,
   useNotificationTargets,
-} from "../model/useNotifications";
-import { useNotificationRenderers } from "./NotificationRenderersProvider";
+} from "../../model/useNotifications";
+import { useNotificationRenderers } from "../NotificationRenderersProvider";
 
 const DEFAULT_TIME_ZONE = "Asia/Seoul";
-
-/** Targets without anything to handle (NONE) carry no badge. */
-const STATE_BADGE: Partial<
-  Record<NotificationTargetState, { label: string; tone: StatusBadgeTone }>
-> = {
-  OPEN: { label: "남음", tone: "orange" },
-  CLOSED: { label: "처리됨", tone: "green" },
-  GONE: { label: "없어짐", tone: "gray" },
-};
-
-const STATE_ORDER: Record<NotificationTargetState, number> = {
-  OPEN: 0,
-  NONE: 1,
-  CLOSED: 2,
-  GONE: 3,
-};
 
 /**
  * What a notification with several targets is about: each target with where it stands now, so
  * the ones handled since show as handled. Each row opens its target.
  */
-export function NotificationDetailPage({ id }: { id: number }) {
+export function MobileNotificationDetail({ id }: { id: number }) {
   const renderers = useNotificationRenderers();
   const timeZone = useOptionalRuntimeContext()?.timeZone ?? DEFAULT_TIME_ZONE;
   const notification = useNotification(id);
@@ -75,9 +61,7 @@ export function NotificationDetailPage({ id }: { id: number }) {
   const listHref = notificationListHref(item, renderers);
   // What is left to handle comes first; the server keeps the recorded order within each state.
   const rows = targets.data
-    ? describeTargets(item.type, targets.data, renderers).sort(
-        (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state],
-      )
+    ? sortTargets(describeTargets(item.type, targets.data, renderers))
     : [];
   const counts = countTargetStates(rows);
 
@@ -85,7 +69,7 @@ export function NotificationDetailPage({ id }: { id: number }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-1 md:p-6">
       <Link
         href={COMMON_ROUTES.notifications}
-        className="-mb-2 flex h-11 w-fit items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground-subtle hover:bg-muted lg:hidden"
+        className="-mb-2 flex h-11 w-fit items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground-subtle hover:bg-muted"
       >
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
         알림
@@ -166,7 +150,7 @@ function TargetSummary({
 }
 
 function TargetRow({ row }: { row: NotificationTargetRow }) {
-  const badge = STATE_BADGE[row.state];
+  const badge = TARGET_STATE_BADGE[row.state];
   const done = row.state === "CLOSED" || row.state === "GONE";
   const content = (
     <>

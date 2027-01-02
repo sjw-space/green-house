@@ -1,7 +1,9 @@
 export { NotificationBell } from "./ui/NotificationBell";
 export { NotificationBellLink } from "./ui/NotificationBellLink";
-export { NotificationListPage } from "./ui/NotificationListPage";
-export { NotificationDetailPage } from "./ui/NotificationDetailPage";
+export {
+  NotificationDetailPage,
+  NotificationListPage,
+} from "./ui/NotificationPages";
 export { NotificationOpenPage } from "./ui/NotificationOpenPage";
 export { forgetPushDevice } from "./model/pushDevice";
 export { PushDeviceSync } from "./ui/PushDeviceSync";
@@ -11,6 +13,7 @@ export type {
   NotificationContent,
   NotificationRenderer,
   NotificationRenderers,
+  NotificationTargetColumn,
   NotificationTargetText,
   NotificationWording,
   NotificationWordings,
