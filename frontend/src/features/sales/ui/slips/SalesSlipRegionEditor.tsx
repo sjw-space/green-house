@@ -1,19 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import {
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFrame,
+  DialogNotice,
+  DialogSection,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { Button } from "@/shared/ui/primitives/button";
+import { useMarkEntered } from "@/shared/ui/primitives/dialog";
+import { Input } from "@/shared/ui/primitives/input";
 import type { SalesSlipPhotoInput } from "../../api/types";
-import type { PhotoRegionDraft } from "../../lib/photoRegions";
+import type { PhotoRegion, PhotoRegionDraft } from "../../lib/photoRegions";
 import { SalesSlipCropper } from "./SalesSlipCropper";
 
-const buttonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-input bg-white px-3 text-sm font-semibold whitespace-nowrap text-[#29422e] disabled:opacity-50";
+/** Of the photo's width or height. Smaller than this is not a slip. */
+const MIN_SIZE = 0.005;
+
+const REGION_FIELDS = [
+  ["x", "왼쪽"],
+  ["y", "위쪽"],
+  ["width", "너비"],
+  ["height", "높이"],
+] as const satisfies readonly (readonly [keyof PhotoRegion, string])[];
 
 export function SalesSlipRegionEditor({
   photo,
@@ -33,198 +44,173 @@ export function SalesSlipRegionEditor({
   onClose: () => void;
 }) {
   const [drafts, setDrafts] = useState(regions);
-  const [selected, setSelected] = useState<string | null>(
-    selectedId ?? regions[0]?.id ?? null,
-  );
-  const [drawing, setDrawing] = useState(!selectedId);
-  const current = drafts.find((region) => region.id === selected);
+  const applicable =
+    drafts.length > 0 &&
+    drafts.every(
+      ({ region }) => region.width >= MIN_SIZE && region.height >= MIN_SIZE,
+    );
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
+    <DialogFrame
+      title={regions.length ? "전표 영역 수정" : "직접 영역 선택"}
+      context="전표 전체가 들어오도록 사각형을 그리세요. 사각형 안쪽은 이동, 모서리는 크기 조절입니다."
+      width="max-w-5xl"
+      phoneBack="사진으로 등록"
+      form
+      holdOpen
+      saving={busy}
+      savingNote="전표 사진을 만드는 동안 닫을 수 없습니다."
+      error={error}
+      actions={
+        <Button
+          disabled={busy || !applicable}
+          onClick={() => void onApply(drafts)}
+        >
+          {busy
+            ? "전표 사진 만드는 중…"
+            : regions.length
+              ? "수정 적용"
+              : "선택한 영역 적용"}
+        </Button>
+      }
+      onClose={onClose}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col overflow-hidden bg-white"
-        phoneScreen={{
-          title: regions.length ? "전표 영역 수정" : "직접 영역 선택",
+      <RegionFields
+        photo={photo}
+        drafts={drafts}
+        setDrafts={setDrafts}
+        initialSelectedId={selectedId ?? regions[0]?.id ?? null}
+        initialDrawing={!selectedId}
+        busy={busy}
+      />
+    </DialogFrame>
+  );
+}
+
+function RegionFields({
+  photo,
+  drafts,
+  setDrafts,
+  initialSelectedId,
+  initialDrawing,
+  busy,
+}: {
+  photo: SalesSlipPhotoInput;
+  drafts: PhotoRegionDraft[];
+  setDrafts: (
+    next:
+      | PhotoRegionDraft[]
+      | ((current: PhotoRegionDraft[]) => PhotoRegionDraft[]),
+  ) => void;
+  initialSelectedId: string | null;
+  initialDrawing: boolean;
+  busy: boolean;
+}) {
+  const markEntered = useMarkEntered();
+  const [selected, setSelected] = useState(initialSelectedId);
+  const [drawing, setDrawing] = useState(initialDrawing);
+  const current = drafts.find((region) => region.id === selected);
+
+  function setSide(side: keyof PhotoRegion, percent: number) {
+    const value = percent / 100;
+    if (!Number.isFinite(value)) return;
+    setDrafts((items) =>
+      items.map((item) => {
+        if (item.id !== selected) return item;
+        const least = side === "width" || side === "height" ? MIN_SIZE : 0;
+        const region = {
+          ...item.region,
+          [side]: Math.max(least, Math.min(1, value)),
+        };
+        region.x = Math.min(region.x, 1 - region.width);
+        region.y = Math.min(region.y, 1 - region.height);
+        return { ...item, region };
+      }),
+    );
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <SegmentedControl
+          label="사각형으로 할 일"
+          value={drawing ? "draw" : "edit"}
+          disabled={busy}
+          options={[
+            { value: "draw", label: "새 영역 추가" },
+            {
+              value: "edit",
+              label: "전표 영역 수정",
+              disabled: drafts.length === 0,
+            },
+          ]}
+          onChange={(mode) => setDrawing(mode === "draw")}
+        />
+        <p className="text-meta text-label">
+          {drafts.length}개 ·{" "}
+          {drawing ? "빈 곳을 드래그해 전표 영역 선택" : "사각형을 선택해 수정"}
+        </p>
+        <Button
+          variant="destructive-outline"
+          className="ml-auto"
+          disabled={busy || !current || current.locked}
+          onClick={() => {
+            markEntered();
+            setDrafts((items) => items.filter((item) => item.id !== selected));
+            setSelected(null);
+          }}
+        >
+          선택 영역 제거
+        </Button>
+      </div>
+      <SalesSlipCropper
+        photo={photo}
+        regions={drafts}
+        selectedId={selected}
+        drawing={drawing}
+        disabled={busy}
+        onSelect={(id) => {
+          setSelected(id ?? null);
+          setDrawing(false);
         }}
-        onInteractOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => {
-          e.stopPropagation();
-          if (busy) e.preventDefault();
+        onChange={(next) => {
+          markEntered();
+          setDrafts(next);
         }}
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-[#dbe8dc] p-4 max-lg:border-b-0 max-lg:pt-3 max-lg:pb-0">
-          <div>
-            <DialogTitle className="text-lg font-bold max-lg:hidden">
-              {regions.length ? "전표 영역 수정" : "직접 영역 선택"}
-            </DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-[#526158] max-lg:mt-0">
-              전표 전체가 들어오도록 사각형을 그리세요. 사각형 안쪽은 이동,
-              모서리는 크기 조절입니다.
-            </DialogDescription>
-          </div>
-          <button
-            type="button"
-            className={`${buttonClass} max-lg:hidden`}
-            disabled={busy}
-            onClick={onClose}
-          >
-            닫기
-          </button>
-        </header>
-        <div className="min-h-0 space-y-3 overflow-y-auto p-4 max-lg:flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={drawing}
-              className={buttonClass}
-              disabled={busy}
-              onClick={() => setDrawing(true)}
-            >
-              새 영역 추가
-            </button>
-            <button
-              type="button"
-              aria-pressed={!drawing}
-              className={buttonClass}
-              disabled={busy || !drafts.length}
-              onClick={() => setDrawing(false)}
-            >
-              전표 영역 수정
-            </button>
-            <button
-              type="button"
-              className={buttonClass}
-              disabled={busy || !current || current.locked}
-              onClick={() => {
-                setDrafts((items) =>
-                  items.filter((item) => item.id !== selected),
-                );
-                setSelected(null);
-              }}
-            >
-              선택 영역 제거
-            </button>
-            <span className="text-xs text-[#526158]">
-              {drafts.length}개 ·{" "}
-              {drawing
-                ? "빈 곳을 드래그해 전표 영역 선택"
-                : "사각형을 선택해 수정"}
-            </span>
-          </div>
-          <SalesSlipCropper
-            photo={photo}
-            regions={drafts}
-            selectedId={selected}
-            drawing={drawing}
-            disabled={busy}
-            onSelect={(id) => {
-              setSelected(id ?? null);
-              setDrawing(false);
-            }}
-            onChange={setDrafts}
-            onCreated={(id) => {
-              setSelected(id);
-              setDrawing(false);
-            }}
-          />
-          {current ? (
-            <fieldset
-              disabled={busy || current.locked}
-              className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-            >
-              <legend className="mb-2 text-sm font-semibold">
-                선택 영역 위치·크기 (%)
-              </legend>
-              {(
-                [
-                  ["x", "왼쪽"],
-                  ["y", "위쪽"],
-                  ["width", "너비"],
-                  ["height", "높이"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="text-xs text-[#526158]">
-                  {label}
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    value={Math.round(current.region[key] * 1000) / 10}
-                    onChange={(event) => {
-                      const value = Number(event.target.value) / 100;
-                      if (!Number.isFinite(value)) return;
-                      setDrafts((items) =>
-                        items.map((item) => {
-                          if (item.id !== selected) return item;
-                          const r = {
-                            ...item.region,
-                            [key]: Math.max(
-                              key === "width" || key === "height" ? 0.005 : 0,
-                              Math.min(1, value),
-                            ),
-                          };
-                          r.x = Math.min(r.x, 1 - r.width);
-                          r.y = Math.min(r.y, 1 - r.height);
-                          return { ...item, region: r };
-                        }),
-                      );
-                    }}
-                    className="mt-1 h-9 w-full rounded border border-input px-2 text-sm"
-                  />
-                </label>
-              ))}
-            </fieldset>
-          ) : null}
-          {current?.locked ? (
-            <p className="text-xs text-[#526158]">
+        onCreated={(id) => {
+          setSelected(id);
+          setDrawing(false);
+        }}
+      />
+      {current ? (
+        <DialogSection title="선택 영역 위치·크기 (%)">
+          <fieldset disabled={busy || current.locked}>
+            <CardFields className="[--card-label:52px]">
+              <CardRow columns={2}>
+                {REGION_FIELDS.map(([side, label]) => (
+                  <FormField key={side} label={label}>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      value={Math.round(current.region[side] * 1000) / 10}
+                      onChange={(event) =>
+                        setSide(side, Number(event.target.value))
+                      }
+                    />
+                  </FormField>
+                ))}
+              </CardRow>
+            </CardFields>
+          </fieldset>
+          {current.locked ? (
+            <DialogNotice>
               저장 완료 또는 저장 결과 확인 중인 전표는 영역을 변경할 수
               없습니다.
-            </p>
+            </DialogNotice>
           ) : null}
-          {error ? (
-            <p role="alert" className="text-sm text-[#9b341e]">
-              {error}
-            </p>
-          ) : null}
-        </div>
-        <DialogActions
-          flush
-          className="flex justify-end gap-2 border-t border-[#dbe8dc] p-4"
-        >
-          <button
-            type="button"
-            disabled={busy}
-            className={`${buttonClass} max-lg:hidden`}
-            onClick={onClose}
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            disabled={
-              busy ||
-              !drafts.length ||
-              drafts.some(
-                (d) => d.region.width < 0.005 || d.region.height < 0.005,
-              )
-            }
-            className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
-            onClick={() => void onApply(drafts)}
-          >
-            {busy
-              ? "전표 사진 만드는 중…"
-              : regions.length
-                ? "수정 적용"
-                : "선택한 영역 적용"}
-          </button>
-        </DialogActions>
-      </DialogContent>
-    </Dialog>
+        </DialogSection>
+      ) : null}
+    </>
   );
 }

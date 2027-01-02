@@ -6,6 +6,7 @@ import CropperImage from "@cropper/element-image";
 import CropperHandle from "@cropper/element-handle";
 import CropperSelection from "@cropper/element-selection";
 import { createUuid } from "@/shared/lib/id";
+import { InlineError } from "@/shared/ui/InlineError";
 import type { SalesSlipPhotoInput } from "../../api/types";
 import {
   parsePhotoRegion,
@@ -80,17 +81,24 @@ export function SalesSlipCropper({
       <div
         ref={host}
         aria-label="전표 영역 편집"
-        className="relative mx-auto max-w-full overflow-hidden rounded bg-muted ring-1 ring-[#d5e1d8]"
-        style={{ width: `min(100%, ${620 * ratio}px)`, aspectRatio: ratio }}
+        className="relative mx-auto max-w-full overflow-hidden bg-panel outline outline-border"
+        style={{
+          // No higher than leaves the numbers below it in sight.
+          width: `min(100%, ${ratio} * min(620px, max(20rem, 100dvh - 20.5rem)))`,
+          aspectRatio: ratio,
+        }}
       />
       {failure ? (
-        <p role="alert" className="text-sm text-[#9b341e]">
+        <InlineError>
           원본 사진을 불러오지 못했습니다. 창을 닫고 다시 시도해주세요.
-        </p>
+        </InlineError>
       ) : null}
     </>
   );
 }
+
+/** `--primary`. Cropper takes a colour, not a variable. */
+const REGION_COLOR = "#14803e";
 
 /** Cropper owns live geometry. React receives selection changes and completed gestures only. */
 function createRegionCropper(
@@ -101,7 +109,7 @@ function createRegionCropper(
 ): Controller {
   const canvas = new CropperCanvas();
   canvas.style.cssText = "width:100%;height:100%;touch-action:none;";
-  canvas.themeColor = "#159447";
+  canvas.themeColor = REGION_COLOR;
   const image = new CropperImage();
   image.src = `data:${photo.contentType};base64,${photo.contentBase64}`;
   image.alt = "전표 영역을 선택할 원본 사진";
@@ -133,7 +141,7 @@ function createRegionCropper(
     canvas.append(box);
     box.setAttribute("action", "move");
     box.$addStyles(
-      ":host{outline:2px solid #159447!important;background:rgb(21 148 71 / 7%)}:host([active]){background:rgb(21 148 71 / 15%)}",
+      `:host{outline:2px solid ${REGION_COLOR}!important;background:rgb(20 128 62 / 7%)}:host([active]){background:rgb(20 128 62 / 15%)}`,
     );
     const move = new CropperHandle();
     move.action = "move";
@@ -142,6 +150,7 @@ function createRegionCropper(
     for (const action of ["n", "e", "s", "w", "nw", "ne", "sw", "se"]) {
       const handle = new CropperHandle();
       handle.action = `${action}-resize`;
+      handle.themeColor = REGION_COLOR;
       // Screen-pixel hit areas remain usable as the image changes size.
       box.append(handle);
       handle.$addStyles(
@@ -149,8 +158,11 @@ function createRegionCropper(
       );
     }
     const label = document.createElement("span");
-    label.style.cssText =
-      "position:absolute;left:5px;top:3px;color:#075c2b;background:white;border-radius:3px;padding:0 4px;font-size:12px;font-weight:700;pointer-events:none;";
+    // As the numbers on the photo in the window behind it (`SalesSlipSourceRegions`).
+    label.className =
+      "pointer-events-none absolute top-0 left-0 size-5 bg-primary text-center text-meta leading-5 font-semibold text-white";
+    // Cropper hides what is in the boxes that are not chosen.
+    label.style.visibility = "visible";
     box.append(label);
     boxes.set(id, box);
     return box;
