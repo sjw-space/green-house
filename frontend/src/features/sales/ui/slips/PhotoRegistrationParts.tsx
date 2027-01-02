@@ -303,7 +303,7 @@ export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
           읽으려면 다시 읽어 입력을 눌러주세요.
         </p>
       ) : null}
-      {entry.pendingPayload ? (
+      {entry.pendingPayload && entry.save !== "saving" ? (
         <p role="status" className="mt-3 text-sm text-[#9b4f19]">
           저장 여부를 확인하지 못했습니다. 다시 저장을 눌러 결과를 확인하세요.
         </p>
