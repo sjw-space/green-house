@@ -78,7 +78,7 @@ export function PhoneBedPager({
         className="min-w-0 flex-1 self-stretch text-center text-sm leading-[2.625rem] font-semibold whitespace-nowrap"
       >
         {active ? `${active.houseNumber}동 ${active.number}다이` : ""}{" "}
-        <span className="text-meta font-normal text-label">
+        <span className="text-meta font-normal text-muted-foreground">
           {stops ? "검색 " : ""}
           {position >= 0 ? `${position + 1} / ` : ""}
           {counted.length}

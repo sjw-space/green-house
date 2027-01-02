@@ -200,7 +200,7 @@ export function MobilePhotoRegistration({
                       <img
                         src={photoDataUrl(entry)}
                         alt=""
-                        className="size-11 shrink-0 border border-border bg-muted object-cover"
+                        className="size-11 shrink-0 border border-border bg-panel object-cover"
                       />
                       <span className="min-w-0 flex-1">
                         <span
@@ -454,7 +454,7 @@ function PaperStrip({ src, onOpen }: { src: string; onOpen: () => void }) {
   return (
     <div
       ref={ref}
-      className="h-30 overflow-y-auto overscroll-contain border border-border bg-muted"
+      className="h-30 overflow-y-auto overscroll-contain border border-border bg-panel"
     >
       <button
         type="button"

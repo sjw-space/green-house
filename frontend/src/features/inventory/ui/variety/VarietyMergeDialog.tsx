@@ -158,7 +158,10 @@ export function VarietyMergeDialog({
         />
       ) : !sides ? (
         previewQuery.isError ? null : (
-          <p role="status" className="py-6 text-center text-sm text-label">
+          <p
+            role="status"
+            className="py-6 text-center text-sm text-muted-foreground"
+          >
             두 품종을 비교하는 중입니다.
           </p>
         )
@@ -226,7 +229,7 @@ function SideCard({
         side.keepable && "cursor-pointer",
       )}
     >
-      <span className="text-meta text-label">
+      <span className="text-meta text-muted-foreground">
         {[side.code, side.genus, side.active ? "" : "비활성"]
           .filter(Boolean)
           .join(" · ")}
@@ -273,7 +276,7 @@ function SideCard({
 function SideLine({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex justify-between gap-2 text-sm">
-      <span className="text-label">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span className="tabular-nums">{value}</span>
     </span>
   );
@@ -294,13 +297,16 @@ function Effects({
         <tbody>
           {mergeEffects(kept, merged).map((effect) => (
             <tr key={effect.label}>
-              <th scope="row" className="w-1/3 font-normal text-label">
+              <th
+                scope="row"
+                className="w-1/3 font-normal text-muted-foreground"
+              >
                 {effect.label}
               </th>
               <td className="py-1.5 text-right break-words">
                 {effect.before ? (
                   <>
-                    <del className="font-normal text-label">
+                    <del className="font-normal text-muted-foreground">
                       {effect.before}
                     </del>{" "}
                     <span className="font-semibold">{effect.after}</span>
@@ -359,7 +365,7 @@ function GenusCheck({
         <tbody>
           {rows.map((row) => (
             <tr key={row.label}>
-              <th scope="row" className="font-normal text-label">
+              <th scope="row" className="font-normal text-muted-foreground">
                 {row.label}
               </th>
               {row.values.map((value, index) => (

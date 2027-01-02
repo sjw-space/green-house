@@ -1,6 +1,7 @@
 ﻿import { ORCHID_BLOCK_COLORS } from "@/entities/farm/orchidBlock";
 import { getOrchidVarietyColor } from "@/entities/farm/orchidColors";
 import type { FarmZoomLevel, HouseStatusSummary } from "@/entities/farm/types";
+import { AGE_COLORS, OTHER_VARIETIES_COLOR } from "@/shared/config/colors";
 import type { FarmStatusColorMode } from "../model/types";
 
 export const farmStatusZoomOrder: FarmZoomLevel[] = [
@@ -31,15 +32,7 @@ export function zoomLabel(level: FarmZoomLevel): string {
   }[level];
 }
 
-/** From no age to five years and older. */
-export const AGE_COLORS = [
-  { fill: "#c4b5fd", border: "#a78bfa" },
-  { fill: "#a78bfa", border: "#8b5cf6" },
-  { fill: "#8b5cf6", border: "#6d28d9" },
-  { fill: "#6d28d9", border: "#4c1d95" },
-];
 const AGE_LABELS = ["년생 미지정", "1~2년생", "3~4년생", "5년생 이상"];
-const OTHER_COLORS = { fill: "#94a3b8", border: "#64748b" };
 
 export type ColorLegendItem = { fill: string; border: string; label: string };
 
@@ -82,11 +75,11 @@ export function getColorLegendItems(
   }));
   if (varieties.length > visibleVarieties.length) {
     visibleVarieties.push({
-      ...OTHER_COLORS,
+      ...OTHER_VARIETIES_COLOR,
       label: `외 ${varieties.length - visibleVarieties.length}개`,
     });
   }
   return visibleVarieties.length > 0
     ? visibleVarieties
-    : [{ ...OTHER_COLORS, label: "품종 없음" }];
+    : [{ ...OTHER_VARIETIES_COLOR, label: "품종 없음" }];
 }

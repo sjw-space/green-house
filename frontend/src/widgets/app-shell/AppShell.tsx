@@ -95,8 +95,8 @@ function NavItem({
       }}
       className={`grid grid-cols-[1.5rem_minmax(0,1fr)] items-center overflow-hidden rounded-md px-1 py-3 text-sm font-medium transition-colors ${
         active
-          ? "bg-[#2f8f4e] text-white"
-          : "text-[#dcebe0] hover:bg-white/10 hover:text-white"
+          ? "bg-primary text-white"
+          : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
       } gap-3`}
     >
       <span className="flex h-6 w-6 items-center justify-center">
@@ -133,7 +133,7 @@ function SalesSubNavItem({
       className={`block overflow-hidden rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
         active
           ? "bg-white/12 text-white"
-          : "text-[#c8d8cd] hover:bg-white/10 hover:text-white"
+          : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
       }`}
     >
       {label}
@@ -152,7 +152,7 @@ function SubNavFlyout({
 }) {
   return (
     <div
-      className={`absolute top-0 left-full z-10 ml-2 min-w-30 rounded-md border border-white/10 bg-[#003b1f] p-2 shadow-xl transition-[opacity,transform] duration-150 ease-out ${
+      className={`absolute top-0 left-full z-10 ml-2 min-w-30 rounded-md border border-white/10 bg-sidebar p-2 shadow-xl transition-[opacity,transform] duration-150 ease-out ${
         open
           ? "pointer-events-auto translate-x-0 opacity-100"
           : "pointer-events-none translate-x-1 opacity-0 group-focus-within/nav-item:pointer-events-auto group-focus-within/nav-item:translate-x-0 group-focus-within/nav-item:opacity-100 group-hover/nav-item:pointer-events-auto group-hover/nav-item:translate-x-0 group-hover/nav-item:opacity-100"
@@ -306,12 +306,12 @@ export function AppShell({
   return (
     <NotificationRenderersProvider renderers={notificationRenderers}>
       <div
-        className="app-shell-root relative flex bg-muted"
+        className="app-shell-root relative flex bg-background"
         style={demoMode ? { height: "100%" } : undefined}
       >
         {pushSync}
         <aside
-          className={`app-shell-sidebar sticky top-0 z-750 hidden shrink-0 flex-col bg-[#003b1f] px-2 py-4 transition-[width,box-shadow] duration-200 lg:flex lg:max-2xl:absolute lg:max-2xl:left-0 ${
+          className={`app-shell-sidebar sticky top-0 z-750 hidden shrink-0 flex-col bg-sidebar px-2 py-4 transition-[width,box-shadow] duration-200 lg:flex lg:max-2xl:absolute lg:max-2xl:left-0 ${
             sidebarCollapsed ? "w-12 cursor-pointer" : "w-44"
           } ${sidebarCollapsed ? "" : "lg:max-2xl:shadow-xl"}`}
           style={demoMode ? { height: "100%" } : undefined}
@@ -353,7 +353,7 @@ export function AppShell({
               <Image src="/flower.png" alt="Logo" width={40} height={40} />
               {sidebarCollapsed ? (
                 <button
-                  className="absolute flex h-10 w-10 items-center justify-center rounded-md bg-[#003b1f]/85 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute flex h-10 w-10 items-center justify-center rounded-md bg-sidebar/85 text-white opacity-0 transition-opacity group-hover:opacity-100"
                   type="button"
                   aria-label="사이드바 펼치기"
                   title="펼치기"
@@ -380,12 +380,12 @@ export function AppShell({
                 <p className="text-base leading-none font-semibold whitespace-nowrap text-white">
                   농장
                 </p>
-                <p className="mt-2 text-xs whitespace-nowrap text-[#c8d8cd]">
+                <p className="mt-2 text-xs whitespace-nowrap text-sidebar-foreground">
                   관리 시스템
                 </p>
               </div>
               <button
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#dcebe0] hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-white/10 hover:text-white"
                 type="button"
                 aria-label="사이드바 접기"
                 title="접기"

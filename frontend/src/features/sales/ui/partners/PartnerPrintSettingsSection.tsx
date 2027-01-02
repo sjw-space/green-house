@@ -195,7 +195,7 @@ function PrintSettingsDialog({
     >
       {!draft ? (
         loadError ? null : (
-          <p className="text-sm text-label">불러오는 중</p>
+          <p className="text-sm text-muted-foreground">불러오는 중</p>
         )
       ) : !auctionHouse ? (
         <p className="text-sm">일반 판매 전표는 기본 A5 양식을 사용합니다.</p>

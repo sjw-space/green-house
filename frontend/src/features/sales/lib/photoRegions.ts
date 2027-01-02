@@ -83,7 +83,7 @@ export async function cropSalesPhotoRegions(
       canvas.height = turns % 2 ? crop.width : crop.height;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("전표 사진을 만들지 못했습니다.");
-      context.fillStyle = "#ffffff";
+      context.fillStyle = "white";
       context.fillRect(0, 0, canvas.width, canvas.height);
       if (turns === 1) context.translate(crop.height, 0);
       else if (turns === 2) context.translate(crop.width, crop.height);

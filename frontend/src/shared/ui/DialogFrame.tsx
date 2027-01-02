@@ -171,7 +171,7 @@ export function DialogWindow({
                 back: phoneBack,
                 className: phoneScreenBarClassName,
                 action: phoneContext && (
-                  <span className="mr-2.5 min-w-0 flex-1 truncate text-right text-meta text-label">
+                  <span className="mr-2.5 min-w-0 flex-1 truncate text-right text-meta text-muted-foreground">
                     {phoneContext}
                   </span>
                 ),
@@ -223,7 +223,7 @@ export function DialogTitleBar({
       </DialogTitle>
       {context ? (
         <DialogDescription
-          className="min-w-0 flex-1 text-meta text-label lg:truncate"
+          className="min-w-0 flex-1 text-meta text-muted-foreground lg:truncate"
           title={typeof context === "string" ? context : undefined}
         >
           {context}
@@ -232,7 +232,7 @@ export function DialogTitleBar({
         <span className="flex-1" />
       )}
       <DialogClose
-        className="flex size-8 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 max-lg:hidden"
+        className="flex size-8 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-50 max-lg:hidden"
         disabled={saving}
       >
         <XIcon className="size-4" aria-hidden="true" />
@@ -328,7 +328,7 @@ export function DialogFootBar({
         </InlineError>
       ) : null}
       {note ? (
-        <p className="shrink-0 border-t border-border px-4 pt-2 text-meta text-label lg:hidden">
+        <p className="shrink-0 border-t border-border px-4 pt-2 text-meta text-muted-foreground lg:hidden">
           {note}
         </p>
       ) : null}
@@ -342,7 +342,7 @@ export function DialogFootBar({
         )}
       >
         {line ? (
-          <p className="min-w-0 flex-1 text-meta text-label max-lg:hidden">
+          <p className="min-w-0 flex-1 text-meta text-muted-foreground max-lg:hidden">
             {line}
           </p>
         ) : null}
@@ -412,7 +412,7 @@ export function FactItem({
         wide && "basis-full",
       )}
     >
-      <dt className="text-meta text-label">{label}</dt>
+      <dt className="text-meta text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "font-semibold break-words tabular-nums",
@@ -472,9 +472,9 @@ export function DialogSection({
 }
 
 const NOTICE_TONES = {
-  good: "border-[#a9cfb4] bg-success-soft text-primary-strong",
-  info: "border-[#b5cce6] bg-info-soft text-info",
-  warning: "border-[#e3c48f] bg-warning-soft text-warning",
+  good: "border-input bg-accent text-primary-strong",
+  info: "border-info-border bg-info-soft text-info",
+  warning: "border-warning-border bg-warning-soft text-warning",
   bad: "border-destructive-border bg-destructive-soft text-destructive",
 } as const;
 
@@ -487,7 +487,11 @@ export function DialogNotice({
   children: ReactNode;
 }) {
   if (tone === "plain")
-    return <div className="text-meta break-keep text-label">{children}</div>;
+    return (
+      <div className="text-meta break-keep text-muted-foreground">
+        {children}
+      </div>
+    );
   return (
     <div
       className={cn(
@@ -562,7 +566,7 @@ export function DialogTable({
     >
       <table
         className={cn(
-          "w-full border-separate border-spacing-0 text-left text-sm [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:px-3 [&_:is(td,th):first-child]:pl-0 [&_:is(td,th):last-child]:pr-0 [&_tbody_:is(td,th)]:h-9 [&_tbody_:is(td,th)]:tabular-nums [&_thead_:is(td,th)]:h-7.5 [&_thead_:is(td,th)]:text-meta [&_thead_:is(td,th)]:font-normal [&_thead_:is(td,th)]:whitespace-nowrap [&_thead_:is(td,th)]:text-label",
+          "w-full border-separate border-spacing-0 text-left text-sm [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:px-3 [&_:is(td,th):first-child]:pl-0 [&_:is(td,th):last-child]:pr-0 [&_tbody_:is(td,th)]:h-9 [&_tbody_:is(td,th)]:tabular-nums [&_thead_:is(td,th)]:h-7.5 [&_thead_:is(td,th)]:text-meta [&_thead_:is(td,th)]:font-normal [&_thead_:is(td,th)]:whitespace-nowrap [&_thead_:is(td,th)]:text-muted-foreground",
           (stickyHead || scroll) &&
             "[&_thead_:is(td,th)]:sticky [&_thead_:is(td,th)]:top-0 [&_thead_:is(td,th)]:z-1 [&_thead_:is(td,th)]:bg-white",
           className,
@@ -592,7 +596,9 @@ export function RowNo({
   className?: string;
 }) {
   return (
-    <td className={cn("text-right text-label", className)}>{index + 1}</td>
+    <td className={cn("text-right text-muted-foreground", className)}>
+      {index + 1}
+    </td>
   );
 }
 
@@ -620,7 +626,10 @@ export function DialogStatus({
       onClose={onClose}
     >
       {error ? null : (
-        <p role="status" className="py-6 text-center text-sm text-label">
+        <p
+          role="status"
+          className="py-6 text-center text-sm text-muted-foreground"
+        >
           {loading}
         </p>
       )}

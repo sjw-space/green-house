@@ -29,14 +29,14 @@ export default function SelectedOrchidGroupsInfo({
       data-testid="multi-selection-info"
     >
       <div className="shrink-0">
-        <p className="text-meta text-label">선택한 난 묶음</p>
+        <p className="text-meta text-muted-foreground">선택한 난 묶음</p>
         <p className="text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
           {orchidGroups.length}개 · {totalQuantity.toLocaleString("ko-KR")}분
         </p>
       </div>
 
       {empty ? (
-        <p className="min-w-0 flex-1 truncate text-sm text-label">
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           목록이나 배치도에서 난 묶음을 선택하세요.
         </p>
       ) : (
@@ -60,7 +60,7 @@ export default function SelectedOrchidGroupsInfo({
               </div>
               <button
                 aria-label={`${orchidGroup.varietyName} 선택 해제`}
-                className="flex size-8 items-center justify-center rounded-sm text-foreground-subtle outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex size-8 items-center justify-center rounded-sm text-foreground-subtle outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
                 onClick={() => onRemove(orchidGroup.id)}
                 type="button"
               >

@@ -313,12 +313,12 @@ function ArrivalQuantity({
     onChange(String(Math.min(pendingQuantity, Math.max(1, quantity + by))));
   }
   const stepClassName =
-    "flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:w-12";
+    "flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset max-lg:w-12";
   return (
     <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 max-lg:gap-y-1.5">
       <label
         htmlFor={id}
-        className="text-meta text-label max-lg:flex-1 max-lg:text-[0.9375rem] lg:w-full"
+        className="text-meta text-muted-foreground max-lg:flex-1 max-lg:text-[0.9375rem] lg:w-full"
       >
         도착 수량
       </label>
@@ -359,7 +359,7 @@ function ArrivalQuantity({
       <p
         id={`${id}-left`}
         className={cn(
-          "min-w-0 text-meta break-keep text-label",
+          "min-w-0 text-meta break-keep text-muted-foreground",
           quantity > pendingQuantity && "text-destructive",
         )}
       >

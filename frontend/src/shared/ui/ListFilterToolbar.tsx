@@ -129,7 +129,7 @@ export function ListFilterToolbar({
               (keyword.length > 0 || appliedKeyword.length > 0) ? (
                 <button
                   aria-label="검색어 조건 해제"
-                  className="absolute top-1/2 right-1 z-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-neutral hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong lg:right-8.5 lg:h-7 lg:w-7"
+                  className="absolute top-1/2 right-1 z-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong lg:right-8.5 lg:h-7 lg:w-7"
                   type="button"
                   onClick={() => {
                     onClearKeyword();
@@ -148,7 +148,7 @@ export function ListFilterToolbar({
               className={cn(
                 "shrink-0 border border-input bg-white px-0 text-foreground-subtle hover:bg-panel max-lg:-ml-px max-lg:h-11 max-lg:w-11 max-lg:rounded-none lg:absolute lg:top-0.5 lg:right-0.5 lg:z-2 lg:mt-0 lg:h-7 lg:border-0",
                 hasAppliedSearch &&
-                  "max-lg:bg-secondary max-lg:text-primary-strong",
+                  "max-lg:bg-accent max-lg:text-primary-strong",
               )}
               disabled={loading}
             />

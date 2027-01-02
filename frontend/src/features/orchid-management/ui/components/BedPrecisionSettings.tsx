@@ -97,7 +97,7 @@ export default function BedPrecisionSettings({
           type="button"
           onClick={() => setExpanded((value) => !value)}
         >
-          <Settings2 className="h-4 w-4 shrink-0 text-success" />
+          <Settings2 className="h-4 w-4 shrink-0 text-primary" />
           <span className="text-sm font-bold">다이 정밀 설정</span>
           <span className="truncate text-xs text-muted-foreground">
             {zone.name} / 규칙 {profile?.capacities.length ?? 0}개
@@ -187,7 +187,7 @@ export default function BedPrecisionSettings({
           </div>
           {editing ? (
             <button
-              className="mt-3 flex items-center gap-1 rounded-md border border-dashed border-[#9fc9a8] px-3 py-2 text-xs font-semibold text-success"
+              className="mt-3 flex items-center gap-1 rounded-md border border-dashed border-[#9fc9a8] px-3 py-2 text-xs font-semibold text-primary"
               type="button"
               onClick={() =>
                 setDraft((currentDraft) =>

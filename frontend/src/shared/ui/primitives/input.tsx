@@ -6,7 +6,7 @@ import { useFieldPlaceholder } from "@/shared/ui/CardFields";
 
 /** Shared control surface for text inputs, native selects and textareas. */
 const controlClassName =
-  "w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm font-normal text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:ring-destructive/30";
+  "w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm font-normal text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:ring-destructive/30";
 
 function Input({
   className,

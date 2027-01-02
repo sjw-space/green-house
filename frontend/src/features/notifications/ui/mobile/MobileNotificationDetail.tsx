@@ -53,7 +53,7 @@ export function MobileNotificationDetail({ id }: { id: number }) {
           알림을 찾을 수 없습니다. 이미 정리된 알림일 수 있습니다.
         </InlineError>
         <Link
-          className="text-base font-medium text-accent-foreground underline"
+          className="text-base font-medium text-primary-strong underline"
           href={COMMON_ROUTES.home}
         >
           대시보드로 가기

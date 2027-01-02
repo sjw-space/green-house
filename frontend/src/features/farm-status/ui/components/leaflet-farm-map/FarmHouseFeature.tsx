@@ -14,13 +14,13 @@ import {
   getOrchidVarietyColor,
   getTextColorForHex,
 } from "@/entities/farm/orchidColors";
+import { AGE_COLORS, THEME_COLORS, WHITE } from "@/shared/config/colors";
 import type {
   FarmStatusColorMode,
   FarmStatusFilterMatches,
   SelectedFarmStatusOrchidGroup,
   SelectedTarget,
 } from "../../../model/types";
-import { AGE_COLORS } from "../../../lib/farmStatusView";
 import {
   BED_VISIBLE_ZOOM,
   ORCHID_VISIBLE_ZOOM,
@@ -51,8 +51,8 @@ import {
 const SELECTED = ORCHID_BLOCK_COLORS.SELECTED;
 const MUTED = ORCHID_BLOCK_COLORS.MUTED;
 /** Around what a search found: the pale blocks would not stand out from the grey ones. */
-const FOUND_BORDER = "#14803e";
-const LINE = "#d7ddd4";
+const FOUND_BORDER = THEME_COLORS.primary;
+const LINE = THEME_COLORS.border;
 
 export function FarmHouseFeature({
   geometry,
@@ -138,11 +138,7 @@ export function FarmHouseFeature({
         }}
         pathOptions={{
           color: selected ? SELECTED.border : matched ? LINE : MUTED.border,
-          fillColor: selected
-            ? SELECTED.fill
-            : matched
-              ? "#ffffff"
-              : MUTED.fill,
+          fillColor: selected ? SELECTED.fill : matched ? WHITE : MUTED.fill,
           fillOpacity: 1,
           weight: selected ? 3 : 1,
         }}
@@ -387,11 +383,7 @@ function FarmZoneFeature({
         }}
         pathOptions={{
           color: selected ? SELECTED.border : LINE,
-          fillColor: selected
-            ? SELECTED.fill
-            : matched
-              ? "#ffffff"
-              : MUTED.fill,
+          fillColor: selected ? SELECTED.fill : matched ? WHITE : MUTED.fill,
           fillOpacity: 1,
           weight: selected ? 3 : 1,
         }}
@@ -422,10 +414,10 @@ function FarmZoneFeature({
             const icon = showOrchidLabels
               ? createOrchidBlockIcon({
                   color: matchedGroup
-                    ? getTextColorForHex(colors.fill) === "#FFFFFF"
-                      ? "#ffffff"
-                      : "#17251b"
-                    : "#5f6b63",
+                    ? getTextColorForHex(colors.fill) === "white"
+                      ? WHITE
+                      : THEME_COLORS.foreground
+                    : THEME_COLORS["muted-foreground"],
                   fontScale,
                   group,
                   height: rect.height * scale,

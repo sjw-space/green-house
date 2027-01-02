@@ -7,7 +7,7 @@ import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { Textarea } from "@/shared/ui/primitives/textarea";
 
 /** A label over its field, in the panel beside the plan of beds. */
-export const PANEL_FIELD_CLASS = "text-meta font-normal text-label";
+export const PANEL_FIELD_CLASS = "text-meta font-normal text-muted-foreground";
 
 export default function TextField({
   disabled = false,

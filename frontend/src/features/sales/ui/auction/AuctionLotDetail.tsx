@@ -552,7 +552,7 @@ export function AuctionLotDetail({
                     ? "확인 중…"
                     : "실제 유찰로 확인"}
                 </span>
-                <span className="mt-0.5 block text-sm text-success-soft">
+                <span className="mt-0.5 block text-sm text-accent">
                   이 수량이 실제로 유찰된 것으로 고정합니다.
                 </span>
               </button>

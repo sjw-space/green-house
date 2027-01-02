@@ -33,7 +33,9 @@ export function WorkTypeList({
             aria-label={title}
             className="not-first:mt-1.5 not-first:border-t not-first:border-border-subtle"
           >
-            <h3 className="px-4 pt-2 pb-1 text-meta text-label">{title}</h3>
+            <h3 className="px-4 pt-2 pb-1 text-meta text-muted-foreground">
+              {title}
+            </h3>
             {items.map((workType) => {
               const active = workType.id === selected?.id;
               return (

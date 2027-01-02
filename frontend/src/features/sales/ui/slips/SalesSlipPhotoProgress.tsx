@@ -120,7 +120,7 @@ export function SalesSlipPhotoProgress({
         <PopoverTrigger
           type="button"
           title="작업 내역 보기"
-          className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-[#8cc9a1] bg-[#e3f3e7] px-3 whitespace-nowrap text-[#17492a] hover:bg-[#d6ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 max-lg:flex-1 lg:rounded-sm lg:border-[#b5cce6] lg:bg-info-soft lg:text-info lg:hover:bg-[#dbe8f7]"
+          className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-input bg-accent px-3 whitespace-nowrap text-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 max-lg:flex-1 lg:rounded-sm lg:border-info-border lg:bg-info-soft lg:text-info lg:hover:border-info"
         >
           <LoaderCircle
             className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -164,7 +164,7 @@ export function SalesSlipPhotoProgress({
             </p>
           ) : null}
           {reading && readingProgressUnavailable ? (
-            <p className="text-[#835719]">
+            <p className="text-warning">
               세부 진행 상태를 불러오지 못했습니다. 자동 입력 결과를 기다리고
               있습니다.
             </p>
@@ -184,20 +184,20 @@ export function SalesSlipPhotoProgress({
                       type="button"
                       onClick={() => onSelectPhoto(photo.id)}
                       title={photo.fileName}
-                      className="block max-w-full truncate rounded border border-[#bedfc7] bg-white px-2 py-0.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:py-2"
+                      className="block max-w-full truncate rounded border border-input bg-white px-2 py-0.5 hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:py-2"
                     >
                       {photo.fileName}
                     </button>
                   ) : (
                     <span
                       title={photo.fileName}
-                      className="block max-w-full truncate rounded border border-[#bedfc7] bg-white px-2 py-0.5"
+                      className="block max-w-full truncate rounded border border-input bg-white px-2 py-0.5"
                     >
                       {photo.fileName}
                     </span>
                   )}
                   {rereading.includes(photo.id) ? (
-                    <span className="shrink-0 text-[#835719]">
+                    <span className="shrink-0 text-warning">
                       큰 사진으로 다시 읽는 중
                     </span>
                   ) : null}
@@ -211,7 +211,7 @@ export function SalesSlipPhotoProgress({
                 <li key={line.key} className="flex gap-2">
                   <time
                     dateTime={line.at}
-                    className="shrink-0 text-[#526158] tabular-nums"
+                    className="shrink-0 text-muted-foreground tabular-nums"
                   >
                     {clock.format(new Date(line.at))}
                   </time>
@@ -225,7 +225,7 @@ export function SalesSlipPhotoProgress({
       {onCancel ? (
         <button
           type="button"
-          className="h-8 shrink-0 rounded-md border border-input bg-white px-3 font-semibold text-[#29422e] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 lg:rounded-sm lg:font-normal lg:text-foreground"
+          className="h-8 shrink-0 rounded-md border border-input bg-white px-3 font-semibold text-foreground-subtle hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 lg:rounded-sm lg:font-normal lg:text-foreground"
           onClick={onCancel}
         >
           읽기 중지

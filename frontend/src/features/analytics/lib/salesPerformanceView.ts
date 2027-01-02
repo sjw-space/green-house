@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "@/shared/config/colors";
 import type {
   SalesPerformanceGroupBy,
   SalesType,
@@ -36,10 +37,9 @@ export const SALES_TYPE_LABELS: Record<SalesType, string> = {
   AUCTION: "경매",
 };
 
-/** 차트 SVG fill에도 쓰므로 CSS 변수 대신 테마 색 값을 쓴다(success·info). */
 export const SALES_TYPE_COLORS: Record<SalesType, string> = {
-  DIRECT: "#16853b",
-  AUCTION: "#286aa6",
+  DIRECT: CHART_COLORS.direct,
+  AUCTION: CHART_COLORS.auction,
 };
 
 export const CHART_METRIC_LABELS: Record<ChartMetric, string> = {
@@ -269,17 +269,6 @@ export function partialMonthNote(month: string, from: string, to: string) {
   return parts.join(" ");
 }
 
-const GENUS_PALETTE = [
-  "#16853b",
-  "#286aa6",
-  "#7c4ba2",
-  "#c66f00",
-  "#b5487a",
-  "#2f8c8c",
-  "#8a6d1f",
-];
-const UNSPECIFIED_COLOR = "#8b968e";
-
 /** 응답에 처음 나온 순서대로 속 색을 정한다. 속 미기재는 회색이다. */
 export function genusColors(
   rows: readonly SalesPerformanceViewRow[],
@@ -292,8 +281,8 @@ export function genusColors(
     colors.set(
       genus,
       genus === null
-        ? UNSPECIFIED_COLOR
-        : GENUS_PALETTE[index % GENUS_PALETTE.length],
+        ? CHART_COLORS.noGenus
+        : CHART_COLORS.genera[index % CHART_COLORS.genera.length],
     );
   }
   return colors;
@@ -315,9 +304,8 @@ export function chartAxis(metric: ChartMetric): {
   };
 }
 
-const PRIMARY_COLOR = "#16853b";
 /** 기간에 일부만 들어간 달의 막대. */
-export const PARTIAL_MONTH_COLOR = "#9fd0ad";
+export const PARTIAL_MONTH_COLOR = CHART_COLORS.partial;
 
 export type ChartPoint = {
   key: string;
@@ -354,7 +342,7 @@ export function chartGenera(
   );
   return [...genera].map((genus) => ({
     label: genusLabel(genus),
-    color: colors.get(genus) ?? PRIMARY_COLOR,
+    color: colors.get(genus) ?? CHART_COLORS.main,
   }));
 }
 
@@ -364,10 +352,10 @@ function barColor(
   genusColorMap: Map<string | null, string>,
 ) {
   if (groupBy === "MONTH")
-    return row.partialPeriod ? PARTIAL_MONTH_COLOR : PRIMARY_COLOR;
+    return row.partialPeriod ? PARTIAL_MONTH_COLOR : CHART_COLORS.main;
   if (groupBy === "SALES_TYPE" && row.salesType)
     return SALES_TYPE_COLORS[row.salesType];
   if (groupBy === "GENUS" || groupBy === "VARIETY_SPEC")
-    return genusColorMap.get(row.genus ?? null) ?? PRIMARY_COLOR;
-  return PRIMARY_COLOR;
+    return genusColorMap.get(row.genus ?? null) ?? CHART_COLORS.main;
+  return CHART_COLORS.main;
 }

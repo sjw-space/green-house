@@ -57,7 +57,7 @@ export function WorkOperationGraph({
 
   return (
     <section className="overflow-hidden rounded-md border border-[#d7e1d5] bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-3 py-2">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-panel px-3 py-2">
         <div className="flex items-center gap-2 font-bold text-[#285b37]">
           <GitFork className="h-4 w-4" aria-hidden="true" />
           작업 관계 그래프
@@ -110,7 +110,7 @@ export function WorkOperationGraph({
               가까운 관계부터 {query.data.maxNodes}개 노드만 표시합니다.
             </p>
           ) : null}
-          <div className="h-[30rem] bg-muted">
+          <div className="h-[30rem] bg-panel">
             <ReactFlow
               nodes={flow.nodes}
               edges={flow.edges}

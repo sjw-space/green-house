@@ -1,3 +1,4 @@
+import { BLOCK_COLORS, THEME_COLORS } from "@/shared/config/colors";
 import type { StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import type { OrchidGroup, OrchidGroupStatusCategory } from "./types";
 
@@ -6,25 +7,27 @@ import type { OrchidGroup, OrchidGroupStatusCategory } from "./types";
  * coloured; the rest, most of the farm, stays pale.
  */
 export const ORCHID_BLOCK_COLORS = {
-  NORMAL: { fill: "#eef5ea", border: "#c3d5c0" },
-  WARNING: { fill: "#fff1d6", border: "#d9ae62" },
-  ABNORMAL: { fill: "#ffe9e6", border: "#d98f87" },
+  NORMAL: BLOCK_COLORS.normal,
+  WARNING: BLOCK_COLORS.warning,
+  ABNORMAL: BLOCK_COLORS.abnormal,
   /** Sold, discarded or cancelled. */
-  INACTIVE: { fill: "#edf0ec", border: "#d6d8d4" },
-  /** Same as `map-selected` in globals.css, for the map, which cannot read CSS variables. */
-  SELECTED: { fill: "#e3edff", border: "#1d62e0" },
+  INACTIVE: BLOCK_COLORS.faded,
+  SELECTED: {
+    fill: THEME_COLORS["map-selected-soft"],
+    border: THEME_COLORS["map-selected"],
+  },
   /** Not among the results of a search. */
-  MUTED: { fill: "#edf0ec", border: "#d6d8d4" },
+  MUTED: BLOCK_COLORS.faded,
 } as const;
 
 export const ORCHID_STATUS_TEXT_COLORS: Record<
   OrchidGroupStatusCategory,
   string
 > = {
-  NORMAL: "#344138",
-  WARNING: "#8a4b00",
-  ABNORMAL: "#a8352c",
-  INACTIVE: "#5f6c63",
+  NORMAL: THEME_COLORS["foreground-subtle"],
+  WARNING: THEME_COLORS.warning,
+  ABNORMAL: THEME_COLORS.destructive,
+  INACTIVE: THEME_COLORS["muted-foreground"],
 };
 
 export const ORCHID_STATUS_TONES: Record<

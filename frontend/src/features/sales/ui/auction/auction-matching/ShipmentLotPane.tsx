@@ -31,7 +31,7 @@ import {
 const COLUMNS = 6;
 /** Beside the name; in a narrow list in place of the stage, so that the name can still be read. */
 const candidateTag =
-  "shrink-0 rounded-sm border border-[#a9c6e6] bg-white px-1 text-meta leading-4.5 font-semibold text-info";
+  "shrink-0 rounded-sm border border-info-border bg-white px-1 text-meta leading-4.5 font-semibold text-info";
 const stageColors: Record<string, string> = {
   blue: "text-info",
   orange: "text-warning",
@@ -169,7 +169,7 @@ export function ShipmentLotPane({
           {shown.length === 0 && (
             <tbody>
               <tr>
-                <td colSpan={COLUMNS} className="px-4! text-label">
+                <td colSpan={COLUMNS} className="px-4! text-muted-foreground">
                   표시할 출하 품목이 없습니다.
                 </td>
               </tr>
@@ -186,10 +186,7 @@ export function ShipmentLotPane({
             );
             return (
               <tbody key={groupId} data-match-group-key={key}>
-                <tr
-                  data-match-anchor={`group-${groupId}`}
-                  className="bg-[#f7f9f6]"
-                >
+                <tr data-match-anchor={`group-${groupId}`} className="bg-panel">
                   <th
                     colSpan={COLUMNS}
                     scope="rowgroup"
@@ -211,10 +208,10 @@ export function ShipmentLotPane({
                           ? `출하 #${groupId}`
                           : `전표 #${group.slipId}`}
                       </strong>
-                      <span className="text-meta text-label">
+                      <span className="text-meta text-muted-foreground">
                         {formatShortDate(group.shipmentDate)}
                       </span>
-                      <span className="ml-auto flex gap-2 text-meta text-label">
+                      <span className="ml-auto flex gap-2 text-meta text-muted-foreground">
                         {selectedGroup && (
                           <strong className="font-semibold text-primary-strong">
                             선택
@@ -291,7 +288,7 @@ export function ShipmentLotPane({
                               "size-3.5 shrink-0 rounded-full bg-white",
                               selected
                                 ? "border-4 border-primary"
-                                : "border border-neutral",
+                                : "border border-muted-foreground",
                             )}
                           />
                           #{id}
@@ -311,7 +308,7 @@ export function ShipmentLotPane({
                               {lot.variety}
                             </span>
                             {lot.genus && (
-                              <span className="ml-1.5 hidden text-label @min-[30rem]:inline">
+                              <span className="ml-1.5 hidden text-muted-foreground @min-[30rem]:inline">
                                 {lot.genus}
                               </span>
                             )}

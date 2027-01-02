@@ -84,7 +84,10 @@ export function FarmPlacementField({
           onClick={() => setOpen(true)}
         >
           <span
-            className={cn("min-w-0 flex-1 truncate", !value && "text-label")}
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              !value && "text-muted-foreground",
+            )}
           >
             {value?.label ?? (
               <>
@@ -336,7 +339,7 @@ function FarmPlacementPickerDialog({
               onSelectCell={selectCell}
             />
           ) : (
-            <p className="py-8 text-center text-sm text-label">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               선택 가능한 배치 구역이 없습니다.
             </p>
           )}
@@ -353,9 +356,9 @@ function FarmPlacementPickerDialog({
               </span>
             ) : null}
             {hint ? (
-              <span className="text-meta text-label">{hint}</span>
+              <span className="text-meta text-muted-foreground">{hint}</span>
             ) : notice ? (
-              <span className="text-meta text-label">
+              <span className="text-meta text-muted-foreground">
                 <span className={cn(hasOverlap && "text-destructive")}>
                   {notice.place}
                 </span>{" "}
@@ -415,7 +418,9 @@ function NumberField({
 
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 first:rounded-l-[3px] last:rounded-r-[3px] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-primary)] lg:flex-none">
-      <span className="text-meta whitespace-nowrap text-label">{label}</span>
+      <span className="text-meta whitespace-nowrap text-muted-foreground">
+        {label}
+      </span>
       <input
         className="h-full w-11 min-w-0 [appearance:textfield] bg-transparent text-right text-sm text-foreground tabular-nums outline-none max-lg:flex-1 max-lg:text-base lg:shrink-0 [&::-webkit-inner-spin-button]:appearance-none"
         max={max}

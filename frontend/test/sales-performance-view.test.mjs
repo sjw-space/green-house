@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
+import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
+
+// Resolves the app's "@/" alias and extensionless imports, as the bundler does.
+const src = new URL("../src/", import.meta.url);
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    let target = specifier;
+    if (specifier.startsWith("@/"))
+      target = new URL(specifier.slice(2), src).href;
+    else if (specifier.startsWith("."))
+      target = new URL(specifier, context.parentURL).href;
+    else return nextResolve(specifier, context);
+    if (/\.[a-z]+$/i.test(target)) return nextResolve(target, context);
+    const file = [`${target}.ts`, `${target}/index.ts`].find((candidate) =>
+      existsSync(new URL(candidate)),
+    );
+    return nextResolve(file ?? target, context);
+  },
+});
+const {
   chartAxis,
   formatCompactWon,
   formatRate,
@@ -11,7 +31,8 @@ import {
   rankedRows,
   rowLabel,
   sortByMetric,
-} from "../src/features/analytics/lib/salesPerformanceView.ts";
+} = await import("../src/features/analytics/lib/salesPerformanceView.ts");
+hooks.deregister();
 
 test("row labels render unspecified values on the client", () => {
   assert.equal(

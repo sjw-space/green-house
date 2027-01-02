@@ -13,6 +13,7 @@ import {
   selectionState,
 } from "./farmSelectionTree";
 import type { FarmBedCarousel, FarmBedOrder } from "./useFarmBedCarousel";
+import { ORCHID_BLOCK_COLORS } from "../orchidBlock";
 
 export function FarmSelectionBedCarousel({
   carousel,
@@ -175,7 +176,7 @@ function FarmSelectionBedCard({
         <h4 className="text-sm font-semibold text-foreground">
           {houseNumber}동 {bedNumber}다이
         </h4>
-        <span className="ml-auto text-meta text-label">
+        <span className="ml-auto text-meta text-muted-foreground">
           {bed ? `${bed.groups.length}묶음` : "불러오는 중"}
         </span>
       </div>
@@ -199,14 +200,14 @@ function FarmSelectionBedCard({
                 />
               ) : (
                 <div
-                  className="group/zone flex min-w-0 flex-col text-meta text-label"
+                  className="group/zone flex min-w-0 flex-col text-meta text-muted-foreground"
                   key={`${side}-${index}`}
                   aria-disabled="true"
                 >
                   <p className="flex h-8 items-center px-2 max-lg:h-10">
                     {sideLabel(side)}
                   </p>
-                  <div className="flex flex-1 items-center justify-center border-y border-l border-border bg-neutral-soft group-last/zone:border-r">
+                  <div className="flex flex-1 items-center justify-center border-y border-l border-border bg-panel group-last/zone:border-r">
                     비어 있음
                   </div>
                 </div>
@@ -215,7 +216,7 @@ function FarmSelectionBedCard({
           </div>
         ))
       ) : (
-        <div className="mt-8 ml-7 min-h-44 bg-neutral-soft" />
+        <div className="mt-8 ml-7 min-h-44 bg-panel" />
       )}
     </section>
   );
@@ -249,7 +250,9 @@ function BedSideZone({
         />
         <p className="min-w-0 truncate">
           {sideLabel(side)}
-          <span className="ml-1.5 text-label">{zone.groups.length}묶음</span>
+          <span className="ml-1.5 text-muted-foreground">
+            {zone.groups.length}묶음
+          </span>
         </p>
       </div>
       <div className="border-y border-l border-border group-last/zone:border-r">
@@ -285,10 +288,18 @@ function BedSideZone({
                   "flex h-5 w-full min-w-0 cursor-pointer items-center gap-1 text-left text-meta leading-4 text-foreground max-lg:h-8",
                   selected
                     ? "border-x-2 border-map-selected bg-map-selected-soft px-1.5"
-                    : "border-x border-[#c3d5c0] bg-[#eef5ea] px-1.75 hover:bg-secondary",
+                    : "border-x px-1.75",
                   startsGroup && (selected ? "border-t-2" : "border-t"),
                   endsGroup && (selected ? "border-b-2" : "border-b"),
                 )}
+                style={
+                  selected
+                    ? undefined
+                    : {
+                        backgroundColor: ORCHID_BLOCK_COLORS.NORMAL.fill,
+                        borderColor: ORCHID_BLOCK_COLORS.NORMAL.border,
+                      }
+                }
                 onClick={() => onToggle([group])}
               >
                 {startsGroup ? (

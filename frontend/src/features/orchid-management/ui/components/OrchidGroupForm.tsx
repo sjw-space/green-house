@@ -335,7 +335,9 @@ export default function OrchidGroupForm({
                     다이 {activeZone.name}
                   </span>
                 ) : (
-                  <span className="text-label">배치도에서 누르세요</span>
+                  <span className="text-muted-foreground">
+                    배치도에서 누르세요
+                  </span>
                 )}
               </CardCell>
             </CardRow>

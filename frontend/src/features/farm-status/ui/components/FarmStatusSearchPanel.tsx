@@ -75,7 +75,7 @@ export function FarmStatusSearchPanel({
         {hasActiveSearch ? (
           <button
             type="button"
-            className="shrink-0 border-l border-input px-2.5 text-sm text-foreground-subtle outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="shrink-0 border-l border-input px-2.5 text-sm text-foreground-subtle outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             onClick={onClear}
           >
             초기화
@@ -93,9 +93,11 @@ export function FarmStatusSearchPanel({
         <div className="absolute top-9 left-0 z-10 flex max-h-[min(34rem,calc(100dvh-12rem))] w-100 max-w-full flex-col overflow-hidden rounded-sm border border-input bg-white">
           {groupLoading || groups.length > 0 || groupError ? (
             <div className="shrink-0 border-b border-border px-4 pt-2 pb-2.5">
-              <h3 className="mb-1 text-meta text-label">관련 그룹</h3>
+              <h3 className="mb-1 text-meta text-muted-foreground">
+                관련 그룹
+              </h3>
               {groupLoading ? (
-                <p className="text-sm text-label">확인 중</p>
+                <p className="text-sm text-muted-foreground">확인 중</p>
               ) : groups.length > 0 ? (
                 // Three rows and a half: the cut one tells that there are more.
                 <ul className="max-h-31.5 divide-y divide-border overflow-y-auto border border-border">
@@ -119,7 +121,7 @@ export function FarmStatusSearchPanel({
           <button
             type="button"
             aria-expanded={!collapsed}
-            className="flex h-10 shrink-0 items-center gap-2 px-4 text-left text-sm outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 shrink-0 items-center gap-2 px-4 text-left text-sm outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             onClick={() => setCollapsed((current) => !current)}
           >
             <span className="font-semibold text-foreground">
@@ -128,7 +130,7 @@ export function FarmStatusSearchPanel({
                 {results.length}개
               </span>
             </span>
-            <span className="min-w-0 flex-1 truncate text-meta text-label">
+            <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
               결과가 있는 곳만 강조
             </span>
             <span className="flex shrink-0 items-center gap-1 text-foreground-subtle">

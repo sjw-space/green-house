@@ -247,7 +247,7 @@ export function StructureChangeExecutionDialog({
               배분하여 폐기합니다. 두 작업은 하나의 처리 단위로 저장되며 이동
               작업을 취소할 때 함께 되돌립니다.
             </p>
-            <ul className="mt-1.5 divide-y divide-[#e3c48f] border-t border-[#e3c48f] text-meta">
+            <ul className="mt-1.5 divide-y divide-warning-border border-t border-warning-border text-meta">
               {movementBreakdown.map((item) => (
                 <li
                   className="flex flex-wrap justify-between gap-2 py-1"

@@ -1,4 +1,5 @@
 import { CircleMarker, Polygon, Rectangle } from "react-leaflet";
+import { FARM_GROUND_COLORS as GROUND } from "@/shared/config/colors";
 import { FARM_BOUNDS, WORLD_WIDTH } from "./config";
 import { boundsOf, toLatLng, toPolyline } from "./geometry";
 
@@ -8,13 +9,13 @@ export function FarmBackgroundLayer() {
       <Rectangle
         bounds={FARM_BOUNDS}
         interactive={false}
-        pathOptions={{ fillColor: "#9fbe72", fillOpacity: 1, opacity: 0 }}
+        pathOptions={{ fillColor: GROUND.grass, fillOpacity: 1, opacity: 0 }}
       />
       <Polygon
         interactive={false}
         pathOptions={{
-          color: "#d8aa5f",
-          fillColor: "#d8aa5f",
+          color: GROUND.roadside,
+          fillColor: GROUND.roadside,
           fillOpacity: 1,
           opacity: 0,
         }}
@@ -32,8 +33,8 @@ export function FarmBackgroundLayer() {
       <Polygon
         interactive={false}
         pathOptions={{
-          color: "#f0d59a",
-          fillColor: "#f0d59a",
+          color: GROUND.road,
+          fillColor: GROUND.road,
           fillOpacity: 1,
           opacity: 0,
         }}
@@ -52,8 +53,8 @@ export function FarmBackgroundLayer() {
         bounds={boundsOf({ x: 80, y: 50, width: 260, height: 150 })}
         interactive={false}
         pathOptions={{
-          color: "#d2d8d1",
-          fillColor: "#ecefe9",
+          color: GROUND.yardBorder,
+          fillColor: GROUND.yard,
           fillOpacity: 1,
           opacity: 1,
           weight: 1,
@@ -74,8 +75,8 @@ function TreeCluster({ x, y }: { x: number; y: number }) {
         center={toLatLng({ x, y })}
         interactive={false}
         pathOptions={{
-          color: "#6b9f45",
-          fillColor: "#6b9f45",
+          color: GROUND.trees[0],
+          fillColor: GROUND.trees[0],
           fillOpacity: 0.82,
           opacity: 0,
         }}
@@ -85,8 +86,8 @@ function TreeCluster({ x, y }: { x: number; y: number }) {
         center={toLatLng({ x: x + 34, y: y + 14 })}
         interactive={false}
         pathOptions={{
-          color: "#4f8538",
-          fillColor: "#4f8538",
+          color: GROUND.trees[1],
+          fillColor: GROUND.trees[1],
           fillOpacity: 0.82,
           opacity: 0,
         }}
@@ -96,8 +97,8 @@ function TreeCluster({ x, y }: { x: number; y: number }) {
         center={toLatLng({ x: x + 58, y: y - 6 })}
         interactive={false}
         pathOptions={{
-          color: "#7aaa4f",
-          fillColor: "#7aaa4f",
+          color: GROUND.trees[2],
+          fillColor: GROUND.trees[2],
           fillOpacity: 0.82,
           opacity: 0,
         }}

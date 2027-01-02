@@ -78,7 +78,7 @@ export default function BedZoneBlock({
         data-testid={`zone-name-${zone.id}`}
         aria-pressed={selected}
         className={cn(
-          "h-8 w-full shrink-0 truncate rounded-sm px-2 text-sm text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:px-0.5 max-lg:text-left max-lg:text-foreground-subtle",
+          "h-8 w-full shrink-0 truncate rounded-sm px-2 text-sm text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset max-lg:px-0.5 max-lg:text-left max-lg:text-foreground-subtle",
           selected &&
             "bg-map-selected-soft font-semibold hover:bg-map-selected-soft",
         )}

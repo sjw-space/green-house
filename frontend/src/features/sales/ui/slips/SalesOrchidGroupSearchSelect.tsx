@@ -76,7 +76,7 @@ export function SalesOrchidGroupSearchSelect({
         ref={opener}
         className={
           buttonClassName ??
-          "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-white px-3 text-sm font-semibold text-[#29422e] shadow-sm hover:bg-muted disabled:opacity-60"
+          "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-white px-3 text-sm font-semibold text-foreground-subtle shadow-sm hover:bg-panel disabled:opacity-60"
         }
         disabled={disabled}
         type="button"

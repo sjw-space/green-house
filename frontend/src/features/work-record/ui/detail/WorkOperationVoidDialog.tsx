@@ -92,7 +92,10 @@ export function WorkOperationVoidDialog({
       onClose={onClose}
     >
       {eligibility.isPending ? (
-        <p role="status" className="py-6 text-center text-sm text-label">
+        <p
+          role="status"
+          className="py-6 text-center text-sm text-muted-foreground"
+        >
           되돌릴 수 있는지 확인하는 중입니다.
         </p>
       ) : data ? (
@@ -125,13 +128,13 @@ export function WorkOperationVoidDialog({
                   <tr key={item.workOperationId}>
                     <RowNo index={index} />
                     <td className="font-semibold">{item.title}</td>
-                    <td className="text-label max-lg:hidden">
+                    <td className="text-muted-foreground max-lg:hidden">
                       {item.workTypeName}
                     </td>
-                    <td className="whitespace-nowrap text-label">
+                    <td className="whitespace-nowrap text-muted-foreground">
                       {item.workDate}
                     </td>
-                    <td className="text-label max-lg:hidden">
+                    <td className="text-muted-foreground max-lg:hidden">
                       #{item.workOperationId}
                     </td>
                     <td className="text-right whitespace-nowrap">
@@ -159,7 +162,9 @@ export function WorkOperationVoidDialog({
                       <td className="font-semibold">
                         {group.varietyName ?? "품종 정보 없음"}
                       </td>
-                      <td className="text-label">#{group.orchidGroupId}</td>
+                      <td className="text-muted-foreground">
+                        #{group.orchidGroupId}
+                      </td>
                       <td className="text-right whitespace-nowrap">
                         {group.quantity !== null
                           ? `현재 ${group.quantity}분`

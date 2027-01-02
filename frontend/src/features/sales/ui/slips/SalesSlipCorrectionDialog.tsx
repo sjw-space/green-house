@@ -107,7 +107,10 @@ export function SalesSlipCorrectionDialog({ salesSlip, ...props }: Props) {
         {cards.length ? (
           <BlockerCards cards={cards} onRefresh={props.onRefresh} />
         ) : state.error ? null : (
-          <p role="status" className="py-6 text-center text-sm text-label">
+          <p
+            role="status"
+            className="py-6 text-center text-sm text-muted-foreground"
+          >
             고칠 수 있는 내용을 확인하고 있습니다.
           </p>
         )}
@@ -282,7 +285,10 @@ function CorrectionForm({
                 className="h-auto max-h-[60dvh] w-full object-contain max-lg:max-h-60"
               />
             ) : (
-              <p role="status" className="py-10 text-center text-sm text-label">
+              <p
+                role="status"
+                className="py-10 text-center text-sm text-muted-foreground"
+              >
                 {photo.isError
                   ? "사진을 불러오지 못했습니다."
                   : "사진을 불러오는 중입니다."}
@@ -316,7 +322,9 @@ function CorrectionForm({
           )}
           {dateLocked && (
             <p className="flex items-center gap-3 text-sm">
-              <span className="text-meta text-label">{dateLabel}</span>
+              <span className="text-meta text-muted-foreground">
+                {dateLabel}
+              </span>
               <LockedValue>{formatShortDate(original.saleDate)}</LockedValue>
             </p>
           )}
@@ -433,7 +441,7 @@ function Before({
   return (
     <span
       className={cn(
-        "block text-meta font-normal break-words text-label",
+        "block text-meta font-normal break-words text-muted-foreground",
         className,
       )}
     >
@@ -447,7 +455,10 @@ function LockedValue({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5">
       <span className="min-w-0 break-words">{children}</span>
-      <Lock className="size-3 shrink-0 text-label" aria-hidden="true" />
+      <Lock
+        className="size-3 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
       <span className="sr-only">고칠 수 없음</span>
     </span>
   );
@@ -582,7 +593,7 @@ function CorrectionTable({
               return (
                 <span className={cn("block px-2", number && "text-right")}>
                   {row.removed ? (
-                    <del className="text-label">{value}</del>
+                    <del className="text-muted-foreground">{value}</del>
                   ) : value ? (
                     <LockedValue>{value}</LockedValue>
                   ) : null}
@@ -622,7 +633,8 @@ function CorrectionTable({
                   <span
                     className={cn(
                       "block px-2 font-semibold",
-                      row.removed && "font-normal text-label line-through",
+                      row.removed &&
+                        "font-normal text-muted-foreground line-through",
                     )}
                   >
                     {row.itemName}
@@ -690,7 +702,7 @@ function CorrectionTable({
                     {linked > 0 ? (
                       `${linked.toLocaleString("ko-KR")}분`
                     ) : (
-                      <span className="text-label">없음</span>
+                      <span className="text-muted-foreground">없음</span>
                     )}
                   </td>
                   <td>
@@ -760,7 +772,9 @@ function Amount({
   if (!amount || amount.before === amount.after) return count(fallback);
   return (
     <span className="block leading-5">
-      <del className="block text-meta text-label">{count(amount.before)}</del>
+      <del className="block text-meta text-muted-foreground">
+        {count(amount.before)}
+      </del>
       <ins className="font-semibold no-underline">{count(amount.after)}</ins>
     </span>
   );

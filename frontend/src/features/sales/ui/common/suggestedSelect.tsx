@@ -14,7 +14,7 @@ export const suggestedGroupStyles = {
     ...base,
     margin: 0,
     padding: "8px 12px 4px",
-    color: "#526158",
+    color: "var(--muted-foreground)",
     fontSize: 12,
     fontWeight: 600,
     textTransform: "none" as const,

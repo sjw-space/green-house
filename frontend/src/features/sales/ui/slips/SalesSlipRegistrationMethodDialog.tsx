@@ -46,7 +46,7 @@ export function SalesSlipRegistrationMethodDialog({
               <span className="block text-[0.9375rem] font-semibold text-foreground">
                 {title}
               </span>
-              <span className="mt-0.5 block text-meta break-keep text-label">
+              <span className="mt-0.5 block text-meta break-keep text-muted-foreground">
                 {text}
               </span>
             </span>

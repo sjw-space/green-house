@@ -84,7 +84,7 @@ function resultColumns(
           type="button"
           aria-label={`${label(row.auctionNumber)} · ${rowPlace(row)} 상세 보기`}
           aria-pressed={rowKey(row) === selectedRowId}
-          className={`rounded-sm text-left font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2 focus-visible:outline-ring ${excludedText(row)}`}
+          className={`rounded-sm text-left font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2 focus-visible:outline-primary ${excludedText(row)}`}
         >
           {label(row.auctionNumber)}
         </button>
@@ -430,7 +430,7 @@ function DesktopCollectedAuctionDetail({
             ) : (
               <div
                 ref={rowsRef}
-                className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-primary"
                 role="region"
                 aria-label="수집된 결과 행"
                 tabIndex={0}

@@ -709,7 +709,7 @@ function FindStageExample({ maxRounds }: { maxRounds: number }) {
         모두 통과한 출하만 후보가 됩니다.
       </p>
       <div>
-        <p className="mb-1 text-xs font-bold text-[#246b38]">
+        <p className="mb-1 text-xs font-bold text-primary-strong">
           예: 결과지 한 줄 — 6/22 음성 · 카틀레야 · 2송이 · 메모 퍼플
         </p>
         <ExampleTable
@@ -760,7 +760,7 @@ function FindStageExample({ maxRounds }: { maxRounds: number }) {
         />
       </div>
       <div>
-        <p className="mb-1 text-xs font-bold text-[#246b38]">
+        <p className="mb-1 text-xs font-bold text-primary-strong">
           4. 규격이 어긋나지 않음 — 확실히 다를 때만 뺍니다
         </p>
         <ExampleTable
@@ -1007,7 +1007,7 @@ export function UnsupportedHouseNote() {
 }
 
 const HIDDEN = <span className="text-muted-foreground">…</span>;
-const READ = "bg-[#dcebd9] font-semibold text-[#1d5a2e]";
+const READ = "bg-accent font-semibold text-primary-strong";
 
 /** A cell of a sample result sheet; `read` marks what matching reads from it. */
 function SheetCell({
@@ -1019,7 +1019,7 @@ function SheetCell({
   return (
     <td
       className={cn(
-        "border border-[#9aa59c] px-1 py-px whitespace-nowrap",
+        "border border-border-strong px-1 py-px whitespace-nowrap",
         head && "text-center font-semibold",
         read && READ,
         className,
@@ -1035,7 +1035,7 @@ function SampleSheet({ children }: { children: ReactNode }) {
       <p className="text-xs text-muted-foreground">
         초록 부분을 읽습니다. 이름·번호·금액은 …로 가렸습니다.
       </p>
-      <div className="space-y-1.5 overflow-x-auto rounded border border-[#c7d0c4] bg-white p-2 text-[10px] leading-tight text-[#222]">
+      <div className="space-y-1.5 overflow-x-auto rounded border border-input bg-white p-2 text-[10px] leading-tight text-foreground">
         {children}
       </div>
     </div>

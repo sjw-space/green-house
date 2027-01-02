@@ -67,14 +67,14 @@ export function WorkTargets({
         {chosen ? (
           <p
             role="status"
-            className="min-w-0 flex-1 text-sm break-keep text-label tabular-nums"
+            className="min-w-0 flex-1 text-sm break-keep text-muted-foreground tabular-nums"
           >
             {targetLabel ? `${targetLabel} · ` : null}
             {workTargetAmount(registration)}
           </p>
         ) : null}
         {targetLocked ? (
-          <p className="text-right text-meta break-keep text-label">
+          <p className="text-right text-meta break-keep text-muted-foreground">
             난 묶음 관리에서 고른 대상이라 여기서는 바꿀 수 없습니다.
           </p>
         ) : chosen ? (
@@ -88,7 +88,7 @@ export function WorkTargets({
           <GroupTable registration={registration} targets={preview!.targets} />
         )
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 border-t border-border-subtle p-4 text-center text-sm break-keep text-label">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 border-t border-border-subtle p-4 text-center text-sm break-keep text-muted-foreground">
           <EmptyText registration={registration} />
           {registration.retryTargets && !targetsLoading ? (
             <Button variant="outline" onClick={registration.retryTargets}>

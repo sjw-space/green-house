@@ -214,7 +214,7 @@ export function SalesSlipItemTable({
             />
           </colgroup>
           <thead>
-            <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-7.5 [&>th]:bg-white [&>th]:px-(--cell) [&>th]:text-meta [&>th]:font-normal [&>th]:whitespace-nowrap [&>th]:text-label">
+            <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-7.5 [&>th]:bg-white [&>th]:px-(--cell) [&>th]:text-meta [&>th]:font-normal [&>th]:whitespace-nowrap [&>th]:text-muted-foreground">
               <Head right>No.</Head>
               <Head required={form.recordOnly}>품종</Head>
               <Head>등급</Head>
@@ -295,7 +295,7 @@ export function SalesSlipItemTable({
                 return (
                   <Fragment key={index}>
                     <tr data-sales-item-index={index}>
-                      <td className="px-(--cell) text-right text-label tabular-nums">
+                      <td className="px-(--cell) text-right text-muted-foreground tabular-nums">
                         {numbers.get(index)}
                       </td>
                       <ReviewTd
@@ -443,7 +443,7 @@ export function SalesSlipItemTable({
                             title="품목 제거"
                             aria-label="품목 제거"
                             disabled={disabled}
-                            className="inline-grid h-8 w-7 place-items-center rounded-sm align-middle text-label hover:bg-panel hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 @min-[48rem]:w-8"
+                            className="inline-grid h-8 w-7 place-items-center rounded-sm align-middle text-muted-foreground hover:bg-panel hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-60 @min-[48rem]:w-8"
                             onClick={() => removeLine(index)}
                           >
                             <X className="size-4" aria-hidden="true" />
@@ -501,7 +501,7 @@ export function SalesSlipItemTable({
                   <button
                     type="button"
                     disabled={disabled}
-                    className="h-9.5 w-full text-sm font-semibold text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60"
+                    className="h-9.5 w-full text-sm font-semibold text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60"
                     onClick={({ currentTarget }) => {
                       onAddItem(-1);
                       // The new line pushes the button down: keep it under the pointer's reach.
@@ -554,7 +554,7 @@ function VarietyHint({
       <td />
       <td
         colSpan={columns - 1}
-        className="h-8 border-l px-(--cell) text-meta text-label"
+        className="h-8 border-l px-(--cell) text-meta text-muted-foreground"
       >
         {hint}
       </td>
@@ -599,7 +599,7 @@ function LineAction({
       type="button"
       aria-label={label}
       disabled={disabled}
-      className="h-8 rounded-sm px-1 align-middle text-meta text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 @min-[48rem]:px-1.5"
+      className="h-8 rounded-sm px-1 align-middle text-meta text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-60 @min-[48rem]:px-1.5"
       onClick={onClick}
     >
       {children}
@@ -634,7 +634,7 @@ function AllocationButton({
       aria-label={`재고 배분 내역 ${groups}${amounts}${matched ? "" : " 수량과 다름"}`}
       disabled={disabled}
       className={cn(
-        "flex min-h-9.5 w-full items-center gap-1 px-(--cell) text-left tabular-nums hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60",
+        "flex min-h-9.5 w-full items-center gap-1 px-(--cell) text-left tabular-nums hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60",
         !matched && "font-semibold text-warning",
       )}
       onClick={onToggle}
@@ -689,7 +689,7 @@ function AllocationRows({
         <td className="bg-panel" />
         <td
           colSpan={columns - 1}
-          className="h-9 bg-panel px-(--cell) text-label"
+          className="h-9 bg-panel px-(--cell) text-muted-foreground"
         >
           이 품종의 난 묶음을 먼저 선택하세요.
         </td>
@@ -706,7 +706,7 @@ function AllocationRows({
       <td colSpan={4} className="h-9 px-(--cell)">
         <span className="flex items-center justify-between gap-3">
           <span className="min-w-0">{allocation.locationLabel}</span>
-          <span className="shrink-0 text-label tabular-nums">
+          <span className="shrink-0 text-muted-foreground tabular-nums">
             가용 {allocation.availableQuantity.toLocaleString()}분 중
           </span>
         </span>

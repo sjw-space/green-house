@@ -40,7 +40,9 @@ export function WorkOperationFields({
       >
         {isStructureChange ? (
           <CardCell className={nameClassName} label="작업명">
-            <span className="text-label">품종명 · {workType.name} (자동)</span>
+            <span className="text-muted-foreground">
+              품종명 · {workType.name} (자동)
+            </span>
           </CardCell>
         ) : (
           <FormField className={nameClassName} label="작업명" required>

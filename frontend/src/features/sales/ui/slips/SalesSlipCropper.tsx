@@ -7,6 +7,7 @@ import CropperHandle from "@cropper/element-handle";
 import CropperSelection from "@cropper/element-selection";
 import { createUuid } from "@/shared/lib/id";
 import { InlineError } from "@/shared/ui/InlineError";
+import { THEME_COLORS } from "@/shared/config/colors";
 import type { SalesSlipPhotoInput } from "../../api/types";
 import {
   parsePhotoRegion,
@@ -97,8 +98,8 @@ export function SalesSlipCropper({
   );
 }
 
-/** `--primary`. Cropper takes a colour, not a variable. */
-const REGION_COLOR = "#14803e";
+/** Cropper takes a colour, not a variable. */
+const REGION_COLOR = THEME_COLORS.primary;
 
 /** Cropper owns live geometry. React receives selection changes and completed gestures only. */
 function createRegionCropper(
@@ -141,7 +142,7 @@ function createRegionCropper(
     canvas.append(box);
     box.setAttribute("action", "move");
     box.$addStyles(
-      `:host{outline:2px solid ${REGION_COLOR}!important;background:rgb(20 128 62 / 7%)}:host([active]){background:rgb(20 128 62 / 15%)}`,
+      `:host{outline:2px solid ${REGION_COLOR}!important;background:${REGION_COLOR}12}:host([active]){background:${REGION_COLOR}26}`,
     );
     const move = new CropperHandle();
     move.action = "move";

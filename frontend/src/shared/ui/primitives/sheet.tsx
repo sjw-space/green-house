@@ -26,7 +26,7 @@ function SheetContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-[1000] bg-[#0a1810]/45"
+        className="fixed inset-0 z-[1000] bg-overlay/45"
       />
       <DialogPrimitive.Content
         data-slot="sheet-content"

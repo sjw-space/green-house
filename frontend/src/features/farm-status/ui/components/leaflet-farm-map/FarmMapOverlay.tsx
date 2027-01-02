@@ -49,7 +49,7 @@ export function FarmMapOverlay({
       <div className="pointer-events-none absolute top-4 right-[26.25rem] left-4 z-[1000] flex flex-wrap items-start gap-2 *:pointer-events-auto">
         {children}
         <p className="flex h-8 items-center gap-1.5 rounded-sm border border-input bg-white px-2.5 text-sm whitespace-nowrap text-foreground">
-          <span className="text-meta text-label">단계</span>
+          <span className="text-meta text-muted-foreground">단계</span>
           <span className="font-semibold">{zoomLabel(currentLevel)}</span>
         </p>
         <div className="pointer-events-none! flex flex-wrap gap-2 *:pointer-events-auto">
@@ -123,7 +123,7 @@ function MapButton({
       type="button"
       aria-label={label}
       title={label}
-      className="flex h-8 items-center justify-center text-foreground outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="flex h-8 items-center justify-center text-foreground outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
       onClick={onClick}
     >
       {children}
@@ -150,7 +150,7 @@ function ToggleGroup<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="flex items-center px-2.5 text-meta whitespace-nowrap text-label"
+        className="flex items-center px-2.5 text-meta whitespace-nowrap text-muted-foreground"
       >
         {label}
       </span>
@@ -160,7 +160,7 @@ function ToggleGroup<T extends string>({
           type="button"
           aria-pressed={value === option}
           className={cn(
-            "px-3 text-sm whitespace-nowrap text-foreground-subtle outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            "px-3 text-sm whitespace-nowrap text-foreground-subtle outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
             value === option ? "bg-accent font-semibold" : "hover:bg-panel",
           )}
           onClick={() => onChange(option)}

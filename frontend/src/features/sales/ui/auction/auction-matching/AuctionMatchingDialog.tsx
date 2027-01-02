@@ -192,7 +192,7 @@ export function AuctionMatchingDialog({
         <div
           role="group"
           aria-label="매칭 표시 범례"
-          className="ml-auto flex gap-4 text-meta text-label"
+          className="ml-auto flex gap-4 text-meta text-muted-foreground"
         >
           <span className="flex items-center gap-1.5">
             <span
@@ -204,7 +204,7 @@ export function AuctionMatchingDialog({
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-6 border-t-2 border-dashed border-[#3d6f91]"
+              className="w-6 border-t-2 border-dashed border-info"
             />
             연결할 것
           </span>

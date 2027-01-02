@@ -280,7 +280,7 @@ function StockCountHistory({ groupId }: { groupId: number }) {
                 <td className="py-1">
                   {event.reason}
                   {event.worker || event.memo ? (
-                    <span className="block text-meta text-label">
+                    <span className="block text-meta text-muted-foreground">
                       {[event.worker, event.memo].filter(Boolean).join(" · ")}
                     </span>
                   ) : null}

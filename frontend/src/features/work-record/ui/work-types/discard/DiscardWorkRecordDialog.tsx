@@ -160,7 +160,7 @@ export function DiscardWorkRecordDialog({
               <RowNo index={index} className="max-lg:hidden" />
               <td className="py-1 leading-[18px] max-lg:col-span-full max-lg:pt-1.5">
                 <p className="font-semibold">{group.varietyName}</p>
-                <p className="text-meta text-label">
+                <p className="text-meta text-muted-foreground">
                   {group.houseNumber}동 {group.physicalBedNumber}다이{" "}
                   {group.bedZoneName} · 현재 {group.quantity}분
                 </p>
@@ -173,7 +173,7 @@ export function DiscardWorkRecordDialog({
               >
                 <span
                   aria-hidden="true"
-                  className="shrink-0 text-sm text-label lg:hidden"
+                  className="shrink-0 text-sm text-muted-foreground lg:hidden"
                 >
                   폐기
                 </span>

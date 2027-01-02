@@ -81,7 +81,7 @@ export function WorkOperationRelationsCard({
                     <Cell>
                       <div className="flex min-w-0 items-center gap-1">
                         {isReference ? (
-                          <span className="shrink-0 rounded bg-secondary px-1 py-px text-[9px] font-semibold text-secondary-foreground lg:text-meta">
+                          <span className="shrink-0 rounded bg-panel px-1 py-px text-[9px] font-semibold text-primary-strong lg:text-meta">
                             기준
                           </span>
                         ) : null}

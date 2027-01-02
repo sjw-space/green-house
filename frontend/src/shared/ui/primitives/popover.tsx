@@ -62,7 +62,7 @@ function PopoverContent({
         collisionPadding={12}
         collisionBoundary={container ?? undefined}
         className={cn(
-          "z-50 w-80 max-w-[calc(100vw-24px)] rounded-md border border-[#c7d0c4] bg-white p-3 text-sm text-foreground shadow-lg outline-none",
+          "z-50 w-80 max-w-[calc(100vw-24px)] rounded-md border border-input bg-white p-3 text-sm text-foreground shadow-lg outline-none",
           className,
         )}
         {...props}

@@ -152,7 +152,7 @@ export function CellScale({ maxCell }: { maxCell: number }) {
   return (
     <div
       aria-hidden="true"
-      className="border-t border-transparent text-meta text-label tabular-nums"
+      className="border-t border-transparent text-meta text-muted-foreground tabular-nums"
     >
       {Array.from({ length: maxCell }, (_, index) => maxCell - index).map(
         (cell) => (

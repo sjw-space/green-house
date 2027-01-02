@@ -140,7 +140,7 @@ export function PhotoZoomDialog({
           + 확대, - 축소, 0 너비 맞춤입니다.
         </DialogDescription>
         {mobile ? (
-          <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-3 py-1.5 text-sm text-label">
+          <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle px-3 py-1.5 text-sm text-muted-foreground">
             {switcher}
             {caption && (
               <span className="text-foreground tabular-nums">{caption}</span>
@@ -157,7 +157,7 @@ export function PhotoZoomDialog({
               </span>
             )}
             <div className="ml-auto flex shrink-0 items-center gap-3">
-              <span className="text-meta text-label max-xl:hidden">
+              <span className="text-meta text-muted-foreground max-xl:hidden">
                 끌어서 이동 · 두 번 누르면 그 자리 확대
               </span>
               <SegmentedControl<"whole" | "width" | "other">
@@ -182,7 +182,7 @@ export function PhotoZoomDialog({
           role="region"
           aria-label="크게 본 사진"
           className={cn(
-            "relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain bg-muted select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+            "relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain bg-panel select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
             !mobile && "table-scroll [scrollbar-gutter:stable]",
             shown && "cursor-grab active:cursor-grabbing",
           )}

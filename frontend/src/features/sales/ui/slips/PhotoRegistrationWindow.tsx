@@ -172,7 +172,7 @@ export function PhotoRegistrationWindow({
               )}
               <p
                 role="status"
-                className="ml-auto truncate text-meta text-label tabular-nums"
+                className="ml-auto truncate text-meta text-muted-foreground tabular-nums"
               >
                 원본 사진 {originals.length}/10장 · 전표 {documents.length}개 ·
                 저장 완료 {documents.length - remaining}건
@@ -257,7 +257,7 @@ export function PhotoRegistrationWindow({
               <p className="text-base font-semibold text-foreground">
                 전표 사진을 추가하세요.
               </p>
-              <p className="mt-1 text-sm text-label">
+              <p className="mt-1 text-sm text-muted-foreground">
                 한 장에 전표가 여러 개 있어도 됩니다. JPEG·PNG, 사진당 최대 8MB,
                 10장까지.
               </p>
@@ -288,7 +288,9 @@ function ReadingNote({
       ? "입력을 마친 전표는 먼저 볼 수 있습니다. 편집과 저장은 자동 입력이 끝나면 할 수 있습니다."
       : null;
   return text ? (
-    <p className="shrink-0 text-meta break-keep text-label">{text}</p>
+    <p className="shrink-0 text-meta break-keep text-muted-foreground">
+      {text}
+    </p>
   ) : null;
 }
 

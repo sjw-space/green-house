@@ -69,7 +69,7 @@ export default function BulkCorrectionPreviewDialog({
                 <RowNo index={index} />
                 <td className="whitespace-nowrap">
                   <b>#{before.id}</b>{" "}
-                  <span className="text-meta text-label">
+                  <span className="text-meta text-muted-foreground">
                     {before.houseNumber}동 {before.physicalBedNumber}다이
                   </span>
                 </td>
@@ -127,14 +127,16 @@ function ChangeCell({
 }) {
   if (!changed) {
     return (
-      <td className={cn("text-label", right && "text-right")}>{before}</td>
+      <td className={cn("text-muted-foreground", right && "text-right")}>
+        {before}
+      </td>
     );
   }
 
   return (
     <td className={cn("bg-warning-soft", right && "text-right")}>
       <span className="sr-only">변경: </span>
-      <del className="text-meta text-label">{before}</del>{" "}
+      <del className="text-meta text-muted-foreground">{before}</del>{" "}
       <b className="font-semibold text-warning">→ {after}</b>
     </td>
   );

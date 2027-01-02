@@ -3,7 +3,7 @@ import type { BatchNavigation } from "./useMatchingBatches";
 export function BatchControls({ navigation }: { navigation: BatchNavigation }) {
   if (!navigation.pending && !navigation.error) return null;
   return (
-    <div className="flex items-center justify-end gap-2 px-4 py-1 text-meta text-label">
+    <div className="flex items-center justify-end gap-2 px-4 py-1 text-meta text-muted-foreground">
       <span role={navigation.error ? "alert" : "status"} className="mr-auto">
         {navigation.error || "불러오는 중…"}
       </span>

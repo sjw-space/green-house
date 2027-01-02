@@ -180,7 +180,7 @@ export function AuctionResultPane({
           {shown.length === 0 && (
             <tbody>
               <tr>
-                <td colSpan={COLUMNS} className="px-4! text-label">
+                <td colSpan={COLUMNS} className="px-4! text-muted-foreground">
                   표시할 경매 결과가 없습니다.
                 </td>
               </tr>
@@ -193,10 +193,7 @@ export function AuctionResultPane({
             const ids = group.results.flatMap(({ resultId }) => resultId ?? []);
             return (
               <tbody key={groupId} data-match-group-key={groupId}>
-                <tr
-                  className="bg-[#f7f9f6]"
-                  data-match-anchor={`group-${groupId}`}
-                >
+                <tr className="bg-panel" data-match-anchor={`group-${groupId}`}>
                   <th
                     colSpan={COLUMNS}
                     scope="rowgroup"
@@ -216,7 +213,7 @@ export function AuctionResultPane({
                       <strong className="font-semibold">
                         경매 {formatShortDate(group.auctionDate)}
                       </strong>
-                      <span className="ml-auto text-meta text-label">
+                      <span className="ml-auto text-meta text-muted-foreground">
                         {group.linkedCount ?? 0}/{group.total} 연결
                       </span>
                     </button>
@@ -308,13 +305,13 @@ export function AuctionResultPane({
                             {name}
                           </span>
                           {item && (
-                            <span className="hidden max-w-full shrink-0 truncate text-label @min-[30rem]:inline">
+                            <span className="hidden max-w-full shrink-0 truncate text-muted-foreground @min-[30rem]:inline">
                               {item}
                             </span>
                           )}
                           {/* Gives way before the name does. Without room for a letter and `…` it drops to the hidden line. */}
                           {memo && (
-                            <span className="min-w-7 flex-[1_1_1.75rem] truncate text-meta text-label @min-[40rem]:hidden">
+                            <span className="min-w-7 flex-[1_1_1.75rem] truncate text-meta text-muted-foreground @min-[40rem]:hidden">
                               {memo}
                             </span>
                           )}
@@ -323,7 +320,10 @@ export function AuctionResultPane({
                       <td className="truncate" title={row.grade}>
                         {row.grade}
                       </td>
-                      <td className="truncate px-0! text-label" title={memo}>
+                      <td
+                        className="truncate px-0! text-muted-foreground"
+                        title={memo}
+                      >
                         <span className="hidden @min-[40rem]:inline">
                           {memo}
                         </span>
@@ -363,7 +363,7 @@ function SheetRowCell({ sheet }: { sheet: MatchingResult["sheet"] }) {
   const page = sheet?.page ?? 1;
   return (
     <td
-      className="px-0! text-right text-meta text-label"
+      className="px-0! text-right text-meta text-muted-foreground"
       title={sheet?.row == null ? undefined : `${page}쪽 ${sheet.row}행`}
     >
       {sheet?.row == null ? "–" : page > 1 ? `${page}-${sheet.row}` : sheet.row}

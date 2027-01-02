@@ -66,12 +66,12 @@ export function ProfileSelectPage({
   }, [reuse]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted px-4">
-      <section className="w-full max-w-sm rounded-lg border border-[#d7ddd4] bg-white p-6 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <section className="w-full max-w-sm rounded-lg border border-border bg-white p-6 shadow-sm">
         <div className="flex items-center gap-3">
           <Image src="/flower.png" alt="Logo" width={44} height={44} />
           <div>
-            <h1 className="text-xl font-semibold text-[#123524]">
+            <h1 className="text-xl font-semibold text-foreground">
               누가 사용하나요?
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -85,7 +85,7 @@ export function ProfileSelectPage({
             프로필을 여는 중…
           </p>
         ) : profiles.isError ? (
-          <p className="mt-6 rounded-md bg-destructive-soft px-3 py-2 text-sm text-[#b42318]">
+          <p className="mt-6 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive">
             프로필 목록을 불러오지 못했습니다. 새로고침해 주세요.
           </p>
         ) : (
@@ -99,9 +99,9 @@ export function ProfileSelectPage({
                   aria-current={
                     profile.id === currentProfileId ? "true" : undefined
                   }
-                  className="flex w-full items-center gap-3 rounded-md border border-[#d7ddd4] px-4 py-4 text-left text-lg font-semibold text-[#123524] hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:border-[#0f8f45]"
+                  className="flex w-full items-center gap-3 rounded-md border border-border px-4 py-4 text-left text-lg font-semibold text-foreground hover:bg-panel disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:border-primary"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dcefe1] text-[#0f8f45]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
                     <UserRound className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1 truncate">
@@ -112,7 +112,7 @@ export function ProfileSelectPage({
                       여는 중
                     </span>
                   ) : profile.id === currentProfileId ? (
-                    <span className="text-sm font-medium text-[#0f8f45]">
+                    <span className="text-sm font-medium text-primary">
                       사용 중
                     </span>
                   ) : null}
@@ -123,7 +123,7 @@ export function ProfileSelectPage({
         )}
 
         {errorMessage ? (
-          <p className="mt-4 rounded-md bg-destructive-soft px-3 py-2 text-sm text-[#b42318]">
+          <p className="mt-4 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive">
             {errorMessage}
           </p>
         ) : null}

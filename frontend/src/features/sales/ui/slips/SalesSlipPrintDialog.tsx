@@ -158,7 +158,10 @@ export function SalesSlipPrintDialog({
               </Button>
             </div>
           ) : commercialLoading || settingsLoading ? (
-            <p role="status" className="py-12 text-center text-sm text-label">
+            <p
+              role="status"
+              className="py-12 text-center text-sm text-muted-foreground"
+            >
               {commercialLoading
                 ? "현재 거래금액을 불러오는 중입니다."
                 : "경매장 인쇄 기본값을 불러오는 중입니다."}
@@ -260,7 +263,7 @@ function StandardSalesSlipPrintSheet({
       <section className="mt-5">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-y border-[#1f2a24] bg-secondary">
+            <tr className="border-y border-[#1f2a24] bg-[#eef5ed]">
               <th className="w-[28%] px-2 py-2 text-left font-bold">품목</th>
               <th className="w-[20%] px-2 py-2 text-left font-bold">속명</th>
               <th className="w-[14%] px-2 py-2 text-left font-bold">규격</th>

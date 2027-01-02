@@ -283,14 +283,14 @@ export function ExampleTable({
     <div>
       <table className="w-full border-collapse text-xs">
         <thead>
-          <tr className="bg-[#f3f5f1] text-left text-[#3d4a40]">
+          <tr className="bg-panel text-left text-foreground-subtle">
             {columns.map((column, index) => (
               <th
                 key={column}
                 scope="col"
                 className={cn(
                   "px-2 py-1 font-semibold",
-                  index === columns.length - 1 && "text-[#246b38]",
+                  index === columns.length - 1 && "text-primary-strong",
                 )}
               >
                 {column}
@@ -300,7 +300,7 @@ export function ExampleTable({
         </thead>
         <tbody>
           {rows.map((row, rowIndex) => (
-            <tr key={rowIndex} className="border-t border-[#eef1ec]">
+            <tr key={rowIndex} className="border-t border-panel">
               {row.map((cell, index) => (
                 <td
                   key={index}
@@ -329,7 +329,7 @@ export function ExampleTable({
 
 function Outcome({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <span className={ok ? "text-[#246b38]" : "text-[#9b341e]"}>
+    <span className={ok ? "text-primary-strong" : "text-destructive"}>
       {ok ? "○ " : "✕ "}
       {children}
     </span>
@@ -339,7 +339,7 @@ function Outcome({ ok, children }: { ok: boolean; children: ReactNode }) {
 function HelpPart({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-xs font-bold text-[#246b38]">{title}</p>
+      <p className="text-xs font-bold text-primary-strong">{title}</p>
       <div>{children}</div>
     </div>
   );

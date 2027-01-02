@@ -15,7 +15,7 @@ export function MatchingConnectionLayer({
       className="pointer-events-none h-full w-full overflow-hidden border-x border-border"
     >
       {positions.map(({ key, from, to, right, selected, draft, boundary }) => {
-        const color = draft ? "#3d6f91" : "#159447";
+        const color = draft ? "var(--info)" : "var(--primary)";
         const middle = (right + 4) / 2;
         return (
           <g

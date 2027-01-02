@@ -127,7 +127,7 @@ export function SalesSlipReviewList({
         const text = (
           <>
             {entry.subject ? (
-              <span className="text-label">{entry.subject} </span>
+              <span className="text-muted-foreground">{entry.subject} </span>
             ) : null}
             <strong className="font-semibold text-foreground">
               {entry.label}

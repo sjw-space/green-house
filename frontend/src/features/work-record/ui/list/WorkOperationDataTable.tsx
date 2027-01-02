@@ -175,12 +175,12 @@ function PhoneRelationSummary({
   return (
     <span className="mt-1 flex flex-wrap gap-1">
       {together > 0 ? (
-        <span className="rounded-sm bg-secondary px-1.5 text-meta text-secondary-foreground">
+        <span className="rounded-sm bg-panel px-1.5 text-meta text-primary-strong">
           함께 등록 {together}건
         </span>
       ) : null}
       {linked > 0 ? (
-        <span className="rounded-sm bg-secondary px-1.5 text-meta text-secondary-foreground">
+        <span className="rounded-sm bg-panel px-1.5 text-meta text-primary-strong">
           연관 작업 {linked}건
         </span>
       ) : null}
@@ -260,8 +260,8 @@ function RelationBadge({
       aria-expanded={active}
       className={`cursor-pointer rounded px-1.5 py-px text-[10px] font-semibold transition-colors lg:text-meta lg:font-normal ${
         active
-          ? "bg-secondary-foreground text-white"
-          : "bg-secondary text-secondary-foreground hover:bg-accent"
+          ? "bg-primary-strong text-white"
+          : "bg-panel text-primary-strong hover:bg-accent"
       }`}
       role="button"
       tabIndex={0}

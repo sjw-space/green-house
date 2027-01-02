@@ -172,7 +172,7 @@ export function OperationResult({
       />
       <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
         <button
-          className="rounded px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-neutral-soft max-lg:h-9"
+          className="rounded px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-panel max-lg:h-9"
           type="button"
           onClick={() => {
             setTitleDraft(operation.title);
@@ -182,7 +182,7 @@ export function OperationResult({
           취소
         </button>
         <button
-          className="rounded px-2 py-1 text-sm font-semibold text-primary-strong hover:bg-secondary disabled:text-muted-foreground max-lg:h-9"
+          className="rounded px-2 py-1 text-sm font-semibold text-primary-strong hover:bg-panel disabled:text-muted-foreground max-lg:h-9"
           disabled={loading || !titleDraft.trim()}
           type="submit"
         >
@@ -193,7 +193,7 @@ export function OperationResult({
   ) : (
     <button
       aria-label={`작업명 수정: ${operation.title}`}
-      className="max-w-full cursor-text rounded text-left text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 lg:block lg:truncate lg:focus-visible:-outline-offset-2"
+      className="max-w-full cursor-text rounded text-left text-foreground hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 lg:block lg:truncate lg:focus-visible:-outline-offset-2"
       disabled={loading}
       type="button"
       onClick={() => {
@@ -231,7 +231,7 @@ export function OperationResult({
       {voided || (canceled && operation.voidReason) ? (
         <div
           data-detail-head
-          className="bg-muted px-(--pane-x) py-2 text-sm text-foreground-subtle"
+          className="bg-panel px-(--pane-x) py-2 text-sm text-foreground-subtle"
         >
           <p className="font-semibold">
             이 작업은 취소되었으며 작업으로 인한 변경은 모두 복구되었습니다.

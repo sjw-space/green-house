@@ -1,4 +1,5 @@
 import { cn } from "@/shared/lib/cn";
+import { CHART_COLORS } from "@/shared/config/colors";
 import {
   formatNumber,
   formatWon,
@@ -13,7 +14,7 @@ import { wideTable } from "../tableClasses";
 import { EmptyStats } from "./EmptyStats";
 
 const NO_LOTS = "기간에 출하한 경매 품목이 없습니다.";
-const UNSOLD_COLOR = "#b9c4bb";
+const UNSOLD_COLOR = CHART_COLORS.quiet;
 
 export function VarietyAuctionRounds({
   auction,

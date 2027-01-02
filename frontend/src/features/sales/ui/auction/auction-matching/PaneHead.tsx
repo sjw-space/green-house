@@ -30,11 +30,11 @@ export function PaneHead({
       <h3 className="text-sm font-semibold" title={counts}>
         {title}
       </h3>
-      <span className="truncate text-meta text-label tabular-nums @max-[36rem]:hidden">
+      <span className="truncate text-meta text-muted-foreground tabular-nums @max-[36rem]:hidden">
         {counts}
       </span>
       <span
-        className="hidden min-w-0 truncate text-meta text-label tabular-nums @max-[36rem]:inline @max-[23.5rem]:hidden"
+        className="hidden min-w-0 truncate text-meta text-muted-foreground tabular-nums @max-[36rem]:inline @max-[23.5rem]:hidden"
         title={counts}
       >
         {shortCounts}
@@ -51,7 +51,7 @@ export function PaneHead({
       <span className="relative w-34 shrink-0 @min-[30rem]:w-56">
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-label"
+          className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           type="search"

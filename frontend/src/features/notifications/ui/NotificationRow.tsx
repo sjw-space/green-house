@@ -11,9 +11,9 @@ import type { NotificationItem } from "../model/types";
 import { useNotificationRenderers } from "./NotificationRenderersProvider";
 
 const TONE_DOT: Record<NotificationTone, string> = {
-  critical: "bg-[#b42318]",
-  warning: "bg-[#d98a00]",
-  info: "bg-[#2f6fd1]",
+  critical: "bg-destructive",
+  warning: "bg-warning-dot",
+  info: "bg-info",
 };
 
 /** One notification in the bell list. */
@@ -51,7 +51,7 @@ export function NotificationRow({
           </span>
         </span>
         {view.detail ? (
-          <span className="mt-0.5 block text-sm text-[#4f5d55]">
+          <span className="mt-0.5 block text-sm text-muted-foreground">
             {view.detail}
           </span>
         ) : null}
@@ -59,7 +59,7 @@ export function NotificationRow({
       {item.read ? null : <span className="sr-only">읽지 않음</span>}
     </>
   );
-  const rowClass = "flex w-full gap-2 px-3 py-2.5 text-left hover:bg-muted";
+  const rowClass = "flex w-full gap-2 px-3 py-2.5 text-left hover:bg-panel";
 
   return (
     <li>

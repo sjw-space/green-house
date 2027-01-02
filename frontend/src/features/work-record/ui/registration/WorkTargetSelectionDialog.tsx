@@ -179,7 +179,9 @@ function WorkGroupSuggestions({
       visibleDerivedGroups.length > 0 ? (
         <div className="flex min-h-8 items-center gap-3 max-lg:flex-wrap">
           {normalizedKeyword ? (
-            <span className="shrink-0 text-meta text-label">검색된 그룹</span>
+            <span className="shrink-0 text-meta text-muted-foreground">
+              검색된 그룹
+            </span>
           ) : (
             <Button
               variant="outline"
@@ -235,7 +237,7 @@ function WorkGroupSuggestions({
                       }}
                     />
                     <span>{collection.name}</span>
-                    <span className="text-meta text-label">
+                    <span className="text-meta text-muted-foreground">
                       사용자 그룹 · {memberIds.length}묶음
                     </span>
                   </label>
@@ -265,7 +267,7 @@ function WorkGroupSuggestions({
                       />
                     )}
                     <span>{group.varietyName}</span>
-                    <span className="text-meta text-label">
+                    <span className="text-meta text-muted-foreground">
                       자동 그룹 · {group.ageYear ?? "년생 미지정"}
                       {group.ageYear == null ? "" : "년생"} ·{" "}
                       {group.potSize ?? "화분 미지정"}
@@ -278,7 +280,7 @@ function WorkGroupSuggestions({
         </div>
       ) : options.isError ? null : (
         // Phones have no line kept for the groups.
-        <p className="text-meta leading-8 text-label max-lg:hidden">
+        <p className="text-meta leading-8 text-muted-foreground max-lg:hidden">
           {normalizedKeyword
             ? "이름이 맞는 그룹이 없습니다."
             : "검색하면 이름이 맞는 자동 그룹과 사용자 그룹이 여기에 나옵니다."}
