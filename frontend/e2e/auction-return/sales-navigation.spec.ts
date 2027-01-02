@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { installFarmSelectionFixture } from "./farm-selection-fixture";
-import { openSlipForm } from "./slip-form";
+import { chooseSlipOption, openSlipForm } from "./slip-form";
 
 test.beforeEach(async ({ request, context }) => {
   await request.post("http://127.0.0.1:14100/__control", {
@@ -51,16 +51,19 @@ test.skip("one sales menu keeps auction settlement and adds payments", async ({
 test("auction slip editor omits price and total fields", async ({ page }) => {
   await page.goto("/sales/slips");
   const form = await openSlipForm(page);
+  // Lines stand in the window from the start only when nothing has to be chosen first.
+  await chooseSlipOption(form, "기록만 등록");
+  const total = form.getByText(/^합계 /).filter({ visible: true });
   await expect(
     form.getByRole("spinbutton", { name: "단가", exact: true }),
   ).toBeVisible();
-  await expect(form.getByText(/^합계 /)).toBeVisible();
-  await form.getByRole("button", { name: "경매 판매", exact: true }).click();
+  await expect(total).toBeVisible();
+  await chooseSlipOption(form, "경매 판매");
   await expect(
     form.getByRole("spinbutton", { name: "단가", exact: true }),
   ).toHaveCount(0);
   await expect(form.getByText("금액", { exact: true })).toHaveCount(0);
-  await expect(form.getByText(/^합계 /)).toHaveCount(0);
+  await expect(total).toHaveCount(0);
   await expect(
     form.getByRole("spinbutton", { name: "수량", exact: true }),
   ).toBeVisible();

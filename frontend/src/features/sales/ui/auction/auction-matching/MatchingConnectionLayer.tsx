@@ -12,7 +12,7 @@ export function MatchingConnectionLayer({
     <svg
       ref={layerRef}
       aria-hidden="true"
-      className="pointer-events-none col-start-2 row-start-1 h-full w-full overflow-hidden"
+      className="pointer-events-none h-full w-full overflow-hidden border-x border-border"
     >
       {positions.map(({ key, from, to, right, selected, draft, boundary }) => {
         const color = draft ? "#3d6f91" : "#159447";

@@ -229,7 +229,9 @@ function RoundsStepper({
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
       </Button>
-      <span className="text-xs text-muted-foreground">출하 후 경매일 기준</span>
+      <span className="text-xs text-muted-foreground lg:text-meta">
+        출하 후 경매일 기준
+      </span>
     </div>
   );
 }
@@ -303,7 +305,7 @@ export function HouseRulesPanel({
           <div
             role="radiogroup"
             aria-label={`${houseName} 결과지 양식`}
-            className="inline-flex h-9 overflow-hidden rounded-md border border-input bg-white text-sm"
+            className="inline-flex h-9 overflow-hidden rounded-sm border border-input bg-white text-sm lg:h-8"
           >
             {(["", ...RESULT_FORMS] as const).map((form) => {
               const selected = house.form === form;
@@ -313,7 +315,9 @@ export function HouseRulesPanel({
                   key={form || "none"}
                   className={cn(
                     "flex items-center gap-1.5 border-l border-input pr-2.5 first:border-l-0",
-                    selected && "bg-[#e6f1e3]",
+                    selected
+                      ? "bg-[#e6f1e3] lg:bg-accent"
+                      : "lg:hover:bg-panel",
                     form === "" && "pr-0",
                   )}
                 >
@@ -325,8 +329,8 @@ export function HouseRulesPanel({
                       "h-full px-3",
                       form !== "" && "pr-0",
                       selected
-                        ? "font-semibold text-[#1d5a2e]"
-                        : "text-foreground-subtle hover:text-foreground",
+                        ? "font-semibold text-[#1d5a2e] lg:text-foreground"
+                        : "text-foreground-subtle max-lg:hover:text-foreground",
                     )}
                     onClick={() =>
                       onChange(
@@ -510,6 +514,7 @@ function MatchingStages({
               <label key={index} className="flex items-center gap-1">
                 <span className="font-semibold">{index + 1}</span>
                 <NativeSelect
+                  drawn
                   aria-label={`${houseName} 규격 읽을 칸 ${index + 1}순위`}
                   className="h-8 w-32 bg-white"
                   value={slot}
@@ -549,16 +554,24 @@ function MatchingStages({
           </RuleHelp>
         }
       >
-        <ol className="mb-1 flex flex-wrap gap-1.5 text-xs text-[#3d4a40]">
-          {FIND_CONDITIONS.map((condition, index) => (
-            <li
-              key={condition}
-              className="rounded-md border border-border-subtle px-2 py-1"
-            >
-              {index + 1}. {condition}
-            </li>
-          ))}
-        </ol>
+        <div className="max-lg:mb-1 lg:flex lg:border-b lg:border-border-subtle lg:py-1.5">
+          <span
+            aria-hidden="true"
+            className="text-sm leading-8 font-semibold max-lg:hidden lg:w-48 lg:shrink-0 xl:w-50"
+          >
+            후보 조건
+          </span>
+          <ol className="flex flex-wrap gap-1.5 text-xs text-[#3d4a40] lg:gap-x-4 lg:gap-y-0 lg:text-sm lg:leading-8 lg:text-foreground">
+            {FIND_CONDITIONS.map((condition, index) => (
+              <li
+                key={condition}
+                className="max-lg:rounded-md max-lg:border max-lg:border-border-subtle max-lg:px-2 max-lg:py-1"
+              >
+                {index + 1}. {condition}
+              </li>
+            ))}
+          </ol>
+        </div>
         <RuleRow
           label="송이 수가 아닌 등급"
           help={
@@ -762,10 +775,10 @@ function MemoAliasesEditor({
     });
   }
   return (
-    <div>
+    <div className="lg:max-w-[47.5rem]">
       <div
         aria-hidden="true"
-        className={`${columns} px-1 pb-0.5 text-xs font-semibold text-muted-foreground`}
+        className={`${columns} px-1 pb-0.5 text-xs font-semibold text-muted-foreground lg:px-0 lg:text-meta lg:font-normal`}
       >
         <span>속 (선택)</span>
         <span>메모에 적힌 말</span>
@@ -776,14 +789,14 @@ function MemoAliasesEditor({
         {house.memoAliases.map((row, index) => (
           <li key={index} className={`${columns} items-center`}>
             <Input
-              className="h-9"
+              className="h-9 lg:h-8"
               aria-label={`메모 줄임말 ${index + 1}행 속`}
               placeholder="전체"
               value={row.genus}
               onChange={(event) => update(index, { genus: event.target.value })}
             />
             <Input
-              className="h-9"
+              className="h-9 lg:h-8"
               aria-label={`메모 줄임말 ${index + 1}행 메모에 적힌 말`}
               value={row.source}
               onChange={(event) =>
@@ -791,7 +804,7 @@ function MemoAliasesEditor({
               }
             />
             <Input
-              className={`h-9 ${varietiesCell}`}
+              className={`h-9 lg:h-8 ${varietiesCell}`}
               aria-label={`메모 줄임말 ${index + 1}행 읽을 품종`}
               placeholder="품종 없음"
               value={row.varieties}
@@ -863,7 +876,7 @@ function SenderNumbersEditor({ links }: { links: HouseLinksState }) {
           <Input
             aria-label={`팩스 발신 번호 ${index + 1}`}
             inputMode="tel"
-            className="h-9 w-40"
+            className="h-9 w-40 lg:h-8"
             value={number}
             onChange={(event) =>
               onChange({
@@ -894,13 +907,13 @@ function SenderNumbersEditor({ links }: { links: HouseLinksState }) {
         <Button
           type="button"
           variant="outline"
-          className="h-9"
+          className="h-9 lg:h-8"
           disabled={numbers.length >= MAX_SENDER_NUMBERS}
           onClick={() =>
             onChange({ ...draft, senderNumbers: [...numbers, ""] })
           }
         >
-          <Plus aria-hidden="true" />
+          <Plus className="lg:hidden" aria-hidden="true" />
           번호 추가
         </Button>
       </li>
@@ -913,8 +926,9 @@ function AtMarketSelect({ links }: { links: HouseLinksState }) {
   const { draft, onChange } = links;
   return (
     <NativeSelect
+      drawn
       aria-label="aT 경매일 확인 시장"
-      className="h-9 w-36 bg-white"
+      className="h-9 w-36 bg-white lg:h-8"
       value={draft.atMarket}
       onChange={(event) =>
         onChange({ ...draft, atMarket: event.target.value as AtMarket | "" })
@@ -934,13 +948,13 @@ export function UnsupportedHouseNote() {
   return (
     <div
       role="note"
-      className="my-1 rounded-md border border-dashed border-border-subtle bg-background px-3 py-2 text-sm"
+      className="text-sm max-lg:my-1 max-lg:rounded-md max-lg:border max-lg:border-dashed max-lg:border-border-subtle max-lg:bg-background max-lg:px-3 max-lg:py-2 lg:border-t lg:border-border-strong lg:px-5 lg:py-3"
     >
       <p className="font-semibold">
         결과지 양식이 미지원이라 2~4단계(결과지 읽기·출하 찾기·하나로 정하기)를
         하지 않습니다.
       </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="mt-0.5 text-xs text-muted-foreground lg:text-meta">
         받은 결과는 사람이 직접 출하와 연결합니다. 양식이 지원되면 양식을 골라
         나머지 단계를 설정할 수 있습니다.
       </p>

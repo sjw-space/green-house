@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import type { CreateSalesSlipPayload } from "../../src/features/sales/api/types";
-import { openSlipForm } from "./slip-form";
+import { chooseSlipOption, openSlipForm } from "./slip-form";
 
 test.beforeEach(async ({ request, context }) => {
   await request.post("http://127.0.0.1:14100/__control", {
@@ -106,11 +106,8 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
     );
     await page.goto("/sales/slips");
     const form = await openSlipForm(page);
-    await form.getByRole("button", { name: /^기록만 등록/ }).click();
-    if (salesType === "AUCTION")
-      await form
-        .getByRole("button", { name: "경매 판매", exact: true })
-        .click();
+    await chooseSlipOption(form, "기록만 등록");
+    if (salesType === "AUCTION") await chooseSlipOption(form, "경매 판매");
     const partnerLabel = salesType === "AUCTION" ? "경매장" : "거래처";
     await form
       .getByRole("combobox", { name: partnerLabel, exact: true })
@@ -132,7 +129,7 @@ for (const salesType of ["DIRECT", "AUCTION"] as const) {
       .getByRole("option", { name: "미니퍼플 / 팔레놉시스", exact: true })
       .click();
     await expect(
-      form.getByText("미니퍼플 / 팔레놉시스", { exact: true }),
+      form.getByTitle("미니퍼플 / 팔레놉시스", { exact: true }),
     ).toBeVisible();
     await expect(
       form.getByRole("textbox", { name: "속", exact: true }),

@@ -1,4 +1,10 @@
+import type { VarietyAuctionSummary, VarietyStats } from "../model/types";
 import type { SalesType } from "./salesPerformanceRouteState";
+import { formatNumber } from "./salesPerformanceView";
+import {
+  UNSPECIFIED_SPEC,
+  type VarietyStatsRouteState,
+} from "./varietyStatsRouteState";
 
 /** 비율을 정수 퍼센트로 쓴다. 전부가 아니면 100%로, 하나라도 있으면 0%로 올리거나 내리지 않는다. */
 export function wholePercent(count: number, total: number) {
@@ -61,4 +67,76 @@ export function bySalesTypeNote(
       values[type] === null ? [] : [`${labels[type]} ${values[type]}`],
     )
     .join(" · ");
+}
+
+/** 경매장별 유찰 표의 열. */
+export const AUCTION_HOUSE_COLUMNS: {
+  label: string;
+  value: (summary: VarietyAuctionSummary) => string;
+  /** 0이면 흐리게 쓸 수 있는 건수. */
+  count?: (summary: VarietyAuctionSummary) => number | undefined;
+}[] = [
+  {
+    label: "출하 품목",
+    value: (summary) => formatNumber(summary.lotCount),
+  },
+  {
+    label: "1번째에 다 팔림",
+    value: (summary) =>
+      summary.resultLotCount
+        ? `${formatNumber(summary.firstRoundSoldOutLotCount)} (${wholePercent(
+            summary.firstRoundSoldOutLotCount ?? 0,
+            summary.resultLotCount,
+          )})`
+        : "-",
+  },
+  {
+    label: "유찰된 품목",
+    value: (summary) => formatNumber(summary.failedLotCount),
+    count: (summary) => summary.failedLotCount,
+  },
+  {
+    label: "유찰",
+    value: (summary) => `${formatNumber(summary.failedRoundCount)}번`,
+    count: (summary) => summary.failedRoundCount,
+  },
+  {
+    label: "일부만 팔림",
+    value: (summary) => `${formatNumber(summary.partiallySoldRoundCount)}번`,
+    count: (summary) => summary.partiallySoldRoundCount,
+  },
+  {
+    label: "확인 전 추정",
+    value: (summary) =>
+      `${formatNumber(summary.unconfirmedFailureRoundCount)}번`,
+    count: (summary) => summary.unconfirmedFailureRoundCount,
+  },
+  {
+    label: "팔리기까지",
+    value: (summary) =>
+      summary.averageDaysToSellOut == null
+        ? "-"
+        : `${summary.averageDaysToSellOut}일`,
+  },
+];
+
+/** 규격·판매처 선택지. 기간을 바꿔 판매가 없어진 선택도 고른 것으로 보이게 남긴다. */
+export function varietyStatsChoices(
+  stats: VarietyStatsRouteState,
+  data: VarietyStats | undefined,
+) {
+  const specs = (data?.specOptions ?? []).map(
+    (option) => option.spec || UNSPECIFIED_SPEC,
+  );
+  const partners = (data?.partnerOptions ?? []).map((option) => ({
+    id: String(option.partnerId),
+    name: option.partnerName ?? "",
+  }));
+  if (stats.spec && !specs.includes(stats.spec)) specs.push(stats.spec);
+  if (
+    stats.partnerId &&
+    !partners.some((partner) => partner.id === stats.partnerId)
+  )
+    partners.push({ id: stats.partnerId, name: "기간에 판매 없는 거래처" });
+  return { specs, partners };
 }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { cn } from "@/shared/lib/cn";
+import { Button } from "@/shared/ui/primitives/button";
 
 /** 기간 입력. 입력 중인 날짜는 지역 상태이고 조회를 눌러야 적용한다. 적용된 기간이 바뀌면 key로 다시 만든다. */
 export function PeriodForm({
@@ -32,7 +33,7 @@ export function PeriodForm({
       className={cn("flex items-center gap-2", className)}
       onSubmit={submit}
     >
-      <span className="text-xs font-semibold text-foreground-subtle max-lg:sr-only">
+      <span className="text-meta text-muted-foreground max-lg:sr-only">
         기간
       </span>
       <div
@@ -63,8 +64,8 @@ export function PeriodForm({
           onChange={(event) => setTo(event.target.value)}
         />
       </div>
-      <button
-        className="h-8 shrink-0 rounded-md bg-primary px-4 text-xs font-semibold text-white disabled:opacity-60 max-lg:h-11 max-lg:text-sm"
+      <Button
+        className="max-lg:h-11 max-lg:border-0 max-lg:bg-primary max-lg:px-4 max-lg:text-sm max-lg:font-semibold max-lg:text-white max-lg:disabled:border-0 max-lg:disabled:bg-primary max-lg:disabled:text-white max-lg:disabled:opacity-60"
         disabled={
           loading ||
           invalid ||
@@ -72,10 +73,12 @@ export function PeriodForm({
           !to ||
           (from === appliedFrom && to === appliedTo)
         }
+        size="sm"
         type="submit"
+        variant="outline"
       >
         조회
-      </button>
+      </Button>
     </form>
   );
 }

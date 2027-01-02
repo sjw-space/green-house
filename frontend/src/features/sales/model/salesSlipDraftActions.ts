@@ -103,12 +103,15 @@ export function createSalesSlipDraftActions(
   }
 
   function removeSalesItem(index: number) {
-    setSalesForm((current) => ({
-      ...current,
-      items: distributeSalesItems(
-        current.items.filter((_, itemIndex) => itemIndex !== index),
-      ),
-    }));
+    setSalesForm((current) => {
+      const kept = current.items.filter((_, itemIndex) => itemIndex !== index);
+      return {
+        ...current,
+        items: distributeSalesItems(
+          kept.length ? kept : [createEmptySalesItem()],
+        ),
+      };
+    });
   }
 
   function selectSalesGroups(groups: SalesOrchidGroupOption[]) {

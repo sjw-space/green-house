@@ -1,7 +1,7 @@
 "use client";
 
+import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import type { House, WorkTargetPreview, WorkType } from "@/entities/farm/types";
 import { previewWorkOperationTargets } from "../../api/workRecordApi";
 import {
@@ -12,17 +12,18 @@ import { useWorkOperationRegistration } from "../../model/registration/useWorkOp
 import { manualWorkTargetSource } from "../../model/workTargetSource";
 import { WorkRecordResultDialog } from "./WorkRecordResultDialog";
 import { InboundPottingTargetDialog } from "./InboundPottingTargetDialog";
-import { WorkOperationPlanForm } from "./WorkOperationPlanForm";
+import { WorkOperationFields } from "./WorkOperationFields";
 import { WorkTargetSelectionDialog } from "./WorkTargetSelectionDialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
-import { DialogStatus } from "@/shared/ui/DialogFrame";
+import { WorkTargets } from "./WorkTargets";
+import { WorkTypeList } from "./WorkTypeList";
+import { workTargetAmount } from "../common/workOperationLabels";
+import { SegmentedRadio } from "@/shared/ui/CardFields";
+import { DialogFrame, DialogStatus } from "@/shared/ui/DialogFrame";
+import { Button } from "@/shared/ui/primitives/button";
 import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
 
 import { workRecordQueryKeys } from "@/features/work-record/model/workRecordQueryKeys";
+
 export function WorkOperationRegistrationDialog({
   presetOrchidGroupIds = [],
   presetWorkTypeCode,
@@ -116,6 +117,11 @@ function WorkOperationRegistrationContent({
     presetWorkTypeCode,
     workTypes,
   });
+  const methodNoteId = useId();
+  const { selectedWorkType } = registration;
+  const plan = registration.registrationMode === "PLAN";
+  const workName = `${selectedWorkType?.name ?? "작업"} ${plan ? "계획" : "기록"}`;
+  const goesOn = !plan && registration.isStructureChange;
   const requestClose = async () => {
     if (!registration.isDirty || (await confirm(DISCARD_DRAFT_CONFIRM))) {
       onClose();
@@ -123,79 +129,86 @@ function WorkOperationRegistrationContent({
   };
 
   return (
-    <Dialog
-      open={true}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) requestClose();
-      }}
-    >
-      <DialogContent
-        aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col overflow-hidden rounded-lg bg-[#f5fbf5]"
-        phoneScreen={{ title: "작업 등록" }}
-        showCloseButton={false}
-        onInteractOutside={(event) => {
-          if (registration.isDirty) event.preventDefault();
-        }}
-      >
-        <DialogTitle className="sr-only">작업 등록</DialogTitle>
-        <header className="flex shrink-0 items-start justify-between border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:hidden">
-          <div className="flex min-w-0 items-end gap-3">
-            <h2 className="text-xl font-semibold text-foreground">작업 등록</h2>
-            <p className="text-sm text-[#5c6a60]">
-              완료된 작업을 기록하거나 기간을 정해 작업을 계획합니다.
-            </p>
-          </div>
-          <button
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted"
-            type="button"
-            onClick={requestClose}
-            aria-label="닫기"
-          >
-            <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className="min-h-0 overflow-y-auto p-5 max-lg:flex-1">
-          {registration.errorMessage ? (
-            <p className="rounded-md border border-[#c25a3c] bg-destructive-soft p-3 text-sm text-[#8f2f19]">
-              {registration.errorMessage}
-            </p>
-          ) : null}
-          <WorkOperationPlanForm
-            autoSplitWorkCount={registration.autoSplitWorkCount}
-            canPreview={registration.canPreview}
-            excludedIds={registration.excludedIds}
-            form={registration.form}
-            includedQuantity={registration.includedQuantity}
-            includedTargetCount={registration.includedTargets.length}
-            isDedicatedWorkflow={registration.isDedicatedWorkflow}
-            isInboundPotting={registration.isInboundPotting}
-            loading={registration.loading}
-            optionsLoading={registration.optionsLoading}
-            preview={registration.preview}
-            registrationMode={registration.registrationMode}
-            saveUnavailableReason={registration.saveUnavailableReason}
-            selectedWorkType={registration.selectedWorkType}
-            targetCount={
-              registration.isInboundPotting
-                ? registration.inboundRecordIds.size
-                : registration.manualIds.size
+    <>
+      <DialogFrame
+        title="작업 등록"
+        phoneBack="뒤로"
+        width="h-[min(100dvh-2rem,45rem)] max-w-6xl"
+        fill
+        holdOpen={registration.isDirty}
+        saving={registration.saving}
+        error={registration.errorMessage ?? registration.targetsError}
+        note={
+          <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-foreground tabular-nums">
+            <strong className="font-semibold">{workName}</strong>
+            {registration.targetCount ? (
+              <span>{workTargetAmount(registration)}</span>
+            ) : null}
+            {registration.saveUnavailableReason ? (
+              <span
+                role="status"
+                className="ml-auto pr-1.5 text-meta text-label"
+              >
+                {registration.saveUnavailableReason}
+              </span>
+            ) : null}
+          </span>
+        }
+        actions={
+          <Button
+            disabled={
+              registration.saving || registration.saveUnavailableReason != null
             }
-            targetLocked={registration.targetLocked}
-            targetSummary={registration.targetSummary}
+            onClick={() => void registration.saveOperation()}
+          >
+            {registration.saving
+              ? "저장 중"
+              : goesOn
+                ? "다음: 결과 입력"
+                : `${workName} 저장`}
+          </Button>
+        }
+        onClose={() => void requestClose()}
+      >
+        <fieldset
+          disabled={registration.saving}
+          className="flex min-h-0 min-w-0 flex-1"
+        >
+          <WorkTypeList
             workTypes={registration.schedulableWorkTypes}
-            onCancel={requestClose}
-            onChangeRegistrationMode={registration.setRegistrationMode}
-            onLoadPreview={registration.loadPreview}
-            onOpenTargetSelector={registration.openTargetSelector}
-            onSave={registration.saveOperation}
-            onSelectFarmTarget={registration.selectFarmTarget}
-            onToggleExcluded={registration.toggleExcluded}
-            onUpdateForm={registration.updateForm}
+            selected={selectedWorkType}
+            onSelect={registration.selectWorkType}
           />
-        </div>
-      </DialogContent>
+          <div className="@container flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-3 pb-4 lg:px-5">
+            <div className="mb-3 flex shrink-0 flex-wrap items-center gap-x-4">
+              <SegmentedRadio
+                label="등록 방법"
+                describedBy={methodNoteId}
+                value={registration.registrationMode}
+                options={[
+                  { value: "RECORD", label: "작업 기록" },
+                  { value: "PLAN", label: "작업 계획" },
+                ]}
+                onChange={registration.setRegistrationMode}
+              />
+              <p id={methodNoteId} className="text-meta break-keep text-label">
+                {plan
+                  ? "앞으로 할 작업을 등록하고 진행 상태를 관리합니다."
+                  : goesOn
+                    ? "이미 끝난 작업입니다. 다음 단계에서 결과를 입력합니다."
+                    : "이미 끝난 작업을 기록합니다."}
+              </p>
+            </div>
+            {selectedWorkType ? (
+              <WorkOperationFields
+                registration={registration}
+                workType={selectedWorkType}
+              />
+            ) : null}
+            <WorkTargets registration={registration} />
+          </div>
+        </fieldset>
+      </DialogFrame>
 
       {registration.targetSelectorOpen ? (
         registration.isInboundPotting ? (
@@ -233,6 +246,6 @@ function WorkOperationRegistrationContent({
           onSaved={registration.recordSaved}
         />
       ) : null}
-    </Dialog>
+    </>
   );
 }

@@ -1,9 +1,11 @@
 import { resultKey } from "./auctionMatchingQueries";
 import { BatchControls } from "./BatchControls";
-import { PaneColumnNames } from "./PaneColumnNames";
+import { PaneHead } from "./PaneHead";
 import type { BatchNavigation } from "./useMatchingBatches";
-import { Fragment, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { cn } from "@/shared/lib/cn";
+import { formatShortDate } from "@/shared/lib/dateFormat";
 import type {
   MatchingAuctionGroup,
   MatchingConnection,
@@ -16,15 +18,16 @@ import {
 } from "./ConnectionBoundaryOverlay";
 import type { BoundaryTarget, ConnectionBoundary } from "./connectionGeometry";
 import {
-  cell,
   formatAmount,
-  input,
-  matchingRowBorders,
+  groupButton,
+  matchingRow,
+  matchingTable,
   pane,
   scrollPane,
   searchKey,
-  subline,
 } from "./matchingPaneStyles";
+
+const COLUMNS = 9;
 
 export const resultStateLabels = {
   UNLINKED: "미연결",
@@ -105,44 +108,25 @@ export function AuctionResultPane({
   }
 
   return (
-    <section
-      className={`${pane} col-start-3 row-start-1`}
-      aria-label="경매 결과 목록"
-    >
-      <div className="space-y-2 border-b border-border p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h3 className="text-sm font-bold">경매 결과</h3>
-            <span className="text-xs text-[#5c6960] tabular-nums">
-              묶음 {formatAmount(shown.length)}개 · 결과{" "}
-              {formatAmount(resultCount)}행
-            </span>
-          </div>
-          <label className="flex shrink-0 items-center gap-1.5 text-xs text-[#5c6960]">
-            <input
-              type="checkbox"
-              className="accent-primary"
-              checked={unlinkedOnly}
-              onChange={(event) => {
-                setRevealedSelection(null);
-                setUnlinkedOnly(event.target.checked);
-              }}
-            />
-            미연결만
-          </label>
-        </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setRevealedSelection(null);
-            setSearch(event.target.value);
-          }}
-          className={`${input} w-full`}
-          aria-label="경매 결과 검색"
-          placeholder="경매번호, 품목·품종, 메모"
-        />
-      </div>
+    <section className={pane} aria-label="경매 결과 목록">
+      <PaneHead
+        title="경매 결과"
+        counts={`묶음 ${formatAmount(shown.length)}개 · 결과 ${formatAmount(resultCount)}행`}
+        shortCounts={`${formatAmount(shown.length)}일 · ${formatAmount(resultCount)}건`}
+        filterLabel="미연결만"
+        filter={unlinkedOnly}
+        onFilter={(checked) => {
+          setRevealedSelection(null);
+          setUnlinkedOnly(checked);
+        }}
+        searchLabel="경매 결과 검색"
+        placeholder="번호, 품종, 메모"
+        search={search}
+        onSearch={(text) => {
+          setRevealedSelection(null);
+          setSearch(text);
+        }}
+      />
       <div
         ref={viewport}
         {...navigation.edgeEvents}
@@ -150,26 +134,58 @@ export function AuctionResultPane({
         className={scrollPane}
         tabIndex={0}
       >
-        {shown.length === 0 && (
-          <p className="p-3 text-xs text-muted-foreground">
-            표시할 경매 결과가 없습니다.
-          </p>
-        )}
-        <table className="w-full table-fixed border-separate border-spacing-0 text-xs">
+        <table className={matchingTable}>
           <colgroup>
-            <col className="w-7" />
-            <col className="w-19" />
+            <col className="w-8" />
+            <col className="w-6 @min-[26rem]:w-7 @min-[40rem]:w-9" />
+            <col className="w-16.5 @min-[26rem]:w-17 @min-[40rem]:w-23" />
             <col />
-            <col className="w-[64px]" />
+            <col className="w-8 @min-[26rem]:w-9 @min-[40rem]:w-15" />
+            <col className="w-px @min-[40rem]:w-30" />
+            <col className="w-8 @min-[26rem]:w-9 @min-[40rem]:w-14" />
+            <col className="w-12 @min-[26rem]:w-13 @min-[40rem]:w-21" />
+            <col className="w-17 @min-[26rem]:w-18 @min-[40rem]:w-23" />
           </colgroup>
-          <PaneColumnNames
-            names={[
-              "선택",
-              "경매번호 / 연결",
-              "품목 / 메모·등급",
-              "수량 / 단가",
-            ]}
-          />
+          <thead className="sticky top-0 z-10">
+            <tr>
+              <th scope="col" className="relative">
+                <span className="sr-only">선택</span>
+              </th>
+              <th
+                scope="col"
+                className="px-0! text-right!"
+                title="결과지에서 위부터 센 줄 번호"
+              >
+                No.
+              </th>
+              <th scope="col" className="pl-2.5!">
+                경매번호
+              </th>
+              <th scope="col">품종</th>
+              <th scope="col">등급</th>
+              <th scope="col" className="px-0!">
+                <span className="hidden @min-[40rem]:inline">메모</span>
+              </th>
+              <th scope="col" className="px-0! text-right!">
+                수량
+              </th>
+              <th scope="col" className="px-0! text-right!">
+                단가
+              </th>
+              <th scope="col" className="pl-3!">
+                연결
+              </th>
+            </tr>
+          </thead>
+          {shown.length === 0 && (
+            <tbody>
+              <tr>
+                <td colSpan={COLUMNS} className="px-4! text-label">
+                  표시할 경매 결과가 없습니다.
+                </td>
+              </tr>
+            </tbody>
+          )}
           {shown.map((group) => {
             const groupId = resultKey(group.auctionDate ?? "");
             const expanded = !closed.has(groupId);
@@ -177,17 +193,30 @@ export function AuctionResultPane({
             const ids = group.results.flatMap(({ resultId }) => resultId ?? []);
             return (
               <tbody key={groupId} data-match-group-key={groupId}>
-                <tr className="bg-muted" data-match-anchor={`group-${groupId}`}>
-                  <th colSpan={4} scope="rowgroup">
+                <tr
+                  className="bg-[#f7f9f6]"
+                  data-match-anchor={`group-${groupId}`}
+                >
+                  <th
+                    colSpan={COLUMNS}
+                    scope="rowgroup"
+                    className="h-8! p-0! font-normal"
+                  >
                     <button
                       type="button"
                       aria-expanded={expanded}
                       onClick={() => toggleGroup(groupId)}
-                      className="flex w-full items-center gap-1.5 px-2 py-2 text-left text-xs"
+                      className={groupButton}
                     >
-                      <Icon size={14} aria-hidden="true" />
-                      <strong>{group.auctionDate}</strong>
-                      <span className="ml-auto whitespace-nowrap text-[#5c6960]">
+                      <Icon
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-foreground-subtle"
+                      />
+                      <strong className="font-semibold">
+                        경매 {formatShortDate(group.auctionDate)}
+                      </strong>
+                      <span className="ml-auto text-meta text-label">
                         {group.linkedCount ?? 0}/{group.total} 연결
                       </span>
                     </button>
@@ -196,7 +225,7 @@ export function AuctionResultPane({
                 {!expanded && (
                   <CollapsedGroupNotice
                     side="result"
-                    columns={4}
+                    columns={COLUMNS}
                     connectedIds={ids.filter((id) => connected.has(id))}
                     selectedIds={ids.filter((id) => selected.has(id))}
                     onJump={jump}
@@ -208,13 +237,10 @@ export function AuctionResultPane({
                   const checked = selected.has(id);
                   const focused = id === focusedResultId;
                   const enabled = canSelect(row, group.auctionDate ?? "");
-                  const connected = links.get(id) ?? [];
+                  const done = !checked && row.selectable !== true;
                   const name = row.variety || row.item || "미확인";
-                  const details = [
-                    row.variety ? row.item : undefined,
-                    row.memo?.trim(),
-                    row.grade,
-                  ].filter((text) => text);
+                  const item = row.variety ? row.item : undefined;
+                  const memo = row.memo?.trim();
                   return (
                     <tr
                       key={id}
@@ -223,19 +249,26 @@ export function AuctionResultPane({
                       ref={(node) => {
                         register("result", id, node);
                       }}
-                      className={`${matchingRowBorders(checked)} ${checked || highlighted.has(id) ? "bg-success-soft" : "hover:bg-secondary"} cursor-pointer`}
+                      className={cn(
+                        matchingRow({
+                          selected: checked,
+                          highlighted: highlighted.has(id),
+                          done,
+                        }),
+                        "cursor-pointer",
+                      )}
                       onClick={() => {
                         onFocus(row, group.auctionDate ?? "", groupId);
                       }}
                     >
-                      <td className={`${cell} relative`}>
+                      <td className="relative pr-0! pl-3!">
                         <label
-                          className={`before:absolute before:inset-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed"}`}
+                          className={`flex items-center before:absolute before:inset-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed"}`}
                           onClick={(event) => event.stopPropagation()}
                         >
                           <input
                             type="checkbox"
-                            className="relative [cursor:inherit] accent-primary"
+                            className="relative size-4 [cursor:inherit] accent-primary"
                             aria-label={`${row.auctionNumber} 선택`}
                             checked={checked}
                             disabled={!enabled}
@@ -245,14 +278,15 @@ export function AuctionResultPane({
                           />
                         </label>
                       </td>
+                      <SheetRowCell sheet={row.sheet} />
                       <th
                         scope="row"
-                        className={`${cell} text-left font-medium`}
+                        className="py-0! pr-0! pl-2.5! text-left font-normal"
                       >
                         <button
                           type="button"
                           aria-pressed={focused}
-                          className="block min-h-0 text-left leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary"
+                          className="block h-8 w-full truncate rounded-sm text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                           onClick={(event) => {
                             event.stopPropagation();
                             onFocus(row, group.auctionDate ?? "", groupId);
@@ -260,58 +294,56 @@ export function AuctionResultPane({
                         >
                           {row.auctionNumber}
                         </button>
-                        {connected.length
-                          ? connected.map((edge) => (
-                              <span
-                                key={edge.lotId}
-                                className={`${subline} font-normal text-[#246b38]`}
-                                title={`출하 품목 #${edge.lotId} · ${edge.quantity}분`}
-                              >
-                                #{edge.lotId}
-                              </span>
-                            ))
-                          : row.state !== "UNLINKED" && (
-                              <span className={`${subline} font-normal`}>
-                                {
-                                  resultStateLabels[
-                                    row.state ?? "REVIEW_REQUIRED"
-                                  ]
-                                }
-                              </span>
+                      </th>
+                      <td
+                        title={[name, item, memo].filter(Boolean).join(" · ")}
+                      >
+                        <span className="flex h-5 flex-wrap items-baseline gap-x-1.5 overflow-hidden">
+                          <span
+                            className={cn(
+                              "max-w-full shrink-0 truncate",
+                              !done && "font-semibold",
                             )}
-                        {row.state === "CORRECTION_REQUIRED" &&
-                          connected.length > 0 && (
-                            <span
-                              className={`${subline} font-normal text-[#a64835]`}
-                            >
-                              정정 필요
+                          >
+                            {name}
+                          </span>
+                          {item && (
+                            <span className="hidden max-w-full shrink-0 truncate text-label @min-[30rem]:inline">
+                              {item}
                             </span>
                           )}
-                      </th>
-                      <td className={cell}>
-                        <span
-                          className="block truncate font-semibold"
-                          title={name}
-                        >
-                          {name}
-                        </span>
-                        <span className={subline} title={details.join(" · ")}>
-                          {details.map((text, index) => (
-                            <Fragment key={index}>
-                              {index > 0 && " · "}
-                              <span>{text}</span>
-                            </Fragment>
-                          ))}
+                          {/* Gives way before the name does. Without room for a letter and `…` it drops to the hidden line. */}
+                          {memo && (
+                            <span className="min-w-7 flex-[1_1_1.75rem] truncate text-meta text-label @min-[40rem]:hidden">
+                              {memo}
+                            </span>
+                          )}
                         </span>
                       </td>
-                      <td className={`${cell} pr-2 text-right`}>
-                        <strong className="block">
-                          {formatAmount(row.quantity)}분
-                        </strong>
-                        <span className={subline}>
-                          {formatAmount(row.unitPrice)}
+                      <td className="truncate" title={row.grade}>
+                        {row.grade}
+                      </td>
+                      <td className="truncate px-0! text-label" title={memo}>
+                        <span className="hidden @min-[40rem]:inline">
+                          {memo}
                         </span>
                       </td>
+                      <td
+                        className={cn(
+                          "px-0! text-right",
+                          !done && "font-semibold",
+                        )}
+                      >
+                        {formatAmount(row.quantity)}
+                      </td>
+                      <td className="px-0! text-right">
+                        {row.unitPrice ? formatAmount(row.unitPrice) : "–"}
+                      </td>
+                      <LinkCell
+                        row={row}
+                        links={links.get(id) ?? []}
+                        highlighted={highlighted.has(id)}
+                      />
                     </tr>
                   );
                 })}
@@ -323,5 +355,70 @@ export function AuctionResultPane({
       <BatchControls navigation={navigation} />
       <ConnectionBoundaryOverlay boundaries={boundaries} onJump={jump} />
     </section>
+  );
+}
+
+/** Which line of the sheet it is, counted from the top, to find it on the paper. */
+function SheetRowCell({ sheet }: { sheet: MatchingResult["sheet"] }) {
+  const page = sheet?.page ?? 1;
+  return (
+    <td
+      className="px-0! text-right text-meta text-label"
+      title={sheet?.row == null ? undefined : `${page}쪽 ${sheet.row}행`}
+    >
+      {sheet?.row == null ? "–" : page > 1 ? `${page}-${sheet.row}` : sheet.row}
+    </td>
+  );
+}
+
+/** The lots a result is joined to, or why it is not joined yet. */
+function LinkCell({
+  row,
+  links,
+  highlighted,
+}: {
+  row: MatchingResult;
+  links: MatchingConnection[];
+  highlighted: boolean;
+}) {
+  const state = row.state ?? "REVIEW_REQUIRED";
+  const correction = state === "CORRECTION_REQUIRED";
+  const label = state === "UNLINKED" ? "" : resultStateLabels[state];
+  const [first] = links;
+  return (
+    <td
+      className="truncate pr-1! pl-3! text-meta"
+      title={[
+        ...links.map(({ lotId, quantity }) => `#${lotId} ${quantity}분`),
+        ...(correction || !first ? [label] : []),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    >
+      {first ? (
+        <>
+          <span
+            className={cn(highlighted && "font-semibold text-primary-strong")}
+          >
+            #{first.lotId}
+          </span>
+          {correction ? (
+            <span className="ml-1 font-semibold text-warning">
+              정정<span className="sr-only"> 필요</span>
+            </span>
+          ) : (
+            links.length > 1 && ` 외 ${links.length - 1}`
+          )}
+        </>
+      ) : (
+        <span
+          className={cn(
+            (correction || state === "REVIEW_REQUIRED") && "text-warning",
+          )}
+        >
+          {label}
+        </span>
+      )}
+    </td>
   );
 }

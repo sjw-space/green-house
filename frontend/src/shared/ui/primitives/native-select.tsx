@@ -18,12 +18,20 @@ function keepScrollInList(event: React.SyntheticEvent<HTMLSelectElement>) {
 /**
  * Native select keeps the OS picker, which is easier on touch devices and for
  * older users than a custom listbox.
+ *
+ * `drawn` gives one outside a box (CardFields) the arrow and the list of those in one, on wide
+ * screens only (`globals.css`).
  */
-function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
+function NativeSelect({
+  className,
+  drawn = false,
+  ...props
+}: React.ComponentProps<"select"> & { drawn?: boolean }) {
   return (
     <select
       data-slot="native-select"
       data-control
+      data-drawn={drawn || undefined}
       className={cn(controlClassName, "h-10", className)}
       onWheel={keepScrollInList}
       onTouchMove={keepScrollInList}

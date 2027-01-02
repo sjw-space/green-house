@@ -76,8 +76,6 @@ export function buildWorkTargetSourceFromForm(
         : null;
     case "MANUAL_SELECTION":
       return manualIds.size > 0 ? manualWorkTargetSource(manualIds) : null;
-    case "INBOUND_RECORD_SELECTION":
-      return null;
   }
 }
 

@@ -3,13 +3,14 @@
 import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Expand } from "lucide-react";
+import { Expand } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
 import type { AuctionSheetRef } from "../../lib/auctionSheet";
 import { auctionSheetPageQueryOptions } from "../../model/salesQueryOptions";
 import { useSalesSlipPhoto } from "../slips/SalesSlipPhotoPreview";
-import { PhotoZoomDialog } from "../slips/SalesSlipPhotoViewer";
+import { PanelButton, PhotoPager } from "../slips/PhotoPager";
+import { PhotoZoomDialog } from "../slips/PhotoZoomDialog";
 
 /** A photo to check an auction against: the slip the plants left on, or the result sheet. */
 export type AuctionPaper =
@@ -28,21 +29,30 @@ const paperKey = (paper: AuctionPaper | null) =>
 export function AuctionPaperPanel({
   label,
   heading,
+  switcher,
   paper,
   empty,
   actions,
   caption,
+  zoomCaption = caption,
+  zoomText = false,
   className,
 }: {
   label: string;
   /** Left end of the header line. */
   heading?: ReactNode;
+  /** Picks another paper: at the left end, and in the large view too. */
+  switcher?: ReactNode;
   paper: AuctionPaper | null;
   /** Said when there is no paper to show. */
   empty: string;
   /** Right end of the header line. */
   actions?: ReactNode;
   caption?: ReactNode;
+  /** Where to look on the photo, for the large view. */
+  zoomCaption?: ReactNode;
+  /** Says "크게 보기" instead of showing a picture of it, and "크게" where it is narrow. */
+  zoomText?: boolean;
   className?: string;
 }) {
   const key = paperKey(paper);
@@ -87,7 +97,59 @@ export function AuctionPaperPanel({
     slipId != null
       ? slip.info.isSuccess && !slip.hasPhoto && "첨부된 전표 사진이 없습니다."
       : !sheet && empty;
-  const pageCount = sheetPage.data?.pageCount;
+
+  const sheetSelect = sheets.length > 1 && (
+    <select
+      aria-label="결과지 고르기"
+      className="h-8 rounded-md border border-input bg-white px-1.5 text-xs max-lg:h-10 max-lg:text-base"
+      value={chosen.sheet}
+      onChange={(event) =>
+        setChoice({ key, sheet: Number(event.target.value) })
+      }
+    >
+      {sheets.map(({ documentId }, index) => (
+        <option key={documentId} value={index}>
+          결과지 {index + 1}/{sheets.length}
+        </option>
+      ))}
+    </select>
+  );
+  const pager = sheet && (
+    <PhotoPager
+      key={sheet.documentId}
+      page={page}
+      pageCount={sheetPage.data?.pageCount}
+      onChange={(next) => setChoice({ ...chosen, page: next })}
+    />
+  );
+  const status = failed ? (
+    <p role="alert" className="py-10 text-center text-sm">
+      {slipId != null
+        ? "전표 사진을 불러오지 못했습니다."
+        : sheetPage.error?.message}{" "}
+      <button
+        type="button"
+        className="underline"
+        onClick={() =>
+          void (
+            slipId == null
+              ? sheetPage
+              : slip.info.isError
+                ? slip.info
+                : slip.photo
+          ).refetch()
+        }
+      >
+        다시 조회
+      </button>
+    </p>
+  ) : missing ? (
+    <p className="py-10 text-center text-sm text-muted-foreground">{missing}</p>
+  ) : (
+    <p role="status" className="py-10 text-center text-sm">
+      사진을 불러오는 중입니다.
+    </p>
+  );
 
   return (
     <section
@@ -96,54 +158,34 @@ export function AuctionPaperPanel({
     >
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-subtle px-3 py-1.5 empty:hidden">
         {heading}
+        {switcher}
         <div className="ml-auto flex items-center gap-1">
-          {sheets.length > 1 && (
-            <select
-              aria-label="결과지 고르기"
-              className="h-8 rounded-md border border-input bg-white px-1.5 text-xs max-lg:h-10 max-lg:text-base"
-              value={chosen.sheet}
-              onChange={(event) =>
-                setChoice({ key, sheet: Number(event.target.value) })
-              }
+          {sheetSelect}
+          {pager}
+          {zoomText ? (
+            <Button
+              ref={zoomButton}
+              variant="outline"
+              className="@max-[28rem]:px-2"
+              aria-haspopup="dialog"
+              disabled={!photo}
+              onClick={() => setZoomed(true)}
             >
-              {sheets.map(({ documentId }, index) => (
-                <option key={documentId} value={index}>
-                  결과지 {index + 1}/{sheets.length}
-                </option>
-              ))}
-            </select>
-          )}
-          {sheet && (
-            <>
-              <PanelButton
-                label="이전 쪽"
-                disabled={page <= 1}
-                onClick={() => setChoice({ ...chosen, page: page - 1 })}
-              >
-                <ChevronLeft aria-hidden="true" className="size-4" />
-              </PanelButton>
-              <span aria-live="polite" className="text-xs tabular-nums">
-                {page}
-                {pageCount != null && ` / ${pageCount}`}쪽
+              <span>
+                크게<span className="@max-[28rem]:sr-only"> 보기</span>
               </span>
-              <PanelButton
-                label="다음 쪽"
-                disabled={page >= (pageCount ?? page)}
-                onClick={() => setChoice({ ...chosen, page: page + 1 })}
-              >
-                <ChevronRight aria-hidden="true" className="size-4" />
-              </PanelButton>
-            </>
+            </Button>
+          ) : (
+            <PanelButton
+              ref={zoomButton}
+              label="크게 보기"
+              aria-haspopup="dialog"
+              disabled={!photo}
+              onClick={() => setZoomed(true)}
+            >
+              <Expand aria-hidden="true" className="size-4" />
+            </PanelButton>
           )}
-          <PanelButton
-            ref={zoomButton}
-            label="크게 보기"
-            aria-haspopup="dialog"
-            disabled={!photo}
-            onClick={() => setZoomed(true)}
-          >
-            <Expand aria-hidden="true" className="size-4" />
-          </PanelButton>
           {actions}
         </div>
       </div>
@@ -178,70 +220,41 @@ export function AuctionPaperPanel({
               }
             />
           </button>
-        ) : failed ? (
-          <p role="alert" className="py-10 text-center text-sm">
-            {slipId != null
-              ? "전표 사진을 불러오지 못했습니다."
-              : sheetPage.error?.message}{" "}
-            <button
-              type="button"
-              className="underline"
-              onClick={() =>
-                void (
-                  slipId == null
-                    ? sheetPage
-                    : slip.info.isError
-                      ? slip.info
-                      : slip.photo
-                ).refetch()
-              }
-            >
-              다시 조회
-            </button>
-          </p>
-        ) : missing ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            {missing}
-          </p>
         ) : (
-          <p role="status" className="py-10 text-center text-sm">
-            사진을 불러오는 중입니다.
-          </p>
+          status
         )}
       </div>
       {caption && (
-        <p className="shrink-0 border-t border-border-subtle px-3 py-2 text-xs text-foreground-subtle tabular-nums">
+        <p className="shrink-0 border-t border-border-subtle px-3 py-2 text-xs text-foreground-subtle tabular-nums lg:text-meta">
           {caption}
         </p>
       )}
-      {zoomed && photo && (
+      {zoomed && (
         <PhotoZoomDialog
-          src={photo.src}
-          alt={photo.alt}
-          title={photo.alt}
+          src={photo?.src}
+          alt={photo?.alt}
+          title={
+            switcher
+              ? "사진 크게 보기"
+              : slipId != null
+                ? `전표 #${slipId} 사진`
+                : "경매 결과지 사진"
+          }
+          status={status}
+          switcher={
+            (switcher || sheetSelect) && (
+              <div className="flex shrink-0 items-center gap-2">
+                {switcher}
+                {sheetSelect}
+              </div>
+            )
+          }
+          pages={pager}
+          caption={zoomCaption}
           onClose={() => setZoomed(false)}
           onReturnFocus={() => zoomButton.current?.focus()}
         />
       )}
     </section>
-  );
-}
-
-export function PanelButton({
-  label,
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
-  label: string;
-}) {
-  return (
-    <Button
-      variant="outline"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      className={cn("max-lg:size-10", className)}
-      {...props}
-    />
   );
 }

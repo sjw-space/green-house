@@ -11,16 +11,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { cn } from "@/shared/lib/cn";
 import {
   formatNumber,
   formatWon,
+  SALES_TYPE_COLORS,
   SALES_TYPE_LABELS,
   spansMultipleYears,
 } from "../../lib/salesPerformanceView";
 import type { SalesType } from "../../lib/salesPerformanceRouteState";
 import { weekLabel, weekRangeLabel } from "../../lib/varietyStatsView";
 import type { VarietyPriceWeek } from "../../model/types";
-import { SALES_TYPE_COLORS } from "../SalesPerformanceSummary";
 import { EmptyStats } from "./EmptyStats";
 
 const SERIES = [
@@ -40,68 +41,99 @@ const SERIES = [
   quantity: keyof VarietyPriceWeek;
 }[];
 const SYNC_ID = "variety-price-weeks";
-const AXIS_WIDTH = 52;
+// rem이라 글자 크기 설정을 따라간다.
+const TICK = { fontSize: "0.8125rem", fill: "#5f6c63" };
+const COMPACT_TICK = { fontSize: 11 };
+// 두 차트의 가로축을 맞추려고 같은 너비를 쓴다.
+const AXIS_WIDTH = 60;
+const COMPACT_AXIS_WIDTH = 52;
 const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 };
 // 맨 아래 단가 눈금의 글자가 잘리지 않을 여백.
 const PRICE_MARGIN = { ...MARGIN, bottom: 8 };
 const QUANTITY_COLOR = "#b9c4bb";
+
+const TREND_NOTE = "단위: 원 · 판매 없는 주는 선을 끊습니다";
+
+function shownSeries(weeks: VarietyPriceWeek[]) {
+  return SERIES.filter((series) =>
+    weeks.some((week) => week[series.price] != null),
+  );
+}
+
+export function PriceTrendLegend({ weeks }: { weeks: VarietyPriceWeek[] }) {
+  return (
+    <>
+      {shownSeries(weeks).map((series) => (
+        <span key={series.type} className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="inline-block h-0.5 w-4"
+            style={{ background: SALES_TYPE_COLORS[series.type] }}
+          />
+          {SALES_TYPE_LABELS[series.type]}
+        </span>
+      ))}
+      <span className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block size-2.5 rounded-[2px]"
+          style={{ background: QUANTITY_COLOR }}
+        />
+        수량
+      </span>
+    </>
+  );
+}
 
 /** 주별 평균 단가 선과 그 아래 판매 수량 막대. 단위가 달라 축을 나누고 가로축만 맞춘다. */
 export function VarietyPriceTrend({
   weeks,
   from,
   to,
+  compact = false,
 }: {
   weeks: VarietyPriceWeek[];
   from: string;
   to: string;
+  /** 휴대폰: 높이를 정해 두고 범례를 차트 위에 쓴다. */
+  compact?: boolean;
 }) {
   if (weeks.length === 0) return <EmptyStats>판매가 없습니다.</EmptyStats>;
   const withYear = spansMultipleYears(from, to);
-  const shown = SERIES.filter((series) =>
-    weeks.some((week) => week[series.price] != null),
-  );
+  const shown = shownSeries(weeks);
+  const tick = compact ? COMPACT_TICK : TICK;
+  const axisWidth = compact ? COMPACT_AXIS_WIDTH : AXIS_WIDTH;
   const dense = weeks.length > 26;
   const busiest = Math.max(1, ...weeks.map((week) => week.quantity ?? 0));
 
   return (
-    <figure className="flex flex-col gap-1 fit-screen:min-h-0 fit-screen:flex-1">
-      <figcaption className="flex flex-wrap items-center gap-x-3 text-xs text-foreground-subtle">
-        {shown.map((series) => (
-          <span key={series.type} className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="inline-block h-0.5 w-4"
-              style={{ background: SALES_TYPE_COLORS[series.type] }}
-            />
-            {SALES_TYPE_LABELS[series.type]}
-          </span>
-        ))}
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="inline-block size-2.5 rounded-[2px]"
-            style={{ background: QUANTITY_COLOR }}
-          />
-          수량
-        </span>
-        <span className="ml-auto text-muted-foreground">
-          단위: 원 · 판매 없는 주는 선을 끊습니다
-        </span>
-      </figcaption>
-      <div className="h-44 fit-screen:h-auto fit-screen:min-h-0 fit-screen:flex-1">
+    <figure
+      className={cn("flex flex-col", compact ? "gap-1" : "min-h-0 flex-1")}
+    >
+      {compact ? (
+        <figcaption className="flex flex-wrap items-center gap-x-3 text-xs text-foreground-subtle">
+          <PriceTrendLegend weeks={weeks} />
+          <span className="ml-auto text-muted-foreground">{TREND_NOTE}</span>
+        </figcaption>
+      ) : null}
+      <div className={compact ? "h-44" : "min-h-0 flex-1"}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={weeks} syncId={SYNC_ID} margin={PRICE_MARGIN}>
             <CartesianGrid stroke="#edf0ec" vertical={false} />
-            <XAxis dataKey="weekStart" hide />
+            <XAxis
+              dataKey="weekStart"
+              hide
+              // 점을 아래 수량 막대의 가운데에 맞춘다.
+              scale={compact ? "auto" : "band"}
+            />
             <YAxis
               domain={["auto", "auto"]}
               interval={0}
-              tick={{ fontSize: 11 }}
+              tick={tick}
               tickFormatter={(value: number) => formatNumber(value)}
               tickLine={false}
               axisLine={false}
-              width={AXIS_WIDTH}
+              width={axisWidth}
             />
             <Tooltip
               content={({ active, payload }) => (
@@ -139,19 +171,20 @@ export function VarietyPriceTrend({
           <BarChart data={weeks} syncId={SYNC_ID} margin={MARGIN}>
             <XAxis
               dataKey="weekStart"
-              tick={{ fontSize: 11 }}
+              tick={tick}
               tickLine={false}
+              interval={compact ? "preserveEnd" : "equidistantPreserveStart"}
               minTickGap={8}
               tickFormatter={(value: string) => weekLabel(value, withYear)}
             />
             <YAxis
-              tick={{ fontSize: 11 }}
+              tick={tick}
               tickFormatter={(value: number) => formatNumber(value)}
               domain={[0, busiest]}
               ticks={[0, busiest]}
               tickLine={false}
               axisLine={false}
-              width={AXIS_WIDTH}
+              width={axisWidth}
             />
             <Tooltip cursor={{ fill: "#f6f8f5" }} content={() => null} />
             <Bar
@@ -164,6 +197,11 @@ export function VarietyPriceTrend({
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {compact ? null : (
+        <figcaption className="shrink-0 pt-0.5 text-meta text-muted-foreground">
+          {TREND_NOTE}
+        </figcaption>
+      )}
     </figure>
   );
 }

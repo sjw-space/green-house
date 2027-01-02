@@ -76,7 +76,7 @@ export function CollapsedGroupNotice({
   return (
     <tr data-collapsed-notice>
       <td colSpan={columns} className="p-0">
-        <div className="flex h-7">
+        <div className="flex h-8">
           {notices.map(({ source, ids }) => (
             <BoundaryButton
               key={source}
@@ -112,7 +112,7 @@ function BoundaryButton({
     <button
       type="button"
       title={label}
-      className={`flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden border-y pr-2 text-left text-xs font-semibold focus-visible:ring-2 focus-visible:ring-inset ${Arrow ? "pl-2" : "pl-7"} ${selected ? "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 focus-visible:ring-blue-600" : "border-[#bbd9bf] bg-success-soft text-[#246b38] hover:bg-[#d9efdb] focus-visible:ring-primary"}`}
+      className={`flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden border-y pr-3 text-left text-meta font-semibold focus-visible:ring-2 focus-visible:ring-inset ${Arrow ? "pl-3" : "pl-8"} ${selected ? "border-[#b5cce6] bg-info-soft text-info hover:bg-[#dbe8f7] focus-visible:ring-info" : "border-[#a9cfb4] bg-success-soft text-primary-strong hover:bg-[#d9efdb] focus-visible:ring-primary"}`}
       onClick={onClick}
     >
       <span className="flex min-w-0 items-center gap-1.5">

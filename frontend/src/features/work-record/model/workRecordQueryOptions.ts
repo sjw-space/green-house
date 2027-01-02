@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
   getCalendarWorkOperations,
+  getInboundPottingCandidates,
   getWorkOperation,
   getWorkOperationDetails,
   getWorkOperationGraph,
@@ -18,6 +19,18 @@ export function workTypesQueryOptions() {
   return queryOptions({
     queryKey: workRecordQueryKeys.references.workTypes,
     queryFn: getWorkTypes,
+  });
+}
+
+/** Asked for again each time the window opens, and not while someone picks from it. */
+export function inboundPottingCandidatesQueryOptions() {
+  return queryOptions({
+    queryKey: workRecordQueryKeys.registration.inboundPottingCandidates,
+    queryFn: getInboundPottingCandidates,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

@@ -11,16 +11,3 @@ export function getIncludedTargets(
     ) ?? []
   );
 }
-
-export function getRecordTargetIds(
-  preview: WorkTargetPreview | null,
-  excludedIds: Set<number>,
-  manualIds: Set<number>,
-) {
-  if (!preview) return [...manualIds];
-  return preview.targets.flatMap((target) =>
-    target.orchidGroupId != null && !excludedIds.has(target.orchidGroupId)
-      ? [target.orchidGroupId]
-      : [],
-  );
-}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -57,7 +58,42 @@ export const RULE_STAGES: {
 
 const stageAnchor = (id: RuleStageId) => `auction-rule-stage-${id}`;
 
-/** Stage strip; stages without settings on this screen stay visible but dashed. */
+function showStage(id: RuleStageId) {
+  document.getElementById(stageAnchor(id))?.scrollIntoView({ block: "start" });
+}
+
+/** The same shortcuts beside the title on wide screens; the others are plain, muted text. */
+export function RuleStageLinks({ enabled }: { enabled: RuleStageId[] }) {
+  return (
+    <nav aria-label="처리 단계">
+      <ol className="flex flex-wrap justify-end gap-x-3.5 text-meta">
+        {RULE_STAGES.map((stage) => {
+          const label = `${stage.number} ${stage.title}`;
+          return (
+            <li key={stage.id} className="whitespace-nowrap">
+              {enabled.includes(stage.id) ? (
+                <button
+                  type="button"
+                  className="h-8 text-primary-strong underline decoration-primary/40 underline-offset-3 hover:decoration-current"
+                  title={stage.summary}
+                  onClick={() => showStage(stage.id)}
+                >
+                  {label}
+                </button>
+              ) : (
+                <span className="inline-flex h-8 items-center text-muted-foreground">
+                  {label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** Stage strip on phones; stages without settings on this screen stay visible but dashed. */
 export function RuleStageNav({
   enabled,
   note,
@@ -68,36 +104,26 @@ export function RuleStageNav({
   return (
     <nav
       aria-label="처리 단계"
-      className="border-b border-border-subtle bg-[#f7f9f6] px-4 py-2"
+      className="border-b border-border-subtle bg-[#f7f9f6] px-4 py-2 lg:hidden"
     >
-      {/* Phones: one scrolling row of stage names; the summaries stay on wider screens. */}
-      <ol className="scrollbar-hidden grid grid-cols-5 gap-1.5 text-xs max-lg:-mx-4 max-lg:flex max-lg:overflow-x-auto max-lg:px-4">
+      <ol className="scrollbar-hidden -mx-4 flex gap-1.5 overflow-x-auto px-4 text-xs">
         {RULE_STAGES.map((stage) => {
           const label = (
-            <>
-              <b
-                className={
-                  enabled.includes(stage.id) ? "text-[#246b38]" : undefined
-                }
-              >
-                {stage.number} {stage.title}
-              </b>
-              <span className="block truncate max-lg:hidden">
-                {stage.summary}
-              </span>
-            </>
+            <b
+              className={
+                enabled.includes(stage.id) ? "text-[#246b38]" : undefined
+              }
+            >
+              {stage.number} {stage.title}
+            </b>
           );
           return (
-            <li key={stage.id} className="min-w-0 max-lg:shrink-0">
+            <li key={stage.id} className="shrink-0">
               {enabled.includes(stage.id) ? (
                 <button
                   type="button"
                   className="w-full rounded-md border border-border-subtle bg-white px-2.5 py-1.5 text-left text-[#5c6a60] hover:border-[#2f8a4a]"
-                  onClick={() =>
-                    document
-                      .getElementById(stageAnchor(stage.id))
-                      ?.scrollIntoView({ block: "start" })
-                  }
+                  onClick={() => showStage(stage.id)}
                 >
                   {label}
                 </button>
@@ -132,17 +158,17 @@ export function RuleStage({
   return (
     <section
       aria-label={shown.map((stage) => stage.title).join(" · ")}
-      className="relative grid scroll-mt-2 gap-x-5 gap-y-1 border-t border-border-subtle py-3 first:border-t-0 lg:grid-cols-[12rem_minmax(0,1fr)]"
+      className="relative grid scroll-mt-2 gap-y-1 border-t border-border-subtle py-3 first:border-t-0 lg:block lg:border-border-strong lg:px-5 lg:pt-0 lg:pb-2"
     >
       {shown.map((stage) => (
         <span key={stage.id} id={stageAnchor(stage.id)} className="sr-only" />
       ))}
-      <div>
-        <h3 className="flex items-center gap-1 text-sm font-semibold">
+      <div className="lg:flex lg:min-h-11.25 lg:flex-wrap lg:items-center lg:gap-x-2">
+        <h3 className="flex items-center gap-1 text-sm font-semibold lg:gap-1.5">
           {shown.map((stage) => `${stage.number} ${stage.title}`).join(" · ")}
           {help}
         </h3>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground lg:text-meta">
           {shown.map((stage) => stage.when).join(" · ")}
         </p>
       </div>
@@ -166,14 +192,14 @@ export function RuleRow({
   return (
     <div
       className={cn(
-        "grid gap-x-3 gap-y-1 border-b border-dashed border-[#e7ebe4] py-1.5 last:border-b-0 sm:grid-cols-[12rem_minmax(0,1fr)]",
+        "grid gap-x-3 gap-y-1 border-b border-dashed border-[#e7ebe4] py-1.5 last:border-b-0 sm:grid-cols-[12rem_minmax(0,1fr)] lg:gap-x-0 lg:border-solid lg:border-border-subtle xl:grid-cols-[12.5rem_minmax(0,1fr)]",
         alignTop ? "items-start" : "items-center",
       )}
     >
       <span
         className={cn(
-          "flex items-center gap-1 text-sm font-semibold",
-          alignTop && "sm:pt-2",
+          "flex items-center gap-1 text-sm font-semibold lg:min-h-8 lg:gap-1.5",
+          alignTop && "sm:max-lg:pt-2",
         )}
       >
         {label}
@@ -212,9 +238,12 @@ export function RuleHelp({
     <Popover>
       <PopoverTrigger
         aria-label={`${topic} 설명`}
-        className="relative inline-flex h-3.5 min-h-0 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38]"
+        className="relative inline-flex h-3.5 min-h-0 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38] lg:h-4 lg:w-4 lg:border-0 lg:bg-transparent lg:text-muted-foreground lg:after:-inset-2 lg:hover:text-foreground"
       >
-        i
+        <span aria-hidden="true" className="lg:hidden">
+          i
+        </span>
+        <Info className="h-4 w-4 max-lg:hidden" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent
         container={container}
@@ -334,14 +363,14 @@ export function CommonRuleSummary({
   onOpen: () => void;
 }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[#f3f5f1] px-3 py-1.5 text-sm text-[#3d4a40]">
-      <span className="rounded bg-[#e3f0e6] px-1.5 py-0.5 text-[11px] font-bold text-[#246b38]">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#3d4a40] max-lg:mt-1.5 max-lg:rounded-md max-lg:bg-[#f3f5f1] max-lg:px-3 max-lg:py-1.5 lg:min-h-11 lg:gap-x-0 lg:text-foreground">
+      <span className="max-lg:rounded max-lg:bg-[#e3f0e6] max-lg:px-1.5 max-lg:py-0.5 max-lg:text-[11px] max-lg:font-bold max-lg:text-[#246b38] lg:w-48 lg:text-meta lg:text-muted-foreground xl:w-50">
         공통 규칙
       </span>
       <span>{children}</span>
       <button
         type="button"
-        className="ml-auto text-sm font-semibold text-[#246b38] underline-offset-2 hover:underline"
+        className="text-sm underline-offset-2 max-lg:ml-auto max-lg:font-semibold max-lg:text-[#246b38] max-lg:hover:underline lg:ml-3 lg:h-8 lg:text-primary-strong lg:underline lg:decoration-primary/40 lg:underline-offset-3 lg:hover:decoration-current"
         onClick={onOpen}
       >
         공통 규칙에서 수정

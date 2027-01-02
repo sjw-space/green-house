@@ -30,7 +30,7 @@ export function AuctionHouseSelect({
   return (
     <NativeSelect
       aria-label="경매장"
-      className={cn("h-9 w-auto max-w-44 px-2 font-semibold", className)}
+      className={cn("w-auto max-w-44 px-2", className)}
       value={value.id}
       disabled={disabled}
       onChange={(event) => {

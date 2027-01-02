@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import {
   getPushConfig,
   getPushPreferences,
@@ -31,10 +31,11 @@ function subscribeToVisibility(onChange: () => void) {
 }
 
 /**
- * Web Push on this browser for the signed-in user. The browser owns the subscription (local
- * state); the server keeps a copy, refreshed whenever the app opens (PushDeviceSync).
+ * Web Push on this browser for the signed-in user. The browser owns the subscription; the server
+ * keeps a copy, refreshed whenever the app opens (PushDeviceSync).
  */
 export function usePushDevice(username: string | null) {
+  const queryClient = useQueryClient();
   const config = useQuery({
     queryKey: pushQueryKeys.config(),
     queryFn: ({ signal }) => getPushConfig(signal),
@@ -47,28 +48,26 @@ export function usePushDevice(username: string | null) {
     () => null,
   );
   const readable = availability === "supported" || availability === "blocked";
-  // undefined while the browser is being asked. A subscription another account turned on is
-  // shown as off: turning it on moves it to this account.
-  const [subscription, setSubscription] = useState<
-    PushSubscription | null | undefined
-  >(undefined);
-
-  useEffect(() => {
-    if (!readable) return;
-    let active = true;
-    browserSubscription()
-      .then((found) => {
-        const owner = pushOwner();
-        const mine = owner === null || owner === username;
-        if (active) setSubscription(found && mine ? found : null);
-      })
-      .catch(() => {
-        if (active) setSubscription(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [readable, username]);
+  // A subscription another account turned on is shown as off: turning it on moves it to this one.
+  const subscriptionKey = pushQueryKeys.subscription(username);
+  const found = useQuery({
+    queryKey: subscriptionKey,
+    queryFn: async () => {
+      const subscription = await browserSubscription();
+      const owner = pushOwner();
+      return subscription && (owner === null || owner === username)
+        ? subscription
+        : null;
+    },
+    enabled: readable,
+    // Asks this browser, not the server.
+    networkMode: "always",
+    retry: false,
+    staleTime: 0,
+  });
+  const subscription = found.data ?? null;
+  const setSubscription = (next: PushSubscription | null) =>
+    queryClient.setQueryData(subscriptionKey, next);
 
   const publicKey = config.data?.enabled ? config.data.publicKey : null;
   const current =
@@ -106,7 +105,7 @@ export function usePushDevice(username: string | null) {
   return {
     config,
     availability,
-    loading: availability === null || (readable && subscription === undefined),
+    loading: availability === null || (readable && found.isPending),
     subscribed: current !== null,
     enable,
     disable,

@@ -13,6 +13,8 @@ import {
   ReviewSelectInput,
   type InputReview,
 } from "../common/InputReview";
+import { cn } from "@/shared/lib/cn";
+import { useInCard } from "@/shared/ui/CardFields";
 import { useSelectMenuRoom } from "@/shared/ui/useSelectMenuRoom";
 import {
   menuAboveBars,
@@ -49,6 +51,28 @@ type Option = {
   unregistered?: SlipVariety;
 };
 
+/** The name stands out, and the genus follows it. */
+export function VarietyName({
+  name,
+  genus,
+  genusClassName,
+}: {
+  name: string;
+  genus: string;
+  genusClassName?: string;
+}) {
+  return (
+    <span title={varietyLabel(name, genus)}>
+      <span className="font-semibold">{name}</span>
+      {genus && genus !== name ? (
+        <span className={cn("ml-1 text-meta text-label", genusClassName)}>
+          {genus}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function SalesRecordedVarietySelect({
   name,
   genus,
@@ -57,6 +81,7 @@ export function SalesRecordedVarietySelect({
   onSelect,
   review,
   compactLabel,
+  genusClassName,
   suggestions = [],
 }: {
   name: string;
@@ -67,10 +92,13 @@ export function SalesRecordedVarietySelect({
   review?: InputReview;
   /** In a table cell: fills the cell, and this name is only read out. */
   compactLabel?: string;
+  /** To leave the genus to the title where there is no room. */
+  genusClassName?: string;
   /** Registered names close to the one read from the photo. */
   suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
+  const inBox = useInCard();
   const queryClient = useQueryClient();
   const { room, measure } = useSelectMenuRoom(id);
   const [keyword, setKeyword] = useState("");
@@ -175,6 +203,7 @@ export function SalesRecordedVarietySelect({
     <ReviewField
       id={`${id}-review`}
       review={review}
+      inCell={compactLabel != null}
       className={
         compactLabel
           ? "min-w-0"
@@ -210,6 +239,14 @@ export function SalesRecordedVarietySelect({
           options={selectOptions}
           filterOption={null}
           formatOptionLabel={(option, { context }) => {
+            if (inBox && context === "value")
+              return (
+                <VarietyName
+                  name={option.name}
+                  genus={option.genus}
+                  genusClassName={genusClassName}
+                />
+              );
             const note = slipVarietyTexts(option.name, option.genus)?.note;
             return note && !(compactLabel && context === "value") ? (
               <span
@@ -241,7 +278,9 @@ export function SalesRecordedVarietySelect({
               ...base,
               minHeight: 40,
               borderColor: review ? "#d97706" : "#cfd8cc",
-              backgroundColor: review ? "#fffbeb" : base.backgroundColor,
+              // In a table the whole cell is marked.
+              backgroundColor:
+                review && !compactLabel ? "#fffbeb" : base.backgroundColor,
               borderRadius: 6,
             }),
             menu: (base) => ({ ...base, zIndex: 1300 }),

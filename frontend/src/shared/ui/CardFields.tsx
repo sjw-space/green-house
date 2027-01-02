@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useId, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 
@@ -54,14 +60,15 @@ export function CardFields({
 }
 
 /**
- * Fields one below the other, or two in a line on wide screens. A field that needs the whole line
- * goes in a `CardRow` of its own.
+ * Fields one below the other, or two or three in a line on wide screens. A field that needs the
+ * whole line goes in a `CardRow` of its own.
  */
 export function CardRow({
   columns = 1,
   children,
 }: {
-  columns?: 1 | 2;
+  /** Of three, the middle one is the widest: a name between two short values. */
+  columns?: 1 | 2 | 3;
   children: ReactNode;
 }) {
   return (
@@ -70,13 +77,19 @@ export function CardRow({
         "grid border-border-subtle not-first:border-t [&>*]:border-border-subtle",
         columns === 1
           ? "[&>*+*]:border-t"
-          : [
-              "max-lg:[&>*+*]:border-t",
-              "lg:grid-cols-2 lg:[&>*:nth-child(n+3)]:border-t",
-              // The last of an odd number takes the whole line, and so does the rule above it.
-              "lg:[&>*:last-child:nth-child(odd)]:col-span-2",
-              "lg:[&>*:nth-child(even)]:before:absolute lg:[&>*:nth-child(even)]:before:top-1/2 lg:[&>*:nth-child(even)]:before:left-0 lg:[&>*:nth-child(even)]:before:h-3.5 lg:[&>*:nth-child(even)]:before:w-px lg:[&>*:nth-child(even)]:before:-translate-y-1/2 lg:[&>*:nth-child(even)]:before:bg-input",
-            ],
+          : columns === 3
+            ? [
+                "max-lg:[&>*+*]:border-t",
+                "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]",
+                "lg:[&>*+*]:before:absolute lg:[&>*+*]:before:top-1/2 lg:[&>*+*]:before:left-0 lg:[&>*+*]:before:h-3.5 lg:[&>*+*]:before:w-px lg:[&>*+*]:before:-translate-y-1/2 lg:[&>*+*]:before:bg-input",
+              ]
+            : [
+                "max-lg:[&>*+*]:border-t",
+                "lg:grid-cols-2 lg:[&>*:nth-child(n+3)]:border-t",
+                // The last of an odd number takes the whole line, and so does the rule above it.
+                "lg:[&>*:last-child:nth-child(odd)]:col-span-2",
+                "lg:[&>*:nth-child(even)]:before:absolute lg:[&>*:nth-child(even)]:before:top-1/2 lg:[&>*:nth-child(even)]:before:left-0 lg:[&>*:nth-child(even)]:before:h-3.5 lg:[&>*:nth-child(even)]:before:w-px lg:[&>*:nth-child(even)]:before:-translate-y-1/2 lg:[&>*:nth-child(even)]:before:bg-input",
+              ],
       )}
     >
       {children}
@@ -98,15 +111,16 @@ export function CardCell({
   hint,
   className,
   children,
-}: {
+  ...props
+}: Omit<ComponentPropsWithoutRef<"div">, "children"> & {
   as?: "div" | "label";
   label: ReactNode;
   hint?: ReactNode;
-  className?: string;
   children: ReactNode;
 }) {
   return (
     <Tag
+      {...(props as object)}
       data-slot="form-field"
       className={cn(
         "group/cell relative flex min-h-9.5 min-w-0 items-center gap-1 rounded-[3px] px-3 has-[:is([data-control],[class*='-control']):focus-within]:shadow-[inset_0_0_0_1.5px_var(--color-primary)] max-lg:min-h-11.5",
@@ -199,6 +213,7 @@ export function SegmentedRadio<T extends string>({
   onChange,
   wide = false,
   required = false,
+  describedBy,
   className,
 }: {
   label: string;
@@ -209,6 +224,7 @@ export function SegmentedRadio<T extends string>({
   wide?: boolean;
   /** When nothing is chosen at first (`value=""`). */
   required?: boolean;
+  describedBy?: string;
   className?: string;
 }) {
   const name = useId();
@@ -216,6 +232,7 @@ export function SegmentedRadio<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
+      aria-describedby={describedBy}
       className={cn("flex", !wide && "w-fit max-lg:my-1", className)}
     >
       {options.map((option) => (

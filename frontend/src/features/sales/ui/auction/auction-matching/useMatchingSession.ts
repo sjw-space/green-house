@@ -351,6 +351,13 @@ export function useMatchingSession({
     return matchingSelectionMessage(selectionCheck.data);
   })();
 
+  // Only too many, and nothing else against it.
+  const issues = selectionCheck.data?.issues ?? [];
+  const quantityExceeded =
+    selectionNotice != null &&
+    (candidate != null ||
+      (issues.length === 1 && issues[0].reason === "QUANTITY_EXCEEDED"));
+
   function confirmSelection() {
     if (!valid || pending || directBusy) return;
     setDirectId(null);
@@ -450,6 +457,8 @@ export function useMatchingSession({
     valid,
     error,
     notice: message,
+    completed: notice !== "",
+    quantityExceeded,
     confirmSelection,
     selectLot,
     toggleResult,

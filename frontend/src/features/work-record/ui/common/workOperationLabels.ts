@@ -1,10 +1,5 @@
 import type { WorkOperation } from "@/entities/farm/types";
 import type { StatusBadgeTone } from "@/shared/ui/StatusBadge";
-import { getWorkPlanGuidance } from "../../model/work-types/workTypeDefinition";
-
-export function workPlanGuidance(code?: string) {
-  return getWorkPlanGuidance(code);
-}
 
 export function operationStatusLabel(status: WorkOperation["status"]) {
   return {
@@ -49,4 +44,19 @@ export function targetStatusLabel(
     CANCELED: "종료",
     FAILED: "실패",
   }[status];
+}
+
+/** `5묶음 · 525분` */
+export function workTargetAmount({
+  isInboundPotting,
+  targetCount,
+  targetQuantity,
+}: {
+  isInboundPotting: boolean;
+  targetCount: number;
+  targetQuantity: number;
+}) {
+  return `${isInboundPotting ? "입고 기록 " : ""}${targetCount.toLocaleString()}${
+    isInboundPotting ? "건" : "묶음"
+  } · ${targetQuantity.toLocaleString()}분`;
 }

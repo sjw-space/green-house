@@ -3,8 +3,8 @@ import test from "node:test";
 import {
   SETTINGS_NAV_ITEMS,
   isAdminOnlySettingsTab,
-  isProfileOnlySettingsTab,
   isSettingsTab,
+  visibleSettingsTabs,
 } from "../src/shared/config/routes/settings.ts";
 import { getVisibleNavigation } from "../src/shared/config/visibleNavigation.ts";
 
@@ -46,10 +46,23 @@ test("settings tabs are path routes and operational tabs are admin only", () => 
   assert.equal(isAdminOnlySettingsTab("font"), false);
   assert.equal(isAdminOnlySettingsTab("profile"), false);
   assert.equal(isAdminOnlySettingsTab("notifications"), false);
-  assert.equal(isProfileOnlySettingsTab("profile"), true);
-  assert.equal(isProfileOnlySettingsTab("notifications"), false);
   assert.equal(isAdminOnlySettingsTab("work-types"), true);
   assert.equal(isAdminOnlySettingsTab("auction-matching"), true);
+});
+
+test("a user opens only the settings they may change", () => {
+  assert.deepEqual(
+    visibleSettingsTabs({ canManageOperations: false, hasProfile: false }),
+    ["font", "notifications"],
+  );
+  assert.deepEqual(
+    visibleSettingsTabs({ canManageOperations: false, hasProfile: true }),
+    ["font", "profile", "notifications"],
+  );
+  assert.deepEqual(
+    visibleSettingsTabs({ canManageOperations: true, hasProfile: true }),
+    ["font", "profile", "notifications", "work-types", "auction-matching"],
+  );
 });
 
 test("admins see every settings tab", () => {

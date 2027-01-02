@@ -16,7 +16,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 import { useBackLayer } from "@/shared/lib/useBackLayer";
 import { ActiveReviewContext } from "../common/InputReview";
-import { PhotoZoomDialog } from "../slips/SalesSlipPhotoViewer";
+import { PhotoZoomDialog } from "../slips/PhotoZoomDialog";
 import {
   PhotoDocumentForm,
   PhotoEntryNotes,

@@ -124,7 +124,14 @@ export function NotificationBell({ className }: { className?: string }) {
           ) : null}
         </div>
 
-        <div className="border-t border-border-subtle px-3 py-2 text-right">
+        <div className="flex justify-between border-t border-border-subtle px-3 py-2">
+          <Link
+            href={COMMON_ROUTES.notifications}
+            className="text-sm font-medium text-accent-foreground hover:underline"
+            onClick={() => setOpen(false)}
+          >
+            알림 전체 보기
+          </Link>
           <Link
             href={COMMON_ROUTES.home}
             className="text-sm font-medium text-accent-foreground hover:underline"

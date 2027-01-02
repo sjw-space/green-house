@@ -250,7 +250,7 @@ Sales 내부는 document/direct/auction/payment/partner의 소유권을 유지�
 - 생산자는 묶음 범위(`scope`)만 넘기고, `groupKey`는 종류 코드·받는 사람·범위로 만든다. 같은 `groupKey`의 발행은 한 알림으로 묶어 건수를 합산하고 다시 안 읽음으로 만든다. 같은 발생에 나중에 알게 된 건수는 `supplement`로 더하며 읽음·발생 횟수·푸시를 바꾸지 않는다. 행은 `INSERT … ON CONFLICT DO NOTHING` 후 행 잠금으로 채우거나 병합해 동시 발행에서도 건수를 잃지 않는다.
 - 받는 대상은 종류가 정한 방식으로 저장한다. 역할 대상은 계정 역할, 사람 대상은 발행 때 지정한 사람(프로필 ID 또는 계정)이다. 둘 중 하나만 둔다. 읽음은 사용자별로 읽은 발생 횟수를 기록한다. 읽은 뒤 커밋된 병합은 발생 횟수를 올려 다시 안 읽음이 된다.
 - Web Push는 outbox로 보낸다. 발행 트랜잭션에서 구독별 전달 행을 만들고, 예약 작업(`push-delivery`)이 트랜잭션 밖에서 보낸 뒤 결과만 별도 트랜잭션에 기록한다(최소 한 번). 푸시 서비스 호출과 계정 확인은 `application/port/out`(`PushGateway`, `AccountDirectory`)과 `integration` 구현으로 분리한다. `notification`은 `auth` 모듈을 참조하지 않고 `common`의 `SignInDirectory`로 계정·프로필을 확인한다.
-- 표시 문구와 이동 화면(대상이 하나면 그 대상, 여럿이면 알림 상세, 기록이 없으면 목록), 상세의 대상 행 문구는 종류를 소유한 프론트 기능이 렌더러로 내놓고, `widgets/app-shell`이 모아 빠짐을 타입으로 검사한 뒤 provider로 넘긴다. `features/notifications`는 업무 화면을 모른다. 푸시 문구는 같은 문구 모듈을 `pwa/notification-wording.json` 목록으로 모아 서비스워커를 생성한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
+- 표시 문구와 이동 화면(대상이 하나면 그 대상, 여럿이면 알림 상세, 기록이 없으면 목록), 상세의 수치와 대상 표의 열·행 문구는 종류를 소유한 프론트 기능이 렌더러로 내놓고, `widgets/app-shell`이 모아 빠짐을 타입으로 검사한 뒤 provider로 넘긴다. `features/notifications`는 업무 화면을 모른다. 푸시 문구는 같은 문구 모듈을 `pwa/notification-wording.json` 목록으로 모아 서비스워커를 생성한다. 알림은 마지막 발생 후 90일이 지나면 예약 작업(`notification-retention`)이 삭제한다. 단계별 확장 범위는 [알림 기반 계획](features/notification-plan.md)을 따른다.
 
 ### dashboard / analytics
 
@@ -626,7 +626,7 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 판매 관리는 `/sales`의 공개 RoutePage와 내부 UI·query 계약을 사용한다. TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 현재 사용자 화면은 전표 관리·경매 관리·경매 결과·거래처 관리를 제공한다. 거래처 설정은 인쇄 설정만 노출하며 저장 시 기존 정산 값을 유지한다. 경매 정산·수납 관리 메뉴와 직접 URL 접근을 프론트에서 제한하고 전표의 수납 열·필터·요약·이력·입력·인쇄 표시 및 등록 시 동시 수납을 숨긴다. 기존 URL의 수납 필터는 무시하고 생성 요청에는 최초 수납을 보내지 않는다. 백엔드 API·기존 수납 이력·금액 계산·수정/취소 제한은 유지하며 서버의 수납 쓰기를 차단하는 정책은 아니다. 재연결할 수 있도록 기존 수납·정산 화면 구현과 URL 계약은 보존한다. 별도 `/sales-v2` 경로와 탐색 메뉴는 제거하며 업무 API·데이터 모델을 복제하지 않는다.
 
-설정은 `/settings/[tab]`의 공개 RoutePage를 사용하고 탭 정의는 `shared/config/routes/settings.ts`에 둔다. 탐색 하위 항목은 `adminOnly`로 운영 설정 탭을 표시하며, 루트 레이아웃이 요청 쿠키로 현재 사용자를 조회해 `getVisibleNavigation`으로 보이는 항목을 거른다. 하위 항목이 하나만 남으면 하위 탐색을 두지 않는다. 이 필터와 탭 경로의 이동은 표시 목적이며 권한은 서버 인가가 결정한다.
+설정은 `/settings/[tab]`의 공개 RoutePage를 사용하고 탭 정의는 `shared/config/routes/settings.ts`에 둔다. 탐색 하위 항목은 `adminOnly`로 운영 설정 탭을 표시하며, 루트 레이아웃이 요청 쿠키로 현재 사용자를 조회해 `getVisibleNavigation`으로 보이는 항목을 거른다. 하위 항목이 하나만 남으면 하위 탐색을 두지 않는다. PC·태블릿의 왼쪽 설정 목록은 `visibleSettingsTabs`로 같은 기준을 쓴다. 이 목록의 적용 범위는 화면을 새로 열지 않고 URL만 바꿔, 저장하지 않은 규칙 변경이 범위를 옮겨도 남는다. 이 필터와 탭 경로의 이동은 표시 목적이며 권한은 서버 인가가 결정한다.
 
 일반 판매 생성의 선택형 최초 수납은 Document 생성 트랜잭션에서 Document 소유 port로 Direct에 요청한다. Direct는 기존 Payment 수납·배분 계약과 대상 검증을 사용해 같은 트랜잭션에 참여한다. 별도 수납 호출을 프론트에서 이어 붙이지 않으며 최초 수납까지 포함한 생성 응답과 멱등 지문을 저장한다. 수납이 없는 기존 생성 지문·응답 replay는 유지한다.
 
@@ -682,14 +682,15 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 #### 창
 
-- 묻고, 알리고, 입력을 받는 창은 `shared/ui/DialogFrame`을 쓴다. 제목 한 줄, 요약 수치(`facts`), 본문, 단추 한 줄로 이루어진다. 창이 하는 일을 설명하는 한 문장은 `intro`, 단추 옆에 늘 보일 한 줄은 `note`에 둔다. 입력하면서 계속 봐야 하는 값(대상, 남은 수량, 합계)은 본문이 아니라 `facts`에 둔다. 값이 대상 이름 하나뿐이면 `facts` 대신 제목 옆 `context`에 쓴다. 사진·배치도·인쇄처럼 자기 배치가 있는 창만 `DialogContent`를 직접 쓰되 제목 줄은 `DialogTitleBar`로 맞추고, 예·아니요만 묻는 창은 `useConfirm()`을 쓴다.
-- 창 바탕은 흰색이고, 테두리 있는 상자는 입력하거나 누르는 것에만 쓴다. 읽기만 하는 값·목록·표·안내문에는 상자를 두르지 않는다. 함께 읽는 입력끼리 `CardFields` 하나에 모으고, 그 안은 `CardRow`(한 줄에 하나 또는 `columns={2}`)에 `FormField`를 넣는다. 라벨은 왼쪽에 놓이고 칸마다의 테두리는 없다. 고칠 수 없는 값은 꺼진 입력이 아니라 글자로 보여 준다. 줄 전체를 쓰는 입력은 `CardRow`를 따로 만든다. 상자·입력의 모양과 간격은 이 부품들이 정하므로 창에서 다시 지정하지 않는다.
-- 늘 보여야 하는 선택지가 2~4개면 `SegmentedRadio`, 그보다 많으면 select를 쓴다. 체크박스·단추·문장 한 줄은 `CardLine`, 상자 아래 설명은 `CardHint`, 목록은 `DialogList`, 표는 `DialogTable`(첫 열은 `RowNoHead`·`RowNo`), 그 밖의 내용은 `DialogCard`에 둔다. 표 안에서 바로 입력하는 칸은 `tableControlClassName`을 준다. 구역 제목은 `DialogSection`, 놓치면 안 되는 안내는 `DialogNotice`의 `tone`으로 표시한다.
+- 묻고, 알리고, 입력을 받는 창은 `shared/ui/DialogFrame`을 쓴다. 제목 한 줄, 요약 수치(`facts`), 본문, 단추 한 줄로 이루어진다. 창이 하는 일을 설명하는 한 문장은 `intro`, 단추 옆에 늘 보일 한 줄은 `note`에 둔다. 입력하면서 계속 봐야 하는 값(대상, 남은 수량, 합계)은 본문이 아니라 `facts`에 둔다. 값이 대상 이름 하나뿐이면 `facts` 대신 제목 옆 `context`에 쓴다. 제목 줄과 단추 줄은 같고 본문만 여러 칸으로 나누는 창(사진 등록, 작업 등록)은 `fill`을 주고, 칸 안에서 남은 높이만큼 스크롤하는 표는 `DialogTable scroll`을 쓴다. 사진·배치도·인쇄처럼 자기 배치가 있는 창만 `DialogContent`를 직접 쓰되 제목 줄은 `DialogTitleBar`로, 단추 줄이 있으면 `DialogFootBar`로 맞추고(경매 결과 매칭), 예·아니요만 묻는 창은 `useConfirm()`을 쓴다.
+- 창 바탕은 흰색이고, 테두리 있는 상자는 입력하거나 누르는 것에만 쓴다. 읽기만 하는 값·목록·표·안내문에는 상자를 두르지 않는다. 함께 읽는 입력끼리 `CardFields` 하나에 모으고, 그 안은 `CardRow`(한 줄에 하나, 또는 `columns={2}`·`columns={3}`)에 `FormField`를 넣는다. 라벨은 왼쪽에 놓이고 칸마다의 테두리는 없다. 고칠 수 없는 값은 꺼진 입력이 아니라 글자로 보여 준다. 줄 전체를 쓰는 입력은 `CardRow`를 따로 만든다. 상자·입력의 모양과 간격은 이 부품들이 정하므로 창에서 다시 지정하지 않는다.
+- 늘 보여야 하는 선택지가 2~4개면 `SegmentedRadio`, 그보다 많으면 select를 쓴다. 체크박스·단추·문장 한 줄은 `CardLine`, 상자 아래 설명은 `CardHint`, 목록은 `DialogList`, 표는 `DialogTable`(첫 열은 `RowNoHead`·`RowNo`), 그 밖의 내용은 `DialogCard`에 둔다. 표 안에서 바로 입력하는 칸은 `tableControlClassName`을 준다. 거의 모든 칸이 입력인 표는 `CardFields` 하나로 감싸고 칸마다의 테두리 없이 얇은 선으로만 나눈다(`SalesSlipItemTable`). 전표 작성·수정 창과 사진 등록 창은 입력 부분(`SalesSlipFields`)을 함께 쓴다. 구역 제목은 `DialogSection`, 놓치면 안 되는 안내는 `DialogNotice`의 `tone`으로 표시한다.
 - 상자에서 여는 다른 창은 공통 창이 `OutsideCardFields`로 감싸므로 상자 모양을 물려받지 않는다. 상자 안 select의 펼친 목록은 `globals.css`에서 꾸미며, 이를 지원하지 않는 브라우저에서는 브라우저 기본 목록이 나온다.
 - 저장 단추는 `actions`에 두고 `form={id}`로 폼과 연결한다. 저장 실패와 조회 실패는 `error`로 넘겨 단추 옆에서 보이게 하고, 창 안에 다른 `alert`를 만들지 않는다. 필요한 자료를 불러오는 동안은 `DialogStatus`를 쓴다.
 - 저장 단추가 없는 창은 둘로 나눈다. 고르면 바로 다음으로 넘어가는 창(전표 등록 방법, 합칠 품종)은 `picking`을 주어 단추 줄 없이 ✕로 닫고, 읽고 닫는 창(고칠 수 없는 이유, 이력, 처리 결과)은 `actions`를 비워 테두리 있는 `닫기`를 남긴다. 휴대폰은 둘 다 위쪽의 `‹`나 `✕`로 닫는다.
+- 사진은 `PhotoZoomDialog`로 크게 본다. 쪽 넘김(`pages`)과 사진 바꾸기(`switcher`)는 여는 화면이 갖고 넘기며, 다음 사진을 불러오는 동안에도 창을 닫지 않고 `status`를 보여 준다. 이동은 브라우저 스크롤에 맡기고 크기만 계산한다(`usePhotoZoom`, `lib/photoZoom.ts`). 휠을 확대에 쓰지 않는다.
 - 단계마다 상태가 다른 창은 `DialogWindow` 하나 안에서 단계별로 `DialogFrameLayout`을 그린다. 안쪽 단계는 `onStepBack`을 주며, 이때 닫기 단추는 `돌아가기`가 되고 ✕와 ESC는 창을 닫는다.
-- 닫기 규칙은 PC와 휴대폰이 같다. 저장 중에는 닫히지 않는다. 입력한 것이 있으면 ✕·취소·ESC·뒤로가기는 버릴지 묻고, 없으면 바로 닫는다. 바깥을 누르면 휴대폰은 뒤로가기와 같게 처리하고, PC는 입력한 것이 있을 때 무시한다. 화면에서 `onOpenChange`·`onInteractOutside`로 다시 만들지 않는다. 지도에서 칸을 고르는 것처럼 타이핑이 아닌 입력은 `useMarkEntered()`로 알린다. 응답을 받지 못해 같은 요청을 다시 보내야 하는 상태에서는 입력이 남으므로 묻지 않고, 단추 이름도 `취소` 대신 `닫기`로 둔다.
+- 닫기 규칙은 PC와 휴대폰이 같다. 저장 중에는 닫히지 않는다. 입력한 것이 있으면 ✕·취소·ESC·뒤로가기는 버릴지 묻고, 없으면 바로 닫는다. 바깥을 누르면 휴대폰은 뒤로가기와 같게 처리하고, PC는 입력한 것이 있을 때 무시한다. 화면에서 `onOpenChange`·`onInteractOutside`로 다시 만들지 않는다. 입력이 창보다 오래 남아 화면이 직접 묻는 창(사진 등록)만 `holdOpen`으로 바깥 누름을 막고 `onClose`에서 묻는다. 지도에서 칸을 고르는 것처럼 타이핑이 아닌 입력은 `useMarkEntered()`로 알린다. 응답을 받지 못해 같은 요청을 다시 보내야 하는 상태에서는 입력이 남으므로 묻지 않고, 단추 이름도 `취소` 대신 `닫기`로 둔다.
 - 창에는 z-index를 지정하지 않는다. 모두 같은 값을 쓰고 나중에 연 창이 위에 온다(`eslint.config.mjs`의 `greenhouse/windows`가 막는다). 창보다 높은 z-index를 쓰는 지도 화면은 `isolate`로 감싼다.
 
 #### Form, 오류, 접근성

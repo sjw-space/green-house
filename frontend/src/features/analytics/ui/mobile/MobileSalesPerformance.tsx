@@ -52,10 +52,10 @@ import type {
   SalesPerformanceFilterOptions,
   SalesPerformanceRow,
 } from "../../model/types";
-import { SalesPerformanceChart } from "../SalesPerformanceChart";
-import { CommissionSwitch, filterBadges } from "../SalesPerformanceConditions";
-import { SalesPerformanceSummary } from "../SalesPerformanceSummary";
+import { filterBadges } from "../../lib/salesPerformanceFilters";
 import type { SalesPerformanceScreen } from "../useSalesPerformanceScreen";
+import { MobileSalesChart } from "./MobileSalesChart";
+import { MobileSalesSummary } from "./MobileSalesSummary";
 
 const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "THIS_MONTH", label: "이번 달" },
@@ -136,7 +136,7 @@ export function MobileSalesPerformance({
       <TabError message={screen.error} />
       {data ? (
         <>
-          <SalesPerformanceSummary
+          <MobileSalesSummary
             total={data.total ?? {}}
             netOfCommission={data.auctionAmount === "NET_OF_COMMISSION"}
           />
@@ -441,11 +441,10 @@ function Report({
             {monthly ? (
               // A grid item gets a definite height, which the chart's 100% height needs.
               <div className="grid">
-                <SalesPerformanceChart
+                <MobileSalesChart
                   data={data}
                   groupBy={groupBy}
                   metric={chartMetric}
-                  monthNumbersOnly
                 />
               </div>
             ) : null}
@@ -822,5 +821,44 @@ function dateInput(invalid: boolean) {
   return cn(
     "h-11 w-full min-w-0 rounded-md border bg-white px-2 text-base tabular-nums",
     invalid ? "border-destructive" : "border-input",
+  );
+}
+
+function CommissionSwitch({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      aria-checked={checked}
+      className="inline-flex h-8 items-center gap-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed"
+      disabled={disabled}
+      role="switch"
+      type="button"
+      onClick={() => onChange(!checked)}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative inline-block h-5 w-9 rounded-full transition-colors",
+          checked ? "bg-primary" : "bg-neutral-soft ring-1 ring-input",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left]",
+            checked ? "left-[1.125rem]" : "left-0.5",
+          )}
+        />
+      </span>
+      {label}
+    </button>
   );
 }

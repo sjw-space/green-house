@@ -6,6 +6,7 @@ import {
   createInitialSalesForm,
   distributeSalesItems,
   salesAllocationIssue,
+  salesSlipMissing,
   selectedSalesGroups,
   toCreateSalesSlipPayload,
   toSalesSlipForm,
@@ -236,4 +237,26 @@ test("variety identity survives group linking and renames without replacing the 
   assert.equal(salesAllocationIssue(items), null);
   const form = { ...createInitialSalesForm("2026-10-21"), items };
   assert.equal(toCreateSalesSlipPayload(form).items[0].varietyId, 42);
+});
+
+test("the form names what is still to be chosen before it can be saved", () => {
+  const form = createInitialSalesForm("2026-10-10");
+  assert.equal(
+    salesSlipMissing(form),
+    "거래처와 난 묶음을 고르면 저장할 수 있습니다.",
+  );
+  assert.equal(
+    salesSlipMissing({ ...form, salesType: "AUCTION", recordOnly: true }),
+    "경매장과 품종을 고르면 저장할 수 있습니다.",
+  );
+  const items = [{ ...createEmptySalesItem(), itemName: "품종 A" }];
+  assert.equal(
+    salesSlipMissing({ ...form, items }),
+    "거래처를 고르면 저장할 수 있습니다.",
+  );
+  assert.equal(
+    salesSlipMissing({ ...form, partnerId: "7" }),
+    "난 묶음을 고르면 저장할 수 있습니다.",
+  );
+  assert.equal(salesSlipMissing({ ...form, partnerId: "7", items }), null);
 });

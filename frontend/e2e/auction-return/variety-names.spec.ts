@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installFarmSelectionFixture } from "./farm-selection-fixture";
-import { openSlipForm } from "./slip-form";
+import { chooseSlipOption, openSlipForm } from "./slip-form";
 
 // The genus and the variety that the fixture server names as registered.
 const genus = "호접란";
@@ -112,7 +112,7 @@ for (const viewport of [
       });
       await page.goto("/sales/slips");
       const form = await openSlipForm(page);
-      await form.getByRole("button", { name: /^기록만 등록/ }).click();
+      await chooseSlipOption(form, "기록만 등록");
       const field = form.getByRole("combobox", { name: /^품종명 \/ 속/ });
       const group = page.getByRole("group", {
         name: "품종을 하나로 못 적을 때",
@@ -139,7 +139,9 @@ for (const viewport of [
       await field.fill("혼합");
       await mixed.click();
       await expect(
-        form.getByText("혼합 / 호접란", { exact: true }),
+        viewport.width < 1024
+          ? form.getByText("혼합 / 호접란", { exact: true })
+          : form.getByTitle("혼합 / 호접란", { exact: true }),
       ).toBeVisible();
       await expect(form.getByText(/연결이 끊겼습니다/)).toHaveCount(0);
       expect(chosen).toEqual([
@@ -160,6 +162,7 @@ for (const viewport of [
       await group.getByRole("option", { name: /^호접란/ }).click();
       await expect(form.getByLabel("품목 메모")).not.toHaveAttribute(
         "placeholder",
+        /^예:/,
       );
       expect(chosen).toHaveLength(2);
     });

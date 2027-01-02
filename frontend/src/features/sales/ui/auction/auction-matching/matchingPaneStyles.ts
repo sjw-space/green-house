@@ -1,25 +1,29 @@
-export const pane =
-  "relative flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-white";
-export const input =
-  "h-8 min-w-0 grow rounded border border-border bg-white px-2.5 text-xs text-[#233127] outline-none placeholder:text-[#738077] focus-visible:border-primary";
-export const toolButton =
-  "rounded border border-[#d7ded5] px-2.5 py-1.5 text-xs text-[#435047] hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50";
-export const cell = "px-1.5 py-1.5 align-top leading-4 tabular-nums";
-/** Second line of a two-line cell. */
-export const subline = "block truncate text-[11px] leading-4 text-[#5c6960]";
+/** One of the two lists. Its columns follow its own width: the photo beside it can be turned off. */
+export const pane = "relative @container flex min-h-0 min-w-0 flex-col";
 export const scrollPane =
-  "min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable]";
+  "table-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
+/** One line a row. The heads stay at the top while the list scrolls. */
+export const matchingTable =
+  "w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:px-1 [&_tbody_:is(td,th)]:h-9 [&_tbody_:is(td,th)]:whitespace-nowrap [&_thead_th]:h-7.5 [&_thead_th]:bg-white [&_thead_th]:text-left [&_thead_th]:text-meta [&_thead_th]:font-normal [&_thead_th]:whitespace-nowrap [&_thead_th]:text-label";
+export const groupButton =
+  "flex h-8 w-full items-center gap-2 pr-3 pl-2.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
 
-export const lotCandidateColors = {
-  후보: { background: "bg-sky-50", swatchBorder: "border-sky-400" },
-  추천: { background: "bg-violet-50", swatchBorder: "border-violet-400" },
-};
-
-export type LotCandidateLabel = keyof typeof lotCandidateColors;
-
-export function matchingRowBorders(selected: boolean) {
-  return `[&>*]:border-y [&>*:first-child]:border-l [&>*:last-child]:border-r ${selected ? "[&>*]:border-primary" : "[&>*]:[border-color:transparent_transparent_#edf0ec]"}`;
+/** What a row looks like. What is done is grey, so that what is left stands out. */
+export function matchingRow({
+  selected,
+  highlighted,
+  done,
+}: {
+  selected: boolean;
+  /** Joined to what is being looked at in the other list. */
+  highlighted: boolean;
+  done: boolean;
+}) {
+  if (selected) return "bg-success-soft";
+  return `${highlighted ? "bg-panel" : "hover:bg-muted"} ${done ? "text-label" : ""}`;
 }
+
+export type LotCandidateLabel = "후보" | "추천";
 
 export function searchKey(value: string) {
   return value.toLocaleLowerCase("ko-KR").replaceAll(/[#\s]/g, "");

@@ -120,7 +120,7 @@ export function SalesSlipPhotoProgress({
         <PopoverTrigger
           type="button"
           title="작업 내역 보기"
-          className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-[#8cc9a1] bg-[#e3f3e7] px-3 whitespace-nowrap text-[#17492a] hover:bg-[#d6ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 max-lg:flex-1"
+          className="flex h-8 min-w-0 items-center gap-2 rounded-md border border-[#8cc9a1] bg-[#e3f3e7] px-3 whitespace-nowrap text-[#17492a] hover:bg-[#d6ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 max-lg:flex-1 lg:rounded-sm lg:border-[#b5cce6] lg:bg-info-soft lg:text-info lg:hover:bg-[#dbe8f7]"
         >
           <LoaderCircle
             className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -225,7 +225,7 @@ export function SalesSlipPhotoProgress({
       {onCancel ? (
         <button
           type="button"
-          className="h-8 shrink-0 rounded-md border border-input bg-white px-3 font-semibold text-[#29422e] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11"
+          className="h-8 shrink-0 rounded-md border border-input bg-white px-3 font-semibold text-[#29422e] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:h-11 lg:rounded-sm lg:font-normal lg:text-foreground"
           onClick={onCancel}
         >
           읽기 중지

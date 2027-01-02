@@ -23,6 +23,8 @@ import {
   type OpenVarietyStats,
 } from "../lib/varietyStatsRouteState";
 import type { SalesPerformance, SalesPerformanceRow } from "../model/types";
+import { ColorDot } from "./ColorDot";
+import { wideTable } from "./tableClasses";
 
 const NAME_HEADERS: Record<SalesPerformanceGroupBy, string> = {
   ...GROUP_BY_LABELS,
@@ -47,129 +49,146 @@ export function SalesPerformanceTable({
   const totalAmount = data.total?.amount ?? 0;
   const withShare = groupBy !== "MONTH";
   const withYear = spansMultipleYears(from, to);
-  const colors = genusColors(rows);
 
   if (rows.length === 0) {
     return (
-      <p className="flex flex-1 items-center justify-center rounded-md border border-border-subtle py-10 text-sm text-muted-foreground">
+      <p className="flex flex-1 items-center justify-center py-10 pr-5 text-sm text-muted-foreground">
         조건에 맞는 판매 실적이 없습니다.
       </p>
     );
   }
 
-  function cells(row: SalesPerformanceRow, emphasis = false) {
+  function cells(row: SalesPerformanceRow) {
     return (
       <>
-        <td className="px-2.5 py-1.5">{formatWon(row.amount)}</td>
-        <td className="px-2.5 py-1.5">{formatNumber(row.quantity)}</td>
-        <td className="px-2.5 py-1.5">{formatNumber(row.slipCount)}건</td>
-        <td className="px-2.5 py-1.5">{formatWon(row.averageUnitPrice)}</td>
+        <td className={wideTable.number}>{formatWon(row.amount)}</td>
+        <td className={wideTable.number}>{formatNumber(row.quantity)}</td>
+        <td className={wideTable.number}>{formatNumber(row.slipCount)}건</td>
+        <td className={wideTable.number}>{formatWon(row.averageUnitPrice)}</td>
         {withShare ? (
-          <td className="px-2.5 py-1.5">
-            <ShareCell
-              ratio={shareOf(row.amount, totalAmount)}
-              color={
-                groupBy === "GENUS" || groupBy === "VARIETY_SPEC"
-                  ? colors.get(row.genus ?? null)
-                  : undefined
-              }
-              strong={emphasis}
-            />
+          <td className={wideTable.number}>
+            {formatPercent(shareOf(row.amount, totalAmount))}
           </td>
         ) : null}
       </>
     );
   }
 
+  const columns = ["매출", "판매 수량", "전표", "평균 단가"];
+  if (withShare) columns.push("비중");
+
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border-subtle">
-      <table className="w-full min-w-[34rem] border-separate border-spacing-0 text-xs tabular-nums [&_td]:border-b [&_td]:border-border-subtle [&_td]:text-right [&_th]:border-b [&_th]:border-border-subtle">
-        <thead className="sticky top-0 z-10 bg-muted text-foreground-subtle">
+    <div className="table-scroll min-h-0 flex-1 overflow-auto pr-5 pb-3">
+      <table className={wideTable.table}>
+        <thead>
           <tr>
-            <th scope="col" className="px-2.5 py-2 text-left font-semibold">
+            <th scope="col" className={wideTable.noHead}>
+              No.
+            </th>
+            <th scope="col" className={wideTable.nameHead}>
               {NAME_HEADERS[groupBy]}
             </th>
-            <th scope="col" className="px-2.5 py-2 text-right font-semibold">
-              매출
-            </th>
-            <th scope="col" className="px-2.5 py-2 text-right font-semibold">
-              판매 수량
-            </th>
-            <th scope="col" className="px-2.5 py-2 text-right font-semibold">
-              전표
-            </th>
-            <th scope="col" className="px-2.5 py-2 text-right font-semibold">
-              평균 단가
-            </th>
-            {withShare ? (
-              <th scope="col" className="px-2.5 py-2 text-right font-semibold">
-                비중
+            {columns.map((column) => (
+              <th
+                key={column}
+                scope="col"
+                className={cn(wideTable.numberHead, "whitespace-nowrap")}
+              >
+                {column}
               </th>
-            ) : null}
+            ))}
           </tr>
         </thead>
-        <tbody>
-          {groupBy === "VARIETY_SPEC"
-            ? groupRowsByVariety(rows, data.varietySubtotals ?? []).map(
-                (section) => (
-                  <VarietyRows
-                    key={section.varietyId ?? "unlinked"}
-                    color={colors.get(section.genus)}
-                    section={section}
-                    cells={cells}
-                    returnedStatsKey={returnedStatsKey}
-                    onOpenStats={onOpenStats}
-                  />
-                ),
-              )
-            : rows.map((row, index) => (
-                <tr key={index}>
-                  <th
-                    scope="row"
-                    className={cn(
-                      "px-2.5 py-1.5 text-left font-normal",
-                      isUnspecifiedRow(row, groupBy) && "text-muted-foreground",
-                    )}
-                  >
-                    {groupBy === "VARIETY" ? (
-                      <>
-                        <StatsLink
-                          varietyId={row.varietyId ?? null}
-                          returnedStatsKey={returnedStatsKey}
-                          onOpenStats={onOpenStats}
-                        >
-                          {rowLabel(row, groupBy)}
-                        </StatsLink>
-                        <GenusNote genus={row.genus} />
-                      </>
-                    ) : (
-                      rowLabel(row, groupBy, withYear)
-                    )}
-                    {groupBy === "MONTH" && row.partialPeriod ? (
-                      <span className="ml-1 text-muted-foreground">
-                        ({partialMonthNote(row.month ?? "", from, to)})
-                      </span>
-                    ) : null}
-                  </th>
-                  {cells(row)}
-                </tr>
-              ))}
-        </tbody>
+        {groupBy === "VARIETY_SPEC" ? (
+          <VarietySections
+            data={data}
+            cells={cells}
+            returnedStatsKey={returnedStatsKey}
+            onOpenStats={onOpenStats}
+          />
+        ) : (
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={index}>
+                <td className={wideTable.no}>{index + 1}</td>
+                <th
+                  scope="row"
+                  className={cn(
+                    wideTable.name,
+                    isUnspecifiedRow(row, groupBy)
+                      ? "font-normal text-muted-foreground"
+                      : "font-semibold",
+                  )}
+                >
+                  {groupBy === "VARIETY" ? (
+                    <>
+                      <StatsLink
+                        varietyId={row.varietyId ?? null}
+                        returnedStatsKey={returnedStatsKey}
+                        onOpenStats={onOpenStats}
+                      >
+                        {rowLabel(row, groupBy)}
+                      </StatsLink>
+                      <GenusNote genus={row.genus} />
+                    </>
+                  ) : (
+                    rowLabel(row, groupBy, withYear)
+                  )}
+                  {groupBy === "MONTH" && row.partialPeriod ? (
+                    <span className="ml-1.5 font-normal text-muted-foreground">
+                      ({partialMonthNote(row.month ?? "", from, to)})
+                    </span>
+                  ) : null}
+                </th>
+                {cells(row)}
+              </tr>
+            ))}
+          </tbody>
+        )}
       </table>
     </div>
   );
 }
 
+type Cells = (row: SalesPerformanceRow) => ReactNode;
+
+function VarietySections({
+  data,
+  ...props
+}: {
+  data: SalesPerformance;
+  cells: Cells;
+  returnedStatsKey: string | null;
+  onOpenStats: OpenVarietyStats;
+}) {
+  const rows = data.rows ?? [];
+  const colors = genusColors(rows);
+  return groupRowsByVariety(rows, data.varietySubtotals ?? []).map(
+    (section, index) => (
+      <VarietyRows
+        key={section.varietyId ?? "unlinked"}
+        color={colors.get(section.genus)}
+        number={index + 1}
+        section={section}
+        {...props}
+      />
+    ),
+  );
+}
+
+/** 품종 하나. 규격이 여럿이면 소계 아래에 규격을 들여 쓰고, 하나면 한 줄로 합친다. */
 function VarietyRows({
   color,
+  number,
   section,
   cells,
   returnedStatsKey,
   onOpenStats,
 }: {
   color?: string;
+  number: number;
   section: VarietySection<SalesPerformanceRow>;
-  cells: (row: SalesPerformanceRow, emphasis?: boolean) => ReactNode;
+  cells: Cells;
   returnedStatsKey: string | null;
   onOpenStats: OpenVarietyStats;
 }) {
@@ -179,19 +198,19 @@ function VarietyRows({
   const heading = single ? section.rows[0] : subtotal;
 
   return (
-    <>
-      <tr className={single ? undefined : "bg-muted font-bold"}>
+    <tbody>
+      <tr className={single ? undefined : "font-semibold"}>
+        <td className={cn(wideTable.no, "font-normal")}>{number}</td>
         <th
           scope={single ? "row" : "rowgroup"}
           className={cn(
-            "px-2.5 py-1.5 text-left",
-            single && "font-normal",
-            varietyId === null && "text-muted-foreground",
+            wideTable.name,
+            varietyId === null
+              ? "font-normal text-muted-foreground"
+              : "font-semibold",
           )}
         >
-          <span aria-hidden="true" style={{ color }}>
-            ●
-          </span>{" "}
+          <ColorDot color={color} />
           <StatsLink {...links}>
             {section.varietyName || UNLINKED_VARIETY_LABEL}
             {onlySpec ? ` ${onlySpec}` : null}
@@ -199,19 +218,21 @@ function VarietyRows({
           <GenusNote genus={section.genus} />
         </th>
         {heading ? (
-          cells(heading, !single)
+          cells(heading)
         ) : (
-          <td colSpan={5} className="px-2.5 py-1.5" />
+          <td colSpan={5} className={wideTable.number} />
         )}
       </tr>
       {single
         ? null
         : section.rows.map((row, index) => (
             <tr key={index}>
+              <td className={wideTable.no} />
               <th
                 scope="row"
                 className={cn(
-                  "py-1.5 pr-2.5 pl-7 text-left font-normal",
+                  wideTable.name,
+                  "pl-6 font-normal",
                   !row.spec && "text-muted-foreground",
                 )}
               >
@@ -222,13 +243,16 @@ function VarietyRows({
               {cells(row)}
             </tr>
           ))}
-    </>
+    </tbody>
   );
 }
 
 function GenusNote({ genus }: { genus?: string | null }) {
   return genus ? (
-    <span className="ml-1 font-normal text-muted-foreground">{genus}</span>
+    <>
+      {" "}
+      <span className="font-normal text-muted-foreground">{genus}</span>
+    </>
   ) : null;
 }
 
@@ -251,40 +275,10 @@ function StatsLink({
     <button
       type="button"
       autoFocus={varietyStatsKey(varietyId, spec) === returnedStatsKey}
-      className="rounded-sm text-left underline decoration-input underline-offset-2 hover:text-primary-strong hover:decoration-current focus-visible:outline-2 focus-visible:outline-primary-strong"
+      className="rounded-sm text-left text-primary-strong underline decoration-primary/40 underline-offset-3 hover:decoration-current focus-visible:outline-2 focus-visible:outline-primary-strong"
       onClick={() => onOpenStats(varietyId, spec)}
     >
       {children}
     </button>
-  );
-}
-
-function ShareCell({
-  ratio,
-  color = "#16853b",
-  strong,
-}: {
-  ratio: number;
-  color?: string;
-  strong: boolean;
-}) {
-  return (
-    <span className="inline-flex items-center justify-end gap-1.5">
-      <span
-        aria-hidden="true"
-        className="inline-block h-1.5 w-11 overflow-hidden rounded-full bg-neutral-soft"
-      >
-        <span
-          className="block h-full"
-          style={{
-            width: `${Math.min(Math.max(ratio, 0), 1) * 100}%`,
-            background: color,
-          }}
-        />
-      </span>
-      <span className={cn("w-11", strong && "font-bold")}>
-        {formatPercent(ratio)}
-      </span>
-    </span>
   );
 }

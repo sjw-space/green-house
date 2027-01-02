@@ -1,12 +1,10 @@
-import {
-  formatNumber,
-  formatWon,
-  SALES_TYPE_LABELS,
-} from "../../lib/salesPerformanceView";
+import { cn } from "@/shared/lib/cn";
+import { formatNumber, formatWon } from "../../lib/salesPerformanceView";
 import { priceDifference, priceScale } from "../../lib/varietyStatsView";
 import type { VarietyPartnerPrice } from "../../model/types";
-import { SALES_TYPE_COLORS } from "../SalesPerformanceSummary";
+import { wideTable } from "../tableClasses";
 import { EmptyStats } from "./EmptyStats";
+import { PartnerPriceRange } from "./PartnerPriceRange";
 
 export function VarietyPartnerPrices({
   partners,
@@ -19,93 +17,63 @@ export function VarietyPartnerPrices({
   const position = priceScale(partners);
 
   return (
-    <div className="flex flex-col gap-2 fit-screen:min-h-0 fit-screen:flex-1">
-      <div className="fit-screen:min-h-0 fit-screen:flex-1 fit-screen:overflow-y-auto">
-        <table className="w-full table-fixed text-xs tabular-nums">
-          <thead className="sr-only">
+    <>
+      <div className="table-scroll -mr-5 min-h-0 overflow-y-auto pr-5">
+        <table className={wideTable.table}>
+          <thead>
             <tr>
-              <th scope="col">판매처</th>
-              <th scope="col">최저~최고 단가</th>
-              <th scope="col">평균 단가</th>
-              <th scope="col">전체 평균과 차이</th>
-              <th scope="col">판매 수량</th>
+              <th scope="col" className={wideTable.noHead}>
+                No.
+              </th>
+              <th scope="col" className={wideTable.nameHead}>
+                판매처
+              </th>
+              <th scope="col" className={cn(wideTable.nameHead, "w-2/5")}>
+                최저~최고 단가
+              </th>
+              {["평균", "차이", "수량"].map((label) => (
+                <th
+                  key={label}
+                  scope="col"
+                  className={cn(wideTable.numberHead, "w-13")}
+                >
+                  {label}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {partners.map((partner) => {
-              const name = partner.partnerName || "거래처 미확인";
-              const low = position(partner.minUnitPrice ?? 0);
-              const high = position(partner.maxUnitPrice ?? 0);
-              const type = partner.salesType ?? "DIRECT";
-              return (
-                <tr key={`${partner.partnerId}-${type}`} className="h-8">
-                  <th
-                    scope="row"
-                    title={name}
-                    className="w-[24%] truncate pr-2 text-left font-semibold"
-                  >
-                    {name}
-                  </th>
-                  <td className="px-2">
-                    <span className="sr-only">
-                      {SALES_TYPE_LABELS[type]}{" "}
-                      {formatWon(partner.minUnitPrice)}~
-                      {formatWon(partner.maxUnitPrice)}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      title={`${formatWon(partner.minUnitPrice)} ~ ${formatWon(partner.maxUnitPrice)}`}
-                      className="relative block h-6"
-                    >
-                      {average === null ? null : (
-                        <span
-                          className="absolute inset-y-0 border-l border-dashed border-muted-foreground"
-                          style={{ left: `${position(average)}%` }}
-                        />
-                      )}
-                      <span
-                        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-input"
-                        style={{
-                          left: `${low}%`,
-                          width: `max(${high - low}%, 6px)`,
-                        }}
-                      />
-                      <span
-                        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
-                        style={{
-                          left: `${position(partner.averageUnitPrice ?? 0)}%`,
-                          background: SALES_TYPE_COLORS[type],
-                        }}
-                      />
-                    </span>
-                  </td>
-                  <td className="w-[17%] text-right font-bold">
-                    {formatNumber(partner.averageUnitPrice)}
-                  </td>
-                  <td className="w-[13%] text-right text-foreground-subtle">
-                    {priceDifference(partner.averageUnitPrice ?? 0, average)}
-                  </td>
-                  <td className="w-[13%] text-right text-muted-foreground">
-                    {formatNumber(partner.quantity)}
-                  </td>
-                </tr>
-              );
-            })}
+            {partners.map((partner, index) => (
+              <tr key={`${partner.partnerId}-${partner.salesType}`}>
+                <td className={wideTable.no}>{index + 1}</td>
+                <th scope="row" className={cn(wideTable.name, "font-semibold")}>
+                  {partner.partnerName || "거래처 미확인"}
+                </th>
+                <td className={cn(wideTable.name, "px-4")}>
+                  <PartnerPriceRange
+                    average={average}
+                    partner={partner}
+                    position={position}
+                  />
+                </td>
+                <td className={cn(wideTable.number, "font-semibold")}>
+                  {formatNumber(partner.averageUnitPrice)}
+                </td>
+                <td className={wideTable.number}>
+                  {priceDifference(partner.averageUnitPrice ?? 0, average)}
+                </td>
+                <td className={wideTable.number}>
+                  {formatNumber(partner.quantity)}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        점은 평균(
-        <span aria-hidden="true" style={{ color: SALES_TYPE_COLORS.DIRECT }}>
-          ●
-        </span>{" "}
-        일반{" "}
-        <span aria-hidden="true" style={{ color: SALES_TYPE_COLORS.AUCTION }}>
-          ●
-        </span>{" "}
-        경매), 회색 띠는 전표 품목별 최저~최고 단가, 점선은 전체 평균{" "}
-        {formatWon(average)}입니다. 맨 오른쪽은 판매 수량입니다.
+      <p className="shrink-0 pt-1.5 text-meta break-keep text-muted-foreground">
+        점은 평균, 회색 띠는 전표 품목별 최저~최고, 점선은 전체 평균{" "}
+        {formatWon(average)}
       </p>
-    </div>
+    </>
   );
 }

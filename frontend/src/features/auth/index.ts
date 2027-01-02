@@ -7,3 +7,4 @@ export {
   getRequestUser,
   type AuthenticatedUser,
 } from "./api/authApi";
+export { useCurrentUser } from "./model/useCurrentUser";

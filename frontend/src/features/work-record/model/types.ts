@@ -55,8 +55,7 @@ type WorkOperationScopeType =
   | "FARM"
   | "DERIVED_GROUP"
   | "USER_COLLECTION"
-  | "MANUAL_SELECTION"
-  | "INBOUND_RECORD_SELECTION";
+  | "MANUAL_SELECTION";
 
 export type InboundPottingCandidate = {
   id: number;

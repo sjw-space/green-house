@@ -288,11 +288,13 @@ export function FilterSearchButton({
 export function FilterCheck({
   checked,
   className,
+  disabled,
   label,
   onChange,
 }: {
   checked: boolean;
   className?: string;
+  disabled?: boolean;
   label: string;
   onChange: (checked: boolean) => void;
 }) {
@@ -302,6 +304,7 @@ export function FilterCheck({
         className="h-4 w-4 shrink-0 accent-primary"
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
       {label}

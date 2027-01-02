@@ -83,7 +83,7 @@ export function viewportBounds(viewport: HTMLDivElement): Viewport {
     top,
     bottom,
     offset: rect.top - viewport.offsetTop,
-    boundaryHeight: Math.min(28, Math.max(0, (bottom - top) / 3)),
+    boundaryHeight: Math.min(32, Math.max(0, (bottom - top) / 3)),
     scrollbarWidth: viewport.offsetWidth - viewport.clientWidth,
   };
 }

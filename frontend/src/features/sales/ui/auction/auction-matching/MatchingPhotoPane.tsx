@@ -1,5 +1,5 @@
-import { cn } from "@/shared/lib/cn";
 import { formatShortDate } from "@/shared/lib/dateFormat";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import {
   rowForSheet,
   sheetRowsLabel,
@@ -8,7 +8,7 @@ import {
 } from "../../../lib/auctionSheet";
 import { AuctionPaperPanel, type AuctionPaper } from "../AuctionPaperPanel";
 import type { MatchingResult } from "./auctionMatchingQueries";
-import { formatAmount, pane } from "./matchingPaneStyles";
+import { formatAmount } from "./matchingPaneStyles";
 import type { useMatchingSession } from "./useMatchingSession";
 
 export type PhotoSide = "slip" | "sheet";
@@ -96,45 +96,42 @@ export function MatchingPhotoPane({
           ? "불러오는 중입니다."
           : "받은 결과지 사진이 없습니다."
       }
-      heading={
-        <div role="group" aria-label="볼 사진" className="flex gap-4">
-          <SideButton
-            current={showSlip}
-            disabled={slipId == null}
-            onClick={() => onSideChange("slip")}
-          >
-            {slipId == null ? (lot ? "전표 없음" : "전표") : `전표 #${slipId}`}
-          </SideButton>
-          <SideButton
-            current={!showSlip}
-            disabled={!current}
-            onClick={() => onSideChange("sheet")}
-          >
-            {current ? `결과지 ${formatShortDate(current.date)}` : "결과지"}
-          </SideButton>
-        </div>
+      switcher={
+        <SegmentedControl<PhotoSide>
+          label="볼 사진"
+          value={showSlip ? "slip" : "sheet"}
+          options={[
+            {
+              value: "slip",
+              label:
+                slipId == null ? (
+                  lot ? (
+                    "전표 없음"
+                  ) : (
+                    "전표"
+                  )
+                ) : (
+                  <>
+                    전표
+                    <span className="@max-[25rem]:sr-only"> #{slipId}</span>
+                  </>
+                ),
+              disabled: slipId == null,
+            },
+            {
+              value: "sheet",
+              label: current
+                ? `결과지 ${formatShortDate(current.date)}`
+                : "결과지",
+              disabled: !current,
+            },
+          ]}
+          onChange={onSideChange}
+        />
       }
       caption={caption || undefined}
-      className={cn(pane, "col-start-4 row-start-1 ml-2.5 overflow-hidden")}
-    />
-  );
-}
-
-function SideButton({
-  current,
-  ...props
-}: React.ComponentProps<"button"> & { current: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={current}
-      className={cn(
-        "h-9 border-b-2 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary disabled:font-medium disabled:opacity-60",
-        current
-          ? "border-primary text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-      )}
-      {...props}
+      zoomText
+      className="@container col-start-2 row-start-1 overflow-hidden"
     />
   );
 }
