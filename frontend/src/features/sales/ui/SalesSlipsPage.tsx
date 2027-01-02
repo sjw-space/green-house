@@ -4,6 +4,7 @@ import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useSearchParams } from "next/navigation";
 import { DISCARD_DRAFT_CONFIRM, useConfirm } from "@/shared/ui/ConfirmDialog";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { readSalesRouteState } from "../lib/salesRouteParams";
 import { useSalesSlips } from "../model/useSalesSlips";
@@ -11,6 +12,7 @@ import { SalesFilters } from "./slips/SalesFilters";
 import { SalesSlipRegistrationMethodDialog } from "./slips/SalesSlipRegistrationMethodDialog";
 import { SalesSlipPhotoRegistrationDialog } from "./slips/SalesSlipPhotoRegistrationDialog";
 import { SalesSlipCreateForm } from "./slips/SalesSlipCreateForm";
+import { SalesSlipWindow } from "./slips/SalesSlipWindow";
 import { SalesSlipDetail } from "./slips/SalesSlipDetail";
 import { SalesSlipList } from "./slips/SalesSlipList";
 export function SalesSlipsPage({
@@ -19,6 +21,7 @@ export function SalesSlipsPage({
   initialShowCreateSlip?: boolean;
 }) {
   const confirm = useConfirm();
+  const mobileLayout = useMobileLayout();
   const routeState = readSalesRouteState(useSearchParams());
   const sales = useSalesSlips({
     routeState,
@@ -38,6 +41,7 @@ export function SalesSlipsPage({
         : null;
     setRegistrationMethodOpen(true);
   }
+  const SlipForm = mobileLayout ? SalesSlipCreateForm : SalesSlipWindow;
   const toolbar = (columnSettings: ReactNode) => (
     <SalesFilters
       loading={sales.loadingSalesSlipPage}
@@ -79,7 +83,7 @@ export function SalesSlipsPage({
           />
         ) : null}
         {sales.showCreateSlip ? (
-          <SalesSlipCreateForm
+          <SlipForm
             errorMessage={sales.errorMessage}
             form={sales.salesForm}
             mode={sales.editingSlipId == null ? "create" : "edit"}

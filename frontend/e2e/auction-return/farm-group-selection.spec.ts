@@ -181,17 +181,19 @@ test("sales creates variety-grouped items from a mixed selection and keeps the p
   await expect(dialog).toHaveCount(0);
   await expect(opener).toHaveCount(1);
   await expect(
-    form.getByText("다른 품종 / 호접란", { exact: true }).first(),
+    form.getByTitle("다른 품종 / 호접란", { exact: true }),
   ).toBeVisible();
-  const variety = form.getByRole("region", {
+  const variety = form.getByRole("rowgroup", {
     name: "수납 테스트 품종 / 호접란 품목",
   });
   await expect(variety).toHaveCount(1);
-  await variety.getByRole("button", { name: "품목 분리" }).click();
+  await variety.getByRole("button", { name: "줄 추가" }).click();
   await expect(variety.locator("[data-sales-item-index]")).toHaveCount(2);
   const first = form.locator('[data-sales-item-index="0"]');
   const second = form.locator('[data-sales-item-index="1"]');
   const other = form.locator('[data-sales-item-index="2"]');
+  const firstGroups = form.locator('[data-sales-allocation="0"]');
+  const secondGroups = form.locator('[data-sales-allocation="1"]');
   await first.getByRole("spinbutton", { name: "수량", exact: true }).fill("90");
   await second
     .getByRole("spinbutton", { name: "수량", exact: true })
@@ -200,36 +202,69 @@ test("sales creates variety-grouped items from a mixed selection and keeps the p
   await first.getByRole("button", { name: /^재고 배분 내역/ }).click();
   await second.getByRole("button", { name: /^재고 배분 내역/ }).click();
   await expect(
-    first.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
+    firstGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
   ).toHaveValue("55");
   await expect(
-    first.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
+    firstGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
   ).toHaveValue("35");
   await expect(
-    second.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
+    secondGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
   ).toHaveValue("25");
   await expect(
-    second.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
+    secondGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
   ).toHaveValue("15");
-  await first.getByRole("spinbutton", { name: "배분 수량" }).nth(0).fill("50");
-  await first.getByRole("spinbutton", { name: "배분 수량" }).nth(1).fill("40");
+  await firstGroups
+    .getByRole("spinbutton", { name: "배분 수량" })
+    .nth(0)
+    .fill("50");
+  await firstGroups
+    .getByRole("spinbutton", { name: "배분 수량" })
+    .nth(1)
+    .fill("40");
   await expect(
-    second.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
+    secondGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
   ).toHaveValue("30");
   await expect(
-    second.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
+    secondGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(1),
   ).toHaveValue("10");
-  await first.getByRole("button", { name: "자동 배분", exact: true }).click();
+  await firstGroups
+    .getByRole("button", { name: "자동 배분", exact: true })
+    .click();
   await expect(
-    first.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
+    firstGroups.getByRole("spinbutton", { name: "배분 수량" }).nth(0),
   ).toHaveValue("55");
   await opener.click();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(form).toBeVisible();
   await expect(opener).toBeFocused();
-  await second.getByRole("button", { name: "제거", exact: true }).click();
+  await first.getByRole("button", { name: "품목 제거" }).click();
   await expect(variety.locator("[data-sales-item-index]")).toHaveCount(1);
+  // The line that was open stays open under its new number.
+  await expect(firstGroups).toHaveCount(2);
+  await expect(
+    first.getByRole("spinbutton", { name: "수량", exact: true }),
+  ).toHaveValue("40");
+
+  // The window keeps the same line for phones, hidden.
+  const shown = (text: string) =>
+    form.getByText(text, { exact: true }).filter({ visible: true });
+  await expect(shown("2건 · 70분")).toBeVisible();
+  await second.getByRole("button", { name: "품목 제거" }).click();
+  await expect(form.getByTitle("다른 품종 / 호접란")).toHaveCount(0);
+  for (const left of [1, 0]) {
+    await firstGroups
+      .getByRole("button", { name: /난 묶음 빼기$/ })
+      .first()
+      .click();
+    await expect(firstGroups).toHaveCount(left);
+  }
+  await expect(
+    shown("거래처와 난 묶음을 고르면 저장할 수 있습니다."),
+  ).toBeVisible();
+  await expect(
+    form.getByRole("button", { name: "판매 전표 저장" }),
+  ).toBeDisabled();
 });
 
 test("work keeps manual multi-selection and user-group selection in the shared dialog", async ({

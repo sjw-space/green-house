@@ -274,6 +274,34 @@ function isSelectedVariety(value: string): boolean {
   return Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
 
+/** No orchid group is chosen yet, so there is nothing to fill in. */
+export function hasNoSalesItems(form: SalesSlipForm): boolean {
+  return (
+    !form.recordOnly &&
+    form.items.every((item) => !item.itemName && !item.allocations.length)
+  );
+}
+
+/** What has to be chosen before the slip can be saved, as one sentence. */
+export function salesSlipMissing(form: SalesSlipForm): string | null {
+  const partner = form.partnerId
+    ? null
+    : form.salesType === "AUCTION"
+      ? "경매장"
+      : "거래처";
+  const items = hasNoSalesItems(form)
+    ? "난 묶음"
+    : form.recordOnly && form.items.some((item) => !item.itemName)
+      ? "품종"
+      : null;
+  const partnerParticle = partner === "경매장" ? ["과", "을"] : ["와", "를"];
+  if (partner && items)
+    return `${partner}${partnerParticle[0]} ${items}을 고르면 저장할 수 있습니다.`;
+  if (partner)
+    return `${partner}${partnerParticle[1]} 고르면 저장할 수 있습니다.`;
+  return items ? `${items}을 고르면 저장할 수 있습니다.` : null;
+}
+
 export function salesAllocationIssue(
   items: SalesItemForm[],
   recordOnly = false,

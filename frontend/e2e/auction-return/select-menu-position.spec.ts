@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openSlipForm } from "./slip-form";
+import { chooseSlipOption, openSlipForm } from "./slip-form";
 
 const varieties = [
   "하늘별",
@@ -86,10 +86,8 @@ for (const viewport of [
     test("the options of a new slip open at their fields", async ({ page }) => {
       await page.goto("/sales/slips");
       const form = await openSlipForm(page);
-      await form.getByRole("button", { name: /^기록만 등록/ }).click();
-      await form
-        .getByRole("button", { name: "경매 판매", exact: true })
-        .click();
+      await chooseSlipOption(form, "기록만 등록");
+      await chooseSlipOption(form, "경매 판매");
       await expectMenuAtField(
         page,
         form.getByRole("combobox", { name: "경매장", exact: true }),

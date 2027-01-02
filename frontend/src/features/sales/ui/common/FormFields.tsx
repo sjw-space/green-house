@@ -18,6 +18,7 @@ export function TextField({
   placeholder,
   required = false,
   review,
+  trailing,
   type = "text",
   value,
 }: {
@@ -32,6 +33,8 @@ export function TextField({
   placeholder?: string;
   required?: boolean;
   review?: InputReview;
+  /** In a box: a word at the right end of the field. */
+  trailing?: string;
   type?: "date" | "number" | "text";
   value: string;
 }) {
@@ -41,7 +44,9 @@ export function TextField({
   const input = (
     <Input
       id={id}
-      aria-describedby={inCard ? undefined : `${id}-review`}
+      aria-describedby={
+        !inCard ? `${id}-review` : trailing ? `${id}-trailing` : undefined
+      }
       className={cn(
         !inCard && "mt-1",
         review && "border-amber-500 bg-amber-50",
@@ -68,7 +73,19 @@ export function TextField({
           </>
         }
       >
-        {input}
+        {trailing ? (
+          <span className="flex items-center gap-2">
+            {input}
+            <span
+              id={`${id}-trailing`}
+              className="shrink-0 text-meta text-label"
+            >
+              {trailing}
+            </span>
+          </span>
+        ) : (
+          input
+        )}
       </CardCell>
     );
   return (
@@ -131,7 +148,10 @@ export function SelectField({
   const inCard = useInCard();
   if (inCard)
     return (
-      <CardCell label={<CellLabel id={id} label={label} required={required} />}>
+      <CardCell
+        label={<CellLabel id={id} label={label} required={required} />}
+        className="has-[select:disabled]:bg-panel"
+      >
         <NativeSelect
           id={id}
           required={required}

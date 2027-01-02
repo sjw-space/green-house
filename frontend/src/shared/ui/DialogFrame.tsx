@@ -299,7 +299,7 @@ export function DialogFrameLayout({
         )}
       >
         {note || saving ? (
-          <p className="mr-auto min-w-0 text-meta text-label max-lg:hidden">
+          <p className="min-w-0 flex-1 text-meta text-label max-lg:hidden">
             {saving ? "저장이 끝날 때까지 닫을 수 없습니다." : note}
           </p>
         ) : null}

@@ -1,6 +1,6 @@
 import { salesDispatchLabel } from "../../lib/salesDisplay";
 import { useId, useRef, type SubmitEvent } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -27,11 +27,15 @@ import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
 import {
   salesReviewGroupOf,
   salesReviewTarget,
-  salesVarietyKey,
+  salesItemGroups,
 } from "../../lib/salesPhotoReviews";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 
+/**
+ * The slip form on phones, and inside the photo window (`embedded`). Wide screens have
+ * `SalesSlipWindow`.
+ */
 export function SalesSlipCreateForm({
   embedded = false,
   readOnly = false,
@@ -147,27 +151,7 @@ export function SalesSlipCreateForm({
       ? document.activeElement
       : null,
   );
-  const itemGroups = new Map<
-    string,
-    {
-      varietyId: string;
-      itemName: string;
-      genus: string;
-      rows: { item: SalesItemForm; index: number }[];
-    }
-  >();
-  form.items.forEach((item, index) => {
-    const key = salesVarietyKey(form, item, index);
-    const group = itemGroups.get(key);
-    if (group) group.rows.push({ item, index });
-    else
-      itemGroups.set(key, {
-        varietyId: item.varietyId,
-        itemName: item.itemName,
-        genus: item.genus,
-        rows: [{ item, index }],
-      });
-  });
+  const itemGroups = salesItemGroups(form);
 
   const busy = saving;
   const inputsDisabled = saving || readOnly;
@@ -184,25 +168,9 @@ export function SalesSlipCreateForm({
   const content = (
     <>
       {!embedded ? (
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#dbe8dc] bg-white px-5 py-3 max-lg:hidden">
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-            <DialogTitle className="text-xl font-semibold text-foreground">
-              {mode === "edit" ? "전표 수정" : "전표 작성"}
-            </DialogTitle>
-            <p className="text-sm text-[#5c6a60]">
-              판매 품목을 입력하거나 완료된 판매·출하를 기록합니다.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            aria-label="닫기"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#d9dfda] text-[#435047] hover:bg-muted disabled:opacity-60"
-            onClick={onCancel}
-          >
-            <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        </header>
+        <DialogTitle className="sr-only">
+          {mode === "edit" ? "전표 수정" : "전표 작성"}
+        </DialogTitle>
       ) : null}
 
       {/* relative: absolutely positioned descendants (sr-only text) stay inside
@@ -459,7 +427,7 @@ export function SalesSlipCreateForm({
             ) : null}
 
             <div className="space-y-3">
-              {[...itemGroups.entries()].map(([key, group]) => {
+              {itemGroups.map((group) => {
                 const allocations = new Map(
                   group.rows.flatMap(({ item }) =>
                     item.allocations.map(
@@ -474,7 +442,7 @@ export function SalesSlipCreateForm({
                 );
                 return (
                   <section
-                    key={key}
+                    key={group.key}
                     aria-label={`${group.itemName || "미선택"}${group.genus ? ` / ${group.genus}` : ""} 품목`}
                     className="rounded-md border border-border bg-white p-4 max-lg:p-2.5"
                   >

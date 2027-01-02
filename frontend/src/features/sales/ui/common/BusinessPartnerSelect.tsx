@@ -27,6 +27,7 @@ import {
   businessPartnerOptionQueryOptions,
   businessPartnerSearchQueryOptions,
 } from "../../model/salesQueryOptions";
+import { CardCell } from "@/shared/ui/CardFields";
 import type { SalesNameCandidate } from "../../model/types";
 import {
   isSameName,
@@ -63,7 +64,8 @@ export function BusinessPartnerSelect({
   suggestions = [],
 }: {
   label: string;
-  layout?: "stacked" | "row";
+  /** `cell`: one field of a `CardFields`. */
+  layout?: "stacked" | "row" | "cell";
   value: string;
   onChange: (value: string) => void;
   auctionHouse?: boolean;
@@ -158,133 +160,154 @@ export function BusinessPartnerSelect({
       className={
         layout === "row"
           ? filterRowLabelClassName
-          : "block text-sm font-semibold text-foreground-subtle"
+          : layout === "stacked"
+            ? "block text-sm font-semibold text-foreground-subtle"
+            : undefined
       }
       htmlFor={id}
     >
       {label}
-      {required ? <span aria-hidden="true"> *</span> : null}
+      {required ? (
+        <span
+          aria-hidden="true"
+          className={layout === "cell" ? "text-destructive" : undefined}
+        >
+          {" "}
+          *
+        </span>
+      ) : null}
     </label>
+  );
+  const control = (
+    <>
+      <CreatableSelect<PartnerSelectOption, false>
+        components={{
+          Input: ReviewSelectInput,
+          Group: SuggestedGroup,
+          MenuList: CreatableMenuList,
+        }}
+        // The server searches, by the other names of a partner too.
+        filterOption={null}
+        isValidNewOption={() => nameToCreate !== null}
+        formatCreateLabel={() => `+ “${nameToCreate}” 새로 등록`}
+        getNewOptionData={(_, optionLabel) => ({
+          value: "new",
+          label: String(optionLabel),
+          partner: null,
+          __isNew__: true,
+        })}
+        onCreateOption={() => {
+          setNewName(nameToCreate);
+          setKeyword("");
+        }}
+        required={required}
+        inputId={id}
+        aria-describedby={`${id}-review`}
+        instanceId={id}
+        inputValue={keyword}
+        isClearable
+        isDisabled={disabled}
+        isLoading={
+          optionsQuery.isFetching ||
+          selectedQuery.isFetching ||
+          writtenQuery.isFetching
+        }
+        isOptionDisabled={(option) =>
+          activeOnly && option.partner?.active === false
+        }
+        loadingMessage={() => `${label} 검색 중`}
+        menuPosition="fixed"
+        noOptionsMessage={() =>
+          optionsQuery.isError
+            ? `${label}를 불러오지 못했습니다.`
+            : "검색 결과가 없습니다."
+        }
+        options={selectOptions}
+        placeholder={
+          written
+            ? `사진에는 “${written}”`
+            : activeOnly
+              ? `${label} 검색`
+              : "전체"
+        }
+        styles={{
+          ...selectStyles,
+          ...suggestedGroupStyles,
+          ...(layout === "row"
+            ? {
+                control: filterRowControl,
+                clearIndicator: filterRowIndicator,
+                dropdownIndicator: filterRowIndicator,
+              }
+            : {}),
+          ...(written ? { placeholder: writtenPlaceholder } : {}),
+          ...(review
+            ? {
+                control: (
+                  base: CSSObjectWithLabel,
+                  state: { isFocused: boolean },
+                ) => ({
+                  ...selectStyles.control(base, state),
+                  borderColor: "#d97706",
+                  backgroundColor: "#fffbeb",
+                }),
+              }
+            : {}),
+        }}
+        value={selectedOption}
+        onChange={handleChange}
+        onInputChange={(nextKeyword, action) => {
+          if (action.action === "input-change") setKeyword(nextKeyword);
+          // Text left without choosing an option is not a selection.
+          if (action.action === "input-blur") setKeyword("");
+        }}
+        onMenuOpen={() => revealSelectOnPhone(id)}
+        onMenuScrollToBottom={() => {
+          if (optionsQuery.hasNextPage && !optionsQuery.isFetchingNextPage) {
+            void optionsQuery.fetchNextPage();
+          }
+        }}
+      />
+      {hasError ? (
+        <p role="alert" className="text-xs text-[#9b341e]">
+          거래처를 불러오지 못했습니다.{" "}
+          <button
+            className="font-semibold underline"
+            type="button"
+            disabled={
+              disabled || optionsQuery.isFetching || selectedQuery.isFetching
+            }
+            onClick={() => {
+              void optionsQuery.refetch();
+              if (value) void selectedQuery.refetch();
+            }}
+          >
+            다시 조회
+          </button>
+        </p>
+      ) : null}
+    </>
   );
   return (
     <div
       data-select-field=""
-      className={layout === "row" ? filterRowClassName : "min-w-0"}
+      className={layout === "row" ? filterRowClassName : "relative min-w-0"}
     >
-      {layout === "row" ? labelElement : null}
-      <ReviewField
-        id={`${id}-review`}
-        review={review}
-        className="min-w-0 space-y-1"
-      >
-        {layout === "row" ? null : labelElement}
-        <CreatableSelect<PartnerSelectOption, false>
-          components={{
-            Input: ReviewSelectInput,
-            Group: SuggestedGroup,
-            MenuList: CreatableMenuList,
-          }}
-          // The server searches, by the other names of a partner too.
-          filterOption={null}
-          isValidNewOption={() => nameToCreate !== null}
-          formatCreateLabel={() => `+ “${nameToCreate}” 새로 등록`}
-          getNewOptionData={(_, optionLabel) => ({
-            value: "new",
-            label: String(optionLabel),
-            partner: null,
-            __isNew__: true,
-          })}
-          onCreateOption={() => {
-            setNewName(nameToCreate);
-            setKeyword("");
-          }}
-          required={required}
-          inputId={id}
-          aria-describedby={`${id}-review`}
-          instanceId={id}
-          inputValue={keyword}
-          isClearable
-          isDisabled={disabled}
-          isLoading={
-            optionsQuery.isFetching ||
-            selectedQuery.isFetching ||
-            writtenQuery.isFetching
-          }
-          isOptionDisabled={(option) =>
-            activeOnly && option.partner?.active === false
-          }
-          loadingMessage={() => `${label} 검색 중`}
-          menuPosition="fixed"
-          noOptionsMessage={() =>
-            optionsQuery.isError
-              ? `${label}를 불러오지 못했습니다.`
-              : "검색 결과가 없습니다."
-          }
-          options={selectOptions}
-          placeholder={
-            written
-              ? `사진에는 “${written}”`
-              : activeOnly
-                ? `${label} 검색`
-                : "전체"
-          }
-          styles={{
-            ...selectStyles,
-            ...suggestedGroupStyles,
-            ...(layout === "row"
-              ? {
-                  control: filterRowControl,
-                  clearIndicator: filterRowIndicator,
-                  dropdownIndicator: filterRowIndicator,
-                }
-              : {}),
-            ...(written ? { placeholder: writtenPlaceholder } : {}),
-            ...(review
-              ? {
-                  control: (
-                    base: CSSObjectWithLabel,
-                    state: { isFocused: boolean },
-                  ) => ({
-                    ...selectStyles.control(base, state),
-                    borderColor: "#d97706",
-                    backgroundColor: "#fffbeb",
-                  }),
-                }
-              : {}),
-          }}
-          value={selectedOption}
-          onChange={handleChange}
-          onInputChange={(nextKeyword, action) => {
-            if (action.action === "input-change") setKeyword(nextKeyword);
-            // Text left without choosing an option is not a selection.
-            if (action.action === "input-blur") setKeyword("");
-          }}
-          onMenuOpen={() => revealSelectOnPhone(id)}
-          onMenuScrollToBottom={() => {
-            if (optionsQuery.hasNextPage && !optionsQuery.isFetchingNextPage) {
-              void optionsQuery.fetchNextPage();
-            }
-          }}
-        />
-        {hasError ? (
-          <p role="alert" className="text-xs text-[#9b341e]">
-            거래처를 불러오지 못했습니다.{" "}
-            <button
-              className="font-semibold underline"
-              type="button"
-              disabled={
-                disabled || optionsQuery.isFetching || selectedQuery.isFetching
-              }
-              onClick={() => {
-                void optionsQuery.refetch();
-                if (value) void selectedQuery.refetch();
-              }}
-            >
-              다시 조회
-            </button>
-          </p>
-        ) : null}
-      </ReviewField>
+      {layout === "cell" ? (
+        <CardCell label={labelElement}>{control}</CardCell>
+      ) : (
+        <>
+          {layout === "row" ? labelElement : null}
+          <ReviewField
+            id={`${id}-review`}
+            review={review}
+            className="min-w-0 space-y-1"
+          >
+            {layout === "row" ? null : labelElement}
+            {control}
+          </ReviewField>
+        </>
+      )}
       {newName !== null ? (
         <BusinessPartnerQuickCreateDialog
           name={newName}

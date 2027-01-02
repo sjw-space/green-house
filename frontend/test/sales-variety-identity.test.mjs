@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createEmptySalesItem,
   createInitialSalesForm,
+  hasNoSalesItems,
   salesAllocationIssue,
   toCreateSalesSlipPayload,
 } from "../src/features/sales/lib/salesForm.ts";
@@ -21,6 +22,8 @@ const { withRecognizedSalesSlip, withConnectedSalesGroups } =
   await import("../src/features/sales/lib/salesPhotoForm.ts");
 const { createSalesSlipDraftActions } =
   await import("../src/features/sales/model/salesSlipDraftActions.ts");
+const { salesItemGroups } =
+  await import("../src/features/sales/lib/salesPhotoReviews.ts");
 hooks.deregister();
 
 test("recognized variety IDs survive extraction, item splitting and the save payload", () => {
@@ -187,4 +190,48 @@ test("photo connection uses variety identity across name changes and rejects con
     assert.throws(() => withConnectedSalesGroups(form, [0], groups), /품종/);
   }
   assert.equal(withConnectedSalesGroups(form, [0], []), form);
+});
+
+const option = (id, varietyId, varietyName) => ({
+  id,
+  varietyId,
+  varietyName,
+  genus: "호접란",
+  availableQuantity: 50,
+  houseNumber: 1,
+  physicalBedNumber: 2,
+  bedZoneName: "앞",
+});
+
+test("taking out the last item leaves the form as it started", () => {
+  let form = createInitialSalesForm("2026-10-10");
+  const actions = createSalesSlipDraftActions((update) => {
+    form = update(form);
+  });
+  assert.equal(hasNoSalesItems(form), true);
+  actions.selectSalesGroups([option(1, 42, "품종 A"), option(3, 43, "품종 B")]);
+  assert.equal(hasNoSalesItems(form), false);
+  actions.removeSalesItem(0);
+  assert.deepEqual(
+    form.items.map((item) => item.itemName),
+    ["품종 B"],
+  );
+  actions.removeSalesItem(0);
+  assert.deepEqual(form.items, [createEmptySalesItem()]);
+  assert.equal(hasNoSalesItems(form), true);
+  actions.selectSalesGroups([option(2, 42, "품종 A")]);
+  assert.equal(form.items.length, 1);
+});
+
+test("items of one variety stand together and lines without a variety stay apart", () => {
+  const line = (itemName) => ({ ...createEmptySalesItem(), itemName });
+  const form = {
+    ...createInitialSalesForm("2026-10-10"),
+    recordOnly: true,
+    items: [line("가"), line(""), line("나"), line("가"), line("")],
+  };
+  assert.deepEqual(
+    salesItemGroups(form).map((entry) => entry.rows.map((row) => row.index)),
+    [[0, 3], [1], [2], [4]],
+  );
 });

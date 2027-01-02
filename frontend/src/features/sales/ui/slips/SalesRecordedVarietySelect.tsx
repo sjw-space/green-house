@@ -13,6 +13,7 @@ import {
   ReviewSelectInput,
   type InputReview,
 } from "../common/InputReview";
+import { useInCard } from "@/shared/ui/CardFields";
 import { useSelectMenuRoom } from "@/shared/ui/useSelectMenuRoom";
 import {
   menuAboveBars,
@@ -49,6 +50,18 @@ type Option = {
   unregistered?: SlipVariety;
 };
 
+/** The name stands out, and the genus follows it. */
+export function VarietyName({ name, genus }: { name: string; genus: string }) {
+  return (
+    <span title={varietyLabel(name, genus)}>
+      <span className="font-semibold">{name}</span>
+      {genus && genus !== name ? (
+        <span className="ml-1 text-meta text-label">{genus}</span>
+      ) : null}
+    </span>
+  );
+}
+
 export function SalesRecordedVarietySelect({
   name,
   genus,
@@ -71,6 +84,7 @@ export function SalesRecordedVarietySelect({
   suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
+  const inBox = useInCard();
   const queryClient = useQueryClient();
   const { room, measure } = useSelectMenuRoom(id);
   const [keyword, setKeyword] = useState("");
@@ -210,6 +224,8 @@ export function SalesRecordedVarietySelect({
           options={selectOptions}
           filterOption={null}
           formatOptionLabel={(option, { context }) => {
+            if (inBox && context === "value")
+              return <VarietyName name={option.name} genus={option.genus} />;
             const note = slipVarietyTexts(option.name, option.genus)?.note;
             return note && !(compactLabel && context === "value") ? (
               <span

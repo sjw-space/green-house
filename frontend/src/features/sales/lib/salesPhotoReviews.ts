@@ -95,6 +95,33 @@ export function salesVarietyKey(
     : JSON.stringify([item.varietyId, item.genus, item.itemName]);
 }
 
+export type SalesItemGroup = {
+  key: string;
+  varietyId: string;
+  itemName: string;
+  genus: string;
+  rows: { item: SalesItemForm; index: number }[];
+};
+
+/** Items of one variety together, in the order the varieties first appear. */
+export function salesItemGroups(form: SalesSlipForm): SalesItemGroup[] {
+  const groups = new Map<string, SalesItemGroup>();
+  form.items.forEach((item, index) => {
+    const key = salesVarietyKey(form, item, index);
+    const group = groups.get(key);
+    if (group) group.rows.push({ item, index });
+    else
+      groups.set(key, {
+        key,
+        varietyId: item.varietyId,
+        itemName: item.itemName,
+        genus: item.genus,
+        rows: [{ item, index }],
+      });
+  });
+  return [...groups.values()];
+}
+
 /** Names the field on the screen that belongs to a mark. */
 export function salesReviewTarget(field: SalesReviewField, index?: number) {
   const subject = field === "GENUS" ? "ITEM_NAME" : field;
