@@ -20,7 +20,9 @@ import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import {
   ReviewField,
+  ReviewReason,
   ReviewSelectInput,
+  useReviewCell,
   type InputReview,
 } from "./InputReview";
 import {
@@ -81,6 +83,7 @@ export function BusinessPartnerSelect({
   suggestions?: SalesNameCandidate[];
 }) {
   const id = useId();
+  const reviewCell = useReviewCell(review);
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState("");
   const [newName, setNewName] = useState<string | null>(null);
@@ -241,7 +244,7 @@ export function BusinessPartnerSelect({
               }
             : {}),
           ...(written ? { placeholder: writtenPlaceholder } : {}),
-          ...(review
+          ...(review && layout !== "cell"
             ? {
                 control: (
                   base: CSSObjectWithLabel,
@@ -294,7 +297,10 @@ export function BusinessPartnerSelect({
       className={layout === "row" ? filterRowClassName : "relative min-w-0"}
     >
       {layout === "cell" ? (
-        <CardCell label={labelElement}>{control}</CardCell>
+        <CardCell {...reviewCell} label={labelElement}>
+          {control}
+          <ReviewReason id={`${id}-review`} review={review} />
+        </CardCell>
       ) : (
         <>
           {layout === "row" ? labelElement : null}

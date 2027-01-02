@@ -16,19 +16,12 @@ import type {
 } from "../../model/types";
 import { BusinessPartnerSelect } from "../common/BusinessPartnerSelect";
 import { SelectField, TextField } from "../common/FormFields";
-import {
-  ReviewField,
-  useActiveReview,
-  type InputReview,
-} from "../common/InputReview";
+import { ReviewField, useActiveReview } from "../common/InputReview";
 import { SalesSlipItemEditor } from "./SalesSlipItemEditor";
 import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
 import { SalesRecordedVarietySelect } from "./SalesRecordedVarietySelect";
-import {
-  salesReviewGroupOf,
-  salesReviewTarget,
-  salesItemGroups,
-} from "../../lib/salesPhotoReviews";
+import { salesItemGroups } from "../../lib/salesPhotoReviews";
+import { slipReview, slipVarietyReview } from "./slipInputReviews";
 import { Button } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 
@@ -109,40 +102,10 @@ export function SalesSlipCreateForm({
   onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
 }) {
   const reviewId = useId();
-  function reviewFor(field: SalesReviewField): InputReview | undefined {
-    const group = salesReviewGroupOf(form.fieldReviews, field);
-    return group && onConfirmReview
-      ? {
-          reason: group.reasons.join(" · "),
-          target: salesReviewTarget(field),
-          onConfirm: () =>
-            group.fields.forEach((name) => onConfirmReview(name)),
-        }
-      : undefined;
-  }
-  /** Rows of one variety share its field, so their marks are shown and settled as one. */
-  function varietyReview(indices: number[]): InputReview | undefined {
-    const groups = indices.flatMap((index) => {
-      const group = salesReviewGroupOf(
-        form.items[index]?.fieldReviews,
-        "ITEM_NAME",
-        "GENUS",
-      );
-      return group ? [{ index, group }] : [];
-    });
-    return groups.length && onConfirmReview
-      ? {
-          reason: [
-            ...new Set(groups.flatMap(({ group }) => group.reasons)),
-          ].join(" · "),
-          target: salesReviewTarget("ITEM_NAME", indices[0]),
-          onConfirm: () =>
-            groups.forEach(({ index, group }) =>
-              group.fields.forEach((name) => onConfirmReview(name, [index])),
-            ),
-        }
-      : undefined;
-  }
+  const reviewFor = (field: SalesReviewField) =>
+    slipReview(form, field, onConfirmReview);
+  const varietyReview = (indices: number[]) =>
+    slipVarietyReview(form, indices, onConfirmReview);
   const typeReview = reviewFor("SALES_TYPE");
   const typeActive = useActiveReview(typeReview);
   const openerRef = useRef<HTMLElement | null>(

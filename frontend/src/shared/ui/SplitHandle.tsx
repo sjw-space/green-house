@@ -16,10 +16,20 @@ const gripClassName =
 export function SplitHandle({
   flush,
   share,
+  label = "목록과 상세 너비 조절",
+  track = 0,
+  clamp = clampListShare,
+  className,
   onResize,
   onCommit,
 }: {
   flush: boolean;
+  label?: string;
+  /** The column of the grid that is made wider or narrower. The handle stands at its right end. */
+  track?: number;
+  /** The share of that column, in percent, kept so that there is room for every side. */
+  clamp?: (width: number, totalWidth: number, remPx: number) => number;
+  className?: string;
   /** Null while the screen uses its own widths. */
   share: number | null;
   onResize: (share: number | null) => void;
@@ -30,12 +40,12 @@ export function SplitHandle({
   function shareAt(handle: HTMLElement, listWidth: number) {
     const grid = handle.parentElement!;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return clampListShare(listWidth, grid.clientWidth, rem);
+    return clamp(listWidth, grid.clientWidth, rem);
   }
-  /** Where the list ends, from the left edge of the grid. */
+  /** Of the list, or of the column given. */
   function listWidth(handle: HTMLElement) {
     const list = getComputedStyle(handle.parentElement!).gridTemplateColumns;
-    return parseFloat(list);
+    return parseFloat(list.split(" ")[track]);
   }
 
   function start(event: PointerEvent<HTMLDivElement>) {
@@ -78,7 +88,7 @@ export function SplitHandle({
     <div
       role="separator"
       tabIndex={0}
-      aria-label="목록과 상세 너비 조절"
+      aria-label={label}
       aria-orientation="vertical"
       aria-valuemin={0}
       aria-valuemax={100}
@@ -88,6 +98,7 @@ export function SplitHandle({
         "group absolute inset-y-0 z-1 col-start-2 row-start-1 hidden cursor-col-resize touch-none outline-none select-none lg:block",
         // Fills the gap; for a finger it reaches over the side space of the detail.
         flush ? "-left-2 w-2 pointer-coarse:w-5" : "-left-3 w-3",
+        className,
       )}
       onPointerDown={start}
       onPointerMove={move}

@@ -309,7 +309,9 @@ test("shows real reading steps and lets finished documents be looked at first", 
   await expect(history.getByText("전표 5개 입력 완료")).toBeVisible();
   await history.getByRole("button", { name: "slip_06.webp" }).click();
   await expect(
-    dialog.getByRole("heading", { name: "slip_06.webp" }),
+    dialog
+      .getByRole("region", { name: "선택한 전표 사진" })
+      .getByText("slip_06.webp"),
   ).toBeVisible();
   // Closes the history only, without asking to drop the photos.
   await page.keyboard.press("Escape");
@@ -472,7 +474,7 @@ test("settles a shared total and an unlinked name on purpose", async ({
     .getByRole("button");
   await documents.nth(1).click();
   // One total and one name: two things to look at, not three marked fields.
-  await expect(documents.nth(1)).toContainText("확인 필요 2건");
+  await expect(documents.nth(1)).toContainText("확인 2건");
   await dialog.getByText("서버가 채우거나 바꾼 값 1건").click();
   await expect(
     dialog.getByText("사진 빈칸 → 8 · 총 15개를 2개 품목에 배분", {
@@ -493,17 +495,8 @@ test("settles a shared total and an unlinked name on purpose", async ({
   if (await confirm.count()) await confirm.first().click();
   await expect(confirm).toHaveCount(0);
 
-  // The floating photo can be dragged off whatever it covers.
-  const preview = page.locator("[data-floating-document]");
-  if (await preview.isVisible()) {
-    const box = (await preview.boundingBox())!;
-    await page.mouse.move(box.x + 100, box.y + 100);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 900, box.y - 600, { steps: 8 });
-    await page.mouse.up();
-  }
   await dialog
-    .getByRole("region", { name: /^파이어버그/ })
+    .getByRole("rowgroup", { name: /^파이어버그/ })
     .getByRole("combobox", { name: /^품종명 \/ 속/ })
     .click();
   const menu = page.getByRole("listbox");
@@ -578,10 +571,12 @@ test("a partner that is not registered is chosen from close names or registered 
   });
   (await reader.current.next(1)).answer([unlinked, unlinked]);
   const dialog = page.getByRole("dialog", { name: "사진으로 등록" });
-  const documents = dialog
+  const photos = dialog
     .getByRole("navigation", { name: "등록할 전표 사진" })
-    .getByRole("button", { name: /^└/ });
-  await documents.nth(0).click();
+    .getByRole("button");
+  // Until a partner is chosen it goes by the name on the photo.
+  await expect(photos.nth(1)).toContainText("푸른농원");
+  await photos.nth(1).click();
   const partner = dialog.getByRole("combobox", {
     name: "거래처",
     exact: true,
@@ -614,13 +609,15 @@ test("a partner that is not registered is chosen from close names or registered 
   await register.getByRole("radio", { name: "소매" }).check();
   await register.getByLabel("거래처명").press("Enter");
   await expect(register).toHaveCount(0);
-  await expect(dialog.getByText("푸른농원", { exact: true })).toBeVisible();
+  await expect(
+    dialog.locator("form").getByText("푸른농원", { exact: true }),
+  ).toBeVisible();
   expect(created).toMatchObject([{ name: "푸른농원", partnerType: "RETAIL" }]);
   // Registering must not send the slip around the window.
   expect(saved).toBe(0);
 
   // The next slip of the same partner finds it instead of offering a second one.
-  await documents.nth(1).click();
+  await photos.last().click();
   await partner.click();
   await expect(
     menu.getByRole("group", { name: "사진과 비슷한 이름" }).getByRole("option"),
@@ -628,7 +625,9 @@ test("a partner that is not registered is chosen from close names or registered 
   await expect(menu.getByText("새로 등록")).toHaveCount(0);
   await shot(page, "partner-second-slip");
   await menu.getByRole("option", { name: "푸른농원" }).click();
-  await expect(dialog.getByText("푸른농원", { exact: true })).toBeVisible();
+  await expect(
+    dialog.locator("form").getByText("푸른농원", { exact: true }),
+  ).toBeVisible();
 });
 
 test("everything to look at is listed beside the photo and settled there", async ({
@@ -658,7 +657,7 @@ test("everything to look at is listed beside the photo and settled there", async
     .getByRole("button")
     .nth(1);
   await document.click();
-  await expect(document).toContainText("확인 필요 4건");
+  await expect(document).toContainText("확인 4건");
   const list = dialog.getByRole("list", { name: "확인할 항목" });
   const lines = list.getByRole("listitem");
   await expect(lines).toHaveCount(4);
@@ -673,23 +672,12 @@ test("everything to look at is listed beside the photo and settled there", async
   await expect(boxes).toBeFocused();
   await expect(boxes).toBeInViewport();
   await expect(boxesLine).toHaveAttribute("data-active", "");
-  // The floating photo makes way for the field.
-  const preview = page.locator("[data-floating-document]");
-  await expect(preview).toBeVisible();
-  await expect
-    .poll(async () => {
-      const photo = (await preview.boundingBox())!;
-      const field = (await boxes.boundingBox())!;
-      return (
-        photo.x < field.x + field.width &&
-        photo.x + photo.width > field.x &&
-        photo.y < field.y + field.height &&
-        photo.y + photo.height > field.y
-      );
-    })
-    .toBe(false);
+  // The photo stays beside it.
+  await expect(
+    dialog.getByRole("img", { name: "잘라낸 전표 사진" }),
+  ).toBeInViewport();
   await shot(page, "review-field");
-  await expect(document).toContainText("확인 필요 4건");
+  await expect(document).toContainText("확인 4건");
 
   // Reaching a field in the form shows its line, and still settles nothing.
   await page.keyboard.press("Tab");
@@ -698,28 +686,28 @@ test("everything to look at is listed beside the photo and settled there", async
     "data-active",
     "",
   );
-  await expect(document).toContainText("확인 필요 4건");
+  await expect(document).toContainText("확인 4건");
 
   // Settling one goes on to the next, by keyboard too.
   await boxesLine.getByRole("button", { name: "확인", exact: true }).click();
-  await expect(document).toContainText("확인 필요 3건");
+  await expect(document).toContainText("확인 3건");
   await expect(
     list
       .getByRole("listitem", { name: "수량 80" })
       .getByRole("button", { name: "확인", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(document).toContainText("확인 필요 2건");
+  await expect(document).toContainText("확인 2건");
 
   // Another value settles it as well.
   await dialog.getByRole("textbox", { name: "등급" }).fill("A");
-  await expect(document).toContainText("확인 필요 1건");
+  await expect(document).toContainText("확인 1건");
   await list.getByRole("button", { name: "확인", exact: true }).click();
   await expect(document).toContainText("저장 대기");
   await expect(list).toHaveCount(0);
 });
 
-test("resizes the floating preview from its corner and keeps the size", async ({
+test("the photo beside the slip gets wider and keeps its width", async ({
   page,
 }) => {
   await openWithPhoto(page, 2);
@@ -729,44 +717,81 @@ test("resizes the floating preview from its corner and keeps the size", async ({
     .getByRole("navigation", { name: "등록할 전표 사진" })
     .getByRole("button");
   await documents.nth(1).click();
-  const quantity = quantityOf(dialog);
-  await expect(quantity).toBeEditable();
-  const preview = page.locator("[data-floating-document]");
-  const show = async () => {
-    await preview.evaluate((element) => {
-      const root = element.parentElement!.firstElementChild!;
-      root.scrollTop = root.scrollHeight;
-    });
-    await expect(preview).toBeVisible();
-  };
-  await show();
-  const before = (await preview.boundingBox())!;
-  expect(Math.round(before.width)).toBe(352);
-
-  // The preview starts at the bottom left, so there is room up and to the right.
-  await page.mouse.move(before.x + before.width - 1, before.y + 1);
-  await page.mouse.down();
-  await page.mouse.move(before.x + before.width + 59, before.y - 59, {
-    steps: 5,
+  await expect(quantityOf(dialog)).toBeEditable();
+  const photo = dialog.getByRole("img", { name: "잘라낸 전표 사진" });
+  const width = async () => (await photo.boundingBox())!.width;
+  const first = await width();
+  const handle = dialog.getByRole("separator", {
+    name: "사진과 입력 너비 조절",
   });
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 64, box.y + 200, { steps: 5 });
   await page.mouse.up();
-  const wider = (await preview.boundingBox())!;
-  expect(wider.width).toBeGreaterThan(before.width + 30);
-  // The photo is square, so the frame around it grows by the same amount both ways.
-  expect(
-    Math.abs(wider.width - before.width - (wider.height - before.height)),
-  ).toBeLessThan(3);
+  const wider = await width();
+  expect(Math.abs(wider - first - 60)).toBeLessThan(3);
 
-  await page
-    .getByRole("button", { name: "미리보기 크기 조절, 방향키로 조절" })
-    .press("ArrowLeft");
-  const narrower = (await preview.boundingBox())!;
-  expect(narrower.width).toBeLessThan(wider.width);
-
+  // The same for the next slip, and after the window was closed.
   await documents.nth(2).click();
-  await show();
-  const other = (await preview.boundingBox())!;
-  expect(Math.abs(other.width - narrower.width)).toBeLessThan(1);
+  expect(Math.abs((await width()) - wider)).toBeLessThan(1);
+  await handle.press("ArrowLeft");
+  expect(await width()).toBeLessThan(wider);
+  await handle.dblclick();
+  expect(Math.abs((await width()) - first)).toBeLessThan(1);
+
+  // The original is one press away, with its slips numbered.
+  await dialog.getByRole("button", { name: "원본", exact: true }).click();
+  await expect(
+    dialog.getByRole("img", { name: "전표 사진 원본" }),
+  ).toBeVisible();
+  await expect(photo).toHaveCount(0);
+});
+
+test("several slips are told apart by partner, and a saved one leaves the rest open", async ({
+  page,
+}) => {
+  await page.route(/\/api\/business-partners\/[78]\/option$/, (route) => {
+    const second = route.request().url().includes("/8/");
+    return route.fulfill({
+      json: {
+        data: {
+          id: second ? 8 : 7,
+          name: second ? "들꽃마을" : "한빛화원",
+          active: true,
+        },
+      },
+    });
+  });
+  await page.route("**/api/sales-slips", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 201,
+          json: { data: { id: 31, salesType: "DIRECT" } },
+        })
+      : route.fallback(),
+  );
+  await openWithPhoto(page, 2);
+  const dialog = page.getByRole("dialog", { name: "사진으로 등록" });
+  const documents = dialog
+    .getByRole("navigation", { name: "등록할 전표 사진" })
+    .getByRole("button");
+  const reading = await reader.current.next(1);
+  await expect(documents.nth(1)).toContainText("전표 1");
+  reading.answer([slip(), slip({ partnerId: 8 })]);
+  await expect(documents.nth(1)).toContainText("한빛화원");
+  await expect(documents.nth(2)).toContainText("들꽃마을");
+
+  await documents.nth(1).click();
+  await dialog.getByRole("button", { name: "전표 저장", exact: true }).click();
+  await expect(dialog.getByText("전표 #31 저장 완료")).toBeVisible();
+  await expect(documents.nth(1)).toContainText("저장 완료");
+  await expect(
+    dialog.getByRole("button", { name: "전표 저장", exact: true }),
+  ).toHaveCount(0);
+  await expect(dialog.getByText("저장 완료 1건")).toBeVisible();
+  await documents.nth(2).click();
+  await expect(quantityOf(dialog)).toBeEditable();
 });
 
 test("phone: reads one document again without a second stop button", async ({

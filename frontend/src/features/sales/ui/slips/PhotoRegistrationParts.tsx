@@ -1,4 +1,4 @@
-import type { ComponentProps, RefObject } from "react";
+import type { ComponentProps, RefObject, SubmitEvent } from "react";
 import dynamic from "next/dynamic";
 import {
   Check,
@@ -25,7 +25,7 @@ import type {
   PhotoStatus,
 } from "./usePhotoRegistrationScreen";
 
-const photoStatuses = {
+export const photoStatuses = {
   regionsNeeded: { label: "영역 선택 필요", tone: "waiting", icon: ScanLine },
   regionsReady: { label: "영역 선택 완료", tone: "complete", icon: Check },
   regionProcessing: {
@@ -215,11 +215,16 @@ export function PhotoFigureImage({
   screen,
   entry,
   className = "max-h-80 w-full rounded-md bg-muted object-contain",
+  onOpen,
+  ...regions
 }: {
   screen: PhotoRegistrationScreen;
   entry: PhotoEntry;
   className?: string;
-}) {
+} & Pick<
+  ComponentProps<typeof SalesSlipSourceRegions>,
+  "current" | "tags" | "maxHeight" | "onOpen"
+>) {
   const { photos } = screen;
   if (!entry.parentId)
     return (
@@ -237,6 +242,8 @@ export function PhotoFigureImage({
           }))}
         disabled={photos.busy !== null}
         onSelect={(id) => screen.openRegionEditor(id)}
+        onOpen={onOpen}
+        {...regions}
       />
     );
   return (
@@ -246,12 +253,20 @@ export function PhotoFigureImage({
       width={900}
       height={600}
       className={className}
+      onOpen={onOpen}
     />
   );
 }
 
 /** Error, recognition and save notes of the selected photo. */
-export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
+export function PhotoEntryNotes({
+  entry,
+  fileName = false,
+}: {
+  entry: PhotoEntry;
+  /** Where the name of the file is nowhere else on the screen. */
+  fileName?: boolean;
+}) {
   return (
     <>
       {!entry.parentId && entry.error ? (
@@ -259,11 +274,15 @@ export function PhotoEntryNotes({ entry }: { entry: PhotoEntry }) {
           {entry.error}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-[#5c6a60]">
+      <p className="mt-2 text-xs text-[#5c6a60] lg:text-meta lg:text-label">
         사진 ID: {entry.id.slice(0, 12)}
+        {fileName ? ` · ${entry.photo.fileName}` : ""}
       </p>
       {entry.recognition ? (
-        <p className="mt-2 text-sm text-[#526158]" role="status">
+        <p
+          className="mt-2 text-sm text-[#526158] lg:mt-0.5 lg:text-meta lg:text-label"
+          role="status"
+        >
           인식 신뢰도 {entry.recognition.confidence}/100 · AI 자체 평가
           {entry.recognition.imageLongEdge
             ? ` · 긴 변 ${entry.recognition.imageLongEdge}px`
@@ -322,7 +341,7 @@ export function PhotoReviewList({
   entry: PhotoEntry;
 } & Pick<
   ComponentProps<typeof SalesSlipReviewList>,
-  "active" | "onActivate" | "followsForm" | "className"
+  "active" | "onActivate" | "followsForm" | "rows" | "className"
 >) {
   const { photos } = screen;
   if (!entry.parentId || entry.save === "saved") return null;
@@ -341,7 +360,67 @@ export function PhotoReviewList({
   );
 }
 
-/** Slip form of the selected document photo, or its saved notice. */
+/** What both slip forms, of phones and of wide screens, get from a document photo. */
+export function photoSlipForm(
+  screen: PhotoRegistrationScreen,
+  entry: PhotoEntry,
+) {
+  const { photos } = screen;
+  return {
+    form: entry.form,
+    mode: "create" as const,
+    readOnly: screen.isLocked(entry) || Boolean(entry.pendingPayload),
+    errorMessage: entry.error,
+    totalAmount: calculateSalesTotal(entry.form.items),
+    selectedGroups: selectedSalesGroups(entry.form.items),
+    allocationIssue: salesAllocationIssue(
+      entry.form.items,
+      entry.form.recordOnly,
+    ),
+    onConfirmReview: photos.confirmReview,
+    onConnectGroups: photos.connectGroups,
+    onSelectGroups: photos.actions.selectSalesGroups,
+    onRemoveGroup: photos.actions.removeSalesGroup,
+    onAutomaticAllocation: photos.actions.useAutomaticAllocation,
+    onResetAllocation: photos.actions.resetSalesAllocation,
+    onAddItem: photos.actions.addSalesItem,
+    onAllocationChange: photos.actions.updateAllocation,
+    onChange: photos.actions.updateSalesForm,
+    onRemoveItem: photos.actions.removeSalesItem,
+    onSalesTypeChange: photos.actions.selectSalesType,
+    onRecordingModeChange: photos.setRecordingMode,
+    onUpdateItem: photos.actions.updateItem,
+    onSubmit: (event: SubmitEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void photos.saveSelected();
+    },
+  };
+}
+
+export function PhotoSavedNotice({
+  entry,
+  className,
+}: {
+  entry: PhotoEntry;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "rounded-md border border-[#cfe0d2] bg-white p-4 text-sm text-[#10783a]",
+        className,
+      )}
+    >
+      전표 #{entry.slipId} 저장 완료. 다른 전표를 선택해 계속 등록하세요.
+      {entry.error ? (
+        <p className="mt-2 text-[#9b341e]">{entry.error}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Phones: slip form of the selected document photo, or its saved notice. */
 export function PhotoDocumentForm({
   screen,
   entry,
@@ -352,28 +431,13 @@ export function PhotoDocumentForm({
   const { photos } = screen;
   if (!entry.parentId) return null;
   if (entry.save === "saved")
-    return (
-      <div
-        role="status"
-        className="m-5 rounded-md border border-[#cfe0d2] bg-white p-4 text-sm text-[#10783a]"
-      >
-        전표 #{entry.slipId} 저장 완료. 다른 전표를 선택해 계속 등록하세요.
-        {entry.error ? (
-          <p className="mt-2 text-[#9b341e]">{entry.error}</p>
-        ) : null}
-      </div>
-    );
+    return <PhotoSavedNotice entry={entry} className="m-5" />;
   return (
     <SalesSlipCreateForm
       key={entry.id}
+      {...photoSlipForm(screen, entry)}
       embedded
-      readOnly={screen.isLocked(entry) || Boolean(entry.pendingPayload)}
-      errorMessage={entry.error}
-      form={entry.form}
-      onConfirmReview={photos.confirmReview}
-      mode="create"
       saving={screen.isLocked(entry)}
-      totalAmount={calculateSalesTotal(entry.form.items)}
       submitLabel={entry.pendingPayload ? "저장 결과 다시 확인" : "전표 저장"}
       pendingLabel={
         photos.busy === "read" || photos.isRereading(entry)
@@ -384,28 +448,7 @@ export function PhotoDocumentForm({
               ? "사진 추가 중"
               : "저장 중"
       }
-      onConnectGroups={photos.connectGroups}
-      selectedGroups={selectedSalesGroups(entry.form.items)}
-      allocationIssue={salesAllocationIssue(
-        entry.form.items,
-        entry.form.recordOnly,
-      )}
-      onSelectGroups={photos.actions.selectSalesGroups}
-      onRemoveGroup={photos.actions.removeSalesGroup}
-      onAutomaticAllocation={photos.actions.useAutomaticAllocation}
-      onResetAllocation={photos.actions.resetSalesAllocation}
-      onAddItem={photos.actions.addSalesItem}
-      onAllocationChange={photos.actions.updateAllocation}
-      onChange={photos.actions.updateSalesForm}
-      onRemoveItem={photos.actions.removeSalesItem}
-      onSalesTypeChange={photos.actions.selectSalesType}
-      onRecordingModeChange={photos.setRecordingMode}
-      onUpdateItem={photos.actions.updateItem}
       onCancel={screen.requestClose}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void photos.saveSelected();
-      }}
     />
   );
 }

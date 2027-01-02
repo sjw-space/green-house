@@ -1,5 +1,10 @@
 import { useId, type ReactNode } from "react";
-import { ReviewField, type InputReview } from "./InputReview";
+import {
+  ReviewField,
+  ReviewReason,
+  useReviewCell,
+  type InputReview,
+} from "./InputReview";
 import { InfoPopover } from "@/shared/ui/InfoPopover";
 import { Input } from "@/shared/ui/primitives/input";
 import { NativeSelect } from "@/shared/ui/primitives/native-select";
@@ -40,16 +45,21 @@ export function TextField({
 }) {
   const id = useId();
   const inCard = useInCard();
+  const reviewCell = useReviewCell(review);
   const popover = info ? <InfoPopover label={label}>{info}</InfoPopover> : null;
   const input = (
     <Input
       id={id}
       aria-describedby={
-        !inCard ? `${id}-review` : trailing ? `${id}-trailing` : undefined
+        !inCard
+          ? `${id}-review`
+          : [trailing && `${id}-trailing`, review && `${id}-review`]
+              .filter(Boolean)
+              .join(" ") || undefined
       }
       className={cn(
         !inCard && "mt-1",
-        review && "border-amber-500 bg-amber-50",
+        !inCard && review && "border-amber-500 bg-amber-50",
       )}
       disabled={disabled}
       maxLength={maxLength}
@@ -65,6 +75,7 @@ export function TextField({
   if (inCard)
     return (
       <CardCell
+        {...reviewCell}
         hint={hint}
         label={
           <>
@@ -86,6 +97,7 @@ export function TextField({
         ) : (
           input
         )}
+        <ReviewReason id={`${id}-review`} review={review} />
       </CardCell>
     );
   return (

@@ -1,11 +1,17 @@
 "use client";
 
-import { Fragment, useId, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useId,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import { ChevronDown, X } from "lucide-react";
 import { slipVarietyTexts, varietyLabel } from "@/entities/farm/slipVariety";
 import { cn } from "@/shared/lib/cn";
 import { CardFields } from "@/shared/ui/CardFields";
-import { Button } from "@/shared/ui/primitives/button";
+import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import {
   calculateSalesItemAllocated,
@@ -15,11 +21,24 @@ import {
   salesItemGroups,
   type SalesItemGroup,
 } from "../../lib/salesPhotoReviews";
+import type { SalesOrchidGroupOption } from "@/entities/farm/types";
 import type {
   SalesAllocationForm,
   SalesItemForm,
+  SalesReviewField,
   SalesSlipForm,
 } from "../../model/types";
+import {
+  ReviewReason,
+  useReviewCell,
+  type InputReview,
+} from "../common/InputReview";
+import { SalesOrchidGroupSearchSelect } from "./SalesOrchidGroupSearchSelect";
+import {
+  slipItemReview,
+  slipVarietyReview,
+  type ConfirmReview,
+} from "./slipInputReviews";
 import {
   SalesRecordedVarietySelect,
   VarietyName,
@@ -31,6 +50,20 @@ const fieldClassName = cn("border-l border-border-subtle", focusCellClassName);
 const inputClassName =
   "h-9.5 rounded-none border-0 bg-transparent px-(--cell) tabular-nums focus-visible:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none";
 
+/** In the title only where the table is narrow. */
+const wideOnlyClassName = "hidden @min-[48rem]:inline";
+const connectClassName = cn(
+  buttonVariants({ variant: "outline" }),
+  "h-7 text-meta @max-[48rem]:lg:px-1.5 [&>svg]:hidden",
+);
+const REVIEW_FIELDS = {
+  spec: "GRADE",
+  unit: "UNIT",
+  boxes: "BOXES",
+  quantity: "QUANTITY",
+  unitPrice: "UNIT_PRICE",
+} as const satisfies Partial<Record<keyof SalesItemForm, SalesReviewField>>;
+
 /**
  * The items of a slip as one table, a line for each. The variety is written only on its first
  * line, as on the paper slip. Where an item comes from opens below its line.
@@ -39,6 +72,9 @@ export function SalesSlipItemTable({
   form,
   editable,
   disabled,
+  className,
+  onConfirmReview,
+  onConnectGroups,
   onAddItem,
   onRemoveItem,
   onUpdateItem,
@@ -52,6 +88,14 @@ export function SalesSlipItemTable({
   /** Lines can be added and removed: not when a saved slip is changed. */
   editable: boolean;
   disabled: boolean;
+  className?: string;
+  /** With it, the cells that have to be looked at are marked. */
+  onConfirmReview?: ConfirmReview;
+  /** For lines read from a photo: gives them the groups they come from. */
+  onConnectGroups?: (
+    indices: number[],
+    groups: SalesOrchidGroupOption[],
+  ) => void;
   onAddItem: (index: number) => void;
   onRemoveItem: (index: number) => void;
   onUpdateItem: (
@@ -77,6 +121,13 @@ export function SalesSlipItemTable({
   const [opened, setOpened] = useState<number[]>([]);
   const pricing = form.salesType === "DIRECT";
   const allocating = !form.recordOnly;
+  const selectedIds = [
+    ...new Set(
+      form.items.flatMap((item) =>
+        item.allocations.map((allocation) => allocation.orchidGroupId),
+      ),
+    ),
+  ];
   const columns = 8 + (pricing ? 2 : 0) + (allocating ? 1 : 0);
   const groups = salesItemGroups(form);
   const numbers = new Map(
@@ -111,30 +162,56 @@ export function SalesSlipItemTable({
   }
 
   return (
-    <CardFields className="@container flex min-h-0 flex-col overflow-hidden">
-      <div className="table-scroll min-h-0 overflow-y-auto overscroll-contain">
-        <table className="w-full table-fixed border-separate border-spacing-0 text-left text-sm [--cell:0.375rem] @min-[64rem]:[--cell:0.625rem] [&_tr>*]:border-b [&_tr>*]:border-border-subtle [&>tbody:last-child>tr:last-child>*]:border-b-0">
+    <CardFields
+      className={cn(
+        "@container flex min-h-0 flex-col overflow-hidden",
+        className,
+      )}
+    >
+      <div className="table-scroll min-h-0 overflow-auto overscroll-contain">
+        <table
+          className={cn(
+            "w-full table-fixed border-separate border-spacing-0 text-left text-sm [--cell:0.375rem] @min-[64rem]:[--cell:0.625rem] [&_tr>*]:border-b [&_tr>*]:border-border-subtle [&>tbody:last-child>tr:last-child>*]:border-b-0",
+            // Narrower than this it scrolls sideways rather than lose the memo.
+            pricing
+              ? allocating
+                ? "min-w-[38rem]"
+                : "min-w-[33.5rem]"
+              : allocating
+                ? "min-w-[30rem]"
+                : "min-w-[25.5rem]",
+          )}
+        >
           <caption className="sr-only">판매 품목</caption>
           <colgroup>
-            <col className="w-10 @min-[64rem]:w-11" />
+            {/* Three widths: beside a photo on a tablet, a tablet or beside a photo, a wide window. */}
+            <col className="w-7 @min-[40rem]:w-8.5 @min-[48rem]:w-10 @min-[64rem]:w-11" />
             <col
               className={
-                allocating ? "w-26 @min-[64rem]:w-45" : "w-44 @min-[64rem]:w-55"
+                allocating
+                  ? "w-21 @min-[40rem]:w-24 @min-[48rem]:w-26 @min-[64rem]:w-45"
+                  : "w-23 @min-[40rem]:w-28 @min-[48rem]:w-44 @min-[64rem]:w-55"
               }
             />
-            <col className="w-12 @min-[64rem]:w-20" />
-            <col className="w-11 @min-[64rem]:w-16" />
-            <col className="w-11 @min-[64rem]:w-16" />
-            <col className="w-14 @min-[64rem]:w-20" />
+            <col className="w-10 @min-[40rem]:w-11 @min-[48rem]:w-12 @min-[64rem]:w-20" />
+            <col className="w-10 @min-[40rem]:w-11 @min-[64rem]:w-16" />
+            <col className="w-10 @min-[40rem]:w-11 @min-[64rem]:w-16" />
+            <col className="w-11.5 @min-[40rem]:w-12 @min-[48rem]:w-14 @min-[64rem]:w-20" />
             {pricing ? (
               <>
-                <col className="w-16 @min-[64rem]:w-23" />
-                <col className="w-21 @min-[64rem]:w-27" />
+                <col className="w-13.5 @min-[40rem]:w-15 @min-[48rem]:w-16 @min-[64rem]:w-23" />
+                <col className="w-17.5 @min-[40rem]:w-19 @min-[48rem]:w-21 @min-[64rem]:w-27" />
               </>
             ) : null}
             <col />
-            {allocating ? <col className="w-28 @min-[64rem]:w-36" /> : null}
-            <col className={editable ? "w-23 @min-[64rem]:w-25" : "w-14"} />
+            {allocating ? (
+              <col className="w-18.5 @min-[48rem]:w-28 @min-[64rem]:w-36" />
+            ) : null}
+            <col
+              className={
+                editable ? "w-20.5 @min-[48rem]:w-23 @min-[64rem]:w-25" : "w-14"
+              }
+            />
           </colgroup>
           <thead>
             <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:h-7.5 [&>th]:bg-white [&>th]:px-(--cell) [&>th]:text-meta [&>th]:font-normal [&>th]:whitespace-nowrap [&>th]:text-label">
@@ -167,17 +244,35 @@ export function SalesSlipItemTable({
               aria-label={`${group.itemName ? varietyLabel(group.itemName, group.genus) : "미선택"} 품목`}
             >
               {group.rows.map(({ item, index }, row) => {
+                const lines = group.rows.map((line) => line.index);
+                const reviewOf = (field: SalesReviewField) =>
+                  slipItemReview(item, index, field, onConfirmReview);
+                const reasonId = (field: SalesReviewField) =>
+                  `${tableId}-${index}-${field}`;
+                const varietyReview =
+                  row === 0
+                    ? slipVarietyReview(form, lines, onConfirmReview)
+                    : undefined;
+                const amountReview = reviewOf("AMOUNT");
                 const field = (
                   name: "spec" | "unit" | "boxes" | "quantity" | "unitPrice",
                   label: string,
                   className?: string,
                 ) => {
+                  const review = reviewOf(REVIEW_FIELDS[name]);
                   const number = name !== "spec";
                   const required = name === "quantity" || name === "unitPrice";
                   return (
-                    <td className={fieldClassName}>
+                    <ReviewTd
+                      review={review}
+                      reasonId={reasonId(REVIEW_FIELDS[name])}
+                      className={fieldClassName}
+                    >
                       <Input
                         aria-label={label}
+                        aria-describedby={
+                          review && reasonId(REVIEW_FIELDS[name])
+                        }
                         type={number ? "number" : "text"}
                         min={number ? (name === "unit" ? 1 : 0) : undefined}
                         maxLength={number ? undefined : 100}
@@ -193,7 +288,7 @@ export function SalesSlipItemTable({
                           onUpdateItem(index, name, event.target.value)
                         }
                       />
-                    </td>
+                    </ReviewTd>
                   );
                 };
                 const open = allocating && opened.includes(index);
@@ -203,7 +298,9 @@ export function SalesSlipItemTable({
                       <td className="px-(--cell) text-right text-label tabular-nums">
                         {numbers.get(index)}
                       </td>
-                      <td
+                      <ReviewTd
+                        review={varietyReview}
+                        reasonId={reasonId("ITEM_NAME")}
                         className={cn(
                           "px-(--cell)",
                           form.recordOnly &&
@@ -215,24 +312,35 @@ export function SalesSlipItemTable({
                         ) : form.recordOnly ? (
                           <SalesRecordedVarietySelect
                             compactLabel="품종명 / 속"
+                            genusClassName={wideOnlyClassName}
                             varietyId={group.varietyId}
                             name={group.itemName}
                             genus={group.genus}
+                            suggestions={item.varietyCandidates}
+                            review={varietyReview}
                             disabled={disabled}
                             onSelect={(variety) =>
-                              onSelectVariety(
-                                group.rows.map((line) => line.index),
-                                variety,
-                              )
+                              onSelectVariety(lines, variety)
                             }
                           />
                         ) : (
-                          <VarietyName
-                            name={group.itemName}
-                            genus={group.genus}
-                          />
+                          <span
+                            tabIndex={
+                              varietyReview && !disabled ? 0 : undefined
+                            }
+                            aria-describedby={
+                              varietyReview && reasonId("ITEM_NAME")
+                            }
+                            className="focus-visible:outline-none"
+                          >
+                            <VarietyName
+                              name={group.itemName || "품종 미확인"}
+                              genus={group.genus}
+                              genusClassName={wideOnlyClassName}
+                            />
+                          </span>
                         )}
-                      </td>
+                      </ReviewTd>
                       {field("spec", "등급")}
                       {field("unit", "단위")}
                       {field("boxes", "상자 수")}
@@ -240,14 +348,38 @@ export function SalesSlipItemTable({
                       {pricing ? (
                         <>
                           {field("unitPrice", "단가")}
-                          <td className="border-l bg-panel px-(--cell) text-right font-semibold tabular-nums">
-                            {calculateSalesItemAmount(item).toLocaleString()}
-                          </td>
+                          <ReviewTd
+                            review={amountReview}
+                            reasonId={reasonId("AMOUNT")}
+                            className={cn(
+                              "border-l px-(--cell) text-right font-semibold tabular-nums",
+                              !amountReview && "bg-panel",
+                            )}
+                          >
+                            <span
+                              tabIndex={
+                                amountReview && !disabled ? 0 : undefined
+                              }
+                              aria-describedby={
+                                amountReview && reasonId("AMOUNT")
+                              }
+                              className="focus-visible:outline-none"
+                            >
+                              {calculateSalesItemAmount(item).toLocaleString()}
+                            </span>
+                          </ReviewTd>
                         </>
                       ) : null}
-                      <td className={fieldClassName}>
+                      <ReviewTd
+                        review={reviewOf("ITEM_MEMO")}
+                        reasonId={reasonId("ITEM_MEMO")}
+                        className={fieldClassName}
+                      >
                         <Input
                           aria-label="품목 메모"
+                          aria-describedby={
+                            reviewOf("ITEM_MEMO") && reasonId("ITEM_MEMO")
+                          }
                           maxLength={1000}
                           disabled={disabled}
                           className={inputClassName}
@@ -261,8 +393,23 @@ export function SalesSlipItemTable({
                             onUpdateItem(index, "memo", event.target.value)
                           }
                         />
-                      </td>
-                      {allocating ? (
+                      </ReviewTd>
+                      {allocating &&
+                      onConnectGroups &&
+                      item.allocations.length === 0 ? (
+                        <td className="border-l px-1 text-center">
+                          <SalesOrchidGroupSearchSelect
+                            label="묶음 연결"
+                            buttonClassName={connectClassName}
+                            initialKeyword={group.itemName}
+                            disabled={disabled}
+                            selectedIds={selectedIds}
+                            onSelect={(chosen) =>
+                              onConnectGroups(lines, chosen)
+                            }
+                          />
+                        </td>
+                      ) : allocating ? (
                         <td className="border-l p-0">
                           <AllocationButton
                             item={item}
@@ -279,7 +426,7 @@ export function SalesSlipItemTable({
                           />
                         </td>
                       ) : null}
-                      <td className="border-l px-1 text-right whitespace-nowrap">
+                      <td className="border-l px-0.5 text-right whitespace-nowrap @min-[48rem]:px-1">
                         {editable &&
                         group.itemName &&
                         row === group.rows.length - 1 ? (
@@ -296,7 +443,7 @@ export function SalesSlipItemTable({
                             title="품목 제거"
                             aria-label="품목 제거"
                             disabled={disabled}
-                            className="inline-grid size-8 place-items-center rounded-sm align-middle text-label hover:bg-panel hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                            className="inline-grid h-8 w-7 place-items-center rounded-sm align-middle text-label hover:bg-panel hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 @min-[48rem]:w-8"
                             onClick={() => removeLine(index)}
                           >
                             <X className="size-4" aria-hidden="true" />
@@ -312,6 +459,20 @@ export function SalesSlipItemTable({
                         rest={columns - 7}
                         columns={columns}
                         disabled={disabled}
+                        connect={
+                          onConnectGroups ? (
+                            <SalesOrchidGroupSearchSelect
+                              label="묶음 더 연결"
+                              buttonClassName={connectClassName}
+                              initialKeyword={group.itemName}
+                              disabled={disabled}
+                              selectedIds={selectedIds}
+                              onSelect={(chosen) =>
+                                onConnectGroups(lines, chosen)
+                              }
+                            />
+                          ) : null
+                        }
                         onAutomatic={() => onAutomaticAllocation(index)}
                         onReset={() => onResetAllocation(index)}
                         onChange={(allocationIndex, value) =>
@@ -358,6 +519,24 @@ export function SalesSlipItemTable({
         </table>
       </div>
     </CardFields>
+  );
+}
+
+function ReviewTd({
+  review,
+  reasonId,
+  className,
+  children,
+}: {
+  review?: InputReview;
+  reasonId: string;
+} & Pick<ComponentPropsWithoutRef<"td">, "className" | "children">) {
+  const cell = useReviewCell(review);
+  return (
+    <td {...cell} className={cn(className, cell.className)}>
+      {children}
+      <ReviewReason id={reasonId} review={review} />
+    </td>
   );
 }
 
@@ -420,7 +599,7 @@ function LineAction({
       type="button"
       aria-label={label}
       disabled={disabled}
-      className="h-8 rounded-sm px-1.5 align-middle text-meta text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+      className="h-8 rounded-sm px-1 align-middle text-meta text-primary-strong hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 @min-[48rem]:px-1.5"
       onClick={onClick}
     >
       {children}
@@ -445,13 +624,14 @@ function AllocationButton({
   const quantity = Number(item.quantity || 0);
   const allocated = calculateSalesItemAllocated(item);
   const matched = quantity > 0 && quantity === allocated;
-  const text = `${item.allocations.length}묶음 ${allocated.toLocaleString()}/${quantity.toLocaleString()}`;
+  const groups = `${item.allocations.length}묶음 `;
+  const amounts = `${allocated.toLocaleString()}/${quantity.toLocaleString()}`;
   return (
     <button
       type="button"
       aria-expanded={open}
       aria-controls={open ? controls : undefined}
-      aria-label={`재고 배분 내역 ${text}${matched ? "" : " 수량과 다름"}`}
+      aria-label={`재고 배분 내역 ${groups}${amounts}${matched ? "" : " 수량과 다름"}`}
       disabled={disabled}
       className={cn(
         "flex min-h-9.5 w-full items-center gap-1 px-(--cell) text-left tabular-nums hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60",
@@ -459,7 +639,10 @@ function AllocationButton({
       )}
       onClick={onToggle}
     >
-      <span className="min-w-0 flex-1">{text}</span>
+      <span className="min-w-0 flex-1">
+        <span className={wideOnlyClassName}>{groups}</span>
+        {amounts}
+      </span>
       <ChevronDown
         aria-hidden="true"
         className={cn(
@@ -479,6 +662,7 @@ function AllocationRows({
   rest,
   columns,
   disabled,
+  connect,
   onAutomatic,
   onReset,
   onChange,
@@ -492,6 +676,8 @@ function AllocationRows({
   rest: number;
   columns: number;
   disabled: boolean;
+  /** A button for more groups. */
+  connect?: ReactNode;
   onAutomatic: () => void;
   onReset: () => void;
   onChange: (allocationIndex: number, value: string) => void;
@@ -538,10 +724,10 @@ function AllocationRows({
       </td>
       <td colSpan={rest} className="border-l px-(--cell)">
         {allocationIndex === 0 ? (
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-1.5 py-1 @min-[48rem]:gap-2">
             <Button
               variant="outline"
-              className="h-7 px-2.5 text-meta"
+              className="h-7 px-2.5 text-meta @max-[48rem]:lg:px-1.5"
               disabled={disabled}
               onClick={onAutomatic}
             >
@@ -549,12 +735,13 @@ function AllocationRows({
             </Button>
             <Button
               variant="outline"
-              className="h-7 px-2.5 text-meta"
+              className="h-7 px-2.5 text-meta @max-[48rem]:lg:px-1.5"
               disabled={disabled}
               onClick={onReset}
             >
               배분 초기화
             </Button>
+            {connect}
           </span>
         ) : null}
       </td>

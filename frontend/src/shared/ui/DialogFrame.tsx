@@ -46,6 +46,8 @@ export type DialogFrameLayoutProps = {
   /** Below 1024px it fills the screen, with `‹` back to the screen named here. A sheet without it. */
   phoneBack?: string;
   saving?: boolean;
+  /** Why it cannot be closed yet, when that is not a save. */
+  savingNote?: string;
   /** Above the buttons, so that it is seen where the save was pressed. */
   error?: ReactNode;
   /** One line beside the buttons. */
@@ -55,6 +57,8 @@ export type DialogFrameLayoutProps = {
   actions?: ReactNode;
   /** Picking in it already goes on: no line of buttons, ✕ closes it. */
   picking?: boolean;
+  /** The content fills the window and has its own spaces and scrolling: columns side by side. */
+  fill?: boolean;
   children?: ReactNode;
 };
 
@@ -76,6 +80,8 @@ type DialogWindowProps = Pick<
   onDiscard?: () => void;
   /** On an inner step: where back leads instead of closing the window. */
   onStepBack?: () => void;
+  /** A press beside it does nothing. */
+  holdOpen?: boolean;
   ref?: Ref<HTMLDivElement>;
 };
 
@@ -97,6 +103,7 @@ export function DialogFrame({
   onClose,
   onDiscard,
   onStepBack,
+  holdOpen,
   ref,
   ...layout
 }: DialogFrameLayoutProps & DialogWindowProps) {
@@ -106,7 +113,8 @@ export function DialogFrame({
     <DialogWindow
       {...{ title, context, phoneContext, description }}
       {...{ phoneBack, saving }}
-      {...{ width, form, returnFocus, onClose, onDiscard, onStepBack, ref }}
+      {...{ width, form, returnFocus, onClose, onDiscard, onStepBack }}
+      {...{ holdOpen, ref }}
     >
       <DialogFrameLayout {...layout} />
     </DialogWindow>
@@ -130,6 +138,7 @@ export function DialogWindow({
   onClose,
   onDiscard,
   onStepBack,
+  holdOpen = false,
   ref,
   children,
 }: DialogWindowProps & { children: ReactNode }) {
@@ -172,6 +181,9 @@ export function DialogWindow({
           : { phoneSheet: { title } })}
         {...(context || description ? {} : { "aria-describedby": undefined })}
         showCloseButton={false}
+        onInteractOutside={
+          holdOpen ? (event) => event.preventDefault() : undefined
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (typeof returnFocus === "function") returnFocus();
@@ -242,11 +254,13 @@ export function DialogFrameLayout({
   intro,
   tabs,
   saving = false,
+  savingNote = "저장이 끝날 때까지 닫을 수 없습니다.",
   error,
   note,
   closeLabel,
   actions,
   picking = false,
+  fill = false,
   children,
 }: DialogFrameLayoutProps) {
   const { goBack, inner } = useDialogBack();
@@ -270,9 +284,12 @@ export function DialogFrameLayout({
       <div
         data-slot="dialog-frame-body"
         className={cn(
-          "table-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 max-lg:px-3 max-lg:py-3",
-          "space-y-3 [&_:is(form,fieldset)]:space-y-3",
-          !actions && "max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+          fill
+            ? "flex min-h-0 flex-1 flex-col"
+            : "table-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 max-lg:px-3 max-lg:py-3 [&_:is(form,fieldset)]:space-y-3",
+          !fill &&
+            !actions &&
+            "max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
         )}
       >
         {intro ? <DialogNotice>{intro}</DialogNotice> : null}
@@ -300,7 +317,7 @@ export function DialogFrameLayout({
       >
         {note || saving ? (
           <p className="min-w-0 flex-1 text-meta text-label max-lg:hidden">
-            {saving ? "저장이 끝날 때까지 닫을 수 없습니다." : note}
+            {saving ? savingNote : note}
           </p>
         ) : null}
         <Button

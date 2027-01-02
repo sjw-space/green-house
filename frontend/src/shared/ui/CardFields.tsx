@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useId, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 
@@ -105,15 +111,16 @@ export function CardCell({
   hint,
   className,
   children,
-}: {
+  ...props
+}: Omit<ComponentPropsWithoutRef<"div">, "children"> & {
   as?: "div" | "label";
   label: ReactNode;
   hint?: ReactNode;
-  className?: string;
   children: ReactNode;
 }) {
   return (
     <Tag
+      {...(props as object)}
       data-slot="form-field"
       className={cn(
         "group/cell relative flex min-h-9.5 min-w-0 items-center gap-1 rounded-[3px] px-3 has-[:is([data-control],[class*='-control']):focus-within]:shadow-[inset_0_0_0_1.5px_var(--color-primary)] max-lg:min-h-11.5",
@@ -206,6 +213,7 @@ export function SegmentedRadio<T extends string>({
   onChange,
   wide = false,
   required = false,
+  describedBy,
   className,
 }: {
   label: string;
@@ -216,6 +224,7 @@ export function SegmentedRadio<T extends string>({
   wide?: boolean;
   /** When nothing is chosen at first (`value=""`). */
   required?: boolean;
+  describedBy?: string;
   className?: string;
 }) {
   const name = useId();
@@ -223,6 +232,7 @@ export function SegmentedRadio<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
+      aria-describedby={describedBy}
       className={cn("flex", !wide && "w-fit max-lg:my-1", className)}
     >
       {options.map((option) => (

@@ -682,14 +682,14 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 #### 창
 
-- 묻고, 알리고, 입력을 받는 창은 `shared/ui/DialogFrame`을 쓴다. 제목 한 줄, 요약 수치(`facts`), 본문, 단추 한 줄로 이루어진다. 창이 하는 일을 설명하는 한 문장은 `intro`, 단추 옆에 늘 보일 한 줄은 `note`에 둔다. 입력하면서 계속 봐야 하는 값(대상, 남은 수량, 합계)은 본문이 아니라 `facts`에 둔다. 값이 대상 이름 하나뿐이면 `facts` 대신 제목 옆 `context`에 쓴다. 사진·배치도·인쇄처럼 자기 배치가 있는 창만 `DialogContent`를 직접 쓰되 제목 줄은 `DialogTitleBar`로 맞추고, 예·아니요만 묻는 창은 `useConfirm()`을 쓴다.
+- 묻고, 알리고, 입력을 받는 창은 `shared/ui/DialogFrame`을 쓴다. 제목 한 줄, 요약 수치(`facts`), 본문, 단추 한 줄로 이루어진다. 창이 하는 일을 설명하는 한 문장은 `intro`, 단추 옆에 늘 보일 한 줄은 `note`에 둔다. 입력하면서 계속 봐야 하는 값(대상, 남은 수량, 합계)은 본문이 아니라 `facts`에 둔다. 값이 대상 이름 하나뿐이면 `facts` 대신 제목 옆 `context`에 쓴다. 제목 줄과 단추 줄은 같고 본문만 여러 칸으로 나누는 창(사진 등록)은 `fill`을 준다. 사진·배치도·인쇄처럼 자기 배치가 있는 창만 `DialogContent`를 직접 쓰되 제목 줄은 `DialogTitleBar`로 맞추고, 예·아니요만 묻는 창은 `useConfirm()`을 쓴다.
 - 창 바탕은 흰색이고, 테두리 있는 상자는 입력하거나 누르는 것에만 쓴다. 읽기만 하는 값·목록·표·안내문에는 상자를 두르지 않는다. 함께 읽는 입력끼리 `CardFields` 하나에 모으고, 그 안은 `CardRow`(한 줄에 하나, 또는 `columns={2}`·`columns={3}`)에 `FormField`를 넣는다. 라벨은 왼쪽에 놓이고 칸마다의 테두리는 없다. 고칠 수 없는 값은 꺼진 입력이 아니라 글자로 보여 준다. 줄 전체를 쓰는 입력은 `CardRow`를 따로 만든다. 상자·입력의 모양과 간격은 이 부품들이 정하므로 창에서 다시 지정하지 않는다.
-- 늘 보여야 하는 선택지가 2~4개면 `SegmentedRadio`, 그보다 많으면 select를 쓴다. 체크박스·단추·문장 한 줄은 `CardLine`, 상자 아래 설명은 `CardHint`, 목록은 `DialogList`, 표는 `DialogTable`(첫 열은 `RowNoHead`·`RowNo`), 그 밖의 내용은 `DialogCard`에 둔다. 표 안에서 바로 입력하는 칸은 `tableControlClassName`을 준다. 거의 모든 칸이 입력인 표는 `CardFields` 하나로 감싸고 칸마다의 테두리 없이 얇은 선으로만 나눈다(`SalesSlipItemTable`). 구역 제목은 `DialogSection`, 놓치면 안 되는 안내는 `DialogNotice`의 `tone`으로 표시한다.
+- 늘 보여야 하는 선택지가 2~4개면 `SegmentedRadio`, 그보다 많으면 select를 쓴다. 체크박스·단추·문장 한 줄은 `CardLine`, 상자 아래 설명은 `CardHint`, 목록은 `DialogList`, 표는 `DialogTable`(첫 열은 `RowNoHead`·`RowNo`), 그 밖의 내용은 `DialogCard`에 둔다. 표 안에서 바로 입력하는 칸은 `tableControlClassName`을 준다. 거의 모든 칸이 입력인 표는 `CardFields` 하나로 감싸고 칸마다의 테두리 없이 얇은 선으로만 나눈다(`SalesSlipItemTable`). 전표 작성·수정 창과 사진 등록 창은 입력 부분(`SalesSlipFields`)을 함께 쓴다. 구역 제목은 `DialogSection`, 놓치면 안 되는 안내는 `DialogNotice`의 `tone`으로 표시한다.
 - 상자에서 여는 다른 창은 공통 창이 `OutsideCardFields`로 감싸므로 상자 모양을 물려받지 않는다. 상자 안 select의 펼친 목록은 `globals.css`에서 꾸미며, 이를 지원하지 않는 브라우저에서는 브라우저 기본 목록이 나온다.
 - 저장 단추는 `actions`에 두고 `form={id}`로 폼과 연결한다. 저장 실패와 조회 실패는 `error`로 넘겨 단추 옆에서 보이게 하고, 창 안에 다른 `alert`를 만들지 않는다. 필요한 자료를 불러오는 동안은 `DialogStatus`를 쓴다.
 - 저장 단추가 없는 창은 둘로 나눈다. 고르면 바로 다음으로 넘어가는 창(전표 등록 방법, 합칠 품종)은 `picking`을 주어 단추 줄 없이 ✕로 닫고, 읽고 닫는 창(고칠 수 없는 이유, 이력, 처리 결과)은 `actions`를 비워 테두리 있는 `닫기`를 남긴다. 휴대폰은 둘 다 위쪽의 `‹`나 `✕`로 닫는다.
 - 단계마다 상태가 다른 창은 `DialogWindow` 하나 안에서 단계별로 `DialogFrameLayout`을 그린다. 안쪽 단계는 `onStepBack`을 주며, 이때 닫기 단추는 `돌아가기`가 되고 ✕와 ESC는 창을 닫는다.
-- 닫기 규칙은 PC와 휴대폰이 같다. 저장 중에는 닫히지 않는다. 입력한 것이 있으면 ✕·취소·ESC·뒤로가기는 버릴지 묻고, 없으면 바로 닫는다. 바깥을 누르면 휴대폰은 뒤로가기와 같게 처리하고, PC는 입력한 것이 있을 때 무시한다. 화면에서 `onOpenChange`·`onInteractOutside`로 다시 만들지 않는다. 지도에서 칸을 고르는 것처럼 타이핑이 아닌 입력은 `useMarkEntered()`로 알린다. 응답을 받지 못해 같은 요청을 다시 보내야 하는 상태에서는 입력이 남으므로 묻지 않고, 단추 이름도 `취소` 대신 `닫기`로 둔다.
+- 닫기 규칙은 PC와 휴대폰이 같다. 저장 중에는 닫히지 않는다. 입력한 것이 있으면 ✕·취소·ESC·뒤로가기는 버릴지 묻고, 없으면 바로 닫는다. 바깥을 누르면 휴대폰은 뒤로가기와 같게 처리하고, PC는 입력한 것이 있을 때 무시한다. 화면에서 `onOpenChange`·`onInteractOutside`로 다시 만들지 않는다. 입력이 창보다 오래 남아 화면이 직접 묻는 창(사진 등록)만 `holdOpen`으로 바깥 누름을 막고 `onClose`에서 묻는다. 지도에서 칸을 고르는 것처럼 타이핑이 아닌 입력은 `useMarkEntered()`로 알린다. 응답을 받지 못해 같은 요청을 다시 보내야 하는 상태에서는 입력이 남으므로 묻지 않고, 단추 이름도 `취소` 대신 `닫기`로 둔다.
 - 창에는 z-index를 지정하지 않는다. 모두 같은 값을 쓰고 나중에 연 창이 위에 온다(`eslint.config.mjs`의 `greenhouse/windows`가 막는다). 창보다 높은 z-index를 쓰는 지도 화면은 `isolate`로 감싼다.
 
 #### Form, 오류, 접근성

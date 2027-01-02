@@ -20,6 +20,7 @@ export function SalesSlipPhotoViewer({
   width = 900,
   height = 1200,
   onLoad,
+  onOpen,
 }: {
   src: string;
   alt: string;
@@ -30,6 +31,8 @@ export function SalesSlipPhotoViewer({
   width?: number;
   height?: number;
   onLoad?: (width: number, height: number) => void;
+  /** With a 크게 보기 button of the screen: it opens the same `PhotoZoomDialog`. */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -40,7 +43,7 @@ export function SalesSlipPhotoViewer({
         type="button"
         aria-label={`${alt} 크게 보기`}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={onOpen ?? (() => setOpen(true))}
         className="group relative block w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Image
@@ -57,9 +60,11 @@ export function SalesSlipPhotoViewer({
           }
           className={className}
         />
-        <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/65 px-2 py-1 text-xs font-semibold text-white">
-          <Expand className="h-3.5 w-3.5" aria-hidden="true" /> 크게 보기
-        </span>
+        {onOpen ? null : (
+          <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-black/65 px-2 py-1 text-xs font-semibold text-white">
+            <Expand className="h-3.5 w-3.5" aria-hidden="true" /> 크게 보기
+          </span>
+        )}
       </button>
       {open ? (
         <PhotoZoomDialog

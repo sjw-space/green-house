@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { buttonVariants } from "@/shared/ui/primitives/button";
 import { cn } from "@/shared/lib/cn";
 import type {
   RereadFormField,
@@ -33,7 +34,7 @@ function showField(target: string | undefined, focus: boolean) {
   if (focus)
     field
       ?.querySelector<HTMLElement>(
-        "input, select, textarea, [tabindex='0'], button",
+        "input:not([type='radio']), input:checked, select, textarea, [tabindex='0'], button",
       )
       ?.focus({ preventScroll: true });
 }
@@ -46,6 +47,7 @@ export function SalesSlipReviewList({
   active,
   onActivate,
   followsForm = false,
+  rows = false,
   className,
 }: {
   form: SalesSlipForm;
@@ -56,6 +58,8 @@ export function SalesSlipReviewList({
   onActivate: (target: string | null) => void;
   /** Beside the form: settling one line also brings the field of the next into view. */
   followsForm?: boolean;
+  /** Lines of the list around it instead of boxes. */
+  rows?: boolean;
   className?: string;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
@@ -90,7 +94,11 @@ export function SalesSlipReviewList({
       <button
         type="button"
         data-settle=""
-        className={buttonClass}
+        className={
+          rows
+            ? cn(buttonVariants({ variant: "outline" }), "h-7 px-2.5 text-meta")
+            : buttonClass
+        }
         disabled={disabled || blocked}
         onClick={() => settle(entry, run)}
       >
@@ -126,11 +134,21 @@ export function SalesSlipReviewList({
     <ul
       ref={listRef}
       aria-label="확인할 항목"
-      className={cn("space-y-1.5", className)}
+      className={cn(!rows && "space-y-1.5", className)}
     >
       {entries.map((entry) => {
         const current = active != null && entry.target === active;
-        const text = (
+        const text = rows ? (
+          <>
+            {entry.subject ? (
+              <span className="text-label">{entry.subject} </span>
+            ) : null}
+            <strong className="font-semibold text-foreground">
+              {entry.label}
+            </strong>
+            <span className="block text-meta text-warning">{entry.reason}</span>
+          </>
+        ) : (
           <>
             {entry.subject ? (
               <span className="block text-xs text-[#526158]">
@@ -151,10 +169,18 @@ export function SalesSlipReviewList({
             aria-label={entry.label}
             data-active={current ? "" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-md border bg-white p-2",
+              "flex items-center gap-2",
               // Two buttons do not fit beside the text.
               entry.action.kind !== "confirm" && "flex-wrap",
-              current ? "border-amber-600" : "border-amber-200",
+              rows
+                ? [
+                    "border-b border-border-subtle py-1.5 pr-3 pl-5.5 text-sm break-keep",
+                    current && "bg-warning-soft",
+                  ]
+                : [
+                    "rounded-md border bg-white p-2",
+                    current ? "border-amber-600" : "border-amber-200",
+                  ],
             )}
           >
             {entry.target ? (

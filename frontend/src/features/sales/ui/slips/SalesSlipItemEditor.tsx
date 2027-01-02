@@ -6,17 +6,14 @@ import {
   calculateSalesItemAllocated,
   calculateSalesItemAmount,
 } from "../../lib/salesForm";
-import {
-  salesReviewGroupOf,
-  salesReviewTarget,
-} from "../../lib/salesPhotoReviews";
 import type {
   SalesAllocationForm,
   SalesItemForm,
   SalesReviewField,
 } from "../../model/types";
 import { TextField } from "../common/FormFields";
-import { ReviewField, type InputReview } from "../common/InputReview";
+import { ReviewField } from "../common/InputReview";
+import { slipItemReview } from "./slipInputReviews";
 
 export function SalesSlipItemEditor({
   item,
@@ -50,18 +47,8 @@ export function SalesSlipItemEditor({
   onRemove: (index: number) => void;
   onConfirmReview?: (field: SalesReviewField, indices?: number[]) => void;
 }) {
-  function reviewFor(field: SalesReviewField): InputReview | undefined {
-    // Fields filled in from one calculation are one thing to look at.
-    const group = salesReviewGroupOf(item.fieldReviews, field);
-    return group && onConfirmReview
-      ? {
-          reason: group.reasons.join(" · "),
-          target: salesReviewTarget(field, index),
-          onConfirm: () =>
-            group.fields.forEach((name) => onConfirmReview(name, [index])),
-        }
-      : undefined;
-  }
+  const reviewFor = (field: SalesReviewField) =>
+    slipItemReview(item, index, field, onConfirmReview);
   const allocationId = useId();
   const [showAllocationDetails, setShowAllocationDetails] = useState(false);
   const amount = calculateSalesItemAmount(item);
