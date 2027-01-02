@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   attentionDetail,
+  businessDayLabel,
   describeAttention,
   shortDate,
-  statusShares,
 } from "../src/features/dashboard/lib/dashboardView.ts";
 
 test("attention keeps the server severity and mutes empty items", () => {
@@ -26,27 +26,9 @@ test("attention keeps the server severity and mutes empty items", () => {
   );
 });
 
-test("status shares follow normal, warning, abnormal order", () => {
-  const farm = {
-    houseCount: 1,
-    physicalBedCount: 1,
-    bedZoneCount: 1,
-    orchidGroupCount: 4,
-    totalQuantity: 10,
-    normalGroupCount: 2,
-    warningGroupCount: 1,
-    abnormalGroupCount: 1,
-  };
-  assert.deepEqual(statusShares(farm), [0.5, 0.25, 0.25]);
-  assert.equal(
-    statusShares({
-      ...farm,
-      normalGroupCount: 0,
-      warningGroupCount: 0,
-      abnormalGroupCount: 0,
-    }),
-    null,
-  );
+test("the business day is written with its weekday", () => {
+  assert.equal(businessDayLabel("2026-12-30"), "12월 30일 (수)");
+  assert.equal(businessDayLabel("2027-01-01"), "1월 1일 (금)");
 });
 
 test("short dates drop the year and keep a placeholder for missing dates", () => {

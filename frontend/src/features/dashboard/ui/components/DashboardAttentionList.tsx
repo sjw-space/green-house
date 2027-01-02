@@ -11,14 +11,14 @@ import {
 } from "../../lib/dashboardView";
 import type { DashboardOverview, DashboardTone } from "../../model/types";
 
-const BADGE_TONE: Record<DashboardTone, StatusBadgeTone> = {
+export const ATTENTION_BADGE_TONE: Record<DashboardTone, StatusBadgeTone> = {
   critical: "red",
   warning: "orange",
   info: "blue",
   muted: "gray",
 };
 
-const COUNT_TONE: Record<DashboardTone, string> = {
+export const ATTENTION_COUNT_TONE: Record<DashboardTone, string> = {
   critical: "font-semibold text-destructive",
   warning: "font-semibold text-warning",
   info: "font-semibold text-info",
@@ -50,7 +50,7 @@ export function DashboardAttentionList({
                 href={ATTENTION_HREF[item.type] as Route}
               >
                 <span>
-                  <StatusBadge tone={BADGE_TONE[view.tone]}>
+                  <StatusBadge tone={ATTENTION_BADGE_TONE[view.tone]}>
                     {view.badge}
                   </StatusBadge>
                 </span>
@@ -60,7 +60,7 @@ export function DashboardAttentionList({
                 <span
                   className={cn(
                     "pr-4 text-right text-[1.375rem] leading-7 tabular-nums xl:pr-6",
-                    COUNT_TONE[view.tone],
+                    ATTENTION_COUNT_TONE[view.tone],
                   )}
                 >
                   {formatCount(item.count)}
