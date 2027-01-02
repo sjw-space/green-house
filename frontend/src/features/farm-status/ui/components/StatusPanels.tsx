@@ -6,11 +6,14 @@ import type {
   HouseStatusSummary,
 } from "@/entities/farm/types";
 import { formatPlacementType } from "@/entities/farm/placementTypes";
-import { hasHouseWarning } from "../../lib/farmStatusView";
+import { createManagementHref } from "../../lib/managementHref";
 import type { SelectedFarmStatusOrchidGroup } from "../../model/types";
+import { ORCHID_STATUS_TONES } from "@/entities/farm/orchidBlock";
+import { OrchidStatusCounts } from "@/entities/farm/ui/OrchidStatusCounts";
 import { cn } from "@/shared/lib/cn";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 
+/** Phones, in the panel over the lower half of the map. */
 export function SelectionSummaryPanel({
   selection,
   selectedOrchidGroup,
@@ -30,7 +33,6 @@ export function SelectionSummaryPanel({
   const items = selection?.items ?? [];
   const varietyCount = new Set(items.map((item) => item.varietyName)).size;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const houseWarning = hasHouseWarning(selectedHouse);
   const managementHref = createManagementHref(selection, selectedHouse);
 
   return (
@@ -43,13 +45,11 @@ export function SelectionSummaryPanel({
       <div className="flex items-start justify-between gap-3 border-b border-border-subtle p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-[#256ff0] px-3 py-1.5 text-sm font-semibold text-white">
+            <span className="rounded-md bg-map-selected px-3 py-1.5 text-sm font-semibold text-white">
               {selection?.targetName ?? selectedHouse?.houseName ?? "선택 없음"}
             </span>
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${houseWarning ? "bg-warning-soft text-[#b76600]" : "bg-success-soft text-success"}`}
-            >
-              {houseWarning ? "주의" : "정상"}
+            <span className="text-sm text-foreground-subtle">
+              <OrchidStatusCounts groups={items} />
             </span>
           </div>
         </div>
@@ -64,7 +64,11 @@ export function SelectionSummaryPanel({
       <div className="grid grid-cols-3 border-b border-border-subtle text-center">
         <PanelMetric label="난 묶음" value={`${items.length}개`} compact />
         <PanelMetric label="품종" value={`${varietyCount}개`} compact />
-        <PanelMetric label="총 분" value={`${totalQuantity}분`} compact />
+        <PanelMetric
+          label="총 분"
+          value={`${totalQuantity.toLocaleString("ko-KR")}분`}
+          compact
+        />
       </div>
 
       <div className="min-h-0 flex-1 p-3">
@@ -97,16 +101,18 @@ function SelectedOrchidDetail({
             </p>
           ) : null}
         </div>
-        <HouseStatusBadge
-          normal={selectedOrchidGroup.statusCategory === "NORMAL"}
-          status={selectedOrchidGroup.status}
-        />
+        <StatusBadge
+          size="compact"
+          tone={ORCHID_STATUS_TONES[selectedOrchidGroup.statusCategory]}
+        >
+          {selectedOrchidGroup.status}
+        </StatusBadge>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
         <DetailMetric
           label="수량"
-          value={`${selectedOrchidGroup.quantity}분`}
+          value={`${selectedOrchidGroup.quantity.toLocaleString("ko-KR")}분`}
         />
         <DetailMetric
           label="초기 년생"
@@ -192,7 +198,7 @@ function OrchidGroupList({
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-xs font-semibold text-[#2d3a31]">
-                  {item.quantity}분
+                  {item.quantity.toLocaleString("ko-KR")}분
                 </p>
                 <p className="mt-1 text-[11px] text-[#728076]">{item.status}</p>
               </div>
@@ -232,45 +238,6 @@ function formatStartCell(value: number | null | undefined) {
   return String(value + 1);
 }
 
-function createManagementHref(
-  selection: FarmStatusOrchidGroupList | null,
-  selectedHouse: HouseStatusSummary | null,
-) {
-  const params = new URLSearchParams();
-  const startBedId = resolveStartBedId(selection, selectedHouse);
-
-  if (startBedId != null) {
-    params.set("startBedId", String(startBedId));
-  }
-  params.set("bedCount", "3");
-
-  if (selection?.targetType === "PHYSICAL_BED") {
-    params.set("physicalBedId", String(selection.targetId));
-  }
-
-  if (selection?.targetType === "BED_ZONE") {
-    params.set("bedZoneId", String(selection.targetId));
-  }
-
-  const query = params.toString();
-  return query ? `/orchid-groups?${query}` : "/orchid-groups";
-}
-
-function resolveStartBedId(
-  selection: FarmStatusOrchidGroupList | null,
-  selectedHouse: HouseStatusSummary | null,
-) {
-  if (selection?.targetType === "PHYSICAL_BED") {
-    return selection.targetId;
-  }
-
-  return (
-    selection?.items[0]?.physicalBedId ??
-    selectedHouse?.physicalBeds[0]?.id ??
-    null
-  );
-}
-
 function PanelMetric({
   label,
   value,
@@ -289,19 +256,5 @@ function PanelMetric({
         {value}
       </p>
     </div>
-  );
-}
-
-function HouseStatusBadge({
-  normal,
-  status,
-}: {
-  normal: boolean;
-  status: string;
-}) {
-  return (
-    <StatusBadge size="compact" tone={normal ? "green" : "orange"}>
-      {status}
-    </StatusBadge>
   );
 }

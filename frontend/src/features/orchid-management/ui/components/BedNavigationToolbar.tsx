@@ -1,19 +1,14 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Palette,
-  Plus,
-  Rows3,
-  Ruler,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import type {
   OrchidManagementBedOrderItem,
   VisibleBedCount,
 } from "@/entities/farm/types";
-import VisibleBedCountSelector from "./VisibleBedCountSelector";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 
 export default function BedNavigationToolbar({
   houses,
@@ -53,96 +48,135 @@ export default function BedNavigationToolbar({
   onToggleScale: () => void;
 }) {
   return (
-    <section className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-white px-3 py-2 shadow-sm">
-      <Button
-        aria-label="이전 동"
-        variant="outline"
-        size="icon-sm"
-        disabled={!hasPreviousHouse}
-        type="button"
-        onClick={onPrevious}
-      >
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
-      <select
-        aria-label="동 이동"
-        className="h-8 rounded-md border border-border bg-white px-3 text-sm font-semibold text-foreground"
-        value={startHouseId ?? ""}
-        onChange={(event) => onGoToHouse(Number(event.target.value))}
-      >
-        {uniqueHouses(houses).map((house) => (
-          <option key={house.houseId} value={house.houseId}>
-            {house.houseNumber}동
-          </option>
-        ))}
-      </select>
-      <Button
-        aria-label="다음 동"
-        variant="outline"
-        size="icon-sm"
-        disabled={!hasNextHouse}
-        type="button"
-        onClick={onNext}
-      >
-        <ChevronRight className="h-4 w-4" />
-      </Button>
-      <VisibleBedCountSelector
-        value={visibleBedCount}
-        onChange={onVisibleBedCountChange}
+    <section
+      aria-label="배치도 도구"
+      className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-1.75"
+    >
+      <div className="flex h-8 divide-x divide-input overflow-hidden rounded-sm border border-input bg-white">
+        <StepButton
+          label="이전 동"
+          disabled={!hasPreviousHouse}
+          onClick={onPrevious}
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" />
+        </StepButton>
+        <span className="relative flex">
+          <select
+            aria-label="동 이동"
+            className="h-full min-w-17 cursor-pointer appearance-none bg-transparent pr-7 pl-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            value={startHouseId ?? ""}
+            onChange={(event) => onGoToHouse(Number(event.target.value))}
+          >
+            {uniqueHouses(houses).map((house) => (
+              <option key={house.houseId} value={house.houseId}>
+                {house.houseNumber}동
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 text-foreground-subtle"
+          />
+        </span>
+        <StepButton label="다음 동" disabled={!hasNextHouse} onClick={onNext}>
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </StepButton>
+      </div>
+      <SegmentedControl
+        label="화면에 표시할 다이 수"
+        value={String(visibleBedCount) as `${VisibleBedCount}`}
+        options={[
+          { value: "2", label: "2개" },
+          { value: "3", label: "3개" },
+          { value: "4", label: "4개" },
+        ]}
+        onChange={(value) =>
+          onVisibleBedCountChange(Number(value) as VisibleBedCount)
+        }
       />
-
-      <button
-        className={`inline-flex h-8 items-center gap-2 rounded-md border border-border px-3 text-sm font-semibold ${
-          createActive
-            ? "bg-primary text-white"
-            : "bg-white text-foreground-subtle"
-        }`}
-        onClick={onOpenCreate}
-        type="button"
-      >
-        <Plus className="h-4 w-4" />난 묶음 추가
-      </button>
-      <div className="min-w-2 flex-1" />
-      <button
-        aria-pressed={distinguishVarietyColors}
-        className={`inline-flex h-8 items-center gap-2 rounded-md border border-border px-3 text-sm font-semibold ${
-          distinguishVarietyColors
-            ? "bg-[#2f7f77] text-white"
-            : "bg-white text-foreground-subtle"
-        }`}
-        onClick={onToggleVarietyColors}
-        type="button"
-      >
-        <Palette className="h-4 w-4" />
-        색상 구별
-      </button>
-      <button
-        aria-pressed={actualPlacement}
-        className={`inline-flex h-8 items-center gap-2 rounded-md border border-border px-3 text-sm font-semibold ${
-          actualPlacement
-            ? "bg-primary text-white"
-            : "bg-white text-foreground-subtle"
-        }`}
-        onClick={onToggleActualPlacement}
-        type="button"
-      >
-        <Rows3 className="h-4 w-4" />
-        실제 배치
-      </button>
-      <button
-        aria-pressed={showScale}
-        className={`inline-flex h-8 items-center gap-2 rounded-md border border-border px-3 text-sm font-semibold ${
-          showScale
-            ? "bg-primary text-white"
-            : "bg-white text-foreground-subtle"
-        }`}
-        onClick={onToggleScale}
-        type="button"
-      >
-        <Ruler className="h-4 w-4" />
-        눈금
-      </button>
+      <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div
+          role="group"
+          aria-label="배치도 보기"
+          className="flex h-8 divide-x divide-input overflow-hidden rounded-sm border border-input bg-white"
+        >
+          <ViewToggle
+            pressed={distinguishVarietyColors}
+            onClick={onToggleVarietyColors}
+          >
+            색상 구별
+          </ViewToggle>
+          <ViewToggle
+            pressed={actualPlacement}
+            onClick={onToggleActualPlacement}
+          >
+            실제 배치
+          </ViewToggle>
+          <ViewToggle pressed={showScale} onClick={onToggleScale}>
+            눈금
+          </ViewToggle>
+        </div>
+        <Button
+          aria-pressed={createActive}
+          size="sm"
+          className={cn(
+            createActive &&
+              "border border-input bg-accent font-semibold text-foreground-subtle hover:bg-accent",
+          )}
+          onClick={onOpenCreate}
+        >
+          난 묶음 추가
+        </Button>
+      </div>
     </section>
+  );
+}
+
+function StepButton({
+  children,
+  disabled,
+  label,
+  onClick,
+}: {
+  children: ReactNode;
+  disabled: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      className="flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:bg-panel disabled:text-border-strong"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ViewToggle({
+  children,
+  pressed,
+  onClick,
+}: {
+  children: ReactNode;
+  pressed: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      className={cn(
+        "px-3 text-sm whitespace-nowrap text-foreground-subtle outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        pressed ? "bg-accent font-semibold" : "hover:bg-panel",
+      )}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 

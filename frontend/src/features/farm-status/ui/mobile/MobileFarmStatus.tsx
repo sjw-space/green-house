@@ -383,7 +383,7 @@ function SearchResultsPanel({
                     className={cn(
                       "max-w-56 shrink-0 rounded-md border px-3 py-2 text-left",
                       map.selectedSearchGroupKey === group.key
-                        ? "border-[#246df2] bg-[#f4f8ff]"
+                        ? "border-map-selected bg-map-selected-soft"
                         : "border-border bg-white",
                     )}
                     onClick={() => void map.handleSelectSearchGroup(group)}
@@ -449,7 +449,7 @@ function SearchResultsPanel({
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block text-sm font-semibold">
-                      {orchidGroup.quantity}분
+                      {orchidGroup.quantity.toLocaleString("ko-KR")}분
                     </span>
                     <span className="block text-xs text-[#728076]">
                       {orchidGroup.status}
@@ -526,8 +526,8 @@ function MapLegend({ view }: { view: FarmStatusView }) {
         <li key={item.label} className="flex items-center gap-1">
           <span
             aria-hidden="true"
-            className="size-2.5 rounded-full"
-            style={{ background: item.color }}
+            className="size-3 border"
+            style={{ background: item.fill, borderColor: item.border }}
           />
           {item.label}
         </li>

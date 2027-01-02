@@ -1,4 +1,3 @@
-import { type WheelEvent } from "react";
 import type { BedZone, House, OrchidGroup } from "@/entities/farm/types";
 import { formatPotSize } from "@/entities/farm/potSizes";
 import type {
@@ -21,23 +20,6 @@ export function matchesCurrentListSearch(
       (value) => value?.toLocaleLowerCase("ko").includes(normalizedKeyword),
     )
   );
-}
-
-export function handleHorizontalWheel(event: WheelEvent<HTMLDivElement>) {
-  const container = event.currentTarget;
-  const horizontalDelta =
-    Math.abs(event.deltaX) > Math.abs(event.deltaY)
-      ? event.deltaX
-      : event.deltaY;
-  const canScroll =
-    horizontalDelta > 0
-      ? container.scrollLeft + container.clientWidth < container.scrollWidth
-      : container.scrollLeft > 0;
-
-  if (!canScroll) return;
-
-  event.preventDefault();
-  container.scrollLeft += horizontalDelta;
 }
 
 export function matchesSearchText(

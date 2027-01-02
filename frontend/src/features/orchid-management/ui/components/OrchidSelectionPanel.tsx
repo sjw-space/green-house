@@ -1,16 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BedZone, House, OrchidGroup } from "@/entities/farm/types";
 import { formatPotSize } from "@/entities/farm/potSizes";
-import {
-  Clipboard,
-  ListChecks,
-  LoaderCircle,
-  Move,
-  RefreshCcw,
-  Search,
-} from "lucide-react";
+import { Search } from "lucide-react";
+import { RelatedGroupButton } from "@/entities/farm/ui/RelatedGroupButton";
 import {
   getDerivedOrchidGroupMembers,
   getDerivedOrchidGroups,
@@ -27,13 +21,15 @@ import type {
   OrchidGroupCollection,
   OrchidListSelection,
 } from "../../model/types";
-import ActionButton from "./ActionButton";
+import { Button } from "@/shared/ui/primitives/button";
+import { InlineError } from "@/shared/ui/InlineError";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { cn } from "@/shared/lib/cn";
 import CopiedOrchidGroupPanel from "./CopiedOrchidGroupPanel";
 import OrchidGroupList from "./OrchidGroupList";
 import OrchidGroupMutationPanel from "./OrchidGroupMutationPanel";
 import {
   formatDerivedSearchGroupLabel,
-  handleHorizontalWheel,
   matchesCurrentListSearch,
   matchesSearchText,
   sortOrchidGroupsByMapOrder,
@@ -152,7 +148,6 @@ export default function OrchidSelectionPanel({
     OrchidGroup[] | null
   >(null);
   const [searchGroupError, setSearchGroupError] = useState<string | null>(null);
-  const orchidGroupListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -250,17 +245,6 @@ export default function OrchidSelectionPanel({
         ? currentListSearchResults
         : searchResults
       : sortedOrchidGroups;
-  const displayedOrchidGroupIds = displayedOrchidGroups
-    .map((orchidGroup) => orchidGroup.id)
-    .join(",");
-  useEffect(() => {
-    if (selectedOrchidGroup == null) return;
-    const item = orchidGroupListRef.current?.querySelector<HTMLElement>(
-      `[data-orchid-group-id="${selectedOrchidGroup.id}"]`,
-    );
-    item?.scrollIntoView({ block: "nearest" });
-  }, [displayedOrchidGroupIds, selectedOrchidGroup]);
-  const displayedResultCount = displayedOrchidGroups.length;
   const screenSearchResultCount = currentListSearchResults.length;
   const farmSearchResultCount = searchResults.length;
   const displayingFarmResults =
@@ -273,6 +257,21 @@ export default function OrchidSelectionPanel({
         ? `${firstVisibleBed.houseNumber}동`
         : `${firstVisibleBed.houseNumber}동 ${firstVisibleBed.number}다이 ~ ${lastVisibleBed.houseNumber}동 ${lastVisibleBed.number}다이`
       : "현재 화면";
+  const listTitle = selectedSearchGroup
+    ? `${
+        selectedSearchGroup.type === "DERIVED" ? "자동 그룹" : "사용자 그룹"
+      } · ${selectedSearchGroup.label}`
+    : hasActiveSearch
+      ? searchScope === "CURRENT_LIST"
+        ? "화면 검색 결과"
+        : "농장 전체 검색 결과"
+      : listZone
+        ? `${listZone.houseNumber}동 ${listZone.physicalBedNumber}다이 ${listZone.name} 난 묶음`
+        : listPhysicalBed
+          ? `${listPhysicalBed.houseNumber}동 ${listPhysicalBed.number}다이 난 묶음`
+          : selectedHouse
+            ? `${visibleRangeLabel} 난 묶음`
+            : "난 묶음";
   const listTargetLabel = listZone
     ? "이 구역"
     : listPhysicalBed
@@ -282,6 +281,11 @@ export default function OrchidSelectionPanel({
         : "선택 대상";
   const hasListTarget = Boolean(listZone || listPhysicalBed || selectedHouse);
   const hideList = mutationMode === "CREATE" || mutationMode === "EDIT";
+
+  function leaveSearchGroup() {
+    setSelectedSearchGroup(null);
+    onSearchGroupSelectionChange(null);
+  }
 
   async function selectDerivedSearchGroup(group: DerivedOrchidGroup) {
     const key = `DERIVED:${group.groupKey}`;
@@ -342,252 +346,20 @@ export default function OrchidSelectionPanel({
     }
   }
 
-  return (
-    <aside className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-      {selectedOrchidGroupOutsideViewport ? (
-        <p className="rounded-md border border-[#f0d58a] bg-[#fff9e8] px-3 py-2 text-xs font-semibold text-[#7a5b08]">
-          선택한 난 묶음은 현재 화면 밖에 있습니다.
-        </p>
-      ) : null}
+  const outsideViewportNote = selectedOrchidGroupOutsideViewport ? (
+    <p className="shrink-0 rounded-sm border border-[#d9ae62] bg-warning-soft px-2.5 py-1.75 text-sm text-warning">
+      선택한 난 묶음은 현재 화면 밖에 있습니다.
+    </p>
+  ) : null;
 
-      {!hideList ? (
-        <section className="flex min-h-0 flex-1 flex-col gap-2 rounded-md border border-[#d7ddd4] bg-white p-3 shadow-sm">
-          <div className="flex shrink-0 items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-foreground">
-              {hasActiveSearch
-                ? selectedSearchGroup
-                  ? `${
-                      selectedSearchGroup.type === "DERIVED"
-                        ? "자동 그룹"
-                        : "사용자 그룹"
-                    } · ${selectedSearchGroup.label} (${displayedResultCount}개)`
-                  : searchScope === "CURRENT_LIST"
-                    ? `현재 보이는 화면 목록에서 검색 결과 (${displayedResultCount}개)`
-                    : `농장 전체에서 검색 결과 (${displayedResultCount}개)`
-                : `${
-                    selectedHouse
-                      ? `${visibleRangeLabel} 난 묶음 목록`
-                      : "난 묶음 목록"
-                  } (${displayedResultCount}개)`}
-            </p>
-            <button
-              aria-pressed={multiSelectEnabled}
-              className={`flex h-4 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-bold transition ${
-                multiSelectEnabled
-                  ? "border-primary bg-secondary text-[#176b37]"
-                  : "border-border bg-white text-[#526057] hover:border-primary hover:text-[#176b37]"
-              }`}
-              onClick={onToggleMultiSelect}
-              type="button"
-            >
-              <ListChecks aria-hidden className="h-4 w-4" strokeWidth={1.8} />
-              {multiSelectEnabled ? "다중 선택 중" : "다중 선택"}
-            </button>
-          </div>
-          <div className="flex shrink-0 gap-1.5">
-            <label className="relative min-w-0 flex-1">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#77857c]"
-                strokeWidth={1.8}
-              />
-              <input
-                className="h-9 w-full rounded-md border border-border bg-white pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-[#98a29a] focus:border-primary"
-                placeholder="난 묶음 검색"
-                type="search"
-                value={searchFilters.keyword}
-                onChange={(event) => {
-                  setSelectedSearchGroup(null);
-                  onSearchGroupSelectionChange(null);
-                  onUpdateSearchFilter("keyword", event.target.value);
-                }}
-              />
-            </label>
-            {hasActiveSearch
-              ? (
-                  [
-                    ["CURRENT_LIST", "화면", screenSearchResultCount],
-                    ["FARM", "전체", farmSearchResultCount],
-                  ] as const
-                ).map(([scope, label, count]) => (
-                  <button
-                    className={`h-9 shrink-0 rounded-md border px-2.5 text-xs font-bold transition ${
-                      !selectedSearchGroup && searchScope === scope
-                        ? "border-primary bg-secondary text-[#176b37]"
-                        : "border-border bg-white text-neutral hover:bg-muted"
-                    }`}
-                    key={scope}
-                    onClick={() => {
-                      setSelectedSearchGroup(null);
-                      onSearchGroupSelectionChange(null);
-                      setSearchScope(scope);
-                    }}
-                    type="button"
-                  >
-                    {label} {count}
-                  </button>
-                ))
-              : null}
-          </div>
-          {hasActiveSearch &&
-          (searchGroupsLoading ||
-            relatedDerivedGroups.length > 0 ||
-            relatedUserGroups.length > 0) ? (
-            <div
-              className="flex shrink-0 gap-2 overflow-x-auto pb-1"
-              onWheel={handleHorizontalWheel}
-            >
-              {searchGroupsLoading ? (
-                <div className="flex h-[82px] min-w-28 items-center justify-center rounded-md border border-border bg-white">
-                  <LoaderCircle className="h-4 w-4 animate-spin text-primary" />
-                </div>
-              ) : null}
-              {relatedDerivedGroups.map((group) => {
-                const key = `DERIVED:${group.groupKey}`;
-                return (
-                  <button
-                    className={`min-w-40 rounded-md border px-3 py-2 text-left transition ${
-                      selectedSearchGroup?.key === key
-                        ? "border-[#246df2] bg-[#f4f8ff]"
-                        : "border-border bg-white hover:border-primary"
-                    }`}
-                    disabled={searchGroupLoadingKey !== null}
-                    key={key}
-                    onClick={() => void selectDerivedSearchGroup(group)}
-                    type="button"
-                  >
-                    <span className="block text-[10px] font-bold text-primary">
-                      자동 그룹
-                    </span>
-                    <span className="mt-1 block truncate text-xs font-bold text-[#26352b]">
-                      {formatDerivedSearchGroupLabel(group)}
-                    </span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">
-                      {searchGroupLoadingKey === key ? (
-                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        `${group.orchidGroupCount}묶음 ${group.totalQuantity}분`
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-              {relatedUserGroups.map((group) => {
-                const key = `COLLECTION:${group.id}`;
-                return (
-                  <button
-                    className={`min-w-40 rounded-md border px-3 py-2 text-left transition ${
-                      selectedSearchGroup?.key === key
-                        ? "border-[#246df2] bg-[#f4f8ff]"
-                        : "border-border bg-white hover:border-primary"
-                    }`}
-                    disabled={searchGroupLoadingKey !== null}
-                    key={key}
-                    onClick={() => void selectUserSearchGroup(group)}
-                    type="button"
-                  >
-                    <span className="block text-[10px] font-bold text-[#6b72c8]">
-                      사용자 그룹
-                    </span>
-                    <span className="mt-1 block truncate text-xs font-bold text-[#26352b]">
-                      {group.name}
-                    </span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">
-                      {searchGroupLoadingKey === key ? (
-                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        `${group.orchidGroupCount}묶음 ${group.totalQuantity}분`
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          {hasActiveSearch && searchGroupError ? (
-            <p className="mt-1.5 shrink-0 text-[11px] text-[#9b341e]">
-              {searchGroupError}
-            </p>
-          ) : null}
-          {copiedOrchidGroup ? (
-            <CopiedOrchidGroupPanel
-              copiedOrchidGroup={copiedOrchidGroup}
-              resolvedZone={resolvedZone}
-              onClear={onClearCopiedOrchidGroup}
-              onPaste={onOpenPaste}
-            />
-          ) : null}
-
-          {hasListTarget ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <OrchidGroupList
-                compact={false}
-                displayedOrchidGroups={displayedOrchidGroups}
-                displayingFarmResults={displayingFarmResults}
-                hasActiveSearch={hasActiveSearch}
-                listOrchidGroupCount={orchidGroups.length}
-                listRef={orchidGroupListRef}
-                listTargetLabel={listTargetLabel}
-                multiSelectEnabled={multiSelectEnabled}
-                searchLoading={searchLoading}
-                searchScope={searchScope}
-                selectedOrchidGroupId={selectedOrchidGroup?.id ?? null}
-                selectedOrchidGroupIds={selectedOrchidGroupIds}
-                selectedSearchGroup={selectedSearchGroup != null}
-                saving={saving}
-                onCopy={onCopyOrchidGroup}
-                onDelete={(orchidGroupId) => void onDelete(orchidGroupId)}
-                onEdit={onOpenEdit}
-                onSelect={onSelectOrchidGroup}
-                onSelectSearchResult={onSelectSearchResult}
-                onToggleSelected={onSelectOrchidGroup}
-              />
-
-              {!multiSelectEnabled ? (
-                <div className="mt-3 grid shrink-0 grid-cols-2 gap-2">
-                  <ActionButton
-                    icon={<Clipboard className="h-4 w-4" />}
-                    label="작업 기록 추가"
-                    onClick={onOpenWorkRecord}
-                    disabled={!selectedOrchidGroup}
-                  />
-                  <ActionButton
-                    icon={<Move className="h-4 w-4" />}
-                    label="자리 이동"
-                    onClick={onOpenMovementRecord}
-                    disabled={!selectedOrchidGroup}
-                  />
-                  {STOCK_COUNT_ENABLED ? (
-                    <div className="col-span-2">
-                      <ActionButton
-                        icon={<RefreshCcw className="h-4 w-4" />}
-                        label="실사 수량 조정"
-                        onClick={onOpenReconciliation}
-                        disabled={!selectedOrchidGroup}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="mt-3 shrink-0">
-              <p className="text-sm text-[#5c6a60]">
-                동, 다이, 구역을 선택하면 해당 범위의 난 묶음 목록을 볼 수
-                있습니다.
-              </p>
-            </div>
-          )}
-          {errorMessage ? (
-            <p className="mt-3 shrink-0 rounded-md border border-[#f1b0a0] bg-destructive-soft p-2 text-xs text-[#9b341e]">
-              {errorMessage}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      {mutationMode === "CREATE" || mutationMode === "EDIT" ? (
+  if (hideList)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {outsideViewportNote ? (
+          <div className="px-4 pt-3">{outsideViewportNote}</div>
+        ) : null}
         <OrchidGroupMutationPanel
+          errorMessage={errorMessage}
           house={house}
           mode={mutationMode}
           mapCellRangePick={mapCellRangePick}
@@ -601,7 +373,228 @@ export default function OrchidSelectionPanel({
           onStartMapCellRangePick={onStartMapCellRangePick}
           onSyncMapCellRangePick={onSyncMapCellRangePick}
         />
-      ) : null}
-    </aside>
+      </div>
+    );
+
+  return (
+    <>
+      <div className="flex shrink-0 flex-col gap-2 px-4 pb-2">
+        <div className="flex h-12 items-center justify-between gap-3 pt-0.5">
+          <h2 className="flex min-w-0 gap-1.5 text-base font-semibold text-foreground">
+            <span className="truncate" title={listTitle}>
+              {listTitle}
+            </span>
+            <span className="shrink-0 font-normal tabular-nums">
+              {displayedOrchidGroups.length}개
+            </span>
+          </h2>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={multiSelectEnabled}
+            className={cn(
+              multiSelectEnabled && "bg-accent font-semibold hover:bg-accent",
+            )}
+            onClick={onToggleMultiSelect}
+          >
+            다중 선택
+          </Button>
+        </div>
+        <div className="-mt-1 flex gap-2">
+          <label className="relative min-w-0 flex-1">
+            <input
+              aria-label="난 묶음 검색"
+              className="h-8 w-full rounded-sm border border-input bg-white pr-8 pl-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary"
+              placeholder="난 묶음 검색"
+              type="search"
+              value={searchFilters.keyword}
+              onChange={(event) => {
+                leaveSearchGroup();
+                onUpdateSearchFilter("keyword", event.target.value);
+              }}
+            />
+            {searchFilters.keyword ? null : (
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-foreground-subtle"
+              />
+            )}
+          </label>
+          {hasActiveSearch ? (
+            <SegmentedControl
+              label="찾는 범위"
+              value={selectedSearchGroup ? "GROUP" : searchScope}
+              options={[
+                {
+                  value: "CURRENT_LIST",
+                  label: "화면",
+                  count: screenSearchResultCount,
+                },
+                { value: "FARM", label: "전체", count: farmSearchResultCount },
+              ]}
+              onChange={(scope: "CURRENT_LIST" | "FARM" | "GROUP") => {
+                if (scope === "GROUP") return;
+                leaveSearchGroup();
+                setSearchScope(scope);
+              }}
+            />
+          ) : null}
+        </div>
+        {hasActiveSearch &&
+        (searchGroupsLoading ||
+          relatedDerivedGroups.length > 0 ||
+          relatedUserGroups.length > 0) ? (
+          <section aria-label="관련 그룹">
+            <h3 className="mb-1 text-meta text-label">관련 그룹</h3>
+            {/* Three rows and a half: the cut one tells that there are more. */}
+            <ul className="max-h-31.5 divide-y divide-border overflow-y-auto border border-border">
+              {searchGroupsLoading ? (
+                <li className="flex h-9 items-center px-2 text-sm text-label">
+                  확인 중
+                </li>
+              ) : null}
+              {relatedDerivedGroups.map((group) => (
+                <li key={group.groupKey}>
+                  <RelatedGroupButton
+                    kind="DERIVED"
+                    name={formatDerivedSearchGroupLabel(group)}
+                    summary={`${group.orchidGroupCount}묶음 ${group.totalQuantity.toLocaleString("ko-KR")}분`}
+                    pressed={
+                      selectedSearchGroup?.key === `DERIVED:${group.groupKey}`
+                    }
+                    loading={
+                      searchGroupLoadingKey === `DERIVED:${group.groupKey}`
+                    }
+                    disabled={searchGroupLoadingKey !== null}
+                    onClick={() => void selectDerivedSearchGroup(group)}
+                  />
+                </li>
+              ))}
+              {relatedUserGroups.map((group) => (
+                <li key={group.id}>
+                  <RelatedGroupButton
+                    kind="COLLECTION"
+                    name={group.name}
+                    summary={`${group.orchidGroupCount}묶음 ${group.totalQuantity.toLocaleString("ko-KR")}분`}
+                    pressed={
+                      selectedSearchGroup?.key === `COLLECTION:${group.id}`
+                    }
+                    loading={searchGroupLoadingKey === `COLLECTION:${group.id}`}
+                    disabled={searchGroupLoadingKey !== null}
+                    onClick={() => void selectUserSearchGroup(group)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {copiedOrchidGroup ? (
+          <CopiedOrchidGroupPanel
+            copiedOrchidGroup={copiedOrchidGroup}
+            resolvedZone={resolvedZone}
+            onClear={onClearCopiedOrchidGroup}
+            onPaste={onOpenPaste}
+          />
+        ) : null}
+        {outsideViewportNote}
+        <InlineError className="px-2.5 py-1.75">
+          {hasActiveSearch ? searchGroupError : null}
+        </InlineError>
+        <InlineError className="px-2.5 py-1.75">{errorMessage}</InlineError>
+      </div>
+
+      {hasListTarget || hasActiveSearch ? (
+        <OrchidGroupList
+          displayedOrchidGroups={displayedOrchidGroups}
+          displayingFarmResults={displayingFarmResults}
+          hasActiveSearch={hasActiveSearch}
+          listTargetLabel={listTargetLabel}
+          multiSelectEnabled={multiSelectEnabled}
+          searchLoading={searchLoading}
+          searchScope={searchScope}
+          selectedOrchidGroupId={selectedOrchidGroup?.id ?? null}
+          selectedOrchidGroupIds={selectedOrchidGroupIds}
+          selectedSearchGroup={selectedSearchGroup != null}
+          onSelect={onSelectOrchidGroup}
+          onSelectSearchResult={onSelectSearchResult}
+        />
+      ) : (
+        <p className="min-h-0 flex-1 px-4 py-8 text-center text-sm text-label">
+          동, 다이, 구역을 선택하면 해당 범위의 난 묶음 목록을 볼 수 있습니다.
+        </p>
+      )}
+
+      {multiSelectEnabled ? null : (
+        <div
+          role="group"
+          aria-label="선택한 난 묶음 작업"
+          className="flex min-h-12 shrink-0 flex-wrap items-center gap-1.5 border-t border-border px-4 py-1.75"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            className="lg:px-2.5"
+            disabled={!selectedOrchidGroup}
+            onClick={onOpenWorkRecord}
+          >
+            작업 기록 추가
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="lg:px-2.5"
+            disabled={!selectedOrchidGroup}
+            onClick={onOpenMovementRecord}
+          >
+            자리 이동
+          </Button>
+          {STOCK_COUNT_ENABLED ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="lg:px-2.5"
+              disabled={!selectedOrchidGroup}
+              onClick={onOpenReconciliation}
+            >
+              실사 수량 조정
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            className="lg:px-2.5"
+            disabled={!selectedOrchidGroup}
+            onClick={() => {
+              if (selectedOrchidGroup) onOpenEdit(selectedOrchidGroup.id);
+            }}
+          >
+            보정
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="lg:px-2.5"
+            disabled={!selectedOrchidGroup}
+            onClick={() => {
+              if (selectedOrchidGroup)
+                onCopyOrchidGroup(selectedOrchidGroup.id);
+            }}
+          >
+            복사
+          </Button>
+          <Button
+            variant="destructive-outline"
+            size="sm"
+            className="lg:px-2.5"
+            disabled={!selectedOrchidGroup || saving}
+            onClick={() => {
+              if (selectedOrchidGroup) void onDelete(selectedOrchidGroup.id);
+            }}
+          >
+            삭제
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

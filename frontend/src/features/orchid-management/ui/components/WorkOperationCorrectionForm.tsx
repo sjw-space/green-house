@@ -23,6 +23,7 @@ import {
 } from "@/shared/ui/DialogFrame";
 import { InlineError } from "@/shared/ui/InlineError";
 import { CardFields, CardRow } from "@/shared/ui/CardFields";
+import MapSidePanel from "./MapSidePanel";
 
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 export default function WorkOperationCorrectionForm({
@@ -214,7 +215,7 @@ export default function WorkOperationCorrectionForm({
             "flex items-start gap-2 bg-destructive-soft text-meta",
             dialog
               ? "rounded-sm px-3 py-2"
-              : "rounded-md border border-destructive-border p-3",
+              : "rounded-sm border border-destructive-border p-2.5",
           )}
         >
           <input
@@ -364,7 +365,10 @@ export default function WorkOperationCorrectionForm({
         title="작업 보정"
         context={`${orchidGroup.varietyName} · 난 묶음 #${orchidGroup.id}`}
         facts={[
-          { label: "현재", value: `${orchidGroup.quantity}분` },
+          {
+            label: "현재",
+            value: `${orchidGroup.quantity.toLocaleString("ko-KR")}분`,
+          },
           { label: "상태", value: orchidGroup.status },
           { label: "작업일", value: plannedDate },
           { label: "원본 작업", value: `#${originalWorkOperationId}` },
@@ -384,65 +388,49 @@ export default function WorkOperationCorrectionForm({
     );
 
   return (
-    <section className="min-h-0 overflow-y-auto rounded-md border border-[#d5ad63] bg-white p-3 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold text-[#8a5a12]">작업 기록 정정</p>
-          <p className="mt-1 text-xs text-[#5c6a60]">{note}</p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 px-2"
-          disabled={saving}
-          onClick={onClose}
-        >
-          닫기
-        </Button>
-      </div>
-
-      <div className="my-3 rounded-md border border-[#ead9b9] bg-[#fffaf0] p-3 text-sm">
-        <p className="font-bold text-foreground">{orchidGroup.varietyName}</p>
-        <p className="mt-1 text-xs text-[#5c6a60]">
-          현재 {orchidGroup.quantity}분 · 상태 {orchidGroup.status} · 작업일{" "}
-          {plannedDate} · 원본 작업 #{originalWorkOperationId}
+    <MapSidePanel
+      title="작업 기록 정정"
+      description={note}
+      closeDisabled={saving}
+      onClose={onClose}
+    >
+      <div className="text-sm">
+        <p className="font-semibold text-foreground">
+          {orchidGroup.varietyName}
+        </p>
+        <p className="mt-0.5 text-foreground-subtle">
+          현재 {orchidGroup.quantity.toLocaleString("ko-KR")}분 · 상태{" "}
+          {orchidGroup.status} · 작업일 {plannedDate} · 원본 작업 #
+          {originalWorkOperationId}
         </p>
       </div>
 
       {form}
-      <InlineError className="mt-3">{message}</InlineError>
-      <div className="mt-3">{submitButton}</div>
+      <InlineError>{message}</InlineError>
+      {submitButton}
 
-      <div className="mt-4 border-t border-border pt-3">
-        <p className="text-xs font-bold text-foreground-subtle">
-          기존 보정 이력
-        </p>
+      <div className="border-t border-border pt-3 text-sm">
+        <h3 className="font-semibold text-foreground">기존 보정 이력</h3>
         {loading ? (
-          <p className="mt-2 text-xs text-[#5c6a60]">확인 중</p>
+          <p className="mt-1 text-label">확인 중</p>
         ) : corrections?.corrections.length ? (
-          <ul className="mt-2 space-y-2">
+          <ul className="divide-y divide-border-subtle">
             {corrections.corrections.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-md border border-border bg-background p-2 text-xs"
-              >
-                <p className="font-bold text-foreground">
+              <li key={item.id} className="py-2 text-foreground-subtle">
+                <p className="font-semibold text-foreground">
                   보정 · {item.createdAt}
                   {item.worker ? ` · ${item.worker}` : ""}
                 </p>
-                <p className="mt-1 text-[#5c6a60]">{item.reason}</p>
+                <p className="mt-0.5">{item.reason}</p>
                 {item.beforeWorkDate &&
                 item.afterWorkDate &&
                 item.beforeWorkDate !== item.afterWorkDate ? (
-                  <p className="mt-1 text-[#435047]">
+                  <p className="mt-0.5">
                     작업일 {item.beforeWorkDate} → {item.afterWorkDate}
                   </p>
                 ) : null}
                 {(item.adjustments ?? []).map((adjustment) => (
-                  <p
-                    className="mt-1 text-[#435047]"
-                    key={adjustment.orchidGroupId}
-                  >
+                  <p className="mt-0.5" key={adjustment.orchidGroupId}>
                     수량 {adjustment.beforeQuantity} →{" "}
                     {adjustment.afterQuantity} · 상태 {adjustment.beforeStatus}{" "}
                     → {adjustment.afterStatus}
@@ -452,10 +440,10 @@ export default function WorkOperationCorrectionForm({
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-xs text-[#5c6a60]">등록된 보정이 없습니다.</p>
+          <p className="mt-1 text-label">등록된 보정이 없습니다.</p>
         )}
       </div>
-    </section>
+    </MapSidePanel>
   );
 }
 
@@ -468,7 +456,12 @@ function PanelFields({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("grid gap-2", columns === 2 && "grid-cols-2")}>
+    <div
+      className={cn(
+        "grid gap-x-2 gap-y-3 [&_input]:h-8 [&_label]:text-meta [&_label]:font-normal [&_label]:text-label",
+        columns === 2 && "grid-cols-2",
+      )}
+    >
       {children}
     </div>
   );
@@ -491,9 +484,7 @@ function CardRows({
 
 function Balance({ panel, children }: { panel: boolean; children: ReactNode }) {
   return panel ? (
-    <div className="space-y-2 rounded border border-[#ead9b9] p-3">
-      {children}
-    </div>
+    <div className="space-y-2 border-t border-border pt-3">{children}</div>
   ) : (
     <DialogSection title="수량 수지 정정">
       <div className="space-y-2 [&>*:not([data-slot])]:px-3">{children}</div>

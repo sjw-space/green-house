@@ -1,4 +1,5 @@
-﻿import { getOrchidVarietyColor } from "@/entities/farm/orchidColors";
+﻿import { ORCHID_BLOCK_COLORS } from "@/entities/farm/orchidBlock";
+import { getOrchidVarietyColor } from "@/entities/farm/orchidColors";
 import type {
   FarmStatusOrchidGroupList,
   FarmZoomLevel,
@@ -51,26 +52,36 @@ export function hasHouseWarning(house: HouseStatusSummary | null): boolean {
   return Boolean(house && (house.warningCount > 0 || house.repotDueCount > 0));
 }
 
+/** From no age to five years and older. */
+export const AGE_COLORS = [
+  { fill: "#c4b5fd", border: "#a78bfa" },
+  { fill: "#a78bfa", border: "#8b5cf6" },
+  { fill: "#8b5cf6", border: "#6d28d9" },
+  { fill: "#6d28d9", border: "#4c1d95" },
+];
+const AGE_LABELS = ["년생 미지정", "1~2년생", "3~4년생", "5년생 이상"];
+const OTHER_COLORS = { fill: "#94a3b8", border: "#64748b" };
+
+export type ColorLegendItem = { fill: string; border: string; label: string };
+
 /** Legend entries for the map's colour mode; varieties beyond six are counted. */
 export function getColorLegendItems(
   colorMode: FarmStatusColorMode,
   houses: HouseStatusSummary[],
-) {
+): ColorLegendItem[] {
   if (colorMode === "STATUS") {
     return [
-      { color: "#16853b", label: "정상" },
-      { color: "#d97706", label: "주의" },
-      { color: "#dc2626", label: "이상·병해충" },
+      { ...ORCHID_BLOCK_COLORS.NORMAL, label: "정상" },
+      { ...ORCHID_BLOCK_COLORS.WARNING, label: "주의" },
+      { ...ORCHID_BLOCK_COLORS.ABNORMAL, label: "이상·병해충" },
     ];
   }
 
   if (colorMode === "AGE") {
-    return [
-      { color: "#c4b5fd", label: "년생 미지정" },
-      { color: "#a78bfa", label: "1~2년생" },
-      { color: "#8b5cf6", label: "3~4년생" },
-      { color: "#6d28d9", label: "5년생 이상" },
-    ];
+    return AGE_COLORS.map((colors, index) => ({
+      ...colors,
+      label: AGE_LABELS[index],
+    }));
   }
 
   const groups = houses.flatMap((house) =>
@@ -87,16 +98,16 @@ export function getColorLegendItems(
   });
   const varieties = [...uniqueGroups.values()];
   const visibleVarieties = varieties.slice(0, 6).map((group) => ({
-    color: getOrchidVarietyColor(group).fill,
+    ...getOrchidVarietyColor(group),
     label: group.varietyName,
   }));
   if (varieties.length > visibleVarieties.length) {
     visibleVarieties.push({
-      color: "#94a3b8",
+      ...OTHER_COLORS,
       label: `외 ${varieties.length - visibleVarieties.length}개`,
     });
   }
   return visibleVarieties.length > 0
     ? visibleVarieties
-    : [{ color: "#94a3b8", label: "품종 없음" }];
+    : [{ ...OTHER_COLORS, label: "품종 없음" }];
 }

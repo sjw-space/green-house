@@ -98,12 +98,20 @@ export function findOrchidGroupCenter(
   return null;
 }
 
+/** Between two houses in a row. */
+export const HOUSE_GAPS: Record<FarmStatusLayoutMode, number> = {
+  NORMALIZED: 28,
+  ACTUAL: 2,
+};
+
 export function getScaledHouseLayout(
   houses: HouseStatusSummary[],
   layoutMode: FarmStatusLayoutMode = "ACTUAL",
+  /** Space below each row of houses for the cards with their names. */
+  cardHeight = 0,
 ): FarmHouseGeometry[] {
   if (layoutMode === "NORMALIZED") {
-    return getNormalizedHouseLayout(houses);
+    return getNormalizedHouseLayout(houses, cardHeight);
   }
 
   const orderedHouses = [...houses].sort(
@@ -122,7 +130,7 @@ export function getScaledHouseLayout(
   const maxHeight = 650;
   const houseBottom = 810;
 
-  const horizontalGap = 2;
+  const horizontalGap = HOUSE_GAPS.ACTUAL;
   const totalWidth =
     orderedHouses.length * HOUSE_WIDTH +
     Math.max(0, orderedHouses.length - 1) * horizontalGap;
@@ -146,18 +154,22 @@ export function getScaledHouseLayout(
 
 function getNormalizedHouseLayout(
   houses: HouseStatusSummary[],
+  cardHeight: number,
 ): FarmHouseGeometry[] {
   const orderedHouses = [...houses].sort(
     (a, b) => a.houseNumber - b.houseNumber,
   );
   const columns = Math.min(5, Math.max(1, orderedHouses.length));
   const rows = Math.ceil(orderedHouses.length / columns);
-  const gapX = 28;
-  const gapY = 34;
-  const marginY = 58;
+  const gapX = HOUSE_GAPS.NORMALIZED;
+  const gapY = cardHeight || 34;
+  // The card of the lowest row takes the place of a margin.
+  const marginBottom = cardHeight || 58;
+  const marginTop = cardHeight ? 0 : 58;
   const previousWidth = (WORLD_WIDTH - 70 * 2 - gapX * (columns - 1)) / columns;
   const width = previousWidth / 2;
-  const height = (WORLD_HEIGHT - marginY * 2 - gapY * (rows - 1)) / rows;
+  const height =
+    (WORLD_HEIGHT - marginTop - marginBottom - gapY * (rows - 1)) / rows;
   const layoutWidth = columns * width + gapX * (columns - 1);
   const startX = (WORLD_WIDTH - layoutWidth) / 2;
 
@@ -169,7 +181,7 @@ function getNormalizedHouseLayout(
       // 공통 실제 배치 좌표 변환이 X/Y를 뒤집으므로 정규화 그리드는
       // 역방향 좌표를 사용해 화면에서 왼쪽→오른쪽, 위→아래로 보이게 한다.
       x: startX + (columns - 1 - column) * (width + gapX),
-      y: marginY + (rows - 1 - row) * (height + gapY),
+      y: marginBottom + (rows - 1 - row) * (height + gapY),
       width,
       height,
     };
