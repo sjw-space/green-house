@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { formatNumber, formatWon } from "../../lib/salesPerformanceView";
+import {
+  formatNumber,
+  formatWon,
+  SALES_TYPE_COLORS,
+} from "../../lib/salesPerformanceView";
 import { failuresMayBeMissing, wholePercent } from "../../lib/varietyStatsView";
 import type {
   VarietyAuctionStats,
   VarietyAuctionSummary,
 } from "../../model/types";
-import { SALES_TYPE_COLORS } from "../SalesPerformanceSummary";
 import { EmptyStats } from "./EmptyStats";
 
 const NO_LOTS = "기간에 출하한 경매 품목이 없습니다.";

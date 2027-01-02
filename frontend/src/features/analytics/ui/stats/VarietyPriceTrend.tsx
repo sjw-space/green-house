@@ -14,13 +14,13 @@ import {
 import {
   formatNumber,
   formatWon,
+  SALES_TYPE_COLORS,
   SALES_TYPE_LABELS,
   spansMultipleYears,
 } from "../../lib/salesPerformanceView";
 import type { SalesType } from "../../lib/salesPerformanceRouteState";
 import { weekLabel, weekRangeLabel } from "../../lib/varietyStatsView";
 import type { VarietyPriceWeek } from "../../model/types";
-import { SALES_TYPE_COLORS } from "../SalesPerformanceSummary";
 import { EmptyStats } from "./EmptyStats";
 
 const SERIES = [

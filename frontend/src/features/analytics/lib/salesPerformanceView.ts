@@ -36,6 +36,12 @@ export const SALES_TYPE_LABELS: Record<SalesType, string> = {
   AUCTION: "경매",
 };
 
+/** 차트 SVG fill에도 쓰므로 CSS 변수 대신 테마 색 값을 쓴다(success·info). */
+export const SALES_TYPE_COLORS: Record<SalesType, string> = {
+  DIRECT: "#16853b",
+  AUCTION: "#286aa6",
+};
+
 export const CHART_METRIC_LABELS: Record<ChartMetric, string> = {
   AMOUNT: "매출",
   QUANTITY: "수량",
@@ -290,4 +296,61 @@ export function chartAxis(metric: ChartMetric): {
     unit: metric === "AVERAGE_UNIT_PRICE" ? "단위: 원" : "",
     format: (value) => numberFormat.format(value),
   };
+}
+
+const PRIMARY_COLOR = "#16853b";
+/** 기간에 일부만 들어간 달의 막대. */
+export const PARTIAL_MONTH_COLOR = "#9fd0ad";
+
+export type ChartPoint = {
+  key: string;
+  label: string;
+  value: number;
+  color: string;
+};
+
+/** 차트에 그릴 막대. 월은 모두, 그 밖은 값이 큰 순서로 10개다. */
+export function chartPoints(
+  rows: readonly SalesPerformanceViewRow[],
+  groupBy: SalesPerformanceGroupBy,
+  metric: ChartMetric,
+  spansYears: boolean,
+): ChartPoint[] {
+  const colors = genusColors(rows);
+  const shown = groupBy === "MONTH" ? rows : rankedRows(rows, metric);
+  return shown.map((row, index) => ({
+    key: `${index}`,
+    label: rowLabel(row, groupBy, spansYears),
+    value: metricValue(row, metric),
+    color: barColor(row, groupBy, colors),
+  }));
+}
+
+/** 품종+규격 차트의 막대 색이 뜻하는 속. 그려진 막대의 속만 차트 순서대로 쓴다. */
+export function chartGenera(
+  rows: readonly SalesPerformanceViewRow[],
+  metric: ChartMetric,
+) {
+  const colors = genusColors(rows);
+  const genera = new Set(
+    rankedRows(rows, metric).map((row) => row.genus ?? null),
+  );
+  return [...genera].map((genus) => ({
+    label: genusLabel(genus),
+    color: colors.get(genus) ?? PRIMARY_COLOR,
+  }));
+}
+
+function barColor(
+  row: SalesPerformanceViewRow,
+  groupBy: SalesPerformanceGroupBy,
+  genusColorMap: Map<string | null, string>,
+) {
+  if (groupBy === "MONTH")
+    return row.partialPeriod ? PARTIAL_MONTH_COLOR : PRIMARY_COLOR;
+  if (groupBy === "SALES_TYPE" && row.salesType)
+    return SALES_TYPE_COLORS[row.salesType];
+  if (groupBy === "GENUS" || groupBy === "VARIETY_SPEC")
+    return genusColorMap.get(row.genus ?? null) ?? PRIMARY_COLOR;
+  return PRIMARY_COLOR;
 }

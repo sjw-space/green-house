@@ -1,11 +1,11 @@
 import {
   formatNumber,
   formatWon,
+  SALES_TYPE_COLORS,
   SALES_TYPE_LABELS,
 } from "../../lib/salesPerformanceView";
 import { priceDifference, priceScale } from "../../lib/varietyStatsView";
 import type { VarietyPartnerPrice } from "../../model/types";
-import { SALES_TYPE_COLORS } from "../SalesPerformanceSummary";
 import { EmptyStats } from "./EmptyStats";
 
 export function VarietyPartnerPrices({

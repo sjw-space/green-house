@@ -2,11 +2,8 @@
 
 import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
-import { FilterSelect } from "@/shared/ui/FilterControls";
-import {
-  ListFilterToolbar,
-  type AppliedFilterBadge,
-} from "@/shared/ui/ListFilterToolbar";
+import { FilterCheck, FilterSelect } from "@/shared/ui/FilterControls";
+import { ListFilterToolbar } from "@/shared/ui/ListFilterToolbar";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import {
   EMPTY_SALES_PERFORMANCE_FILTERS,
@@ -17,11 +14,8 @@ import {
   type SalesPerformanceRouteState,
   type SalesType,
 } from "../lib/salesPerformanceRouteState";
-import {
-  formatRate,
-  genusLabel,
-  SALES_TYPE_LABELS,
-} from "../lib/salesPerformanceView";
+import { filterBadges } from "../lib/salesPerformanceFilters";
+import { formatRate, SALES_TYPE_LABELS } from "../lib/salesPerformanceView";
 import type { SalesPerformanceFilterOptions } from "../model/types";
 import { PeriodForm } from "./PeriodForm";
 
@@ -58,6 +52,7 @@ export function SalesPerformanceConditions({
   );
   const auctionDisabled = state.salesType === "DIRECT";
   const rate = formatRate(commissionRate);
+  const netOfCommission = state.auctionAmount === "NET_OF_COMMISSION";
 
   function applyFilters(next: SalesPerformanceFilters) {
     onChange({ ...state, ...next });
@@ -70,7 +65,7 @@ export function SalesPerformanceConditions({
     }),
   );
 
-  const periodControls = (
+  const controls = (
     <div className="flex flex-wrap items-center gap-2">
       <PeriodForm
         key={`${appliedFrom}~${appliedTo}`}
@@ -86,18 +81,53 @@ export function SalesPerformanceConditions({
         disabled={loading}
         onChange={onPresetChange}
       />
+      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border xl:mx-2" />
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2",
+          auctionDisabled && "opacity-50",
+        )}
+      >
+        <span className="text-meta text-muted-foreground">경매 날짜 기준</span>
+        <SegmentedControl<AuctionDateBasis>
+          label="경매 날짜 기준"
+          value={state.auctionDateBasis}
+          options={[
+            { value: "SHIPMENT", label: "출하일" },
+            { value: "AUCTION", label: "낙찰일" },
+          ]}
+          disabled={loading || auctionDisabled}
+          onChange={(auctionDateBasis) =>
+            onChange({ ...state, auctionDateBasis })
+          }
+        />
+        <FilterCheck
+          checked={netOfCommission}
+          className="h-8 text-sm whitespace-nowrap xl:ml-2"
+          disabled={loading || auctionDisabled}
+          label={`수수료 ${rate} 차감`}
+          onChange={(checked) =>
+            onChange({
+              ...state,
+              auctionAmount: checked ? "NET_OF_COMMISSION" : "GROSS",
+            })
+          }
+        />
+        {netOfCommission ? (
+          <span className="text-meta text-warning">
+            추정값 · 낙찰금에서 통상 수수료율을 뺀 금액
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 
   return (
-    <section
-      aria-label="조회 조건"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-white px-3 py-2"
-    >
+    <section aria-label="조회 조건" className="shrink-0 px-5 py-2.5">
       <ListFilterToolbar
         activeCount={badges.length}
         appliedBadges={badges}
-        leadingControls={periodControls}
+        leadingControls={controls}
         loading={loading}
         showSearch={false}
         onReset={() => applyFilters(EMPTY_SALES_PERFORMANCE_FILTERS)}
@@ -163,86 +193,7 @@ export function SalesPerformanceConditions({
             ))}
         </FilterSelect>
       </ListFilterToolbar>
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-subtle pt-2",
-          auctionDisabled && "opacity-50",
-        )}
-      >
-        <span className="text-xs font-semibold text-foreground-subtle">
-          경매
-        </span>
-        <span className="text-xs text-muted-foreground">날짜 기준</span>
-        <SegmentedControl<AuctionDateBasis>
-          label="경매 날짜 기준"
-          value={state.auctionDateBasis}
-          options={[
-            { value: "SHIPMENT", label: "출하일" },
-            { value: "AUCTION", label: "낙찰일" },
-          ]}
-          disabled={loading || auctionDisabled}
-          onChange={(auctionDateBasis) =>
-            onChange({ ...state, auctionDateBasis })
-          }
-        />
-        <span aria-hidden="true" className="h-5 w-px bg-border" />
-        <CommissionSwitch
-          checked={state.auctionAmount === "NET_OF_COMMISSION"}
-          disabled={loading || auctionDisabled}
-          label={`수수료 ${rate} 차감`}
-          onChange={(checked) =>
-            onChange({
-              ...state,
-              auctionAmount: checked ? "NET_OF_COMMISSION" : "GROSS",
-            })
-          }
-        />
-        {state.auctionAmount === "NET_OF_COMMISSION" ? (
-          <span className="text-xs font-semibold text-warning">
-            추정값 · 낙찰금에서 통상 수수료율을 뺀 금액
-          </span>
-        ) : null}
-      </div>
     </section>
-  );
-}
-
-export function CommissionSwitch({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  label: string;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      aria-checked={checked}
-      className="inline-flex h-8 items-center gap-2 text-xs font-semibold text-foreground disabled:cursor-not-allowed"
-      disabled={disabled}
-      role="switch"
-      type="button"
-      onClick={() => onChange(!checked)}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative inline-block h-5 w-9 rounded-full transition-colors",
-          checked ? "bg-primary" : "bg-neutral-soft ring-1 ring-input",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left]",
-            checked ? "left-[1.125rem]" : "left-0.5",
-          )}
-        />
-      </span>
-      {label}
-    </button>
   );
 }
 
@@ -255,55 +206,4 @@ function pickFilters(
     varietyId: state.varietyId,
     genus: state.genus,
   };
-}
-
-type FilterKey = keyof SalesPerformanceFilters;
-
-/** 적용된 필터의 이름과 표시 값. 조건 배지가 쓴다. */
-export function appliedFilters(
-  state: SalesPerformanceRouteState,
-  options: SalesPerformanceFilterOptions | undefined,
-): { key: FilterKey; name: string; value: string }[] {
-  const applied: { key: FilterKey; name: string; value: string }[] = [];
-  if (state.salesType)
-    applied.push({
-      key: "salesType",
-      name: "판매 유형",
-      value: SALES_TYPE_LABELS[state.salesType],
-    });
-  if (state.partnerId) {
-    const name = options?.partners.find(
-      (partner) => String(partner.id) === state.partnerId,
-    )?.name;
-    applied.push({
-      key: "partnerId",
-      name: "거래처",
-      value: name ?? `#${state.partnerId}`,
-    });
-  }
-  if (state.genus)
-    applied.push({ key: "genus", name: "속", value: genusLabel(state.genus) });
-  if (state.varietyId) {
-    const name = options?.varieties.find(
-      (variety) => String(variety.id) === state.varietyId,
-    )?.name;
-    applied.push({
-      key: "varietyId",
-      name: "품종",
-      value: name ?? `#${state.varietyId}`,
-    });
-  }
-  return applied;
-}
-
-export function filterBadges(
-  state: SalesPerformanceRouteState,
-  options: SalesPerformanceFilterOptions | undefined,
-  onRemove: (keys: readonly FilterKey[]) => void,
-): AppliedFilterBadge[] {
-  return appliedFilters(state, options).map((filter) => ({
-    key: filter.key,
-    label: `${filter.name}: ${filter.value}`,
-    onRemove: () => onRemove([filter.key]),
-  }));
 }

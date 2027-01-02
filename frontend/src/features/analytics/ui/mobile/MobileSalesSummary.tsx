@@ -3,18 +3,13 @@ import {
   formatCompactWon,
   formatNumber,
   formatWon,
+  SALES_TYPE_COLORS,
   SALES_TYPE_LABELS,
   shareOf,
-} from "../lib/salesPerformanceView";
-import type { SalesPerformanceTotal } from "../model/types";
+} from "../../lib/salesPerformanceView";
+import type { SalesPerformanceTotal } from "../../model/types";
 
-/** 차트 SVG fill에도 쓰므로 CSS 변수 대신 테마 색 값을 쓴다(success·info). */
-export const SALES_TYPE_COLORS = {
-  DIRECT: "#16853b",
-  AUCTION: "#286aa6",
-} as const;
-
-export function SalesPerformanceSummary({
+export function MobileSalesSummary({
   total,
   netOfCommission,
 }: {

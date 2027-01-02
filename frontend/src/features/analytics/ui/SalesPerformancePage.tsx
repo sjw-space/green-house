@@ -5,7 +5,7 @@ import { TabError } from "@/shared/ui/TabLayout";
 import { MobileSalesPerformance } from "./mobile/MobileSalesPerformance";
 import { SalesPerformanceConditions } from "./SalesPerformanceConditions";
 import { SalesPerformanceReport } from "./SalesPerformanceReport";
-import { SalesPerformanceSummary } from "./SalesPerformanceSummary";
+import { SalesPerformanceTotals } from "./SalesPerformanceTotals";
 import { VarietyStatsPage } from "./stats/VarietyStatsPage";
 import {
   useSalesPerformanceScreen,
@@ -42,7 +42,10 @@ function DesktopSalesPerformance({
   const range = data?.range;
 
   return (
-    <main className="flex flex-col gap-2 fit-screen:min-h-0">
+    <main
+      data-flush
+      className="flex h-full min-h-0 flex-col overflow-y-auto bg-white"
+    >
       <SalesPerformanceConditions
         key={JSON.stringify(state)}
         state={state}
@@ -58,7 +61,7 @@ function DesktopSalesPerformance({
       <TabError message={screen.error} />
       {data ? (
         <>
-          <SalesPerformanceSummary
+          <SalesPerformanceTotals
             total={data.total ?? {}}
             netOfCommission={data.auctionAmount === "NET_OF_COMMISSION"}
           />
