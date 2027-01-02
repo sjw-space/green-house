@@ -195,11 +195,26 @@ body {
 /*
  * The list of a select in a box (CardFields), drawn like the box itself. Only where the browser
  * lets the page draw it, and only on wide screens: phones and other browsers keep the system list.
+ * `data-drawn` asks for the same outside a box (NativeSelect `drawn`).
  */
+@media screen and (width >= 64rem) {
+  select[data-drawn] {
+    padding-right: 2.25rem;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23344138' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6875rem center;
+    background-size: 1rem;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+}
+
 @supports (appearance: base-select) {
   @media screen and (width >= 64rem) {
     [data-slot="card-fields"] select,
-    [data-slot="card-fields"] select::picker(select) {
+    [data-slot="card-fields"] select::picker(select),
+    select[data-drawn],
+    select[data-drawn]::picker(select) {
       appearance: base-select;
     }
 
@@ -216,11 +231,13 @@ body {
     }
 
     /* The row draws its own arrow. */
-    [data-slot="card-fields"] select::picker-icon {
+    [data-slot="card-fields"] select::picker-icon,
+    select[data-drawn]::picker-icon {
       display: none;
     }
 
-    [data-slot="card-fields"] select::picker(select) {
+    [data-slot="card-fields"] select::picker(select),
+    select[data-drawn]::picker(select) {
       /* Below the field, above it only without room. The names line up with the chosen one. */
       position-try-order: normal;
       margin: 5px 0 5px -15px;
@@ -235,7 +252,20 @@ body {
       scrollbar-width: thin;
     }
 
-    [data-slot="card-fields"] select option {
+    select[data-drawn] {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    /* The border is on the select itself here, not on the row around it. */
+    select[data-drawn]::picker(select) {
+      margin-left: -3px;
+      min-width: calc(anchor-size(width) + 6px);
+    }
+
+    [data-slot="card-fields"] select option,
+    select[data-drawn] option {
       min-height: 34px;
       padding: 0 12px;
       line-height: 1.25rem;
@@ -245,24 +275,29 @@ body {
       outline: none;
     }
 
-    [data-slot="card-fields"] select option:checked {
+    [data-slot="card-fields"] select option:checked,
+    select[data-drawn] option:checked {
       background: var(--accent);
       font-weight: 600;
     }
 
-    [data-slot="card-fields"] select option[value=""] {
+    [data-slot="card-fields"] select option[value=""],
+    select[data-drawn] option[value=""] {
       color: var(--muted-foreground);
     }
 
-    [data-slot="card-fields"] select option:hover {
+    [data-slot="card-fields"] select option:hover,
+    select[data-drawn] option:hover {
       background: var(--panel);
     }
 
-    [data-slot="card-fields"] select option:focus-visible {
+    [data-slot="card-fields"] select option:focus-visible,
+    select[data-drawn] option:focus-visible {
       box-shadow: inset 0 0 0 1px var(--primary);
     }
 
-    [data-slot="card-fields"] select option::checkmark {
+    [data-slot="card-fields"] select option::checkmark,
+    select[data-drawn] option::checkmark {
       order: 1;
       width: 16px;
       height: 16px;

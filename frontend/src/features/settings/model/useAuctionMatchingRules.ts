@@ -12,13 +12,18 @@ import { settingsQueryKeys } from "./settingsQueryKeys";
 const endpoint = "/auction-matching-rules";
 const queryKey = settingsQueryKeys.auctionMatchingRules;
 
-export function useAuctionMatchingRules() {
-  const client = useQueryClient();
-  const rules = useQuery({
+export function useAuctionRules(enabled = true) {
+  return useQuery({
     queryKey,
     retry: false,
     queryFn: ({ signal }) => requestApi<AuctionRules>(endpoint, { signal }),
+    enabled,
   });
+}
+
+export function useAuctionMatchingRules() {
+  const client = useQueryClient();
+  const rules = useAuctionRules();
   const save = useMutation({
     mutationFn: (payload: AuctionRulesUpdate) =>
       requestApi<AuctionRules>(endpoint, {

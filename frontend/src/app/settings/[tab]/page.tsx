@@ -3,10 +3,9 @@ import { canManageOperations, getRequestUser } from "@/features/auth";
 import { SettingsRoutePage } from "@/features/settings";
 import {
   DEFAULT_SETTINGS_TAB,
-  isAdminOnlySettingsTab,
-  isProfileOnlySettingsTab,
   isSettingsTab,
   SETTINGS_ROUTE,
+  visibleSettingsTabs,
 } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +19,17 @@ export default async function Page({
   if (!isSettingsTab(tab)) notFound();
 
   const user = await getRequestUser().catch(() => null);
-  if (
-    (isAdminOnlySettingsTab(tab) && !canManageOperations(user)) ||
-    (isProfileOnlySettingsTab(tab) && !user?.displayName)
-  ) {
-    redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
-  }
+  const tabs = visibleSettingsTabs({
+    canManageOperations: canManageOperations(user),
+    hasProfile: Boolean(user?.displayName),
+  });
+  if (!tabs.includes(tab)) redirect(SETTINGS_ROUTE.tab(DEFAULT_SETTINGS_TAB));
 
   return (
-    <SettingsRoutePage activeTab={tab} username={user?.username ?? null} />
+    <SettingsRoutePage
+      activeTab={tab}
+      tabs={tabs}
+      username={user?.username ?? null}
+    />
   );
 }

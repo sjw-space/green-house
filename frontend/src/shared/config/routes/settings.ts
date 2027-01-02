@@ -44,11 +44,6 @@ export function isAdminOnlySettingsTab(tab: SettingsTab) {
   return SETTINGS_TABS[tab].adminOnly;
 }
 
-/** Tabs about the chosen profile; without profiles there is nothing to set. */
-export function isProfileOnlySettingsTab(tab: SettingsTab) {
-  return SETTINGS_TABS[tab].profileOnly;
-}
-
 export const SETTINGS_NAV_ITEMS = Object.entries(SETTINGS_TABS).map(
   ([tab, config]) => ({
     tab: tab as SettingsTab,
@@ -58,3 +53,15 @@ export const SETTINGS_NAV_ITEMS = Object.entries(SETTINGS_TABS).map(
     profileOnly: config.profileOnly,
   }),
 );
+
+/** The settings a user may open, in order. */
+export function visibleSettingsTabs(user: {
+  canManageOperations: boolean;
+  hasProfile: boolean;
+}): SettingsTab[] {
+  return SETTINGS_NAV_ITEMS.filter(
+    (item) =>
+      (!item.adminOnly || user.canManageOperations) &&
+      (!item.profileOnly || user.hasProfile),
+  ).map((item) => item.tab);
+}

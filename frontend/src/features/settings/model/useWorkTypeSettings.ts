@@ -30,12 +30,20 @@ function refreshWorkTypes(client: QueryClient) {
   ]);
 }
 
-export function useWorkTypeSettings() {
-  const client = useQueryClient();
-  const workTypes = useQuery({
+/** Every work type, also those not in use. */
+export function useSettingWorkTypes(enabled = true) {
+  return useQuery({
     queryKey: settingsQueryKeys.workTypes.list,
     queryFn: getSettingWorkTypes,
+    enabled,
   });
+}
+
+export type WorkTypeSettings = ReturnType<typeof useWorkTypeSettings>;
+
+export function useWorkTypeSettings() {
+  const client = useQueryClient();
+  const workTypes = useSettingWorkTypes();
   const metadata = useQuery({
     queryKey: settingsQueryKeys.workTypes.metadata,
     queryFn: getWorkTypeMetadata,
