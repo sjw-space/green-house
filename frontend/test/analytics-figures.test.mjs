@@ -20,10 +20,12 @@ const hooks = registerHooks({
     return nextResolve(file ?? target, context);
   },
 });
-const { salesPerformanceFigures } =
+const { salesPerformanceFigures, varietyStatsFigures } =
   await import("../src/features/analytics/lib/figures.ts");
 const { chartGenera, chartPoints, PARTIAL_MONTH_COLOR } =
   await import("../src/features/analytics/lib/salesPerformanceView.ts");
+const { varietyStatsChoices } =
+  await import("../src/features/analytics/lib/varietyStatsView.ts");
 hooks.deregister();
 
 const text = (figure) => `${figure.value}${figure.unit}`;
@@ -62,6 +64,56 @@ test("list figures without sales keep zero, and an unknown price has no unit", (
   assert.deepEqual(figures[0].notes, []);
 });
 
+test("statistics figures say what the auction numbers are counted from", () => {
+  const figures = varietyStatsFigures({
+    price: {
+      averageUnitPrice: 8240,
+      directAverageUnitPrice: 8610,
+      auctionAverageUnitPrice: null,
+      quantity: 990,
+      directQuantity: 990,
+      auctionQuantity: 0,
+    },
+    auction: {
+      total: {
+        lotCount: 28,
+        resultLotCount: 26,
+        soldOutLotCount: 24,
+        firstRoundSoldOutLotCount: 19,
+        averageDaysToSellOut: 2.4,
+        failedLotCount: 6,
+        failedRoundCount: 7,
+        partiallySoldRoundCount: 3,
+        unconfirmedFailureRoundCount: 0,
+      },
+    },
+  });
+  assert.deepEqual(figures.map(text), [
+    "8,240원",
+    "990분",
+    "73%",
+    "2.4일",
+    "7번",
+  ]);
+  assert.deepEqual(
+    figures.map((figure) => figure.notes),
+    [
+      ["일반 8,610"],
+      ["일반 990"],
+      ["출하 품목 26개 중 19개", "결과가 아직 없는 2개 제외"],
+      ["출하일부터 마지막 낙찰일까지 평균", "다 팔린 24개 기준"],
+      ["출하 품목 26개 중 6개에서", "일부만 팔림 3번"],
+    ],
+  );
+});
+
+test("statistics figures without auction results show no number", () => {
+  const figures = varietyStatsFigures({ auction: { total: { lotCount: 2 } } });
+  assert.deepEqual(figures.slice(2).map(text), ["-", "-", "-"]);
+  for (const figure of figures.slice(2))
+    assert.deepEqual(figure.notes, ["경매 결과가 없습니다"]);
+});
+
 test("the chart keeps every month and the ten largest of the rest", () => {
   const months = [
     { month: "2026-01", amount: 0 },
@@ -87,4 +139,19 @@ test("the chart keeps every month and the ten largest of the rest", () => {
   assert.deepEqual(chartGenera(rows, "AMOUNT"), [
     { label: "호접란", color: ranked[0].color },
   ]);
+});
+
+test("a choice without sales in the period still shows as chosen", () => {
+  const stats = { spec: "4.0", partnerId: "9" };
+  const data = {
+    specOptions: [{ spec: "3.0" }, { spec: null }],
+    partnerOptions: [{ partnerId: 1, partnerName: "봄날플라워" }],
+  };
+  assert.deepEqual(varietyStatsChoices(stats, data), {
+    specs: ["3.0", "-", "4.0"],
+    partners: [
+      { id: "1", name: "봄날플라워" },
+      { id: "9", name: "기간에 판매 없는 거래처" },
+    ],
+  });
 });

@@ -11,10 +11,11 @@ import {
   UNSPECIFIED_SPEC,
   type VarietyStatsRouteState,
 } from "../../lib/varietyStatsRouteState";
+import { varietyStatsChoices } from "../../lib/varietyStatsView";
 import type { VarietyStats } from "../../model/types";
 import { PeriodForm } from "../PeriodForm";
 
-export function VarietyStatsConditions({
+export function MobileVarietyStatsConditions({
   stats,
   data,
   loading,
@@ -29,30 +30,17 @@ export function VarietyStatsConditions({
 }) {
   const from = data?.range?.from ?? stats.from;
   const to = data?.range?.to ?? stats.to;
-  const specs = (data?.specOptions ?? []).map(
-    (option) => option.spec || UNSPECIFIED_SPEC,
-  );
-  const partners = (data?.partnerOptions ?? []).map((option) => ({
-    id: String(option.partnerId),
-    name: option.partnerName ?? "",
-  }));
-  // A choice kept from another period may have no sales here; it must still show as chosen.
-  if (stats.spec && !specs.includes(stats.spec)) specs.push(stats.spec);
-  if (
-    stats.partnerId &&
-    !partners.some((partner) => partner.id === stats.partnerId)
-  )
-    partners.push({ id: stats.partnerId, name: "기간에 판매 없는 거래처" });
+  const { specs, partners } = varietyStatsChoices(stats, data);
 
   return (
     <section
       aria-label="통계 조건"
       className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-white px-3 py-2"
     >
-      <div className="flex min-w-0 items-center gap-3 max-lg:w-full">
+      <div className="flex w-full min-w-0 items-center gap-3">
         <button
           type="button"
-          className="flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-input bg-white pr-3 pl-1.5 text-xs font-semibold hover:bg-muted max-lg:h-11 max-lg:text-sm"
+          className="flex h-11 shrink-0 items-center gap-0.5 rounded-md border border-input bg-white pr-3 pl-1.5 text-sm font-semibold hover:bg-muted"
           onClick={onClose}
         >
           <ChevronLeft size={16} aria-hidden="true" />
@@ -67,10 +55,10 @@ export function VarietyStatsConditions({
           ) : null}
         </h1>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-lg:grid max-lg:w-full max-lg:grid-cols-2 max-lg:gap-2">
+      <div className="grid w-full grid-cols-2 items-center gap-2">
         <Choice
           label="규격"
-          className="max-lg:col-span-2"
+          className="col-span-2"
           value={stats.spec}
           onChange={(spec) => onChange({ ...stats, spec })}
         >
@@ -107,7 +95,7 @@ export function VarietyStatsConditions({
       </div>
       <PeriodForm
         key={`${from}~${to}`}
-        className="max-lg:w-full lg:ml-auto"
+        className="w-full"
         appliedFrom={from}
         appliedTo={to}
         loading={loading}
@@ -139,7 +127,7 @@ function Choice({
     >
       <span className="shrink-0">{label}</span>
       <select
-        className="h-8 min-w-0 rounded-md border border-input bg-white px-2 text-sm font-normal text-foreground max-lg:h-11 max-lg:flex-1 max-lg:text-base lg:max-w-44"
+        className="h-11 min-w-0 flex-1 rounded-md border border-input bg-white px-2 text-base font-normal text-foreground"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
