@@ -1,27 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { House, WorkTargetPreview, WorkType } from "@/entities/farm/types";
 import { getSchedulableWorkTypes } from "@/entities/farm/workTypes";
 import {
   createCompletedWorkOperation,
   createInboundPottingPlansBatch,
   createWorkOperationsBatch,
-  getInboundPottingCandidates,
   previewWorkOperationTargets,
 } from "../../api/workRecordApi";
 import type {
-  InboundPottingCandidate,
   WorkOperationFormState,
   WorkTargetGroupChoice,
   WorkTargetPreviewPayload,
 } from "../types";
 import {
   buildCompletedRecordPayload,
-  buildTargetSummary,
+  buildWorkTitle,
   countAutoSplitWorks,
   createInitialWorkOperationForm,
   getSaveUnavailableReason,
+  getVisibleWorkDetails,
   type WorkRegistrationMode,
 } from "./workOperationRegistration";
 import {
@@ -29,7 +29,8 @@ import {
   buildWorkTargetSourceFromGroupChoice,
   farmWorkTargetSource,
 } from "../workTargetSource";
-import { getIncludedTargets, getRecordTargetIds } from "./targetSelection";
+import { getIncludedTargets } from "./targetSelection";
+import { inboundPottingCandidatesQueryOptions } from "../workRecordQueryOptions";
 import { getWorkTypeDefinition } from "../work-types/workTypeDefinition";
 import { deriveWorkTargetSelectionOptions } from "./workTargetSelectionOptions";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
@@ -96,19 +97,16 @@ export function useWorkOperationRegistration({
   );
   const [targetSelectorOpen, setTargetSelectorOpen] = useState(false);
   const [recordResultOpen, setRecordResultOpen] = useState(false);
-  const [targetScopeLabel, setTargetScopeLabel] = useState<string | null>(
-    targetLocked ? "선택한 난 묶음" : null,
-  );
-  const { bedZones, orchidGroups } = useMemo(
+  /** The name of a group, or `농장 전체`. Null for what was picked one by one. */
+  const [targetLabel, setTargetLabel] = useState<string | null>(null);
+  const { orchidGroups } = useMemo(
     () => deriveWorkTargetSelectionOptions(houses),
     [houses],
   );
-  const [inboundCandidates, setInboundCandidates] = useState<
-    InboundPottingCandidate[]
-  >([]);
-  const [inboundCandidatesAttempted, setInboundCandidatesAttempted] =
-    useState(false);
-  const [loading, setLoading] = useState(false);
+  const [targetsLoading, setTargetsLoading] = useState(false);
+  // Only the answer to the last choice counts, in whatever order they come.
+  const targetRequest = useRef(0);
+  const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const selectedWorkType = schedulableWorkTypes.find(
@@ -116,114 +114,69 @@ export function useWorkOperationRegistration({
   );
   const workTypeDefinition = getWorkTypeDefinition(selectedWorkType);
   const isInboundPotting = workTypeDefinition.targetSource === "INBOUND_RECORD";
-  const isDedicatedWorkflow = workTypeDefinition.workflow !== "GENERIC";
-  const includedTargets = useMemo(
-    () => getIncludedTargets(preview, excludedIds),
-    [excludedIds, preview],
-  );
-  const includedQuantity = includedTargets.reduce(
-    (sum, target) => sum + target.quantitySnapshot,
-    0,
-  );
-  const recordTargetIds = getRecordTargetIds(preview, excludedIds, manualIds);
-  const autoSplitWorkCount = countAutoSplitWorks({
-    inboundCandidates,
-    inboundRecordIds,
-    includedTargets,
-    isInboundPotting,
-    selectedWorkType,
+  const isStructureChange = workTypeDefinition.workflow !== "GENERIC";
+  const inboundQuery = useQuery({
+    ...inboundPottingCandidatesQueryOptions(),
+    enabled: isInboundPotting,
   });
+  const inboundTargets = useMemo(
+    () =>
+      (inboundQuery.data ?? []).filter((candidate) =>
+        inboundRecordIds.has(candidate.id),
+      ),
+    [inboundQuery.data, inboundRecordIds],
+  );
+  // The choice stays when the work type changes. Only the whole farm is not for every type: it is
+  // left out while such a type is chosen, and is back with the next one.
+  const farmNotAllowed = isStructureChange && form.sourceScopeType === "FARM";
+  const targetPreview = farmNotAllowed ? null : preview;
+  const includedTargets = useMemo(
+    () => getIncludedTargets(targetPreview, excludedIds),
+    [excludedIds, targetPreview],
+  );
+  const recordTargetIds = includedTargets.flatMap((target) =>
+    target.orchidGroupId == null ? [] : [target.orchidGroupId],
+  );
+  const targetCount = isInboundPotting
+    ? inboundTargets.length
+    : includedTargets.length;
+  const targetQuantity = isInboundPotting
+    ? inboundTargets.reduce(
+        (sum, item) =>
+          sum + (item.actualQuantity ?? item.estimatedQuantity ?? 0),
+        0,
+      )
+    : includedTargets.reduce((sum, target) => sum + target.quantitySnapshot, 0);
   const saveUnavailableReason = getSaveUnavailableReason({
     form,
-    inboundRecordIds,
-    includedTargets,
-    isInboundPotting,
-    loading,
-    preview,
-    recordTargetIds,
     registrationMode,
     selectedWorkType,
+    targetCount,
+    targetsLoading: isInboundPotting ? inboundQuery.isFetching : targetsLoading,
   });
-  const targetSummary = buildTargetSummary({
-    excludedIds,
-    inboundCandidates,
-    inboundRecordIds,
-    isInboundPotting,
-    manualIds,
-    orchidGroups,
-    preview,
-    targetScopeLabel,
-  });
-  useEffect(() => {
-    if (!isInboundPotting || inboundCandidatesAttempted) return;
-    let cancelled = false;
-    void getInboundPottingCandidates()
-      .then((candidates) => {
-        if (!cancelled) {
-          setInboundCandidates(candidates);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : "포트 작업 대상 목록을 불러오지 못했습니다.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setInboundCandidatesAttempted(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [inboundCandidatesAttempted, isInboundPotting]);
 
-  function updateForm<K extends keyof WorkOperationFormState>(
-    field: K,
-    value: WorkOperationFormState[K],
-  ) {
-    if (field !== "workTypeId") setIsDirty(true);
+  function updateForm<K extends WorkFormField>(field: K, value: string) {
+    setIsDirty(true);
     setForm((current) => ({ ...current, [field]: value }));
-    if (field === "workTypeId") {
-      const workType = schedulableWorkTypes.find(
-        (candidate) => String(candidate.id) === value,
-      );
-      const definition = getWorkTypeDefinition(workType);
-      setForm((current) => ({
-        ...current,
-        workTypeId: String(value),
-        title: workType ? `${workType.name} 작업` : current.title,
-        sourceScopeType:
-          definition.targetSource === "INBOUND_RECORD"
-            ? "INBOUND_RECORD_SELECTION"
-            : "MANUAL_SELECTION",
-      }));
-      if (!targetLocked) setPreview(null);
-      setExcludedIds(new Set());
-      setManualIds(targetLocked ? new Set(presetOrchidGroupIds) : new Set());
-      setInboundRecordIds(new Set());
-      setTargetScopeLabel(targetLocked ? "선택한 난 묶음" : null);
-      setRegistrationMode(
-        definition.recordSupported && definition.category != null
-          ? "RECORD"
-          : "PLAN",
-      );
-    } else if (
-      field === "sourceScopeType" ||
-      field === "derivedGroupKey" ||
-      field === "collectionId"
-    ) {
-      setPreview(null);
-      setExcludedIds(new Set());
-    }
+  }
+
+  /** The targets stay. */
+  function selectWorkType(workType: WorkType) {
+    if (workType.id === selectedWorkType?.id) return;
+    const groupLabel = isGroupScope(form.sourceScopeType) ? targetLabel : null;
+    setErrorMessage(null);
+    setForm((current) => ({
+      ...current,
+      workTypeId: String(workType.id),
+      title: buildWorkTitle(workType, groupLabel),
+    }));
+    setRegistrationMode("RECORD");
   }
 
   async function loadPreview() {
     const targetSource = buildWorkTargetSourceFromForm(form, manualIds);
     if (!targetSource) return;
-    await loadTargetPreview(targetSource, "대상을 확인하지 못했습니다.");
+    await loadTargetPreview(targetSource);
   }
 
   async function selectFarmTarget() {
@@ -233,14 +186,20 @@ export function useWorkOperationRegistration({
       sourceScopeType: "FARM",
       derivedGroupKey: "",
       collectionId: "",
+      title: titleWithoutGroup(current),
     }));
     setManualIds(new Set());
-    setTargetScopeLabel("농장 전체");
-    setExcludedIds(new Set());
-    await loadTargetPreview(
-      farmWorkTargetSource(),
-      "농장 전체 대상을 확인하지 못했습니다.",
-    );
+    setTargetLabel("농장 전체");
+    await loadTargetPreview(farmWorkTargetSource());
+  }
+
+  /** A title made from the name of a group does not outlive the group. */
+  function titleWithoutGroup(current: WorkOperationFormState) {
+    return selectedWorkType &&
+      targetLabel &&
+      current.title === buildWorkTitle(selectedWorkType, targetLabel)
+      ? buildWorkTitle(selectedWorkType, null)
+      : current.title;
   }
 
   function confirmInboundTargets(selectedIds: Set<number>) {
@@ -255,7 +214,7 @@ export function useWorkOperationRegistration({
   ) {
     setIsDirty(true);
     setManualIds(selectedIds);
-    setTargetScopeLabel(groupChoice?.label ?? null);
+    setTargetLabel(groupChoice?.label ?? null);
     const targetSource = buildWorkTargetSourceFromGroupChoice(
       groupChoice,
       selectedIds,
@@ -274,13 +233,11 @@ export function useWorkOperationRegistration({
           : "",
       title:
         groupChoice && selectedWorkType
-          ? `${groupChoice.label} ${selectedWorkType.name}`
-          : current.title,
+          ? buildWorkTitle(selectedWorkType, groupChoice.label)
+          : titleWithoutGroup(current),
     }));
-    setPreview(null);
-    setExcludedIds(new Set());
     setTargetSelectorOpen(false);
-    void loadTargetPreview(targetSource, "작업 대상을 확인하지 못했습니다.");
+    void loadTargetPreview(targetSource);
   }
 
   function toggleExcluded(id: number) {
@@ -293,14 +250,9 @@ export function useWorkOperationRegistration({
     });
   }
 
-  function changeRegistrationMode(mode: WorkRegistrationMode) {
-    setRegistrationMode(mode);
-  }
-
   async function saveOperation() {
-    if (!selectedWorkType) return;
+    if (!selectedWorkType || targetCount === 0) return;
     if (registrationMode === "RECORD") {
-      if (!isInboundPotting && recordTargetIds.length === 0) return;
       if (workTypeDefinition.recordResult) {
         setRecordResultOpen(true);
         return;
@@ -319,14 +271,13 @@ export function useWorkOperationRegistration({
       return;
     }
     if (isInboundPotting) {
-      if (inboundRecordIds.size === 0) return;
       await runSave(
         () =>
           createInboundPottingPlansBatch({
             title: form.title.trim(),
             plannedStartDate: form.plannedStartDate,
             plannedEndDate: form.plannedEndDate || null,
-            inboundRecordIds: [...inboundRecordIds],
+            inboundRecordIds: inboundTargets.map((target) => target.id),
             worker: form.worker.trim() || null,
             memo: form.memo.trim() || null,
           }),
@@ -334,7 +285,7 @@ export function useWorkOperationRegistration({
       );
       return;
     }
-    if (!preview || includedTargets.length === 0) return;
+    if (!targetPreview) return;
     const targetSource = buildWorkTargetSourceFromForm(form, manualIds);
     if (!targetSource) return;
     await runSave(async () => {
@@ -346,14 +297,10 @@ export function useWorkOperationRegistration({
           title: form.title.trim(),
           plannedStartDate: form.plannedStartDate,
           plannedEndDate: form.plannedEndDate || null,
-          details: {
-            materialName: form.materialName.trim() || null,
-            dilutionRatio: form.dilutionRatio.trim() || null,
-            quantity: form.quantity.trim() || null,
-          },
+          details: getVisibleWorkDetails(form, selectedWorkType),
           worker: form.worker.trim() || null,
           memo: form.memo.trim() || null,
-          excludedOrchidGroupIds: preview.targets.flatMap((target) =>
+          excludedOrchidGroupIds: targetPreview.targets.flatMap((target) =>
             target.orchidGroupId != null &&
             excludedIds.has(target.orchidGroupId)
               ? [target.orchidGroupId]
@@ -367,19 +314,25 @@ export function useWorkOperationRegistration({
     }, "작업을 저장하지 못했습니다.");
   }
 
-  async function loadTargetPreview(
-    payload: WorkTargetPreviewPayload,
-    fallbackMessage: string,
-  ) {
-    setLoading(true);
+  /** The targets before these are gone at once, so that they are never taken for the new ones. */
+  async function loadTargetPreview(payload: WorkTargetPreviewPayload) {
+    const request = ++targetRequest.current;
+    setPreview(null);
+    setExcludedIds(new Set());
+    setTargetsLoading(true);
     setErrorMessage(null);
     try {
-      setPreview(await previewWorkOperationTargets(payload));
-      setExcludedIds(new Set());
+      const loaded = await previewWorkOperationTargets(payload);
+      if (request === targetRequest.current) setPreview(loaded);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : fallbackMessage);
+      if (request === targetRequest.current)
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "작업 대상을 불러오지 못했습니다.",
+        );
     } finally {
-      setLoading(false);
+      if (request === targetRequest.current) setTargetsLoading(false);
     }
   }
 
@@ -387,7 +340,7 @@ export function useWorkOperationRegistration({
     save: () => Promise<unknown>,
     fallbackMessage: string,
   ) {
-    setLoading(true);
+    setSaving(true);
     setErrorMessage(null);
     try {
       await save();
@@ -396,34 +349,34 @@ export function useWorkOperationRegistration({
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : fallbackMessage);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   }
 
   return {
-    autoSplitWorkCount,
-    bedZones,
-    canPreview: buildWorkTargetSourceFromForm(form, manualIds) != null,
+    autoSplitWorkCount: countAutoSplitWorks(
+      isInboundPotting ? inboundTargets : includedTargets,
+      selectedWorkType,
+    ),
     closeRecordResult: () => setRecordResultOpen(false),
     closeTargetSelector: () => setTargetSelectorOpen(false),
     confirmInboundTargets,
     confirmManualTargets,
     errorMessage,
     excludedIds,
+    farmNotAllowed,
     form,
-    inboundCandidates,
+    inboundCandidates: inboundQuery.data ?? [],
     inboundRecordIds,
-    includedQuantity,
+    inboundTargets,
     includedTargets,
-    isDedicatedWorkflow,
-    isInboundPotting,
     isDirty,
-    loading,
+    isInboundPotting,
+    isStructureChange,
     manualIds,
     openTargetSelector: () => setTargetSelectorOpen(true),
-    optionsLoading: isInboundPotting && !inboundCandidatesAttempted,
     orchidGroups,
-    preview,
+    preview: targetPreview,
     recordResultKind: workTypeDefinition.recordResult,
     recordResultOpen,
     recordSaved: () => {
@@ -432,17 +385,46 @@ export function useWorkOperationRegistration({
     },
     recordTargetIds,
     registrationMode,
+    /** Loads the targets again after they could not be loaded. Null when there is nothing to load. */
+    retryTargets: isInboundPotting
+      ? inboundQuery.isError
+        ? () => void inboundQuery.refetch()
+        : null
+      : !farmNotAllowed &&
+          !preview &&
+          buildWorkTargetSourceFromForm(form, manualIds)
+        ? () => void loadPreview()
+        : null,
     saveOperation,
     saveUnavailableReason,
+    saving,
     schedulableWorkTypes,
     selectFarmTarget,
+    selectWorkType,
     selectedWorkType,
-    setRegistrationMode: changeRegistrationMode,
-    targetSelectorOpen,
+    setRegistrationMode,
+    targetCount,
+    targetLabel: isInboundPotting || farmNotAllowed ? null : targetLabel,
     targetLocked,
-    targetSummary,
+    targetQuantity,
+    targetSelectorOpen,
+    targetsError: isInboundPotting
+      ? (inboundQuery.error?.message ?? null)
+      : null,
+    targetsLoading: isInboundPotting ? inboundQuery.isFetching : targetsLoading,
     toggleExcluded,
     updateForm,
-    loadPreview,
   };
+}
+
+export type WorkRegistration = ReturnType<typeof useWorkOperationRegistration>;
+
+/** What is typed in, apart from the work type and the targets. */
+type WorkFormField = Exclude<
+  keyof WorkOperationFormState,
+  "workTypeId" | "sourceScopeType" | "derivedGroupKey" | "collectionId"
+>;
+
+function isGroupScope(scope: WorkOperationFormState["sourceScopeType"]) {
+  return scope === "DERIVED_GROUP" || scope === "USER_COLLECTION";
 }

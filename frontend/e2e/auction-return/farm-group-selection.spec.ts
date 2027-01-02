@@ -288,6 +288,20 @@ test("work keeps manual multi-selection and user-group selection in the shared d
           workflow: "GENERIC",
           targetSource: "ORCHID_GROUP",
         },
+        {
+          id: 2,
+          code: "DISCARD",
+          name: "폐기",
+          template: "DISCARD",
+          defaultType: true,
+          systemType: false,
+          active: true,
+          sortOrder: 2,
+          settingsEditable: true,
+          registrationModes: ["PLAN", "RECORD"],
+          workflow: "DISCARD",
+          targetSource: "ORCHID_GROUP",
+        },
       ]),
     ),
   );
@@ -323,15 +337,48 @@ test("work keeps manual multi-selection and user-group selection in the shared d
       ]),
     ),
   );
+  let previews = 0;
+  await page.route("**/api/work-operations/target-preview", (route) => {
+    previews += 1;
+    if (previews === 1) return route.fulfill({ status: 500, json: {} });
+    const { sourceScopeType, sourceOrchidGroupIds } = route
+      .request()
+      .postDataJSON();
+    const groups =
+      sourceScopeType === "FARM"
+        ? selectionGroups
+        : sourceScopeType === "MANUAL_SELECTION"
+          ? selectionGroups.filter(({ id }) =>
+              sourceOrchidGroupIds.includes(id),
+            )
+          : selectionGroups.slice(0, 2);
+    return route.fulfill(
+      send({
+        orchidGroupCount: groups.length,
+        totalQuantity: groups.reduce((sum, { quantity }) => sum + quantity, 0),
+        targets: groups.map((group) => ({
+          id: null,
+          orchidGroupId: group.id,
+          varietyName: group.varietyName,
+          quantitySnapshot: group.quantity,
+          ageYearSnapshot: group.ageYear,
+          potSizeSnapshot: group.potSize,
+          locationSnapshot: group,
+          resultOrchidGroupIds: [],
+          availableActions: [],
+        })),
+      }),
+    );
+  });
   await page.goto("/work-records");
   await expect(async () => {
     await page.getByRole("button", { name: "작업 등록", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "작업 대상 확인", exact: true }),
+      page.getByRole("button", { name: "대상 선택", exact: true }),
     ).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15000 });
   const opener = page.getByRole("button", {
-    name: "작업 대상 확인",
+    name: "대상 선택",
     exact: true,
   });
   await opener.first().click();
@@ -349,7 +396,15 @@ test("work keeps manual multi-selection and user-group selection in the shared d
     .click();
   await expect(dialog.getByText("2묶음 200분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
-  await expect(opener).toBeVisible();
+  const form = page.getByRole("dialog", { name: "작업 등록", exact: true });
+  const targets = form.getByRole("region", { name: "작업 대상", exact: true });
+  // Nothing can be saved until the targets are there to be seen.
+  const save = form.getByRole("button", { name: "메모 기록 저장" });
+  await expect(targets.getByText("대상을 불러오지 못했습니다.")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await targets.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(targets.getByRole("status")).toHaveText("2묶음 · 200분");
+  await expect(save).toBeEnabled();
   await opener.first().click();
   await dialog
     .getByRole("button", { name: "선택 초기화", exact: true })
@@ -365,13 +420,36 @@ test("work keeps manual multi-selection and user-group selection in the shared d
     .click();
   await expect(dialog.getByText("2묶음 150분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
+  await expect(targets.getByRole("status")).toHaveText(
+    "선택 테스트 그룹 · 2묶음 · 150분",
+  );
+  // The targets stay when the work type changes, with the one that was left out.
+  const types = form.getByRole("group", { name: "작업 유형", exact: true });
+  await targets.getByRole("checkbox").first().uncheck();
+  const kept = await targets.getByRole("status").innerText();
+  expect(kept).toContain("선택 테스트 그룹 · 1묶음");
+  await types.getByRole("button", { name: "폐기", exact: true }).click();
+  await expect(targets.getByRole("status")).toHaveText(kept);
+  await expect(targets.getByRole("checkbox").first()).not.toBeChecked();
   await expect(
-    page.getByText("선택 테스트 그룹", { exact: true }),
-  ).toBeVisible();
+    form.getByRole("button", { name: "다음: 결과 입력", exact: true }),
+  ).toBeEnabled();
+  await types.getByRole("button", { name: "메모", exact: true }).click();
+  await expect(targets.getByRole("status")).toHaveText(kept);
+  await expect(
+    form.getByRole("textbox", { name: "작업명", exact: true }),
+  ).toHaveValue("선택 테스트 그룹 메모");
+  // The whole farm is not for a type that changes the groups, and is back with the next type.
+  await targets.getByRole("button", { name: "농장 전체", exact: true }).click();
+  await expect(targets.getByRole("status")).toContainText("농장 전체 · ");
+  await types.getByRole("button", { name: "폐기", exact: true }).click();
+  await expect(targets.getByText(/농장 전체를 한 번에 고를 수/)).toBeVisible();
+  await expect(
+    form.getByRole("button", { name: "다음: 결과 입력", exact: true }),
+  ).toBeDisabled();
+  await types.getByRole("button", { name: "메모", exact: true }).click();
+  await expect(targets.getByRole("status")).toContainText("농장 전체 · ");
   await opener.first().click();
-  await dialog
-    .getByRole("button", { name: "선택 초기화", exact: true })
-    .click();
   await dialog
     .getByRole("textbox", { name: "난 묶음 검색", exact: true })
     .fill("수납 테스트 품종");
@@ -380,7 +458,7 @@ test("work keeps manual multi-selection and user-group selection in the shared d
     .click();
   await expect(dialog.getByText("2묶음 150분", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "대상 확정", exact: true }).click();
-  await expect(
-    page.getByText("수납 테스트 품종", { exact: true }),
-  ).toBeVisible();
+  await expect(targets.getByRole("status")).toHaveText(
+    "수납 테스트 품종 · 2묶음 · 150분",
+  );
 });

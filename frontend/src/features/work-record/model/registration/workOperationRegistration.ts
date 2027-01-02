@@ -1,25 +1,22 @@
-import type {
-  OrchidGroup,
-  WorkOperationTarget,
-  WorkTargetPreview,
-  WorkType,
-} from "@/entities/farm/types";
-import { isVisibleWorkRecordField } from "@/entities/farm/workTypes";
+import type { WorkType } from "@/entities/farm/types";
+import {
+  isVisibleWorkRecordField,
+  type WorkRecordField,
+} from "@/entities/farm/workTypes";
 import type {
   CompletedWorkOperationPayload,
-  InboundPottingCandidate,
   WorkOperationFormState,
 } from "../types";
 import { getWorkTypeDefinition } from "../work-types/workTypeDefinition";
-import { getIncludedTargets } from "./targetSelection";
 
 export type WorkRegistrationMode = "RECORD" | "PLAN";
 
-type WorkTargetSummary = {
-  title: string;
-  metrics: string;
-  location: string;
-};
+/** Named after the group it is for, when the targets are a group. */
+export function buildWorkTitle(workType: WorkType, groupLabel: string | null) {
+  return groupLabel
+    ? `${groupLabel} ${workType.name}`
+    : `${workType.name} 작업`;
+}
 
 export function createInitialWorkOperationForm(
   businessDate: string,
@@ -30,7 +27,7 @@ export function createInitialWorkOperationForm(
     sourceScopeType: "MANUAL_SELECTION",
     derivedGroupKey: "",
     collectionId: "",
-    title: workType ? `${workType.name} 작업` : "기간 작업",
+    title: workType ? buildWorkTitle(workType, null) : "기간 작업",
     plannedStartDate: businessDate,
     plannedEndDate: "",
     materialName: "",
@@ -43,170 +40,72 @@ export function createInitialWorkOperationForm(
 
 export function getSaveUnavailableReason({
   form,
-  inboundRecordIds,
-  includedTargets,
-  isInboundPotting,
-  loading,
-  preview,
-  recordTargetIds,
   registrationMode,
   selectedWorkType,
+  targetCount,
+  targetsLoading,
 }: {
   form: WorkOperationFormState;
-  inboundRecordIds: Set<number>;
-  includedTargets: WorkOperationTarget[];
-  isInboundPotting: boolean;
-  loading: boolean;
-  preview: WorkTargetPreview | null;
-  recordTargetIds: number[];
   registrationMode: WorkRegistrationMode;
   selectedWorkType?: WorkType;
+  targetCount: number;
+  targetsLoading: boolean;
 }) {
-  if (loading) return "처리 중입니다.";
-  if (!selectedWorkType) return "작업 유형을 선택해주세요.";
-  const definition = getWorkTypeDefinition(selectedWorkType);
-  if (registrationMode === "RECORD" && !definition.recordSupported)
-    return "이 작업 유형은 작업 기록을 지원하지 않습니다.";
-  if (registrationMode === "PLAN" && !definition.planSupported)
-    return "이 작업 유형은 작업 계획을 지원하지 않습니다.";
-  if (definition.workflow === "GENERIC" && !form.title.trim())
-    return "작업명을 입력해주세요.";
-  if (!form.plannedStartDate) return "작업일 또는 시작일을 입력해주세요.";
-  if (isInboundPotting) {
-    return inboundRecordIds.size === 0
-      ? "포트 작업할 입고 기록을 선택해주세요."
-      : null;
-  }
-  if (registrationMode === "PLAN" && !preview)
-    return "대상 선택 후 실제 대상을 미리보기해주세요.";
-  if (registrationMode === "PLAN" && includedTargets.length === 0)
-    return "포함할 난 묶음을 하나 이상 선택해주세요.";
-  if (registrationMode === "RECORD" && recordTargetIds.length === 0)
-    return "기록할 난 묶음을 하나 이상 선택해주세요.";
+  if (!selectedWorkType) return "작업 유형을 고르면 저장할 수 있습니다.";
+  const { recordResult, targetSource, workflow } =
+    getWorkTypeDefinition(selectedWorkType);
+  const then =
+    registrationMode === "RECORD" && recordResult
+      ? "결과를 입력할 수 있습니다."
+      : "저장할 수 있습니다.";
+  if (targetsLoading) return "대상을 불러오는 중입니다.";
+  if (targetCount === 0)
+    return targetSource === "INBOUND_RECORD"
+      ? `입고 기록을 고르면 ${then}`
+      : `난 묶음을 고르면 ${then}`;
+  if (workflow === "GENERIC" && !form.title.trim())
+    return `작업명을 입력하면 ${then}`;
+  if (!form.plannedStartDate)
+    return registrationMode === "RECORD"
+      ? `작업일을 입력하면 ${then}`
+      : `시작일을 입력하면 ${then}`;
   return null;
 }
 
-export function buildTargetSummary({
-  excludedIds,
-  inboundCandidates,
-  inboundRecordIds,
-  isInboundPotting,
-  manualIds,
-  orchidGroups,
-  preview,
-  targetScopeLabel,
-}: {
-  excludedIds: Set<number>;
-  inboundCandidates: InboundPottingCandidate[];
-  inboundRecordIds: Set<number>;
-  isInboundPotting: boolean;
-  manualIds: Set<number>;
-  orchidGroups: OrchidGroup[];
-  preview: WorkTargetPreview | null;
-  targetScopeLabel: string | null;
-}): WorkTargetSummary {
-  if (isInboundPotting) {
-    const selected = inboundCandidates.filter((candidate) =>
-      inboundRecordIds.has(candidate.id),
-    );
-    const quantity = selected.reduce(
-      (sum, item) => sum + (item.actualQuantity ?? item.estimatedQuantity ?? 0),
-      0,
-    );
-    return {
-      title:
-        selected.length > 0
-          ? `입고 포트 대상 · ${selected[0]?.varietyName ?? "품종 미지정"}`
-          : "포트 작업할 유리병 모종 입고 기록을 선택하세요.",
-      metrics:
-        selected.length > 0
-          ? `입고 기록 ${selected.length}건 · 총 ${quantity.toLocaleString()}개`
-          : "대상 선택이 필요합니다.",
-      location: selected
-        .map((item) => item.tempLocation)
-        .filter(Boolean)
-        .slice(0, 3)
-        .join(" / "),
-    };
-  }
-
-  const includedTargets = getIncludedTargets(preview, excludedIds);
-  if (manualIds.size === 0) {
-    if (targetScopeLabel && preview) {
-      const quantity = includedTargets.reduce(
-        (sum, target) => sum + target.quantitySnapshot,
-        0,
-      );
-      return {
-        title: targetScopeLabel,
-        metrics: `난 묶음 ${includedTargets.length}개 · 총 ${quantity.toLocaleString()}분`,
-        location: "",
-      };
-    }
-    return {
-      title: "동, 다이, 구역 또는 개별 난 묶음을 선택하세요.",
-      metrics: "대상 선택이 필요합니다.",
-      location: "",
-    };
-  }
-
-  const selectedGroups = orchidGroups.filter((group) =>
-    manualIds.has(group.id),
-  );
-  const groups = preview
-    ? selectedGroups.filter((group) =>
-        includedTargets.some((target) => target.orchidGroupId === group.id),
-      )
-    : selectedGroups;
-  const houseCounts = [...groupByHouse(groups).entries()]
-    .sort(([left], [right]) => left - right)
-    .map(([houseNumber, count]) => `${houseNumber}동 ${count}개`)
-    .join(" / ");
-  const totalQuantity = groups.reduce((sum, group) => sum + group.quantity, 0);
-  const zoneCount = new Set(groups.map((group) => group.bedZoneId)).size;
-  const first = groups[0];
-  return {
-    title: targetScopeLabel
-      ? targetScopeLabel
-      : first
-        ? `${first.varietyName} · ${first.ageYear ?? "-"}년생 · ${first.potSize ?? "-"}`
-        : "직접 선택",
-    metrics: `난 묶음 ${groups.length}개 · 총 ${totalQuantity.toLocaleString()}분 · ${zoneCount}개 구역`,
-    location: houseCounts,
-  };
+/** Work that changes the groups is saved as one work for each variety. */
+export function countAutoSplitWorks(
+  targets: { varietyId?: number | null; varietyName: string }[],
+  selectedWorkType?: WorkType,
+) {
+  if (getWorkTypeDefinition(selectedWorkType).workflow === "GENERIC") return 0;
+  return new Set(
+    targets.map(({ varietyId, varietyName }) =>
+      varietyId == null ? `name:${varietyName}` : `id:${varietyId}`,
+    ),
+  ).size;
 }
 
-export function countAutoSplitWorks({
-  inboundCandidates,
-  inboundRecordIds,
-  includedTargets,
-  isInboundPotting,
-  selectedWorkType,
-}: {
-  inboundCandidates: InboundPottingCandidate[];
-  inboundRecordIds: Set<number>;
-  includedTargets: WorkOperationTarget[];
-  isInboundPotting: boolean;
-  selectedWorkType?: WorkType;
-}) {
-  if (isInboundPotting) {
-    return new Set(
-      inboundCandidates
-        .filter((candidate) => inboundRecordIds.has(candidate.id))
-        .map((candidate) =>
-          candidate.varietyId == null
-            ? `name:${candidate.varietyName}`
-            : `id:${candidate.varietyId}`,
-        ),
-    ).size;
-  }
-  if (
-    getWorkTypeDefinition(selectedWorkType).recordResult !== "STRUCTURE_CHANGE"
-  ) {
-    return 0;
-  }
-  return new Set(includedTargets.map((target) => `name:${target.varietyName}`))
-    .size;
+/** Work that changes the groups takes its amounts with the result instead. */
+export function isWorkFieldShown(workType: WorkType, field: WorkRecordField) {
+  return (
+    isVisibleWorkRecordField(workType.template, field) &&
+    (field !== "quantity" ||
+      getWorkTypeDefinition(workType).workflow === "GENERIC")
+  );
+}
+
+/** Without what was typed for another work type and is out of sight now. */
+export function getVisibleWorkDetails(
+  form: WorkOperationFormState,
+  workType: WorkType,
+) {
+  const shown = (field: "materialName" | "dilutionRatio" | "quantity") =>
+    isWorkFieldShown(workType, field) ? form[field].trim() || null : null;
+  return {
+    materialName: shown("materialName"),
+    dilutionRatio: shown("dilutionRatio"),
+    quantity: shown("quantity"),
+  };
 }
 
 export function buildCompletedRecordPayload(
@@ -214,33 +113,12 @@ export function buildCompletedRecordPayload(
   orchidGroupIds: number[],
   workType: WorkType,
 ): CompletedWorkOperationPayload {
-  const template = workType.template;
   return {
     workTypeId: workType.id,
     workDate: form.plannedStartDate,
     orchidGroupIds,
-    materialName: isVisibleWorkRecordField(template, "materialName")
-      ? form.materialName.trim() || null
-      : null,
-    dilutionRatio: isVisibleWorkRecordField(template, "dilutionRatio")
-      ? form.dilutionRatio.trim() || null
-      : null,
-    quantity: isVisibleWorkRecordField(template, "quantity")
-      ? form.quantity.trim() || null
-      : null,
-    worker: isVisibleWorkRecordField(template, "worker")
-      ? form.worker.trim() || null
-      : null,
-    memo: isVisibleWorkRecordField(template, "memo")
-      ? form.memo.trim() || null
-      : null,
+    ...getVisibleWorkDetails(form, workType),
+    worker: form.worker.trim() || null,
+    memo: form.memo.trim() || null,
   };
-}
-
-function groupByHouse(groups: OrchidGroup[]) {
-  const counts = new Map<number, number>();
-  groups.forEach((group) => {
-    counts.set(group.houseNumber, (counts.get(group.houseNumber) ?? 0) + 1);
-  });
-  return counts;
 }

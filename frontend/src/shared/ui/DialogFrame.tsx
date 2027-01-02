@@ -512,11 +512,14 @@ export function DialogList({
 export function DialogTable({
   className,
   stickyHead = false,
+  scroll = false,
   children,
 }: {
   className?: string;
   /** For a long table that is all of the window: the window scrolls, and the head stays. */
   stickyHead?: boolean;
+  /** In a column of a `fill` window: the table scrolls in the height that is left, under its head. */
+  scroll?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -525,13 +528,16 @@ export function DialogTable({
       className={
         stickyHead
           ? "-mt-4 max-lg:-mt-3"
-          : "table-scroll min-w-0 overflow-x-auto"
+          : cn(
+              "table-scroll min-w-0",
+              scroll ? "min-h-0 overflow-auto" : "overflow-x-auto",
+            )
       }
     >
       <table
         className={cn(
           "w-full border-separate border-spacing-0 text-left text-sm [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:px-3 [&_:is(td,th):first-child]:pl-0 [&_:is(td,th):last-child]:pr-0 [&_tbody_:is(td,th)]:h-9 [&_tbody_:is(td,th)]:tabular-nums [&_thead_:is(td,th)]:h-7.5 [&_thead_:is(td,th)]:text-meta [&_thead_:is(td,th)]:font-normal [&_thead_:is(td,th)]:whitespace-nowrap [&_thead_:is(td,th)]:text-label",
-          stickyHead &&
+          (stickyHead || scroll) &&
             "[&_thead_:is(td,th)]:sticky [&_thead_:is(td,th)]:top-0 [&_thead_:is(td,th)]:z-1 [&_thead_:is(td,th)]:bg-white",
           className,
         )}

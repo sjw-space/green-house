@@ -10,6 +10,11 @@ export const workRecordQueryKeys = {
     houses: farmMutationQueryKeys.workReferenceHouses,
   },
   registration: {
+    inboundPottingCandidates: [
+      "workRecords",
+      "registration",
+      "inboundPottingCandidates",
+    ] as const,
     presetTargets: (orchidGroupIds: readonly number[]) =>
       [
         "workRecords",
