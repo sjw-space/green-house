@@ -43,10 +43,9 @@ const SERIES = [
 const SYNC_ID = "variety-price-weeks";
 // rem이라 글자 크기 설정을 따라간다.
 const TICK = { fontSize: "0.8125rem", fill: "#5f6c63" };
-const COMPACT_TICK = { fontSize: 11 };
 // 두 차트의 가로축을 맞추려고 같은 너비를 쓴다.
 const AXIS_WIDTH = 60;
-const COMPACT_AXIS_WIDTH = 52;
+const COMPACT_AXIS_WIDTH = 46;
 const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 };
 // 맨 아래 단가 눈금의 글자가 잘리지 않을 여백.
 const PRICE_MARGIN = { ...MARGIN, bottom: 8 };
@@ -95,27 +94,18 @@ export function VarietyPriceTrend({
   weeks: VarietyPriceWeek[];
   from: string;
   to: string;
-  /** 휴대폰: 높이를 정해 두고 범례를 차트 위에 쓴다. */
+  /** 휴대폰: 높이를 정해 둔다. */
   compact?: boolean;
 }) {
   if (weeks.length === 0) return <EmptyStats>판매가 없습니다.</EmptyStats>;
   const withYear = spansMultipleYears(from, to);
   const shown = shownSeries(weeks);
-  const tick = compact ? COMPACT_TICK : TICK;
   const axisWidth = compact ? COMPACT_AXIS_WIDTH : AXIS_WIDTH;
   const dense = weeks.length > 26;
   const busiest = Math.max(1, ...weeks.map((week) => week.quantity ?? 0));
 
   return (
-    <figure
-      className={cn("flex flex-col", compact ? "gap-1" : "min-h-0 flex-1")}
-    >
-      {compact ? (
-        <figcaption className="flex flex-wrap items-center gap-x-3 text-xs text-foreground-subtle">
-          <PriceTrendLegend weeks={weeks} />
-          <span className="ml-auto text-muted-foreground">{TREND_NOTE}</span>
-        </figcaption>
-      ) : null}
+    <figure className={cn("flex flex-col", !compact && "min-h-0 flex-1")}>
       <div className={compact ? "h-44" : "min-h-0 flex-1"}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={weeks} syncId={SYNC_ID} margin={PRICE_MARGIN}>
@@ -129,7 +119,7 @@ export function VarietyPriceTrend({
             <YAxis
               domain={["auto", "auto"]}
               interval={0}
-              tick={tick}
+              tick={TICK}
               tickFormatter={(value: number) => formatNumber(value)}
               tickLine={false}
               axisLine={false}
@@ -171,14 +161,14 @@ export function VarietyPriceTrend({
           <BarChart data={weeks} syncId={SYNC_ID} margin={MARGIN}>
             <XAxis
               dataKey="weekStart"
-              tick={tick}
+              tick={TICK}
               tickLine={false}
               interval={compact ? "preserveEnd" : "equidistantPreserveStart"}
               minTickGap={8}
               tickFormatter={(value: string) => weekLabel(value, withYear)}
             />
             <YAxis
-              tick={tick}
+              tick={TICK}
               tickFormatter={(value: number) => formatNumber(value)}
               domain={[0, busiest]}
               ticks={[0, busiest]}
@@ -197,11 +187,9 @@ export function VarietyPriceTrend({
           </BarChart>
         </ResponsiveContainer>
       </div>
-      {compact ? null : (
-        <figcaption className="shrink-0 pt-0.5 text-meta text-muted-foreground">
-          {TREND_NOTE}
-        </figcaption>
-      )}
+      <figcaption className="shrink-0 pt-0.5 text-meta text-muted-foreground">
+        {TREND_NOTE}
+      </figcaption>
     </figure>
   );
 }

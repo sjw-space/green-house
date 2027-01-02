@@ -9,6 +9,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
+import { StatusBadge, type StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import {
   calculateSalesTotal,
   salesAllocationIssue,
@@ -48,12 +49,15 @@ export const photoStatuses = {
   },
 } as const satisfies Record<PhotoStatus, unknown>;
 
-const photoStatusTones = {
-  waiting: "border-[#dce3df] bg-muted text-[#526158]",
-  processing: "border-[#c9dcf4] bg-info-soft text-[#245b94]",
-  review: "border-[#efd7a8] bg-[#fff7e7] text-[#835719]",
-  complete: "border-[#bedfc7] bg-secondary text-[#176638]",
-  error: "border-[#efc8bf] bg-destructive-soft text-[#9b341e]",
+const photoStatusTones: Record<
+  (typeof photoStatuses)[PhotoStatus]["tone"],
+  StatusBadgeTone
+> = {
+  waiting: "gray",
+  processing: "blue",
+  review: "orange",
+  complete: "green",
+  error: "red",
 };
 
 const SalesSlipRegionEditor = dynamic(
@@ -78,39 +82,40 @@ export function photoDataUrl(entry: PhotoEntry) {
   return `data:${entry.photo.contentType};base64,${entry.photo.contentBase64}`;
 }
 
+/** Phones. Wide screens have `PhotoStatusText`. */
 export function PhotoStatusBadge({
   screen,
   entry,
-  className,
 }: {
   screen: PhotoRegistrationScreen;
   entry: PhotoEntry;
-  className?: string;
 }) {
   const status = screen.statusOf(entry);
   const badge = photoStatuses[status];
-  const StatusIcon = badge.icon;
   const reviewCount = status === "review" ? screen.reviewCountOf(entry) : 0;
+  const ready = status === "review" && reviewCount === 0;
   return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium",
-        photoStatusTones[badge.tone],
-        className,
+    <StatusBadge tone={ready ? "blue" : photoStatusTones[badge.tone]}>
+      {badge.tone === "processing" ? (
+        <LoaderCircle
+          className="mr-1 size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+      ) : null}
+      {status === "regionProcessing" ? (
+        screen.regionProcessingLabel
+      ) : ready ? (
+        "저장 대기"
+      ) : status === "review" ? (
+        <>
+          확인<span className="sr-only"> 필요</span>
+          <span className="ml-1 tabular-nums">{reviewCount}</span>
+          <span className="sr-only">건</span>
+        </>
+      ) : (
+        badge.label
       )}
-    >
-      <StatusIcon
-        className={`h-3.5 w-3.5 shrink-0 ${badge.tone === "processing" ? "animate-spin motion-reduce:animate-none" : ""}`}
-        aria-hidden="true"
-      />
-      {status === "regionProcessing"
-        ? screen.regionProcessingLabel
-        : status === "review"
-          ? reviewCount > 0
-            ? `확인 필요 ${reviewCount}건`
-            : "저장 대기"
-          : badge.label}
-    </span>
+    </StatusBadge>
   );
 }
 
@@ -214,7 +219,7 @@ export function PhotoRegistrationProgress({
 export function PhotoFigureImage({
   screen,
   entry,
-  className = "max-h-80 w-full rounded-md bg-muted object-contain",
+  className,
   onOpen,
   ...regions
 }: {
@@ -270,19 +275,16 @@ export function PhotoEntryNotes({
   return (
     <>
       {!entry.parentId && entry.error ? (
-        <p role="alert" className="mt-3 text-sm text-[#9b341e]">
+        <p role="alert" className="mt-3 text-sm text-destructive">
           {entry.error}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-[#5c6a60] lg:text-meta lg:text-label">
+      <p className="mt-2 text-sm text-label lg:text-meta">
         사진 ID: {entry.id.slice(0, 12)}
         {fileName ? ` · ${entry.photo.fileName}` : ""}
       </p>
       {entry.recognition ? (
-        <p
-          className="mt-2 text-sm text-[#526158] lg:mt-0.5 lg:text-meta lg:text-label"
-          role="status"
-        >
+        <p className="mt-0.5 text-sm text-label lg:text-meta" role="status">
           인식 신뢰도 {entry.recognition.confidence}/100 · AI 자체 평가
           {entry.recognition.imageLongEdge
             ? ` · 긴 변 ${entry.recognition.imageLongEdge}px`
@@ -291,14 +293,14 @@ export function PhotoEntryNotes({
         </p>
       ) : null}
       {entry.parentId && entry.notes.length ? (
-        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-[#526158]">
+        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-foreground-subtle">
           {entry.notes.map((note, index) => (
             <li key={index}>{note}</li>
           ))}
         </ul>
       ) : null}
       {entry.corrections.length ? (
-        <details className="mt-3 text-sm text-[#526158]">
+        <details className="mt-3 text-sm text-foreground-subtle">
           <summary className="w-fit cursor-pointer rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-lg:py-2">
             서버가 채우거나 바꾼 값 {entry.corrections.length}건
           </summary>
@@ -316,19 +318,28 @@ export function PhotoEntryNotes({
       {entry.regionChanged ? (
         <p
           role="status"
-          className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+          className="mt-3 rounded-sm bg-warning-soft px-3 py-2 text-sm text-warning"
         >
           사진 영역이 변경되었습니다. 입력값은 이전 사진 기준입니다. 새 사진으로
           읽으려면 다시 읽어 입력을 눌러주세요.
         </p>
       ) : null}
       {entry.pendingPayload && entry.save !== "saving" ? (
-        <p role="status" className="mt-3 text-sm text-[#9b4f19]">
+        <p role="status" className="mt-3 text-sm text-warning">
           저장 여부를 확인하지 못했습니다. 다시 저장을 눌러 결과를 확인하세요.
         </p>
       ) : null}
     </>
   );
+}
+
+function photoReviewActions(photos: PhotoRegistrationScreen["photos"]) {
+  return {
+    confirm: photos.confirmReview,
+    resolveReread: photos.resolveReread,
+    confirmSharedQuantity: photos.confirmSharedQuantity,
+    releaseSharedQuantity: photos.releaseSharedQuantity,
+  };
 }
 
 /** What has to be looked at on a document photo that is not saved yet. */
@@ -341,7 +352,7 @@ export function PhotoReviewList({
   entry: PhotoEntry;
 } & Pick<
   ComponentProps<typeof SalesSlipReviewList>,
-  "active" | "onActivate" | "followsForm" | "rows" | "className"
+  "active" | "onActivate" | "followsForm" | "className"
 >) {
   const { photos } = screen;
   if (!entry.parentId || entry.save === "saved") return null;
@@ -349,12 +360,7 @@ export function PhotoReviewList({
     <SalesSlipReviewList
       form={entry.form}
       disabled={screen.isLocked(entry) || Boolean(entry.pendingPayload)}
-      actions={{
-        confirm: photos.confirmReview,
-        resolveReread: photos.resolveReread,
-        confirmSharedQuantity: photos.confirmSharedQuantity,
-        releaseSharedQuantity: photos.releaseSharedQuantity,
-      }}
+      actions={photoReviewActions(photos)}
       {...props}
     />
   );
@@ -408,35 +414,38 @@ export function PhotoSavedNotice({
     <div
       role="status"
       className={cn(
-        "rounded-md border border-[#cfe0d2] bg-white p-4 text-sm text-[#10783a]",
+        "bg-accent px-3 py-2.5 text-[0.9375rem] break-keep text-foreground",
         className,
       )}
     >
       전표 #{entry.slipId} 저장 완료. 다른 전표를 선택해 계속 등록하세요.
       {entry.error ? (
-        <p className="mt-2 text-[#9b341e]">{entry.error}</p>
+        <p className="mt-2 text-destructive">{entry.error}</p>
       ) : null}
     </div>
   );
 }
 
-/** Phones: slip form of the selected document photo, or its saved notice. */
+/** Phones: the slip form of a document photo that is not saved yet. */
 export function PhotoDocumentForm({
   screen,
   entry,
+  ...slots
 }: {
   screen: PhotoRegistrationScreen;
   entry: PhotoEntry;
-}) {
+} & Pick<
+  ComponentProps<typeof SalesSlipCreateForm>,
+  "before" | "after" | "photo"
+>) {
   const { photos } = screen;
-  if (!entry.parentId) return null;
-  if (entry.save === "saved")
-    return <PhotoSavedNotice entry={entry} className="m-5" />;
   return (
     <SalesSlipCreateForm
       key={entry.id}
       {...photoSlipForm(screen, entry)}
+      {...slots}
       embedded
+      reviewActions={photoReviewActions(photos)}
       saving={screen.isLocked(entry)}
       submitLabel={entry.pendingPayload ? "저장 결과 다시 확인" : "전표 저장"}
       pendingLabel={

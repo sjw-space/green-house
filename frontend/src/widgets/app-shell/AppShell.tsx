@@ -26,6 +26,7 @@ import {
   isMobileDetailOpen,
 } from "@/shared/lib/mobileDetailPanel";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
+import { PhoneTopBarProvider } from "@/shared/ui/PhoneTopBar";
 import { PageHeader } from "@/widgets/page-header";
 import { MobileNavigation } from "./MobileNavigation";
 import { notificationRenderers } from "./notificationRenderers";
@@ -478,40 +479,42 @@ export function AppShell({
         </aside>
 
         <div className="app-shell-main min-w-0 flex-1 lg:max-2xl:ml-12">
-          <MobileNavigation
-            title={breadcrumbs[breadcrumbs.length - 1]}
-            items={navigationItems}
-            activeItemHref={activeNavigationItem?.href}
-            activeTabPath={activeTabPath}
-            demoMode={demoMode}
-            notificationLink={demoMode ? null : <NotificationBellLink />}
-            onBeforeLogout={demoMode ? undefined : forgetPushDevice}
-            onBack={
-              mobileDetailOpen ? () => void leaveMobileDetail() : undefined
-            }
-          />
-
-          <main
-            className={
-              isFarmStatusPage
-                ? "app-content farm-status-content p-0"
-                : `app-content p-3 ${mobileDetailOpen ? "max-lg:p-0" : ""}`
-            }
-          >
-            <PageHeader
-              title={currentPage.title}
-              description={currentPage.description}
-              breadcrumbs={breadcrumbs}
-              compactSubNavigation={compactHeaderSubNavigation}
-              className={`max-lg:hidden ${
-                sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
-              }`}
-              collapsed={thinDesktopHeader || sidebarCollapsed}
-              actions={notificationBell}
+          <PhoneTopBarProvider>
+            <MobileNavigation
+              title={breadcrumbs[breadcrumbs.length - 1]}
+              items={navigationItems}
+              activeItemHref={activeNavigationItem?.href}
+              activeTabPath={activeTabPath}
+              demoMode={demoMode}
+              notificationLink={demoMode ? null : <NotificationBellLink />}
+              onBeforeLogout={demoMode ? undefined : forgetPushDevice}
+              onBack={
+                mobileDetailOpen ? () => void leaveMobileDetail() : undefined
+              }
             />
 
-            {children}
-          </main>
+            <main
+              className={
+                isFarmStatusPage
+                  ? "app-content farm-status-content p-0"
+                  : `app-content p-3 ${mobileDetailOpen ? "max-lg:p-0" : ""}`
+              }
+            >
+              <PageHeader
+                title={currentPage.title}
+                description={currentPage.description}
+                breadcrumbs={breadcrumbs}
+                compactSubNavigation={compactHeaderSubNavigation}
+                className={`max-lg:hidden ${
+                  sidebarExpanded ? "app-header-sidebar-overlay-expanded" : ""
+                }`}
+                collapsed={thinDesktopHeader || sidebarCollapsed}
+                actions={notificationBell}
+              />
+
+              {children}
+            </main>
+          </PhoneTopBarProvider>
         </div>
       </div>
     </NotificationRenderersProvider>

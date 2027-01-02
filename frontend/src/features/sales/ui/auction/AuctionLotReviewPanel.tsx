@@ -56,11 +56,11 @@ export function AuctionLotReviewPanel({
       : null;
 
   return (
-    <section className="border-b border-border-subtle px-(--pane-x) py-2 lg:border-border-strong lg:py-2.5">
+    <section className="border-b border-border-strong px-(--pane-x) py-2.5">
       <h3
         ref={heading}
         tabIndex={-1}
-        className="mb-2 text-sm font-bold lg:mb-1 lg:font-semibold"
+        className="mb-1 text-sm font-semibold max-lg:text-base"
       >
         확인 필요
         <span className="ml-1 font-normal text-foreground-subtle">
@@ -71,7 +71,7 @@ export function AuctionLotReviewPanel({
         {lot.openReviews.map((item) => (
           <li
             key={item.id}
-            className="flex flex-wrap items-start justify-between gap-2 text-xs max-lg:rounded-md max-lg:border max-lg:border-destructive-border max-lg:px-3 max-lg:py-2 lg:flex-nowrap lg:gap-4 lg:text-sm"
+            className="flex flex-wrap items-start justify-between gap-2 text-sm lg:flex-nowrap lg:gap-4"
           >
             <div className="min-w-0">
               <strong className="block text-sm font-semibold text-destructive">
@@ -80,10 +80,10 @@ export function AuctionLotReviewPanel({
                   ? ` · ${lot.waitingQuantity.toLocaleString()}분 남음`
                   : ""}
               </strong>
-              <p className="break-keep text-foreground max-lg:mt-1">
+              <p className="break-keep text-foreground">
                 {auctionReviewDescription(item)}
               </p>
-              <p className="text-muted-foreground tabular-nums max-lg:mt-1 lg:text-meta">
+              <p className="text-meta text-muted-foreground tabular-nums">
                 {formatShortDate(item.openedAt)} 열림
                 {item.windowEndDate
                   ? ` · 경매 기간 ${formatShortDate(item.windowEndDate)} 종료`
@@ -95,7 +95,7 @@ export function AuctionLotReviewPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                  className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                   disabled={decisionBlocked}
                   onClick={onDecideRemainder}
                 >
@@ -106,7 +106,7 @@ export function AuctionLotReviewPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                  className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                   onClick={(event) => {
                     trigger.current = event.currentTarget;
                     dismissal.reset();

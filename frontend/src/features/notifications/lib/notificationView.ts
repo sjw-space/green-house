@@ -33,6 +33,16 @@ const SEVERITY_TONE = {
   INFO: "info",
 } as const satisfies Record<NotificationSeverity, NotificationTone>;
 
+/** The same words as on the dashboard. */
+export const NOTIFICATION_TONE_BADGE: Record<
+  NotificationTone,
+  { label: string; tone: "red" | "orange" | "blue" }
+> = {
+  critical: { label: "긴급", tone: "red" },
+  warning: { label: "주의", tone: "orange" },
+  info: { label: "확인", tone: "blue" },
+};
+
 /** Title of types this app does not know; the service worker template uses the same. */
 export const UNKNOWN_NOTIFICATION_TITLE = "새 알림";
 

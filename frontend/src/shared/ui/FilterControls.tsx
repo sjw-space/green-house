@@ -243,7 +243,7 @@ export function FilterResetButton({
   return (
     <button
       className={cn(
-        "inline-flex h-8 items-center justify-center rounded-sm border border-input bg-white px-3 text-xs text-foreground-subtle hover:bg-panel lg:mt-6 lg:text-sm",
+        "inline-flex h-8 items-center justify-center rounded-sm border border-input bg-white px-3 text-sm text-foreground-subtle hover:bg-panel max-lg:h-9 lg:mt-6",
         className,
       )}
       type="button"

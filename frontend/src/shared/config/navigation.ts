@@ -34,6 +34,8 @@ export type NavigationChild = {
 export type NavigationItem = {
   href: string;
   sectionHref?: string;
+  /** Where the phone's menu goes instead, when it starts at another screen. */
+  phoneHref?: string;
   label: string;
   icon: LucideIcon;
   children?: NavigationChild[];
@@ -132,6 +134,7 @@ export const NAVIGATION = [
   {
     href: SETTINGS_ROUTE.tab("font"),
     sectionHref: SETTINGS_ROUTE.root,
+    phoneHref: SETTINGS_ROUTE.root,
     label: "설정",
     icon: Settings,
     children: SETTINGS_NAV_ITEMS,

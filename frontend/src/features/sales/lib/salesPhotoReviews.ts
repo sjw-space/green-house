@@ -326,6 +326,25 @@ export function salesReviewEntries(form: SalesSlipForm): SalesReviewEntry[] {
   return entries;
 }
 
+/** The items a thing to look at is about, in the order of the form. None: the slip itself. */
+export function salesReviewItems(
+  form: SalesSlipForm,
+  { action }: SalesReviewEntry,
+): number[] {
+  if (action.kind === "confirm") return action.indices ?? [];
+  if (action.kind === "reread")
+    return action.index === null ? [] : [action.index];
+  return form.items.flatMap((item, index) =>
+    item.sharedQuantityId === action.id ? [index] : [],
+  );
+}
+
+/** What is said about it at its item, where the label is not shown beside the reason. */
+export function salesReviewLine({ action, label, reason }: SalesReviewEntry) {
+  if (action.kind === "confirm") return reason;
+  return action.kind === "shared" ? label : `${label} ${reason}`;
+}
+
 /** Number of things to look at, not of marked fields. */
 export function salesReviewCount(form: SalesSlipForm) {
   return salesReviewEntries(form).length;

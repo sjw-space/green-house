@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { SalesSlipListItem } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import { SalesSlipStatusBadge } from "@/features/sales/ui/common/SalesStatusBadge";
 export function SalesSlipList({
@@ -120,30 +121,19 @@ export function SalesSlipList({
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
       mobileCard={(row) => (
-        <>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-bold">
-              {row.partner.name}
-            </span>
+        <PhoneRow
+          title={row.partner.name}
+          status={
             <SalesSlipStatusBadge
               value={row.salesStatus}
               salesType={row.salesType}
             />
-          </span>
-          <span className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="text-sm text-muted-foreground">
-              {formatShortDate(row.saleDate)} ·{" "}
-              {row.salesType === "AUCTION" ? "경매" : "일반"}
-            </span>
-            <span className="text-base font-bold">
-              {row.totalAmount.toLocaleString()}
-              <span className="text-xs font-medium text-muted-foreground">
-                {" "}
-                원
-              </span>
-            </span>
-          </span>
-        </>
+          }
+          sub={`${formatShortDate(row.saleDate)} · ${row.salesType === "AUCTION" ? "경매" : "일반"}`}
+          value={row.totalAmount.toLocaleString()}
+          unit="원"
+          muted={row.salesStatus === "CANCELED"}
+        />
       )}
     />
   );

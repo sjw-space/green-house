@@ -1,260 +1,173 @@
-﻿"use client";
+"use client";
 
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import type {
   FarmStatusOrchidGroupItem,
   FarmStatusOrchidGroupList,
   HouseStatusSummary,
 } from "@/entities/farm/types";
+import { ORCHID_STATUS_TONES } from "@/entities/farm/orchidBlock";
 import { formatPlacementType } from "@/entities/farm/placementTypes";
+import { OrchidStatusCounts } from "@/entities/farm/ui/OrchidStatusCounts";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { createManagementHref } from "../../lib/managementHref";
 import type { SelectedFarmStatusOrchidGroup } from "../../model/types";
-import { ORCHID_STATUS_TONES } from "@/entities/farm/orchidBlock";
-import { OrchidStatusCounts } from "@/entities/farm/ui/OrchidStatusCounts";
-import { cn } from "@/shared/lib/cn";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
 
-/** Phones, in the panel over the lower half of the map. */
+/** What is picked on the map, in the panel over the lower half of a phone. */
 export function SelectionSummaryPanel({
   selection,
   selectedOrchidGroup,
   selectedHouse,
-  className,
-  readOnly = false,
   onSelectOrchidGroup,
 }: {
   selection: FarmStatusOrchidGroupList | null;
   selectedOrchidGroup: SelectedFarmStatusOrchidGroup | null;
   selectedHouse: HouseStatusSummary | null;
-  className?: string;
-  /** Phones: the management screen shows the orchid groups but does not edit them. */
-  readOnly?: boolean;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
 }) {
   const items = selection?.items ?? [];
   const varietyCount = new Set(items.map((item) => item.varietyName)).size;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const managementHref = createManagementHref(selection, selectedHouse);
 
   return (
-    <aside
-      className={cn(
-        "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#d9e2d5] bg-white shadow-sm",
-        className,
-      )}
-    >
-      <div className="flex items-start justify-between gap-3 border-b border-border-subtle p-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-map-selected px-3 py-1.5 text-sm font-semibold text-white">
-              {selection?.targetName ?? selectedHouse?.houseName ?? "선택 없음"}
-            </span>
-            <span className="text-sm text-foreground-subtle">
-              <OrchidStatusCounts groups={items} />
-            </span>
-          </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 pb-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold">
+            {selection?.targetName ?? selectedHouse?.houseName ?? "선택 없음"}
+          </h2>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {items.length}개 · 품종 {varietyCount}개 ·{" "}
+            {totalQuantity.toLocaleString("ko-KR")}분
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <OrchidStatusCounts groups={items} />
+          </p>
         </div>
+        {/* The management screen shows the orchid groups to phones but does not edit them. */}
         <a
-          className="shrink-0 rounded-md border border-input bg-muted px-3 py-2 text-xs font-semibold text-[#34503b]"
-          href={managementHref}
+          className="inline-flex h-11 shrink-0 items-center rounded-sm border border-input bg-white px-3.5 text-[0.9375rem] text-foreground-subtle active:bg-panel"
+          href={createManagementHref(selection, selectedHouse)}
         >
-          {readOnly ? "관리에서 보기" : "관리에서 수정"}
+          관리에서 보기
         </a>
       </div>
-
-      <div className="grid grid-cols-3 border-b border-border-subtle text-center">
-        <PanelMetric label="난 묶음" value={`${items.length}개`} compact />
-        <PanelMetric label="품종" value={`${varietyCount}개`} compact />
-        <PanelMetric
-          label="총 분"
-          value={`${totalQuantity.toLocaleString("ko-KR")}분`}
-          compact
-        />
-      </div>
-
-      <div className="min-h-0 flex-1 p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {selectedOrchidGroup ? (
-          <SelectedOrchidDetail selectedOrchidGroup={selectedOrchidGroup} />
+          <SelectedOrchidDetail group={selectedOrchidGroup} />
+        ) : items.length === 0 ? (
+          <p className="px-3 py-4 text-[0.9375rem] text-muted-foreground">
+            배치된 난 묶음이 없습니다.
+          </p>
         ) : (
-          <OrchidGroupList items={items} onSelect={onSelectOrchidGroup} />
+          <ol aria-label="난 묶음 목록">
+            {items.map((item, index) => (
+              <OrchidGroupRow
+                key={item.orchidGroupId}
+                index={index}
+                item={item}
+                onSelect={() => onSelectOrchidGroup(item)}
+              />
+            ))}
+          </ol>
         )}
       </div>
-    </aside>
+    </div>
+  );
+}
+
+function OrchidGroupRow({
+  index,
+  item,
+  onSelect,
+}: {
+  index: number;
+  item: FarmStatusOrchidGroupItem;
+  onSelect: () => void;
+}) {
+  return (
+    <li className="border-b border-border-subtle">
+      <button
+        type="button"
+        className="flex min-h-14 w-full items-start gap-2 px-3 py-2 text-left active:bg-panel"
+        onClick={onSelect}
+      >
+        <span
+          aria-hidden="true"
+          className="w-5.5 shrink-0 text-right text-sm leading-6 text-muted-foreground tabular-nums"
+        >
+          {index + 1}
+        </span>
+        <span className="min-w-0 flex-1">
+          <PhoneRow
+            title={item.varietyName}
+            status={
+              <StatusBadge tone={ORCHID_STATUS_TONES[item.statusCategory]}>
+                {item.status}
+              </StatusBadge>
+            }
+            sub={`${item.houseNumber}동 ${item.physicalBedName} ${item.bedZoneName}`}
+            value={item.quantity.toLocaleString("ko-KR")}
+            unit="분"
+          />
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="mt-0.5 -mr-1 size-5 shrink-0 text-foreground-subtle"
+        />
+      </button>
+    </li>
   );
 }
 
 function SelectedOrchidDetail({
-  selectedOrchidGroup,
+  group,
 }: {
-  selectedOrchidGroup: SelectedFarmStatusOrchidGroup;
+  group: SelectedFarmStatusOrchidGroup;
 }) {
   return (
-    <div className="h-full overflow-y-auto rounded-lg border border-input bg-muted p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-[#718078]">선택한 난 묶음</p>
-          <h3 className="mt-1 text-lg font-bold text-foreground">
-            {selectedOrchidGroup.varietyName}
-          </h3>
-          {selectedOrchidGroup.genus ? (
-            <p className="mt-1 text-xs text-neutral">
-              {selectedOrchidGroup.genus}
-            </p>
-          ) : null}
-        </div>
-        <StatusBadge
-          size="compact"
-          tone={ORCHID_STATUS_TONES[selectedOrchidGroup.statusCategory]}
-        >
-          {selectedOrchidGroup.status}
+    <div className="px-3 py-3">
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 truncate text-xl leading-7 font-semibold">
+          {group.varietyName}
+        </h3>
+        <StatusBadge tone={ORCHID_STATUS_TONES[group.statusCategory]}>
+          {group.status}
         </StatusBadge>
       </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-        <DetailMetric
-          label="수량"
-          value={`${selectedOrchidGroup.quantity.toLocaleString("ko-KR")}분`}
-        />
-        <DetailMetric
-          label="초기 년생"
-          value={formatOptionalNumber(selectedOrchidGroup.ageYear, "년생")}
-        />
-        <DetailMetric
-          label="포트 크기"
-          value={selectedOrchidGroup.potSize ?? "-"}
-        />
-        <DetailMetric
-          label="배치 규격"
-          value={formatPlacementType(selectedOrchidGroup.placementType) ?? "-"}
-        />
-        <DetailMetric
-          label="시작 칸"
-          value={formatStartCell(selectedOrchidGroup.startPosition)}
-        />
-        <DetailMetric
-          label="종료 칸"
-          value={formatOptionalNumber(selectedOrchidGroup.endPosition, "")}
-        />
-      </div>
-      {selectedOrchidGroup.memo ? (
-        <div className="mt-2 rounded-md bg-white px-3 py-2 text-sm">
-          <p className="text-[11px] font-semibold text-[#718078]">메모</p>
-          <p className="mt-1 whitespace-pre-wrap text-[#26352c]">
-            {selectedOrchidGroup.memo}
-          </p>
-        </div>
-      ) : null}
+      <dl className="mt-1.5 grid gap-y-1.5">
+        <Field label="속">{group.genus}</Field>
+        <Field label="수량">{group.quantity.toLocaleString("ko-KR")}분</Field>
+        <Field label="포트 크기">{group.potSize}</Field>
+        <Field label="초기 년생">
+          {group.ageYear == null ? null : `${group.ageYear}년생`}
+        </Field>
+        <Field label="칸">
+          {group.startPosition == null
+            ? null
+            : `${group.startPosition + 1}-${group.endPosition ?? ""}`}
+        </Field>
+        <Field label="배치 규격">
+          {formatPlacementType(group.placementType)}
+        </Field>
+        <Field label="메모">{group.memo}</Field>
+      </dl>
     </div>
   );
 }
 
-function OrchidGroupList({
-  items,
-  onSelect,
-}: {
-  items: FarmStatusOrchidGroupItem[];
-  onSelect: (group: SelectedFarmStatusOrchidGroup) => void;
-}) {
-  if (items.length === 0) {
-    return (
-      <div className="h-full rounded-lg border border-dashed border-input bg-muted p-4 text-sm text-[#5f6d64]">
-        <p className="font-semibold text-[#26352c]">난 묶음 목록</p>
-        <p className="mt-2 text-xs leading-5">
-          현재 선택한 범위에 배치된 난 묶음이 없습니다.
-        </p>
-      </div>
-    );
-  }
-
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  if (!children) return null;
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-lg border border-input bg-muted">
-      <div className="flex items-center justify-between border-b border-accent px-3 py-2">
-        <p className="text-sm font-semibold text-[#26352c]">난 묶음 목록</p>
-        <span className="text-xs font-semibold text-[#718078]">
-          {items.length}개
-        </span>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-white">
-        {items.map((item, index) => (
-          <button
-            key={item.orchidGroupId}
-            className="block w-full border-b border-border-subtle px-3 py-2 text-left last:border-b-0 hover:bg-muted"
-            onClick={() => onSelect(item)}
-            type="button"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-start gap-2">
-                <span className="mt-0.5 w-6 shrink-0 text-right text-[11px] font-semibold text-[#9aa49e]">
-                  #{index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {item.varietyName}
-                  </p>
-                  <p className="mt-1 text-xs text-[#5e6a61]">
-                    {item.houseNumber}동 {item.physicalBedName}{" "}
-                    {item.bedZoneName}
-                  </p>
-                </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-xs font-semibold text-[#2d3a31]">
-                  {item.quantity.toLocaleString("ko-KR")}분
-                </p>
-                <p className="mt-1 text-[11px] text-[#728076]">{item.status}</p>
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function DetailMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md bg-white px-3 py-2">
-      <p className="text-[11px] font-semibold text-[#718078]">{label}</p>
-      <p className="mt-1 font-semibold text-[#26352c]">{value}</p>
-    </div>
-  );
-}
-
-function formatOptionalNumber(
-  value: number | null | undefined,
-  suffix: string,
-) {
-  if (value == null) {
-    return "-";
-  }
-
-  return suffix ? `${value}${suffix}` : String(value);
-}
-
-function formatStartCell(value: number | null | undefined) {
-  if (value == null) {
-    return "-";
-  }
-
-  return String(value + 1);
-}
-
-function PanelMetric({
-  label,
-  value,
-  compact = false,
-}: {
-  label: string;
-  value: string;
-  compact?: boolean;
-}) {
-  return (
-    <div className="border-r border-border-subtle px-2 py-2 last:border-r-0">
-      <p className="text-[10px] font-semibold text-[#7a877e]">{label}</p>
-      <p
-        className={`mt-0.5 font-semibold text-foreground ${compact ? "text-xs" : "text-base"}`}
-      >
-        {value}
-      </p>
+    <div className="flex gap-2 leading-5.5">
+      <dt className="w-22 shrink-0 text-sm leading-5.5 text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="min-w-0 flex-1 text-[0.9375rem] whitespace-pre-wrap tabular-nums">
+        {children}
+      </dd>
     </div>
   );
 }

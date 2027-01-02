@@ -6,7 +6,7 @@ import type { SegmentedOption } from "@/shared/ui/SegmentedControl";
  * below (`border-b border-input`), which the picked tab covers.
  */
 export function folderTabClass(active: boolean) {
-  return `-mb-px h-9 shrink-0 rounded-t-sm border border-input px-3 text-sm whitespace-nowrap focus-visible:-outline-offset-2 disabled:opacity-60 ${
+  return `-mb-px h-9 shrink-0 rounded-t-sm border border-input px-3 text-sm whitespace-nowrap max-lg:h-10.5 max-lg:px-2.5 max-lg:text-[0.9375rem] focus-visible:-outline-offset-2 disabled:opacity-60 ${
     active
       ? "border-b-white bg-white font-semibold text-foreground"
       : "bg-panel text-foreground-subtle hover:bg-accent"

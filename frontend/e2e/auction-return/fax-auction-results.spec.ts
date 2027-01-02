@@ -464,7 +464,7 @@ test("collected results are visible without any lot and zero is distinct from un
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("heading", { name: "233-10" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await list.getByRole("button", { name: /^음성 26-06-21/ }).click();
+  await list.getByRole("button", { name: /^1 음성 26-06-21/ }).click();
   await panel.getByRole("button", { name: /^233-10 .*상세 보기/ }).click();
   await expect(
     page

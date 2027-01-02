@@ -1,6 +1,11 @@
 import { ProfileNameSection } from "@/features/auth";
 import { PushSettingsSection } from "@/features/notifications";
-import type { SettingsTab } from "@/shared/config/routes";
+import {
+  SETTINGS_ROUTE,
+  SETTINGS_TABS,
+  type SettingsTab,
+} from "@/shared/config/routes";
+import { PhoneBack } from "@/shared/ui/PhoneTopBar";
 import { AuctionMatchingRulesSection } from "./ui/AuctionMatchingRulesSection";
 import { FontScaleSettings } from "./ui/FontScaleSettings";
 import { SettingsList } from "./ui/SettingsList";
@@ -21,10 +26,18 @@ export function SettingsRoutePage({
   return (
     <div
       data-flush
-      className="max-lg:contents lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[13.75rem_minmax(0,1fr)] lg:bg-white xl:grid-cols-[16.875rem_minmax(0,1fr)]"
+      className="max-lg:flex max-lg:min-h-full max-lg:flex-col max-lg:bg-white lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[13.75rem_minmax(0,1fr)] lg:bg-white xl:grid-cols-[16.875rem_minmax(0,1fr)]"
     >
       <SettingsList activeTab={activeTab} tabs={tabs} username={username} />
-      <div className="max-lg:contents lg:flex lg:min-h-0 lg:min-w-0 lg:flex-col lg:overflow-y-auto">
+      {/* The auction rules name their scope instead. */}
+      {activeTab === "auction-matching" ? null : (
+        <PhoneBack
+          label="설정"
+          title={SETTINGS_TABS[activeTab].label}
+          href={SETTINGS_ROUTE.root}
+        />
+      )}
+      <div className="max-lg:flex max-lg:flex-1 max-lg:flex-col lg:flex lg:min-h-0 lg:min-w-0 lg:flex-col lg:overflow-y-auto">
         <SettingsTabContent activeTab={activeTab} username={username} />
       </div>
     </div>
@@ -47,14 +60,13 @@ function SettingsTabContent({
       return <PushSettingsSection username={username} />;
     case "work-types":
       return (
-        <div className="flex min-h-[24rem] flex-1 fit-screen:min-h-0">
+        <div className="flex flex-1 lg:min-h-[24rem] fit-screen:min-h-0">
           <WorkTypeSettingsSection />
         </div>
       );
     case "auction-matching":
       return (
-        // Phones: the page scrolls as a whole instead of the rules pane.
-        <div className="flex min-h-[32rem] flex-1 max-lg:flex-none fit-screen:min-h-0">
+        <div className="flex flex-1 lg:min-h-[32rem] fit-screen:min-h-0">
           <AuctionMatchingRulesSection />
         </div>
       );

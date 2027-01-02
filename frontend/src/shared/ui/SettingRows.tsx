@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
-/** One setting page: its name and what it is for, then its rows. Phones keep it in a card. */
+/** One setting page: its name and what it is for, then its rows. Phones have the name in the top line. */
 export function SettingSection({
   aside,
   children,
@@ -17,14 +17,9 @@ export function SettingSection({
   title: string;
 }) {
   return (
-    <section
-      className={cn(
-        "shrink-0 max-lg:rounded-md max-lg:border max-lg:border-[#d7ddd4] max-lg:bg-white max-lg:p-5 max-lg:shadow-sm",
-        className,
-      )}
-    >
+    <section className={cn("shrink-0", className)}>
       <SettingTitle aside={aside} description={description} title={title} />
-      <div className="max-lg:mt-5 lg:border-t lg:border-border-strong lg:px-5">
+      <div className="lg:border-t lg:border-border-strong lg:px-5">
         {children}
       </div>
     </section>
@@ -42,13 +37,11 @@ export function SettingTitle({
   title: string;
 }) {
   return (
-    <header className="flex items-start gap-4 lg:shrink-0 lg:px-5 lg:pt-2.5 lg:pb-3">
+    <header className="flex items-start gap-4 max-lg:border-b max-lg:border-border max-lg:px-3 max-lg:py-2.5 lg:shrink-0 lg:px-5 lg:pt-2.5 lg:pb-3">
       <div className="min-w-0">
-        <h2 className="text-xl font-semibold lg:leading-7 lg:font-bold">
-          {title}
-        </h2>
+        <h2 className="text-xl leading-7 font-bold max-lg:sr-only">{title}</h2>
         {description ? (
-          <p className="text-sm break-keep text-[#5c6a60] max-lg:mt-1 lg:text-meta lg:text-muted-foreground">
+          <p className="text-sm break-keep text-muted-foreground lg:text-meta">
             {description}
           </p>
         ) : null}

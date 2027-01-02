@@ -13,6 +13,11 @@ import type { SalesSlip, SalesSlipItem } from "@/entities/farm/types";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable } from "@/shared/ui/DataTable";
 import { SalesSlipCorrectionDialog } from "./SalesSlipCorrectionDialog";
+import {
+  AuctionSlipPhoneItem,
+  DirectSlipPhoneItem,
+  SlipPhoneItemMore,
+} from "./SalesSlipPhoneItem";
 import { SalesSlipPrintDialog } from "./SalesSlipPrintDialog";
 import {
   DetailCard,
@@ -31,7 +36,7 @@ const salesSlipItemColumns: ColumnDef<SalesSlipItem, unknown>[] = [
       <>
         <strong>{row.original.itemName}</strong>
         {row.original.genus ? (
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground lg:text-sm">
+          <span className="ml-1.5 text-sm font-normal text-muted-foreground">
             {row.original.genus}
           </span>
         ) : null}
@@ -84,7 +89,7 @@ const salesSlipItemColumns: ColumnDef<SalesSlipItem, unknown>[] = [
     id: "allocations",
     header: "배분 난 묶음",
     cell: ({ row }) => (
-      <div className="max-lg:space-y-2">
+      <div>
         {row.original.allocations.map((allocation) => (
           <AllocationLine
             key={allocation.id}
@@ -93,9 +98,7 @@ const salesSlipItemColumns: ColumnDef<SalesSlipItem, unknown>[] = [
           />
         ))}
         {row.original.allocations.length === 0 ? (
-          <span className="text-xs text-muted-foreground lg:text-sm">
-            난 묶음 연결 없음
-          </span>
+          <span className="text-muted-foreground">난 묶음 연결 없음</span>
         ) : null}
       </div>
     ),
@@ -121,45 +124,59 @@ function AllocationLine({
   const place = `${allocation.houseNumber}동 ${allocation.physicalBedNumber}다이 ${allocation.bedZoneName}`;
   const bundle = `${allocation.varietyName} ${allocation.allocatedQuantity}분`;
   return (
-    <>
-      <div className="rounded-md bg-muted px-2 py-2 lg:hidden">
-        <p className="font-semibold text-foreground">{bundle}</p>
-        <p className="text-xs text-muted-foreground">{place}</p>
-      </div>
-      <p className="truncate max-lg:hidden" title={`${bundle} · ${place}`}>
-        {allocation.varietyName !== item.itemName
-          ? `${allocation.varietyName} · `
-          : null}
-        {place}
-        {item.allocations.length > 1 ||
-        allocation.allocatedQuantity !== item.quantity
-          ? ` ${allocation.allocatedQuantity.toLocaleString()}`
-          : null}
-      </p>
-    </>
+    <p className="truncate" title={`${bundle} · ${place}`}>
+      {allocation.varietyName !== item.itemName
+        ? `${allocation.varietyName} · `
+        : null}
+      {place}
+      {item.allocations.length > 1 ||
+      allocation.allocatedQuantity !== item.quantity
+        ? ` ${allocation.allocatedQuantity.toLocaleString()}`
+        : null}
+    </p>
   );
 }
 
-function directItemColumns(
-  portions: DirectPricePortion[] | undefined,
-  returnedPortions: DirectPricePortion[],
-): ColumnDef<SalesSlipItem, unknown>[] {
+type ChangedPrices = {
+  current: DirectPricePortion[];
+  returned: DirectPricePortion[];
+};
+
+function groupByItem(portions: DirectPricePortion[]) {
   const byItem = new Map<number, DirectPricePortion[]>();
-  for (const portion of portions ?? []) {
+  for (const portion of portions) {
     const group = byItem.get(portion.itemId) ?? [];
     group.push(portion);
     byItem.set(portion.itemId, group);
   }
-  const returnedByItem = new Map<number, DirectPricePortion[]>();
-  for (const portion of returnedPortions) {
-    const group = returnedByItem.get(portion.itemId) ?? [];
-    group.push(portion);
-    returnedByItem.set(portion.itemId, group);
-  }
-  // 조정·반품이 있으면 줄마다 이름이 붙어 단가와 금액이 길어진다.
-  const wide =
-    returnedPortions.length > 0 ||
-    (portions ?? []).some((portion) => portion.sourceChangeId != null);
+  return byItem;
+}
+
+/** The quantities at each price, or null for an item still sold as written. */
+function changedPricesOf(
+  portions: DirectPricePortion[] | undefined,
+  returnedPortions: DirectPricePortion[],
+) {
+  const byItem = groupByItem(portions ?? []);
+  const returnedByItem = groupByItem(returnedPortions);
+  return (item: SalesSlipItem): ChangedPrices | null => {
+    const current = byItem.get(item.id) ?? [];
+    const returned = returnedByItem.get(item.id) ?? [];
+    const unchanged =
+      current.length === 1 &&
+      current[0].quantity === item.quantity &&
+      current[0].unitPrice === item.unitPrice &&
+      current[0].amount === item.amount;
+    return portions == null || (unchanged && returned.length === 0)
+      ? null
+      : { current, returned };
+  };
+}
+
+function directItemColumns(
+  changedPrices: (item: SalesSlipItem) => ChangedPrices | null,
+  wide: boolean,
+): ColumnDef<SalesSlipItem, unknown>[] {
   const wideSizes: Record<string, number> = { unitPrice: 124, amount: 136 };
   return salesSlipItemColumns.map((column) => {
     if (
@@ -168,32 +185,9 @@ function directItemColumns(
     )
       return column;
     const key = column.accessorKey as "quantity" | "unitPrice" | "amount";
-    const changedPrices = (item: SalesSlipItem) => {
-      const current = byItem.get(item.id) ?? [];
-      const returned = returnedByItem.get(item.id) ?? [];
-      const unchanged =
-        current.length === 1 &&
-        current[0].quantity === item.quantity &&
-        current[0].unitPrice === item.unitPrice &&
-        current[0].amount === item.amount;
-      return portions == null || (unchanged && returned.length === 0)
-        ? null
-        : { current, returned };
-    };
     return {
       ...column,
       size: (wide ? wideSizes[key] : undefined) ?? column.size,
-      meta: {
-        ...column.meta,
-        // Phones: three stacked columns do not show which numbers belong together.
-        cardLine: (item) => {
-          const prices = changedPrices(item);
-          if (!prices) return undefined;
-          return key === "quantity" ? (
-            <PhonePriceLines item={item} {...prices} />
-          ) : null;
-        },
-      },
       cell: ({ row }) => {
         const item = row.original;
         const prices = changedPrices(item);
@@ -202,14 +196,14 @@ function directItemColumns(
         const originalLabel = key === "unitPrice" ? "원단가" : "원금액";
         return (
           <div>
-            <div className="space-y-1 lg:space-y-0">
+            <div>
               {current.map((portion) => (
                 <div
                   key={portion.sourceChangeId ?? "original"}
-                  className="flex h-7 items-center justify-end gap-1 whitespace-nowrap lg:h-6"
+                  className="flex h-6 items-center justify-end gap-1 whitespace-nowrap"
                 >
                   {key === "unitPrice" ? (
-                    <span className="text-[10px] font-normal text-muted-foreground lg:text-meta">
+                    <span className="text-meta font-normal text-muted-foreground">
                       {portion.sourceChangeId == null ? "원가격" : "조정"}
                     </span>
                   ) : null}
@@ -219,32 +213,27 @@ function directItemColumns(
               {returned.map((portion) => (
                 <div
                   key={`returned-${portion.sourceChangeId ?? "original"}`}
-                  className="flex h-7 items-center justify-end gap-1 whitespace-nowrap text-muted-foreground lg:h-6"
+                  className="flex h-6 items-center justify-end gap-1 whitespace-nowrap text-muted-foreground"
                 >
                   {key === "unitPrice" ? (
-                    <span className="text-[10px] font-normal lg:text-meta">
-                      반품
-                    </span>
+                    <span className="text-meta font-normal">반품</span>
                   ) : null}
                   <del>{portion[key].toLocaleString()}</del>
                 </div>
               ))}
               {current.length === 0 && returned.length === 0 ? (
-                <div className="flex h-7 items-center justify-end text-muted-foreground lg:h-6">
+                <div className="flex h-6 items-center justify-end text-muted-foreground">
                   —
                 </div>
               ) : null}
             </div>
             {key !== "quantity" ? (
-              <p className="mt-2 text-[10px] font-normal whitespace-nowrap text-muted-foreground lg:mt-0.5 lg:text-meta">
+              <p className="mt-0.5 text-meta font-normal whitespace-nowrap text-muted-foreground">
                 {originalLabel} {item[key].toLocaleString()}
               </p>
             ) : (
               // 단가·금액의 원단가 줄만큼 비워 같은 줄끼리 높이를 맞춘다.
-              <p
-                aria-hidden="true"
-                className="mt-2 text-[10px] lg:mt-0.5 lg:text-meta"
-              >
+              <p aria-hidden="true" className="mt-0.5 text-meta">
                 &nbsp;
               </p>
             )}
@@ -253,49 +242,6 @@ function directItemColumns(
       },
     };
   });
-}
-
-function PhonePriceLines({
-  item,
-  current,
-  returned,
-}: {
-  item: SalesSlipItem;
-  current: DirectPricePortion[];
-  returned: DirectPricePortion[];
-}) {
-  const line = (portion: DirectPricePortion, label: string, gone = false) => (
-    <li
-      key={`${label}-${portion.sourceChangeId ?? "original"}`}
-      className={`flex flex-wrap items-baseline justify-between gap-x-2 ${gone ? "text-muted-foreground" : ""}`}
-    >
-      <span className="text-muted-foreground">{label}</span>
-      <span
-        className={`ml-auto whitespace-nowrap tabular-nums ${gone ? "line-through" : ""}`}
-      >
-        {portion.quantity.toLocaleString()} ×{" "}
-        {portion.unitPrice.toLocaleString()} ={" "}
-        <strong className="font-semibold">
-          {portion.amount.toLocaleString()}원
-        </strong>
-      </span>
-    </li>
-  );
-  return (
-    <ul className="space-y-1 rounded-md bg-muted px-2.5 py-2">
-      {current.map((portion) =>
-        line(portion, portion.sourceChangeId == null ? "원가격" : "조정"),
-      )}
-      {returned.map((portion) => line(portion, "반품", true))}
-      <li className="flex justify-between gap-2 border-t border-border-subtle pt-1 text-xs text-muted-foreground">
-        <span>원금액</span>
-        <span className="tabular-nums">
-          {item.quantity.toLocaleString()} × {item.unitPrice.toLocaleString()} ={" "}
-          {item.amount.toLocaleString()}원
-        </span>
-      </li>
-    </ul>
-  );
 }
 
 /** 경매 전표는 열이 많아 좁게 시작한다. 천 단위 수량이 있으면 그만큼 넓힌다. */
@@ -438,12 +384,18 @@ function SalesSlipLoadedDetail({
     salesSlip.financialReviewRequired === true || changes.priceQuery.isError
       ? undefined
       : changes.priceQuery.data?.portions;
-  const directColumns = directItemColumns(
-    currentPortions,
+  const returnedPortions =
     currentPortions == null
       ? []
-      : (changes.priceQuery.data?.returnedPortions ?? []),
+      : (changes.priceQuery.data?.returnedPortions ?? []);
+  const changedPrices = changedPricesOf(currentPortions, returnedPortions);
+  const directColumns = directItemColumns(
+    changedPrices,
+    // 조정·반품이 있으면 줄마다 이름이 붙어 단가와 금액이 길어진다.
+    returnedPortions.length > 0 ||
+      (currentPortions ?? []).some((portion) => portion.sourceChangeId != null),
   );
+  const auction = salesSlip.salesType === "AUCTION";
   const canComplete = salesSlip.availableActions.includes("COMPLETE");
   const canEdit = salesSlip.availableActions.includes("EDIT");
   const canCancel = salesSlip.availableActions.includes("CANCEL");
@@ -506,6 +458,8 @@ function SalesSlipLoadedDetail({
             />
           }
           // 출고·출하 완료가 가능하면 그 단추를, 아니면 인쇄를 고정한다.
+          // 휴대폰에서는 완료할 수 있을 때만 아래 막대를 두고, 인쇄를 그 옆에 남긴다.
+          phoneBar={canComplete ? 1 : undefined}
           primaryAction={canComplete ? completeButton : printButton}
           actions={
             <>
@@ -522,7 +476,11 @@ function SalesSlipLoadedDetail({
                   // 정정은 PC·태블릿에서만 한다. 휴대폰에는 아래 안내를 보여준다.
                   className="max-md:hidden"
                   onClick={(event) => {
-                    correctionOpener.current = event.currentTarget;
+                    // Inside the ⋯ menu the item is gone by the time the window closes.
+                    correctionOpener.current =
+                      event.currentTarget
+                        .closest("[data-detail-more]")
+                        ?.querySelector("button") ?? event.currentTarget;
                     setCorrecting(true);
                   }}
                 >
@@ -569,13 +527,13 @@ function SalesSlipLoadedDetail({
         {canCorrect ? (
           <p
             data-detail-head
-            className="border-b border-border-subtle px-3 py-2 text-xs text-muted-foreground md:hidden"
+            className="px-3 py-2 text-sm text-muted-foreground md:hidden"
           >
             전표 정정은 PC·태블릿에서 할 수 있습니다.
           </p>
         ) : null}
         {/* 품목 영역은 패널의 남은 높이를 모두 차지하고, 표·사진은 그 안에서 스크롤한다. */}
-        <div className="flex min-h-[22rem] flex-1 flex-col max-lg:px-3 max-lg:py-2">
+        <div className="flex flex-col lg:min-h-[22rem] lg:flex-1">
           {itemView.panel}
           <div
             className={
@@ -584,14 +542,14 @@ function SalesSlipLoadedDetail({
           >
             {salesSlip.salesType === "DIRECT" &&
             changes.priceQuery.isPending ? (
-              <p className="text-xs text-muted-foreground max-lg:mb-2 lg:px-(--pane-x) lg:pt-2 lg:text-meta">
+              <p className="px-(--pane-x) pt-2 text-meta text-muted-foreground">
                 현재 가격 구성을 불러오는 중입니다. 원판매 내용을 표시합니다.
               </p>
             ) : null}
             {salesSlip.salesType === "DIRECT" && changes.priceQuery.isError ? (
               <div
                 role="alert"
-                className="flex items-center gap-2 text-xs text-destructive max-lg:mb-2 lg:px-(--pane-x) lg:pt-2 lg:text-meta"
+                className="flex items-center gap-2 px-(--pane-x) pt-2 text-meta text-destructive"
               >
                 <span>
                   현재 가격 구성을 불러오지 못했습니다. 원판매 내용을
@@ -625,7 +583,17 @@ function SalesSlipLoadedDetail({
                 section
                 title="품목"
                 totalLabel={`${salesSlip.items.length.toLocaleString()}건`}
-                mobileCard="fields"
+                mobileCard={(item) =>
+                  auction ? (
+                    <AuctionSlipPhoneItem item={item} />
+                  ) : (
+                    <DirectSlipPhoneItem
+                      item={item}
+                      changed={changedPrices(item)}
+                    />
+                  )
+                }
+                mobileMore={(item) => <SlipPhoneItemMore item={item} />}
               />
             </div>
           </div>

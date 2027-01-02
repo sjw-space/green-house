@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { RowData } from "@tanstack/react-table";
 
 declare module "@tanstack/react-table" {
@@ -11,10 +10,5 @@ declare module "@tanstack/react-table" {
     hideable?: boolean;
     reorderable?: boolean;
     resizable?: boolean;
-    /**
-     * `mobileCard="fields"`: draws this column's line across the whole card for a row; null drops
-     * the line, undefined keeps the usual label and value.
-     */
-    cardLine?: (row: TData) => ReactNode | null | undefined;
   }
 }

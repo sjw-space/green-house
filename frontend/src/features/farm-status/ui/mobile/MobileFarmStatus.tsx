@@ -2,8 +2,12 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Layers, Maximize, Search, X } from "lucide-react";
+import { ORCHID_STATUS_TONES } from "@/entities/farm/orchidBlock";
 import type { OrchidGroup } from "@/entities/farm/types";
 import { cn } from "@/shared/lib/cn";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import type { FarmStatusTarget } from "../../lib/farmStatusUrl";
@@ -31,7 +35,7 @@ const COLOR_OPTIONS: Array<[FarmStatusColorMode, string]> = [
 ];
 
 const floatingButton =
-  "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-white px-3 text-sm font-semibold text-foreground shadow-[0_2px_10px_rgba(0,0,0,0.15)]";
+  "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-sm bg-white px-3 text-[0.9375rem] text-foreground shadow-[0_2px_10px_rgba(0,0,0,0.15)]";
 
 /**
  * Phone version of 농장 현황: the whole farm fitted to the screen, a tap on a house zooms
@@ -140,7 +144,12 @@ export function MobileFarmStatus({
             </button>
             <div className="flex min-w-0 flex-1 justify-center">
               {housePicked || selection.target ? (
-                <p className={cn(floatingButton, "min-w-0 truncate text-base")}>
+                <p
+                  className={cn(
+                    floatingButton,
+                    "min-w-0 truncate text-base font-semibold",
+                  )}
+                >
                   {map.selectedHouse?.houseName}
                 </p>
               ) : null}
@@ -182,7 +191,7 @@ export function MobileFarmStatus({
       </div>
 
       {!zoomedIn && view.layoutMode === "NORMALIZED" ? (
-        <p className="pointer-events-none absolute top-[4.25rem] left-3 z-[750] rounded-md bg-[#fff6de] px-2.5 py-1 text-xs font-semibold text-[#6e4a00]">
+        <p className="pointer-events-none absolute top-[4.25rem] left-3 z-[750] rounded-sm bg-warning-soft px-2.5 py-1 text-meta text-warning">
           정규화 배치 · 실제 크기 아님 · 숫자는 난 묶음 수
         </p>
       ) : null}
@@ -190,7 +199,7 @@ export function MobileFarmStatus({
       {map.errorMessage ? (
         <p
           role="alert"
-          className="absolute inset-x-3 top-16 z-[770] rounded-md border border-[#c25a3c] bg-destructive-soft p-3 text-sm text-[#8f2f19] shadow"
+          className="absolute inset-x-3 top-16 z-[770] rounded-sm border border-destructive-border bg-destructive-soft p-3 text-sm text-destructive"
         >
           {map.errorMessage}
         </p>
@@ -214,7 +223,7 @@ export function MobileFarmStatus({
               />
             ) : null}
             {map.loading ? (
-              <span className="px-2 text-xs text-muted-foreground">
+              <span className="px-2 text-sm text-muted-foreground">
                 불러오는 중
               </span>
             ) : null}
@@ -227,11 +236,9 @@ export function MobileFarmStatus({
           </div>
           {selection.ready ? (
             <SelectionSummaryPanel
-              className="rounded-none border-0 shadow-none"
               selection={map.selection}
               selectedHouse={map.selectedHouse}
               selectedOrchidGroup={map.selectedOrchidGroup}
-              readOnly
               onSelectOrchidGroup={(group) =>
                 selection.open({
                   ...selection.target!,
@@ -351,11 +358,11 @@ function SearchResultsPanel({
 
   return (
     <BottomPanel label="검색 결과">
-      <div className="flex shrink-0 items-center gap-2 pl-4">
-        <h2 className="text-base font-bold">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border pl-3">
+        <h2 className="text-base font-semibold">
           검색 결과 {map.searchLoading ? "" : `${results.length}개`}
           {!map.searchLoading && results.length > 0 ? (
-            <span className="ml-1 text-xs font-medium text-muted-foreground">
+            <span className="ml-1 text-sm font-normal text-muted-foreground">
               · {houseCount}개 동
             </span>
           ) : null}
@@ -366,14 +373,15 @@ function SearchResultsPanel({
         {map.searchGroupLoading ||
         map.searchGroups.length > 0 ||
         map.searchGroupError ? (
-          <section aria-label="관련 그룹" className="px-4 pb-2">
-            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
-              관련 그룹
-            </p>
+          <section
+            aria-label="관련 그룹"
+            className="border-b border-border px-3 py-2"
+          >
+            <p className="mb-1.5 text-sm text-muted-foreground">관련 그룹</p>
             {map.searchGroupLoading ? (
               <p className="text-sm text-muted-foreground">그룹 검색 중</p>
             ) : (
-              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+              <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
                 {map.searchGroups.map((group) => (
                   <button
                     key={group.key}
@@ -381,27 +389,20 @@ function SearchResultsPanel({
                     aria-pressed={map.selectedSearchGroupKey === group.key}
                     disabled={map.searchGroupSelectionPending}
                     className={cn(
-                      "max-w-56 shrink-0 rounded-md border px-3 py-2 text-left",
+                      "max-w-56 shrink-0 rounded-sm border px-3 py-2 text-left",
                       map.selectedSearchGroupKey === group.key
                         ? "border-map-selected bg-map-selected-soft"
-                        : "border-border bg-white",
+                        : "border-input bg-white",
                     )}
                     onClick={() => void map.handleSelectSearchGroup(group)}
                   >
-                    <span
-                      className={cn(
-                        "block text-[11px] font-bold",
-                        group.type === "DERIVED"
-                          ? "text-primary"
-                          : "text-[#6b72c8]",
-                      )}
-                    >
+                    <span className="block text-meta text-muted-foreground">
                       {group.type === "DERIVED" ? "자동 그룹" : "사용자 그룹"}
                     </span>
-                    <span className="block truncate text-sm font-semibold">
+                    <span className="block truncate text-[0.9375rem] font-semibold">
                       {group.label}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-sm text-muted-foreground">
                       {group.description}
                     </span>
                   </button>
@@ -409,52 +410,49 @@ function SearchResultsPanel({
               </div>
             )}
             {map.searchGroupError ? (
-              <p className="mt-1 text-xs text-[#9b341e]">
+              <p className="mt-1 text-sm text-destructive">
                 {map.searchGroupError}
               </p>
             ) : null}
           </section>
         ) : null}
         {map.searchLoading ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">검색 중</p>
+          <p className="px-3 py-4 text-[0.9375rem] text-muted-foreground">
+            검색 중
+          </p>
         ) : results.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
+          <p className="px-3 py-4 text-[0.9375rem] text-muted-foreground">
             검색 결과가 없습니다.
           </p>
         ) : (
-          <ul className="px-4">
+          <ul>
             {results.map((orchidGroup) => (
               <li
                 key={orchidGroup.id}
-                className="border-t border-border-subtle"
+                className="border-b border-border-subtle"
               >
                 <button
                   type="button"
                   aria-current={selectedId === orchidGroup.id || undefined}
                   className={cn(
-                    "flex min-h-[3.25rem] w-full items-center gap-3 py-2 text-left",
-                    selectedId === orchidGroup.id && "bg-info-soft",
+                    "min-h-14 w-full px-3 py-2 text-left active:bg-panel",
+                    selectedId === orchidGroup.id && "bg-map-selected-soft",
                   )}
                   onClick={() => onSelectResult(orchidGroup)}
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
-                      {orchidGroup.varietyName}
-                    </span>
-                    <span className="block text-xs text-[#5e6a61]">
-                      {orchidGroup.houseNumber}동{" "}
-                      {orchidGroup.physicalBedNumber}다이{" "}
-                      {orchidGroup.bedZoneName}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-semibold">
-                      {orchidGroup.quantity.toLocaleString("ko-KR")}분
-                    </span>
-                    <span className="block text-xs text-[#728076]">
-                      {orchidGroup.status}
-                    </span>
-                  </span>
+                  <PhoneRow
+                    title={orchidGroup.varietyName}
+                    status={
+                      <StatusBadge
+                        tone={ORCHID_STATUS_TONES[orchidGroup.statusCategory]}
+                      >
+                        {orchidGroup.status}
+                      </StatusBadge>
+                    }
+                    sub={`${orchidGroup.houseNumber}동 ${orchidGroup.physicalBedNumber}다이 ${orchidGroup.bedZoneName}`}
+                    value={orchidGroup.quantity.toLocaleString("ko-KR")}
+                    unit="분"
+                  />
                 </button>
               </li>
             ))}
@@ -476,7 +474,7 @@ function BottomPanel({
   return (
     <section
       aria-label={label}
-      className="absolute inset-x-0 bottom-0 z-[760] flex h-1/2 flex-col rounded-t-lg bg-white pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.2)]"
+      className="absolute inset-x-0 bottom-0 z-[760] flex h-1/2 flex-col rounded-t-sm bg-white pt-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.2)]"
     >
       {children}
     </section>
@@ -493,7 +491,7 @@ function PanelBackButton({
   return (
     <button
       type="button"
-      className="flex h-11 items-center gap-0.5 px-2 text-sm font-semibold text-foreground-subtle"
+      className="flex h-11 items-center gap-0.5 px-2 text-[0.9375rem] text-foreground-subtle"
       onClick={onClick}
     >
       <ChevronLeft size={18} aria-hidden="true" />
@@ -520,7 +518,7 @@ function MapLegend({ view }: { view: FarmStatusView }) {
   return (
     <ul
       aria-label="범례"
-      className="pointer-events-none absolute bottom-3 left-3 z-[750] flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-white/95 px-3 py-2 text-xs shadow-[0_2px_10px_rgba(0,0,0,0.15)]"
+      className="pointer-events-none absolute bottom-3 left-3 z-[750] flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-x-2.5 gap-y-1 rounded-sm bg-white/95 px-3 py-2 text-meta shadow-[0_2px_10px_rgba(0,0,0,0.15)]"
     >
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-1">
@@ -580,28 +578,18 @@ function OptionGroup<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label}>
-      <p className="mb-1.5 text-sm font-semibold text-foreground-subtle">
-        {label}
-      </p>
-      <div className="flex rounded-md border border-input bg-muted p-0.5">
-        {options.map(([option, text]) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={value === option}
-            className={cn(
-              "h-11 flex-1 rounded-md text-sm",
-              value === option
-                ? "bg-white font-bold shadow-xs"
-                : "text-foreground-subtle",
-            )}
-            onClick={() => onChange(option)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
+    <div>
+      <p className="mb-1.5 text-sm text-foreground-subtle">{label}</p>
+      <SegmentedControl
+        fill
+        label={label}
+        options={options.map(([option, text]) => ({
+          value: option,
+          label: text,
+        }))}
+        value={value}
+        onChange={onChange}
+      />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   DetailFields,
   DetailHeader,
 } from "@/shared/ui/DetailCard";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { InlineError } from "@/shared/ui/InlineError";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { BusinessPartnerForm } from "../../model/types";
@@ -44,6 +45,8 @@ export function BusinessPartnerEditSection({
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => boolean | Promise<boolean>;
 }) {
   const [saved, setSaved] = useState(false);
+  // Phones: each part has its own button next to its name.
+  const phone = useMobileLayout() === true;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     setSaved(false);
@@ -80,9 +83,11 @@ export function BusinessPartnerEditSection({
         }
         primaryAction={
           mode === "read" ? (
-            <DetailActionButton onClick={() => onModeChange("basic")}>
-              기본 정보 수정
-            </DetailActionButton>
+            phone ? null : (
+              <DetailActionButton onClick={() => onModeChange("basic")}>
+                기본 정보 수정
+              </DetailActionButton>
+            )
           ) : (
             <DetailActionButton onClick={() => onModeChange("read")}>
               취소
@@ -90,7 +95,7 @@ export function BusinessPartnerEditSection({
           )
         }
         actions={
-          mode === "read" ? (
+          mode === "read" && !phone ? (
             <DetailActionButton onClick={() => onModeChange("print")}>
               인쇄 설정 수정
             </DetailActionButton>
@@ -168,7 +173,15 @@ export function BusinessPartnerEditSection({
           children
         ) : (
           <section>
-            <SectionTitle>기본 정보</SectionTitle>
+            <div className="flex items-center justify-between gap-3">
+              <SectionTitle>기본 정보</SectionTitle>
+              {phone ? (
+                <PhoneEditButton
+                  label="기본 정보 수정"
+                  onClick={() => onModeChange("basic")}
+                />
+              ) : null}
+            </div>
             <DetailFields inset={false} className="mt-2">
               <DetailField label="별칭" value={partner.alias} span="full" />
               <DetailField label="대표자" value={partner.ownerName} />
@@ -177,7 +190,7 @@ export function BusinessPartnerEditSection({
               <DetailField label="메모" value={partner.memo} span="full" />
             </DetailFields>
             {children ? (
-              <div className="mt-3 border-t border-border-subtle pt-3 lg:-mx-(--pane-x) lg:border-border-strong lg:px-(--pane-x) lg:pt-2.5">
+              <div className="-mx-(--pane-x) mt-3 border-t border-border-strong px-(--pane-x) pt-2.5">
                 {children}
               </div>
             ) : null}
@@ -192,5 +205,24 @@ const controlClass =
   "mt-1 h-10 w-full rounded-sm border border-input bg-white px-3 text-sm";
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-sm font-bold lg:font-semibold">{children}</h3>;
+  return <h3 className="text-sm font-semibold max-lg:text-base">{children}</h3>;
+}
+
+export function PhoneEditButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="h-9 shrink-0 rounded-sm border border-input bg-white px-3 text-sm text-foreground-subtle"
+      onClick={onClick}
+    >
+      수정
+    </button>
+  );
 }

@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { Page } from "@/shared/api/page";
 import { formatShortDate } from "@/shared/lib/dateFormat";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type { InboundRecord } from "../../model/types";
@@ -141,38 +142,38 @@ export function InboundList({
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelect(row.id)}
       mobileCard={(row) => (
-        <>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-bold">
-              {row.varietyName}
-            </span>
+        <PhoneRow
+          title={row.varietyName}
+          status={
             <StatusBadge tone={inboundStatusTone(row.status)}>
               {INBOUND_STATUS_LABELS[row.status]}
             </StatusBadge>
-          </span>
-          <span className="mt-1 block truncate text-sm text-muted-foreground">
-            {formatShortDate(row.inboundDate)} ·{" "}
-            {INBOUND_TYPE_LABELS[row.inboundType]}
-          </span>
-          <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
-            <span className="min-w-0 break-keep text-foreground-subtle">
+          }
+          sub={`${formatShortDate(row.inboundDate)} · ${INBOUND_TYPE_LABELS[row.inboundType]}`}
+          muted={row.status === "CANCELED"}
+        >
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-muted-foreground tabular-nums">
+            <span className="min-w-0 break-keep">
               {inboundLocation(row) ?? "배치 전"}
             </span>
-            <span className="ml-auto shrink-0 font-bold tabular-nums">
-              {row.createdOrchidGroups.length > 0
-                ? `배치 ${row.placedQuantity.toLocaleString()}분`
-                : null}
-              {row.estimatedQuantity != null ? (
-                <span className="ml-1 text-xs font-medium text-muted-foreground">
-                  예상 {row.estimatedQuantity.toLocaleString()}분
-                </span>
-              ) : null}
+            <span
+              className={`ml-auto shrink-0 ${row.status === "CANCELED" ? "" : "text-foreground"}`}
+            >
+              {quantityLabel(row)}
             </span>
           </span>
-        </>
+        </PhoneRow>
       )}
     />
   );
+}
+
+function quantityLabel(row: InboundRecord) {
+  const estimated = row.estimatedQuantity?.toLocaleString();
+  if (row.createdOrchidGroups.length === 0)
+    return estimated ? `예상 ${estimated}분` : null;
+  const placed = row.placedQuantity.toLocaleString();
+  return estimated ? `${placed} / 예상 ${estimated}분` : `${placed}분`;
 }
 
 function placedLocations(row: InboundRecord) {

@@ -23,8 +23,44 @@ export type SalesReviewActions = {
   releaseSharedQuantity: (id: number) => void;
 };
 
-const buttonClass =
-  "h-7 shrink-0 rounded-md border border-amber-400 bg-white px-2.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 max-lg:h-11 max-lg:px-3 max-lg:text-sm";
+/** The buttons that settle one thing to look at. */
+export function reviewChoices(
+  { action }: SalesReviewEntry,
+  actions: SalesReviewActions,
+): { label: string; run: () => void; blocked?: boolean }[] {
+  if (action.kind === "confirm")
+    return [
+      {
+        label: "확인",
+        run: () =>
+          action.fields.forEach((field) =>
+            actions.confirm(field, action.indices),
+          ),
+      },
+    ];
+  if (action.kind === "shared")
+    return [
+      {
+        label: "묶음 해제",
+        run: () => actions.releaseSharedQuantity(action.id),
+      },
+      {
+        label: "배분 확인",
+        run: () => actions.confirmSharedQuantity(action.id),
+        blocked: !action.matched,
+      },
+    ];
+  return [
+    {
+      label: "입력한 값 유지",
+      run: () => actions.resolveReread(action, false),
+    },
+    {
+      label: "다시 읽은 값 사용",
+      run: () => actions.resolveReread(action, true),
+    },
+  ];
+}
 
 function showField(target: string | undefined, focus: boolean) {
   const field = target
@@ -39,7 +75,10 @@ function showField(target: string | undefined, focus: boolean) {
       ?.focus({ preventScroll: true });
 }
 
-/** Everything to look at on one slip, with its reason and the button that settles it. */
+/**
+ * Everything to look at on one slip, with its reason and the button that settles it. Phones show it
+ * at the fields: `PhoneReviewLines`.
+ */
 export function SalesSlipReviewList({
   form,
   disabled,
@@ -47,7 +86,6 @@ export function SalesSlipReviewList({
   active,
   onActivate,
   followsForm = false,
-  rows = false,
   className,
 }: {
   form: SalesSlipForm;
@@ -58,8 +96,6 @@ export function SalesSlipReviewList({
   onActivate: (target: string | null) => void;
   /** Beside the form: settling one line also brings the field of the next into view. */
   followsForm?: boolean;
-  /** Lines of the list around it instead of boxes. */
-  rows?: boolean;
   className?: string;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
@@ -88,57 +124,11 @@ export function SalesSlipReviewList({
       ?.focus({ preventScroll: !followsForm });
   }
 
-  function buttons(entry: SalesReviewEntry) {
-    const { action } = entry;
-    const button = (label: string, run: () => void, blocked = false) => (
-      <button
-        type="button"
-        data-settle=""
-        className={
-          rows
-            ? cn(buttonVariants({ variant: "outline" }), "h-7 px-2.5 text-meta")
-            : buttonClass
-        }
-        disabled={disabled || blocked}
-        onClick={() => settle(entry, run)}
-      >
-        {label}
-      </button>
-    );
-    if (action.kind === "confirm")
-      return button("확인", () =>
-        action.fields.forEach((field) =>
-          actions.confirm(field, action.indices),
-        ),
-      );
-    if (action.kind === "shared")
-      return (
-        <>
-          {button("묶음 해제", () => actions.releaseSharedQuantity(action.id))}
-          {button(
-            "배분 확인",
-            () => actions.confirmSharedQuantity(action.id),
-            !action.matched,
-          )}
-        </>
-      );
-    return (
-      <>
-        {button("입력한 값 유지", () => actions.resolveReread(action, false))}
-        {button("다시 읽은 값 사용", () => actions.resolveReread(action, true))}
-      </>
-    );
-  }
-
   return (
-    <ul
-      ref={listRef}
-      aria-label="확인할 항목"
-      className={cn(!rows && "space-y-1.5", className)}
-    >
+    <ul ref={listRef} aria-label="확인할 항목" className={className}>
       {entries.map((entry) => {
         const current = active != null && entry.target === active;
-        const text = rows ? (
+        const text = (
           <>
             {entry.subject ? (
               <span className="text-label">{entry.subject} </span>
@@ -147,20 +137,6 @@ export function SalesSlipReviewList({
               {entry.label}
             </strong>
             <span className="block text-meta text-warning">{entry.reason}</span>
-          </>
-        ) : (
-          <>
-            {entry.subject ? (
-              <span className="block text-xs text-[#526158]">
-                {entry.subject}
-              </span>
-            ) : null}
-            <strong className="block text-sm leading-5 font-semibold text-foreground">
-              {entry.label}
-            </strong>
-            <span className="block text-xs leading-[1.125rem] text-amber-900">
-              {entry.reason}
-            </span>
           </>
         );
         return (
@@ -172,15 +148,8 @@ export function SalesSlipReviewList({
               "flex items-center gap-2",
               // Two buttons do not fit beside the text.
               entry.action.kind !== "confirm" && "flex-wrap",
-              rows
-                ? [
-                    "border-b border-border-subtle py-1.5 pr-3 pl-5.5 text-sm break-keep",
-                    current && "bg-warning-soft",
-                  ]
-                : [
-                    "rounded-md border bg-white p-2",
-                    current ? "border-amber-600" : "border-amber-200",
-                  ],
+              "border-b border-border-subtle py-1.5 pr-3 pl-5.5 text-sm break-keep",
+              current && "bg-warning-soft",
             )}
           >
             {entry.target ? (
@@ -208,7 +177,21 @@ export function SalesSlipReviewList({
                 {text}
               </div>
             )}
-            {buttons(entry)}
+            {reviewChoices(entry, actions).map(({ label, run, blocked }) => (
+              <button
+                key={label}
+                type="button"
+                data-settle=""
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "h-7 px-2.5 text-meta",
+                )}
+                disabled={disabled || blocked}
+                onClick={() => settle(entry, run)}
+              >
+                {label}
+              </button>
+            ))}
           </li>
         );
       })}

@@ -350,4 +350,18 @@ test("every row of a day is listed at once and the one in the URL is brought int
 
   await page.goto("/sales/auction-results?row=91");
   await expect(list.getByRole("cell", { name: "201-40" })).toBeInViewport();
+
+  // A long list does not squeeze the tabs above it on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sales/auction-results");
+  await page
+    .getByRole("button", { name: /가온경매장/ })
+    .first()
+    .click();
+  await expect(list.getByRole("listitem")).toHaveCount(68);
+  await expect(
+    page
+      .getByRole("group", { name: "결과 행 보기" })
+      .getByRole("button", { name: /^전체/ }),
+  ).toBeInViewport({ ratio: 0.9 });
 });

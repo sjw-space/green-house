@@ -139,13 +139,13 @@ function PhoneScreenBar({
     <div
       data-slot="phone-screen-bar"
       className={cn(
-        "flex h-10 shrink-0 items-center gap-1 border-b border-[#d7ddd4] bg-white px-1.5 text-foreground lg:hidden print:hidden",
+        "flex h-12 shrink-0 items-center gap-1 border-b border-border bg-white px-1.5 text-foreground lg:hidden print:hidden",
         className,
       )}
     >
       <button
         type="button"
-        className="flex h-10 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        className="flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         disabled={saving}
         onClick={onBack ?? requestClose}
       >
@@ -156,7 +156,7 @@ function PhoneScreenBar({
         />
         {back ?? parentName ?? "뒤로"}
       </button>
-      <p className="min-w-0 flex-1 truncate text-base font-bold">{title}</p>
+      <p className="min-w-0 flex-1 truncate text-base font-semibold">{title}</p>
       {action}
     </div>
   );

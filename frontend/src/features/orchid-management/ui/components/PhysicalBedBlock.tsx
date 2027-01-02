@@ -80,7 +80,7 @@ export default function PhysicalBedBlock({
           {showScale ? (
             <div
               aria-hidden="true"
-              className="flex w-7.5 shrink-0 flex-col pt-8 max-lg:w-6 max-lg:pt-0"
+              className="flex w-7.5 shrink-0 flex-col pt-8 max-lg:w-6"
             >
               <div className="min-h-0 flex-1">
                 <CellScale height={placementHeight} maxCell={maxCell} />
@@ -117,7 +117,7 @@ export default function PhysicalBedBlock({
               />
             ))}
             {bedSelected ? (
-              <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 z-20 max-lg:top-0">
+              <div className="pointer-events-none absolute inset-x-0 top-8 bottom-0 z-20">
                 <div
                   className="border-2 border-map-selected"
                   style={{ height: placementHeight }}

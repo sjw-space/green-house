@@ -1,26 +1,18 @@
 export function SectionTitle({ children }: { children: string }) {
-  return <h3 className="text-sm font-bold lg:font-semibold">{children}</h3>;
+  return <h3 className="text-sm font-semibold max-lg:text-base">{children}</h3>;
 }
 
 export function EmptyText({ children }: { children: string }) {
-  return (
-    <p className="mt-3 text-xs text-muted-foreground lg:mt-1 lg:text-sm">
-      {children}
-    </p>
-  );
+  return <p className="mt-1 text-sm text-muted-foreground">{children}</p>;
 }
 
 export function LoadingMessage() {
-  return (
-    <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground lg:bg-transparent lg:p-0 lg:text-sm">
-      실행 내역 확인 중
-    </p>
-  );
+  return <p className="text-sm text-muted-foreground">실행 내역 확인 중</p>;
 }
 
 export function ErrorMessage({ children }: { children: string }) {
   return (
-    <p className="rounded-sm border border-destructive-border bg-destructive-soft p-3 text-xs text-destructive lg:py-2 lg:text-sm">
+    <p className="rounded-sm border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive">
       {children}
     </p>
   );

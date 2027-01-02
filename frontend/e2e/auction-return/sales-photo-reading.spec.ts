@@ -1,6 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { openPhoneItem } from "./slip-form";
 
 type Progress = {
   stage: string;
@@ -807,13 +808,20 @@ test("phone: reads one document again without a second stop button", async ({
     .getByRole("button")
     .nth(1)
     .click();
-  const quantity = quantityOf(page);
+  const sheet = await openPhoneItem(page);
+  const quantity = quantityOf(sheet);
   await expect(quantity).toBeEditable();
   await quantity.fill("35");
+  await sheet.getByRole("button", { name: /닫기$/ }).click();
   await readAgain(page);
   const again = await reader.current.next(2);
   await expect(page.getByRole("button", { name: "읽기 중지" })).toBeVisible();
   again.answer([slip({ items: [row({ quantity: 24 })] })]);
+  // The row says what to look at; its sheet has the buttons.
+  await expect(page.locator('button[data-sales-item-index="0"]')).toContainText(
+    "다시 읽은 값",
+  );
+  await openPhoneItem(page);
   await expect(quantity).toHaveValue("35");
   await shot(page, "review-phone");
   await page.getByRole("button", { name: "입력한 값 유지" }).click();

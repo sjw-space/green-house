@@ -209,6 +209,7 @@ export function AuctionLotDetail({
             </span>
           }
           summary={<AuctionLotStats lot={currentLot} />}
+          phoneBar={0}
           primaryAction={
             <DetailActionButton
               tone="primary"
@@ -242,7 +243,7 @@ export function AuctionLotDetail({
               {pendingFailure ? (
                 // Phones open this lot from a notification; the line to confirm sits far down the
                 // timeline, so the choice is offered first.
-                <div className="mx-3 mt-3 flex items-center gap-3 rounded-md border-2 border-warning bg-warning-soft px-3 py-2.5 lg:hidden">
+                <div className="flex items-center gap-3 bg-warning-soft px-3 py-2.5 lg:hidden">
                   <p className="min-w-0 flex-1 text-sm">
                     <span className="font-semibold">
                       {formatShortDate(pendingFailure.auctionDate)} 경매
@@ -268,16 +269,16 @@ export function AuctionLotDetail({
                 </div>
               ) : null}
 
-              <div className="px-(--pane-x) py-2 lg:py-2.5">
+              <div className="lg:px-(--pane-x) lg:py-2.5">
                 <div>
                   <h3
                     ref={timelineHeading}
                     tabIndex={-1}
-                    className="mb-2 text-sm font-bold lg:mb-1 lg:font-semibold"
+                    className="text-sm font-semibold max-lg:border-b max-lg:border-border-subtle max-lg:px-3 max-lg:py-3 max-lg:text-base lg:mb-1"
                   >
                     경매 진행 타임라인
                   </h3>
-                  <ol className="ml-1 border-l border-input pl-2.5 lg:-mr-2.5">
+                  <ol className="lg:-mr-2.5 lg:ml-1 lg:border-l lg:border-input lg:pl-2.5">
                     <TimelineItem
                       date={currentLot.shipmentDate}
                       title={`출하 ${currentLot.shippedQuantity.toLocaleString()}분`}
@@ -378,7 +379,7 @@ export function AuctionLotDetail({
                                     key={line.id}
                                     type="button"
                                     variant="outline"
-                                    className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                                    className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                                     onClick={(event) => {
                                       failureTrigger.current =
                                         event.currentTarget;
@@ -398,7 +399,7 @@ export function AuctionLotDetail({
                                       <Button
                                         type="button"
                                         variant="outline"
-                                        className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                                        className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                                         onClick={openReturn}
                                       >
                                         농장 반환
@@ -411,7 +412,7 @@ export function AuctionLotDetail({
                                     <Button
                                       type="button"
                                       variant="outline"
-                                      className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                                      className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                                       disabled={decisionBlocked}
                                       onClick={openDecision}
                                     >
@@ -463,7 +464,7 @@ export function AuctionLotDetail({
                               <Button
                                 type="button"
                                 variant="outline"
-                                className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                                className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                                 onClick={openReturn}
                               >
                                 농장 반환
@@ -473,7 +474,7 @@ export function AuctionLotDetail({
                               <Button
                                 type="button"
                                 variant="outline"
-                                className="max-lg:h-10 max-lg:px-3 max-lg:text-sm"
+                                className="max-lg:h-11 max-lg:px-3.5 max-lg:text-[0.9375rem]"
                                 disabled={decisionBlocked}
                                 onClick={openDecision}
                               >
@@ -486,10 +487,29 @@ export function AuctionLotDetail({
                     ) : null}
                     {/* TODO: 내부 상태·수량 변경 이력의 표시 방식은 보류. 저장된 이력은 유지한다. */}
                   </ol>
-                  <div className="mt-3 flex justify-end gap-8 border-t border-border-subtle pt-2.5">
-                    <Money label="낙찰금액" value={soldAmount} />
-                    <Money label="평균 단가" value={averageUnitPrice} />
-                  </div>
+                  {mobileLayout ? (
+                    <div className="border-b border-border-strong">
+                      <DetailStats
+                        items={[
+                          {
+                            label: "낙찰금액",
+                            value: soldAmount.toLocaleString(),
+                            unit: "원",
+                          },
+                          {
+                            label: "평균 단가",
+                            value: averageUnitPrice.toLocaleString(),
+                            unit: "원",
+                          },
+                        ]}
+                      />
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex justify-end gap-8 border-t border-border-subtle pt-2.5">
+                      <Money label="낙찰금액" value={soldAmount} />
+                      <Money label="평균 단가" value={averageUnitPrice} />
+                    </div>
+                  )}
                 </div>
               </div>
             </>
@@ -690,7 +710,7 @@ function AuctionLotStats({ lot }: { lot: AuctionLot }) {
 function Money({ label, value }: { label: string; value: number }) {
   return (
     <div className="min-w-24 text-right">
-      <p className="text-xs text-muted-foreground lg:text-meta">{label}</p>
+      <p className="text-meta text-muted-foreground">{label}</p>
       <p className="text-base font-semibold tabular-nums">
         {value.toLocaleString()}
         <span className="ml-0.5 text-sm font-normal">원</span>
@@ -717,20 +737,55 @@ function TimelineItem({
   photo?: { open: boolean; onToggle: (button: HTMLButtonElement) => void };
   actions?: ReactNode;
 }) {
+  const phone = useMobileLayout() === true;
   const Chevron = photo?.open ? ChevronLeft : ChevronRight;
-  const content = (
+  // Phones: the day stands at the end of the first line and the figures go under the title.
+  const content = phone ? (
+    <span className="flex items-start gap-2">
+      <span className="min-w-0 flex-1 text-sm text-foreground-subtle tabular-nums">
+        <span className="flex items-baseline justify-between gap-2">
+          <strong
+            className={cn(
+              "text-base font-semibold",
+              alert ? "text-destructive" : "text-foreground",
+            )}
+          >
+            {title}
+          </strong>
+          {date ? (
+            <time
+              dateTime={date}
+              className="shrink-0 text-muted-foreground tabular-nums"
+            >
+              {formatShortDate(date)}
+            </time>
+          ) : null}
+        </span>
+        <span className="block">{summary}</span>
+        {children ? <span className="mt-1 block">{children}</span> : null}
+      </span>
+      {photo ? (
+        <ChevronRight
+          aria-hidden="true"
+          className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+          strokeWidth={1.8}
+        />
+      ) : null}
+      {photo ? <span className="sr-only">사진 보기</span> : null}
+    </span>
+  ) : (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5">
         <strong className="font-semibold">{title}</strong>
         {date ? (
           <time
             dateTime={date}
-            className="text-xs text-muted-foreground tabular-nums lg:text-meta"
+            className="text-meta text-muted-foreground tabular-nums"
           >
             {formatShortDate(date)}
           </time>
         ) : null}
-        <span className="ml-auto flex items-center gap-1.5 text-right text-xs text-foreground-subtle tabular-nums lg:text-sm">
+        <span className="ml-auto flex items-center gap-1.5 text-right text-sm text-foreground-subtle tabular-nums">
           <span>{summary}</span>
           {photo ? (
             <Chevron
@@ -747,18 +802,19 @@ function TimelineItem({
         </span>
       </span>
       {children ? (
-        <span className="mt-1 block space-y-0.5 pr-[22px] text-xs text-foreground-subtle lg:text-sm">
+        <span className="mt-1 block space-y-0.5 pr-[22px] text-sm text-foreground-subtle">
           {children}
         </span>
       ) : null}
       {photo ? <span className="sr-only">사진 보기</span> : null}
     </>
   );
-  const rowClass = "block w-full rounded-sm px-2.5 py-2 text-left";
+  const rowClass =
+    "block w-full px-3 py-2.5 text-left lg:rounded-sm lg:px-2.5 lg:py-2";
   return (
     <li
       className={cn(
-        "relative rounded-sm before:absolute before:top-3.5 before:-left-[15px] before:size-[9px] before:rounded-full",
+        "relative max-lg:border-b max-lg:border-border-subtle lg:rounded-sm lg:before:absolute lg:before:top-3.5 lg:before:-left-[15px] lg:before:size-[9px] lg:before:rounded-full",
         alert ? "before:bg-destructive" : "before:bg-muted-foreground",
         photo?.open && "bg-accent",
       )}
@@ -781,7 +837,7 @@ function TimelineItem({
         <div className={rowClass}>{content}</div>
       )}
       {actions ? (
-        <div className="flex flex-wrap items-center justify-end gap-1.5 px-2.5 pb-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 px-2.5 pb-2 max-lg:px-3 max-lg:pb-3">
           {actions}
         </div>
       ) : null}

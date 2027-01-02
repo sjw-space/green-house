@@ -18,7 +18,7 @@ export function NotificationBellLink() {
   return (
     <Link
       href={COMMON_ROUTES.notifications}
-      className="relative flex size-10 items-center justify-center rounded-md text-foreground hover:bg-muted"
+      className="relative flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-muted"
       aria-label={unread > 0 ? `알림, 읽지 않은 알림 ${unread}건` : "알림"}
     >
       <Bell

@@ -23,6 +23,7 @@ import {
   operationStatusTone,
 } from "../common/workOperationLabels";
 import { WorkOperationDetailPanel } from "../detail/WorkOperationDetailPanel";
+import { PhoneTopBar } from "@/shared/ui/PhoneTopBar";
 import { Button } from "@/shared/ui/primitives/button";
 
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -72,25 +73,25 @@ export function WorkOperationCalendarView({
     ? "확인 중"
     : `${operations.length.toLocaleString()}건`;
   const monthControl = (
-    <div className="flex items-center gap-1 lg:gap-0">
+    <div className="flex items-center gap-1 max-lg:w-full lg:gap-0">
       <Button
         aria-label="이전 달"
         variant="outline"
         size="icon-sm"
-        className="lg:rounded-r-none"
+        className="max-lg:size-11 lg:rounded-r-none"
         type="button"
         onClick={() => changeMonth(-1)}
       >
         <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
       </Button>
-      <h2 className="min-w-32 text-center text-base font-bold text-foreground lg:flex lg:h-8 lg:min-w-20 lg:items-center lg:justify-center lg:border-y lg:border-input lg:text-sm lg:font-semibold lg:tabular-nums">
-        {month}
+      <h2 className="text-center text-base font-semibold text-foreground max-lg:flex-1 lg:flex lg:h-8 lg:min-w-20 lg:items-center lg:justify-center lg:border-y lg:border-input lg:text-sm lg:tabular-nums">
+        {mobile ? monthLabel(month) : month}
       </h2>
       <Button
         aria-label="다음 달"
         variant="outline"
         size="icon-sm"
-        className="lg:rounded-l-none"
+        className="max-lg:size-11 lg:rounded-l-none"
         type="button"
         onClick={() => changeMonth(1)}
       >
@@ -116,15 +117,22 @@ export function WorkOperationCalendarView({
       >
         <section
           aria-busy={loading}
-          className="@container flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white max-lg:h-auto max-lg:min-h-full flush:rounded-none flush:border-0 flush:border-r"
+          className="@container flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white max-lg:h-auto max-lg:min-h-full max-lg:rounded-none max-lg:border-0 flush:rounded-none flush:border-0 flush:border-r"
         >
-          <div className="shrink-0 px-3 py-2 max-lg:border-b max-lg:border-border-subtle flush:px-4">
+          <div className="shrink-0 px-3 py-2 max-lg:py-2.5 flush:px-4">
             <div
               data-list-header
               className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
             >
               {mobile ? (
-                monthControl
+                <>
+                  <PhoneTopBar
+                    count={`${Number(month.slice(5))}월 ${countLabel}`}
+                  >
+                    {headerActions}
+                  </PhoneTopBar>
+                  <div className="basis-full">{viewControl}</div>
+                </>
               ) : (
                 <div className="flex h-8 items-center gap-1 text-[0.9375rem]">
                   <h2 className="font-semibold">작업</h2>
@@ -133,14 +141,11 @@ export function WorkOperationCalendarView({
                   </span>
                 </div>
               )}
-              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3 list-line:order-2">
-                {mobile ? (
-                  <span className="text-xs whitespace-nowrap text-foreground-subtle">
-                    {countLabel}
-                  </span>
-                ) : null}
-                {headerActions}
-              </div>
+              {mobile ? null : (
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3 list-line:order-2">
+                  {headerActions}
+                </div>
+              )}
               <div className="basis-full list-line:contents">
                 <WorkFilters
                   appliedFilters={routeState.filters}
@@ -149,7 +154,7 @@ export function WorkOperationCalendarView({
                   loading={loading}
                   viewControl={
                     mobile ? (
-                      viewControl
+                      monthControl
                     ) : (
                       <div className="flex items-center gap-4">
                         {viewControl}
@@ -269,6 +274,11 @@ export function WorkOperationCalendarView({
       </TabSplit>
     </TabLayout>
   );
+}
+
+function monthLabel(month: string) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return `${year}년 ${monthNumber}월`;
 }
 
 /** Work still to do is coloured and says its state; finished work is plain text. */

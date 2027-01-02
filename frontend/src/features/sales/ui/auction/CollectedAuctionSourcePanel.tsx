@@ -90,18 +90,18 @@ export function CollectedAuctionSourcePanel({
   return (
     <section
       aria-label="원본 결과지"
-      className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white lg:rounded-none lg:border-0"
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-white"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 max-lg:border-b max-lg:border-border-subtle lg:px-(--pane-x) lg:py-1.5">
         <h3 className="flex h-8 items-center text-base font-semibold text-foreground lg:text-sm">
           원본 결과지
         </h3>
         {documents.size > 1 && (
-          <label className="flex min-w-0 items-center gap-1.5 text-xs">
+          <label className="flex min-w-0 items-center gap-1.5">
             <span className="sr-only">결과지</span>
             <select
               value={currentDocument}
-              className="h-8 max-w-48 min-w-0 rounded-sm border border-input bg-white px-1.5 max-lg:h-10 max-lg:text-base lg:text-sm"
+              className="h-8 max-w-48 min-w-0 rounded-sm border border-input bg-white px-1.5 text-sm max-lg:h-11 max-lg:text-base"
               onChange={(event) =>
                 setChoice({ documentId: event.target.value })
               }
@@ -117,11 +117,11 @@ export function CollectedAuctionSourcePanel({
           </label>
         )}
         {!numberedDocuments && documents.size === 1 && sourceRows[0] && (
-          <span className="min-w-0 truncate text-xs break-all text-muted-foreground lg:text-meta">
+          <span className="min-w-0 truncate text-sm break-all text-muted-foreground lg:text-meta">
             {sourceRows[0].originalPath ?? currentDocument}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2 text-xs lg:text-sm">
+        <div className="ml-auto flex items-center gap-2 text-sm">
           {selectedSource && (
             <span className="text-muted-foreground lg:text-meta">
               선택한 행 {selectedSource.pageNumber}쪽
@@ -133,7 +133,7 @@ export function CollectedAuctionSourcePanel({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="max-lg:h-10 max-lg:px-3"
+                className="max-lg:h-11 max-lg:px-3 max-lg:text-[0.9375rem]"
                 aria-label="이전 페이지"
                 disabled={image.isPending || page <= 1}
                 onClick={() => setChoice({ documentId, page: page - 1 })}
@@ -149,7 +149,7 @@ export function CollectedAuctionSourcePanel({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="max-lg:h-10 max-lg:px-3"
+                className="max-lg:h-11 max-lg:px-3 max-lg:text-[0.9375rem]"
                 aria-label="다음 페이지"
                 disabled={page >= (image.data?.pageCount ?? page)}
                 onClick={() => setChoice({ documentId, page: page + 1 })}

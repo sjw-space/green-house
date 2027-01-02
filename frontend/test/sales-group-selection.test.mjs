@@ -6,6 +6,7 @@ import {
   createInitialSalesForm,
   distributeSalesItems,
   salesAllocationIssue,
+  salesItemProblem,
   salesSlipMissing,
   selectedSalesGroups,
   toCreateSalesSlipPayload,
@@ -259,4 +260,41 @@ test("the form names what is still to be chosen before it can be saved", () => {
     "난 묶음을 고르면 저장할 수 있습니다.",
   );
   assert.equal(salesSlipMissing({ ...form, partnerId: "7", items }), null);
+  // Above the button of a phone there is room for half of it.
+  assert.equal(salesSlipMissing(form, true), "거래처와 난 묶음을 고르세요");
+});
+
+test("an item says what it still needs, one thing at a time", () => {
+  const direct = { recordOnly: false, salesType: "DIRECT" };
+  const item = {
+    ...createEmptySalesItem(),
+    itemName: "품종 A",
+    varietyId: "42",
+    quantity: "1200",
+    unitPrice: "3000",
+    allocations: [{ orchidGroupId: "1", quantity: "1200" }],
+  };
+  const problem = (change, form = direct) =>
+    salesItemProblem(form, { ...item, ...change });
+  assert.equal(problem({}), null);
+  assert.equal(problem({ itemName: "" }), "품종을 고르세요");
+  assert.equal(problem({ allocations: [] }), "난 묶음을 연결하세요");
+  for (const quantity of ["", "0", "1.5"])
+    assert.equal(problem({ quantity }), "수량을 입력하세요");
+  assert.equal(problem({ unit: "0" }), "단위를 확인하세요");
+  assert.equal(problem({ boxes: "-1" }), "상자 수를 확인하세요");
+  assert.equal(problem({ boxes: "0" }), null);
+  assert.equal(problem({ unitPrice: "" }), "단가를 입력하세요");
+  assert.equal(problem({ unitPrice: "1.5" }), "단가를 확인하세요");
+  // The price of an auction is not known yet.
+  const auction = { recordOnly: false, salesType: "AUCTION" };
+  assert.equal(problem({ unitPrice: "" }, auction), null);
+  assert.equal(
+    problem({ allocations: [{ orchidGroupId: "1", quantity: "1000" }] }),
+    "배분 1,000 / 1,200분",
+  );
+  // A record of a past sale takes nothing out of the orchid groups.
+  const record = { recordOnly: true, salesType: "DIRECT" };
+  assert.equal(problem({ allocations: [] }, record), null);
+  assert.equal(problem({ varietyId: "" }, record), "품종을 고르세요");
 });

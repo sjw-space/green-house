@@ -17,11 +17,13 @@ export async function openSlipForm(page: Page) {
   return page.getByRole("dialog", { name: "전표 작성", exact: true });
 }
 
-/** 판매 유형이나 등록 방법을 고른다. 넓은 화면은 라디오, 휴대폰은 단추다. */
+/** 판매 유형이나 등록 방법을 고른다. */
 export async function chooseSlipOption(form: Locator, name: string) {
-  const options = { name: new RegExp(`^${name}`) };
-  await form
-    .getByRole("radio", options)
-    .or(form.getByRole("button", options))
-    .click();
+  await form.getByRole("radio", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** 휴대폰은 품목 줄을 누르면 그 품목의 입력이 아래 시트에 열린다. */
+export async function openPhoneItem(page: Page, index = 0) {
+  await page.locator(`button[data-sales-item-index="${index}"]`).click();
+  return page.getByRole("dialog", { name: /^\d+ \/ \d+ 품목/ });
 }

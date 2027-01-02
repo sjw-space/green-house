@@ -86,7 +86,7 @@ export function useDirectSaleChangeActions(
     const focused = document.activeElement;
     if (focused instanceof HTMLElement) {
       trigger.current = focused;
-      header.current = focused.closest("header");
+      header.current = focused.closest("header, [data-detail-actions]");
     }
     setAction(next);
   }

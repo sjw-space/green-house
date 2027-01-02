@@ -26,6 +26,8 @@ const {
   salesReviewCount,
   salesReviewEntries,
   salesReviewGroups,
+  salesReviewItems,
+  salesReviewLine,
   sharedQuantityIssue,
 } = await import("../src/features/sales/lib/salesPhotoReviews.ts");
 const { createInitialSalesForm, withSalesRecordingMode } =
@@ -253,6 +255,22 @@ test("the list says what to look at, why, and where it is", () => {
   assert.deepEqual(entries[1].action.indices, [0, 1]);
   assert.equal(new Set(entries.map((entry) => entry.key)).size, 4);
   assert.equal(salesReviewCount(form), 4);
+  // The slip itself has no item to open.
+  assert.deepEqual(
+    entries.map((entry) => salesReviewItems(form, entry)),
+    [[], [0, 1], [1], [2]],
+  );
+  assert.equal(salesReviewLine(entries[1]), "이름 흐림");
+  // A value alone would not say what it is.
+  const reread = { kind: "reread", index: 0, field: "quantity" };
+  assert.equal(
+    salesReviewLine({
+      label: "수량 다시 읽은 값",
+      reason: "24",
+      action: reread,
+    }),
+    "수량 다시 읽은 값 24",
+  );
 });
 
 test("an unusual price is settled on purpose and apart from the calculation", () => {

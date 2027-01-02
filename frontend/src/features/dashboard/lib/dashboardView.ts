@@ -1,7 +1,6 @@
 import type {
   DashboardAttention,
   DashboardAttentionType,
-  DashboardFarm,
   DashboardOverview,
   DashboardTone,
 } from "../model/types";
@@ -69,18 +68,6 @@ export function attentionDetail(
   }
 }
 
-/** Share of each status in the status bar, in normal, warning, abnormal order. */
-export function statusShares(farm: DashboardFarm) {
-  const total =
-    farm.normalGroupCount + farm.warningGroupCount + farm.abnormalGroupCount;
-  if (total === 0) return null;
-  return [
-    farm.normalGroupCount,
-    farm.warningGroupCount,
-    farm.abnormalGroupCount,
-  ].map((count) => count / total);
-}
-
 export function formatCount(value: number) {
   return value.toLocaleString("ko-KR");
 }
@@ -90,23 +77,9 @@ export function shortDate(date: string | null) {
   return date ? date.slice(5) : "-";
 }
 
-export const ATTENTION_CARD_CLASS: Record<DashboardTone, string> = {
-  critical: "border-[#f1c4c4] bg-[#fff6f6] text-foreground",
-  warning: "border-[#f3d9a8] bg-[#fffaf0] text-foreground",
-  info: "border-[#c9daf5] bg-[#f5f9ff] text-foreground",
-  muted: "border-border-subtle bg-white text-[#6b776f]",
-};
-
-export const BADGE_CLASS: Record<DashboardTone, string> = {
-  critical: "bg-[#b42318] text-white",
-  warning: "bg-[#fde7bd] text-[#8a4b00]",
-  info: "bg-[#dbe8fb] text-[#1a4f9c]",
-  muted: "bg-[#eef1ef] text-[#6b776f]",
-};
-
-export const COUNT_CLASS: Record<DashboardTone, string> = {
-  critical: "text-[#b42318]",
-  warning: "text-[#8a4b00]",
-  info: "text-[#1a4f9c]",
-  muted: "text-[#6b776f]",
-};
+/** "2026-12-30" → "12월 30일 (수)" */
+export function businessDayLabel(date: string) {
+  // The day is the farm's already: read as UTC so that it does not move.
+  const day = new Date(`${date}T00:00:00Z`);
+  return `${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일 (${"일월화수목금토"[day.getUTCDay()]})`;
+}

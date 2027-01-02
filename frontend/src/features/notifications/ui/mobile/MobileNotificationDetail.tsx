@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { COMMON_ROUTES } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { InlineError } from "@/shared/ui/InlineError";
+import { PhoneSection } from "@/shared/ui/PhoneSection";
+import { PhoneBack } from "@/shared/ui/PhoneTopBar";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import {
   countTargetStates,
   describeNotification,
   describeTargets,
   formatOccurredAt,
+  NOTIFICATION_TONE_BADGE,
+  notificationLayout,
   notificationListHref,
   sortTargets,
   TARGET_STATE_BADGE,
@@ -36,9 +41,14 @@ export function MobileNotificationDetail({ id }: { id: number }) {
   const notification = useNotification(id);
   const targets = useNotificationTargets(id);
 
+  const back = (title?: string) => (
+    <PhoneBack label="알림" title={title} href={COMMON_ROUTES.notifications} />
+  );
+
   if (notification.isError)
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+        {back()}
         <InlineError>
           알림을 찾을 수 없습니다. 이미 정리된 알림일 수 있습니다.
         </InlineError>
@@ -53,7 +63,10 @@ export function MobileNotificationDetail({ id }: { id: number }) {
 
   if (notification.isPending)
     return (
-      <p className="p-6 text-base text-muted-foreground">알림을 불러오는 중…</p>
+      <p className="p-6 text-base text-muted-foreground">
+        {back()}
+        알림을 불러오는 중…
+      </p>
     );
 
   const item = notification.data;
@@ -64,137 +77,142 @@ export function MobileNotificationDetail({ id }: { id: number }) {
     ? sortTargets(describeTargets(item.type, targets.data, renderers))
     : [];
   const counts = countTargetStates(rows);
+  const { targetName } = notificationLayout(item, renderers);
+  const badge = NOTIFICATION_TONE_BADGE[view.tone];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-1 md:p-6">
-      <Link
-        href={COMMON_ROUTES.notifications}
-        className="-mb-2 flex h-11 w-fit items-center gap-0.5 rounded-md pr-2 text-sm font-medium text-foreground-subtle hover:bg-muted"
-      >
-        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-        알림
-      </Link>
-      <header className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          알림 · {formatOccurredAt(item.lastOccurredAt, timeZone)}
+    <main data-flush className="bg-white">
+      {back(view.title)}
+      <header className="px-3 py-2.5">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+          <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+          {formatOccurredAt(item.lastOccurredAt, timeZone)}
         </p>
-        <h1 className="text-xl font-bold">{view.title}</h1>
         {view.detail ? (
-          <p className="text-base text-[#4f5d55]">{view.detail}</p>
+          <p className="mt-1 text-base break-keep">{view.detail}</p>
         ) : null}
       </header>
-
-      <section
-        aria-label="알림 대상"
-        className="rounded-md border border-border bg-white shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-          <p className="text-base font-semibold">
-            {targets.data ? <TargetSummary counts={counts} /> : "대상"}
-          </p>
-          {listHref ? (
+      <PhoneSection
+        label="알림 대상"
+        {...targetSummary(targetName, targets.data ? counts : null)}
+        action={
+          listHref ? (
             <Link
               href={listHref}
-              className="text-sm font-medium text-accent-foreground hover:underline"
+              className="inline-flex h-11 shrink-0 items-center gap-0.5 text-[0.9375rem] text-primary-strong"
             >
               목록에서 보기
+              <ChevronRight className="size-4.5" aria-hidden="true" />
             </Link>
-          ) : null}
-        </div>
-
+          ) : null
+        }
+      >
         {targets.isPending ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            불러오는 중…
-          </p>
+          <Note>불러오는 중…</Note>
         ) : targets.isError ? (
-          <InlineError className="m-4">대상을 불러오지 못했습니다.</InlineError>
+          <InlineError className="m-3">대상을 불러오지 못했습니다.</InlineError>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            기록된 대상이 없습니다.
-          </p>
+          <Note>기록된 대상이 없습니다.</Note>
         ) : (
-          <ul className="divide-y divide-border-subtle">
-            {rows.map((row) => (
-              <TargetRow key={row.key} row={row} />
+          <ol>
+            {rows.map((row, index) => (
+              <TargetRow key={row.key} index={index} row={row} />
             ))}
-          </ul>
+          </ol>
         )}
-
         {item.targetsTruncated ? (
-          <p className="border-t border-border-subtle px-4 py-2 text-sm text-muted-foreground">
+          <Note>
             대상이 많아 처음 {item.targetCount.toLocaleString("ko-KR")}건만
             기록했습니다. 나머지는 목록에서 확인해 주세요.
-          </p>
+          </Note>
         ) : null}
-      </section>
-    </div>
+      </PhoneSection>
+    </main>
   );
 }
 
-function TargetSummary({
-  counts,
-}: {
-  counts: Record<NotificationTargetState, number>;
-}) {
-  const parts = [
-    counts.OPEN > 0 ? `남음 ${counts.OPEN}건` : null,
-    counts.CLOSED > 0 ? `처리됨 ${counts.CLOSED}건` : null,
-    counts.GONE > 0 ? `없어짐 ${counts.GONE}건` : null,
-    counts.NONE > 0 ? `${counts.NONE}건` : null,
-  ].filter(Boolean);
-  if (counts.OPEN === 0 && counts.CLOSED > 0)
-    return (
-      <span className="text-success">모두 처리됨 · {parts.join(" · ")}</span>
-    );
-  return <span>{parts.join(" · ") || "대상"}</span>;
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <p className="px-3 py-3 text-sm break-keep text-muted-foreground">
+      {children}
+    </p>
+  );
 }
 
-function TargetRow({ row }: { row: NotificationTargetRow }) {
+/** What is left leads; what is done follows, quieter. */
+function targetSummary(
+  targetName: string,
+  counts: Record<NotificationTargetState, number> | null,
+): { title: string; note?: string } {
+  if (!counts) return { title: targetName };
+  const gone = counts.GONE > 0 ? `없어짐 ${counts.GONE}건` : null;
+  const done = counts.CLOSED > 0 ? `처리됨 ${counts.CLOSED}건` : null;
+  const plain = counts.NONE > 0 ? `${counts.NONE}건` : null;
+  const join = (...parts: (string | null)[]) =>
+    parts.filter(Boolean).join(" · ") || undefined;
+  if (counts.OPEN > 0)
+    return { title: `남음 ${counts.OPEN}건`, note: join(done, gone, plain) };
+  if (counts.CLOSED > 0)
+    return { title: "모두 처리됨", note: join(done, gone, plain) };
+  return { title: targetName, note: join(plain, gone) };
+}
+
+function TargetRow({
+  index,
+  row,
+}: {
+  index: number;
+  row: NotificationTargetRow;
+}) {
   const badge = TARGET_STATE_BADGE[row.state];
   const done = row.state === "CLOSED" || row.state === "GONE";
   const content = (
     <>
+      <span
+        aria-hidden="true"
+        className="w-5.5 shrink-0 text-right text-sm leading-6 text-muted-foreground tabular-nums"
+      >
+        {index + 1}
+      </span>
       <span className="min-w-0 flex-1">
         <span
           className={cn(
             "line-clamp-2 text-base",
-            done ? "font-medium text-muted-foreground" : "font-semibold",
+            done ? "text-muted-foreground" : "font-semibold",
           )}
         >
           {row.label}
         </span>
         {row.details.length > 0 ? (
           // Lines break between the details; one longer than the row breaks inside.
-          <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-[#4f5d55]">
-            {row.details.map((part, index) => (
-              <span key={index} className="flex min-w-0">
-                <span className="min-w-0">{part}</span>
-                {index < row.details.length - 1 ? (
-                  <span aria-hidden="true" className="ml-1.5">
-                    ·
-                  </span>
-                ) : null}
+          <span className="flex flex-wrap gap-x-1 text-sm text-muted-foreground tabular-nums">
+            {row.details.map((part, at) => (
+              <span key={at} className="min-w-0">
+                {part}
+                {at < row.details.length - 1 ? " ·" : null}
               </span>
             ))}
           </span>
         ) : null}
       </span>
       {badge ? (
-        <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+        <StatusBadge tone={done ? "gray" : badge.tone} className="mt-0.5">
+          {badge.label}
+        </StatusBadge>
       ) : null}
       {row.href ? (
         <ChevronRight
-          className="h-4 w-4 shrink-0 text-muted-foreground"
+          className="mt-0.5 -mr-1 size-5 shrink-0 text-foreground-subtle"
           aria-hidden="true"
         />
       ) : null}
     </>
   );
-  const rowClass = "flex w-full items-center gap-3 px-4 py-3";
+  const rowClass = "flex min-h-14 w-full items-start gap-2 px-3 py-2.5";
   return (
-    <li>
+    <li className="border-b border-border-subtle">
       {row.href ? (
-        <Link href={row.href} className={cn(rowClass, "hover:bg-muted")}>
+        <Link href={row.href} className={cn(rowClass, "active:bg-panel")}>
           {content}
         </Link>
       ) : (

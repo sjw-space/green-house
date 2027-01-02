@@ -664,9 +664,13 @@ AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론
 
 #### 휴대폰 화면
 
-휴대폰 화면 기준은 1024px 미만(`shared/config/mobileLayout.ts`, Tailwind `lg`)이다. 등록·수정 폼과 다이얼로그는 태블릿 기준을 유지하고, 조회 화면과 휴대폰에서 자주 쓰는 흐름만 휴대폰용으로 바꾼다.
+휴대폰 화면 기준은 1024px 미만(`shared/config/mobileLayout.ts`, Tailwind `lg`)이다. 세로로 든 태블릿도 여기에 들어간다. 글자·줄·버튼의 크기와 배치는 [05-ui-guide.md](05-ui-guide.md)의 `휴대폰`을 따르고, 여기에는 구현 방법만 둔다.
 
-- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 카드로 바꾼다. 카드에서 여러 열을 한 줄로 합쳐 보여줄 때는 열의 `meta.cardLine`을 쓴다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
+- 크기만 다른 화면은 공용 부품과 CSS(`max-lg:`/`lg:`)로 대응한다. 앱 셸은 상단 바와 메뉴 서랍을, `TabSplit mobileDetail`은 목록과 상세를 번갈아 보여주며, `DataTable mobileCard`는 표를 두 줄짜리 목록으로 바꾼다. `mobileCard`는 그 줄을 그리는 함수이고 안은 `PhoneRow`로 채운다. 줄을 펼쳐 더 보여줄 것은 `mobileMore`에 둔다. 상세가 열리면 앱 셸이 페이지 여백을 없애므로 상세의 바깥 테두리도 없앤다. `DetailCard`는 자동으로 적용되고, 직접 만든 상세 컨테이너는 `mobile-detail:` variant로 맞춘다.
+- 화면 맨 위의 줄(상단 바)은 앱 셸이 그리고, 화면은 넣을 것만 넘긴다. 목록의 건수와 만들기 버튼은 `PhoneTopBar`, 자기 주소가 있는 안쪽 화면(알림 상세, 설정, 판매 통계)에서 메뉴 버튼 대신 놓는 `‹ 돌아갈 화면`은 `PhoneBack`으로 넣는다. 목록에서 연 상세의 `‹ 목록`은 `TabSplit mobileDetail`이 넣으므로 `PhoneBack`을 함께 쓰지 않는다.
+- 상세의 주된 버튼은 `DetailHeader phoneBar`로 아래에 붙는 줄에 둔다. 제목이 있는 구역은 `PhoneSection`, 켜고 끄는 줄은 `PhoneSwitch`를 쓴다. 쪽 이동, 필터 시트, 폴더 탭, 보기 전환은 `PaginationControls`, `ListFilterToolbar`, `folderTabClass`, `SegmentedControl`이 폭에 맞춰 스스로 바뀌므로 화면에서 다시 만들지 않는다.
+- 페이지 여백 없이 화면 끝까지 쓰는 화면은 맨 바깥 요소에 `data-flush`를 준다. 모든 폭에 적용된다.
+- 큰 글자에서 자리가 모자라 숨기는 열은 화면 폭이 아니라 container 폭(`@max-[22rem]:hidden`)으로 정하고, 숨긴 값은 누른 줄에서 보여 준다. 옆으로 움직이는 탭 줄을 세로 flex 안에 둘 때는 `shrink-0`을 준다. 없으면 높이가 눌려 탭이 보이지 않는다.
 - 목록에서 연 상세는 선택 파라미터와 별도로 `panel=detail`을 URL에 남긴다(`shared/lib/mobileDetailPanel.ts`). 자동 첫 행 선택은 이 값을 쓰지 않으며 상세 링크는 `MOBILE_DETAIL_LINK`를 붙인다. 선택이 URL에 없는 화면은 `selectionInUrl={false}`로 새로고침·링크 진입 시 목록을 보여준다.
 - 휴대폰의 뒤로가기는 한 번에 맨 위에 열린 것 하나만 닫는다(`shared/lib/backLayers.ts`). `Dialog`와 시트는 자동으로 적용되어 `onOpenChange(false)`를 부르므로, 저장 중에 막거나 작성 중인 내용을 버릴지 묻는 규칙은 닫기 버튼과 같은 함수에 둔다. `Dialog`가 아닌 패널과 창 안의 단계는 `useBackLayer(open, onBack)`을 붙이고, 열림 상태가 URL에 있어 자기 기록이 있는 시트는 `backLayer={false}`로 뺀다. 창이 열린 동안에는 방문 기록이 하나씩 더 있으므로 `history.back()`·`go()`·`pushState()`·`replaceState()`를 직접 부르지 않고 `useUrlSearchParamsWriter`나 `backLayers()`의 `write`·`traverse`를 쓴다. 창을 닫으면서 `router.refresh()`를 할 때는 기록 이동이 새로고침을 취소하지 않도록 `afterClosing`으로 미룬다.
 - 휴대폰에서 입력하다가 뒤로가기를 누르면, 바꾼 것이 없으면 그냥 닫고, 있으면 버릴지 묻고, 저장 중이면 닫지 않는다. 입력을 받는 창에는 `DialogFrame`의 `form`과 `saving`(직접 만든 창은 `Dialog`의 `confirmDiscard`와 `saving`)을 넣고, 닫아도 입력이 남는 창은 `onDiscard`에서 비운다. 상세 안에서 바로 고치는 화면은 `useEditBack`을 붙인다. 이때 뒤로가기는 수정만 끝내고 상세에 남으며, `‹ 목록`은 같은 확인을 거쳐 목록으로 간다. 창의 `‹`·`✕`·바깥 누름도 똑같이 묻는다. 창은 PC에서도 같은 규칙을 따르며(아래 `창`), 상세 안 수정은 취소 버튼과 PC에서 묻지 않는다.

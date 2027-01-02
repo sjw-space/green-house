@@ -8,6 +8,7 @@ import { ChevronDown, ChevronLeft, Menu, X } from "lucide-react";
 import { SessionUserPanel } from "@/features/auth";
 import type { NavigationItem } from "@/shared/config/navigation";
 import { cn } from "@/shared/lib/cn";
+import { PhoneTopBarSlot, usePhoneBack } from "@/shared/ui/PhoneTopBar";
 import {
   Dialog,
   DialogClose,
@@ -42,26 +43,38 @@ export function MobileNavigation({
   onBack?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const page = usePhoneBack();
+  const backClass =
+    "flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle hover:bg-muted";
+  const backIcon = (
+    <ChevronLeft
+      className="h-[22px] w-[22px]"
+      strokeWidth={2}
+      aria-hidden="true"
+    />
+  );
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-[#d7ddd4] bg-white px-1.5 lg:hidden">
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-white px-1 lg:hidden">
         {onBack ? (
-          <button
-            type="button"
-            className="flex h-10 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1 text-sm text-foreground hover:bg-muted"
-            onClick={onBack}
-          >
-            <ChevronLeft
-              className="h-[22px] w-[22px]"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
+          <button type="button" className={backClass} onClick={onBack}>
+            {backIcon}
             목록
+          </button>
+        ) : page && "href" in page.go ? (
+          <Link className={backClass} href={page.go.href as Route}>
+            {backIcon}
+            {page.label}
+          </Link>
+        ) : page && "onBack" in page.go ? (
+          <button type="button" className={backClass} onClick={page.go.onBack}>
+            {backIcon}
+            {page.label}
           </button>
         ) : (
           <DialogTrigger
-            className="flex size-10 items-center justify-center rounded-md text-foreground hover:bg-muted"
+            className="flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-muted"
             aria-label="메뉴 열기"
           >
             <Menu
@@ -71,7 +84,24 @@ export function MobileNavigation({
             />
           </DialogTrigger>
         )}
-        <p className="min-w-0 flex-1 truncate text-base font-bold">{title}</p>
+        <h1
+          className={cn(
+            "truncate text-[1.0625rem] font-semibold",
+            onBack
+              ? "min-w-0 flex-1"
+              : page
+                ? "min-w-0"
+                : "max-w-[60%] shrink-0",
+          )}
+        >
+          {(!onBack && page?.title) || title}
+        </h1>
+        {!onBack && page?.note ? (
+          <span className="shrink-0 pl-1 text-sm text-muted-foreground">
+            {page.note}
+          </span>
+        ) : null}
+        {onBack ? null : <PhoneTopBarSlot />}
         {notificationLink}
       </header>
 
@@ -150,7 +180,7 @@ function DrawerItem({
     <li>
       <div className="flex items-center gap-0.5">
         <Link
-          href={item.href as Route}
+          href={(item.phoneHref ?? item.href) as Route}
           onClick={onNavigate}
           aria-current={active && !children ? "page" : undefined}
           className={cn(

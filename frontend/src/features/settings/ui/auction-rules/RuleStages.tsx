@@ -62,7 +62,7 @@ function showStage(id: RuleStageId) {
   document.getElementById(stageAnchor(id))?.scrollIntoView({ block: "start" });
 }
 
-/** The same shortcuts beside the title on wide screens; the others are plain, muted text. */
+/** Shortcuts beside the title on wide screens; stages without settings here are plain, muted text. */
 export function RuleStageLinks({ enabled }: { enabled: RuleStageId[] }) {
   return (
     <nav aria-label="처리 단계">
@@ -93,56 +93,6 @@ export function RuleStageLinks({ enabled }: { enabled: RuleStageId[] }) {
   );
 }
 
-/** Stage strip on phones; stages without settings on this screen stay visible but dashed. */
-export function RuleStageNav({
-  enabled,
-  note,
-}: {
-  enabled: RuleStageId[];
-  note?: string;
-}) {
-  return (
-    <nav
-      aria-label="처리 단계"
-      className="border-b border-border-subtle bg-[#f7f9f6] px-4 py-2 lg:hidden"
-    >
-      <ol className="scrollbar-hidden -mx-4 flex gap-1.5 overflow-x-auto px-4 text-xs">
-        {RULE_STAGES.map((stage) => {
-          const label = (
-            <b
-              className={
-                enabled.includes(stage.id) ? "text-[#246b38]" : undefined
-              }
-            >
-              {stage.number} {stage.title}
-            </b>
-          );
-          return (
-            <li key={stage.id} className="shrink-0">
-              {enabled.includes(stage.id) ? (
-                <button
-                  type="button"
-                  className="w-full rounded-md border border-border-subtle bg-white px-2.5 py-1.5 text-left text-[#5c6a60] hover:border-[#2f8a4a]"
-                  onClick={() => showStage(stage.id)}
-                >
-                  {label}
-                </button>
-              ) : (
-                <div className="rounded-md border border-dashed border-border-subtle px-2.5 py-1.5 text-muted-foreground">
-                  {label}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {note ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>
-      ) : null}
-    </nav>
-  );
-}
-
 /** One processing stage: its name and when it runs, then its settings. */
 export function RuleStage({
   stages,
@@ -158,19 +108,25 @@ export function RuleStage({
   return (
     <section
       aria-label={shown.map((stage) => stage.title).join(" · ")}
-      className="relative grid scroll-mt-2 gap-y-1 border-t border-border-subtle py-3 first:border-t-0 lg:block lg:border-border-strong lg:px-5 lg:pt-0 lg:pb-2"
+      className="relative scroll-mt-2 border-t border-border-strong first:border-t-0 lg:px-5 lg:pb-2"
     >
       {shown.map((stage) => (
         <span key={stage.id} id={stageAnchor(stage.id)} className="sr-only" />
       ))}
-      <div className="lg:flex lg:min-h-11.25 lg:flex-wrap lg:items-center lg:gap-x-2">
-        <h3 className="flex items-center gap-1 text-sm font-semibold lg:gap-1.5">
+      <div className="flex min-h-12 items-center gap-x-2 max-lg:border-b max-lg:border-border max-lg:px-3 lg:min-h-11.25 lg:flex-wrap">
+        <h3 className="flex shrink-0 items-center gap-1.5 text-base font-semibold lg:text-sm">
           {shown.map((stage) => `${stage.number} ${stage.title}`).join(" · ")}
           {help}
         </h3>
-        <p className="text-xs text-muted-foreground lg:text-meta">
+        <p className="text-meta text-muted-foreground max-lg:hidden">
           {shown.map((stage) => stage.when).join(" · ")}
         </p>
+        {/* Two stages in one leave no room for it on a phone. */}
+        {shown.length === 1 ? (
+          <p className="min-w-0 truncate text-sm text-muted-foreground lg:hidden">
+            {shown[0].summary}
+          </p>
+        ) : null}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -182,30 +138,68 @@ export function RuleRow({
   label,
   help,
   alignTop = false,
+  phone = "block",
+  count,
+  phoneNote,
   children,
 }: {
   label: string;
   help: ReactNode;
   alignTop?: boolean;
+  /**
+   * Below 1024px: `line` has the control at the end of the name's line, `block` below it, `list`
+   * edge to edge below it.
+   */
+  phone?: "line" | "block" | "list";
+  /** How many entries a list has, for phones. */
+  count?: number;
+  phoneNote?: string;
   children: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "grid gap-x-3 gap-y-1 border-b border-dashed border-[#e7ebe4] py-1.5 last:border-b-0 sm:grid-cols-[12rem_minmax(0,1fr)] lg:gap-x-0 lg:border-solid lg:border-border-subtle xl:grid-cols-[12.5rem_minmax(0,1fr)]",
-        alignTop ? "items-start" : "items-center",
+        "relative lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:border-b lg:border-border-subtle lg:py-1.5 lg:last:border-b-0 xl:grid-cols-[12.5rem_minmax(0,1fr)]",
+        alignTop ? "lg:items-start" : "lg:items-center",
+        phone !== "list" &&
+          "max-lg:border-b max-lg:border-border-subtle max-lg:px-3",
+        phone === "line" &&
+          "max-lg:flex max-lg:min-h-13 max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:py-1",
+        phone === "block" && "max-lg:py-2.5",
       )}
     >
-      <span
+      <div
         className={cn(
-          "flex items-center gap-1 text-sm font-semibold lg:min-h-8 lg:gap-1.5",
-          alignTop && "sm:max-lg:pt-2",
+          "flex items-center gap-x-1.5 text-base lg:min-h-8 lg:text-sm lg:font-semibold",
+          phone === "list" &&
+            "min-h-12 border-b border-border px-3 font-semibold lg:border-b-0 lg:px-0",
+          phone === "line" && "min-w-0 flex-wrap",
         )}
       >
-        {label}
-        {help}
-      </span>
-      <div className="min-w-0">{children}</div>
+        <span className="flex items-center gap-1.5">
+          {label}
+          {help}
+        </span>
+        {count == null ? null : (
+          <span className="text-sm font-normal text-muted-foreground lg:hidden">
+            {count}개
+          </span>
+        )}
+        {phoneNote ? (
+          <span className="w-full text-sm text-muted-foreground lg:hidden">
+            {phoneNote}
+          </span>
+        ) : null}
+      </div>
+      <div
+        className={cn(
+          "min-w-0",
+          phone === "block" && "max-lg:mt-1.5",
+          phone === "line" && "max-lg:shrink-0",
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -238,12 +232,9 @@ export function RuleHelp({
     <Popover>
       <PopoverTrigger
         aria-label={`${topic} 설명`}
-        className="relative inline-flex h-3.5 min-h-0 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#9fb0a3] bg-white text-[10px] leading-none font-bold text-[#246b38] after:absolute after:-inset-2.5 after:content-[''] hover:border-[#246b38] lg:h-4 lg:w-4 lg:border-0 lg:bg-transparent lg:text-muted-foreground lg:after:-inset-2 lg:hover:text-foreground"
+        className="relative inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground max-lg:after:-inset-3"
       >
-        <span aria-hidden="true" className="lg:hidden">
-          i
-        </span>
-        <Info className="h-4 w-4 max-lg:hidden" aria-hidden="true" />
+        <Info className="size-4" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent
         container={container}
@@ -363,14 +354,14 @@ export function CommonRuleSummary({
   onOpen: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#3d4a40] max-lg:mt-1.5 max-lg:rounded-md max-lg:bg-[#f3f5f1] max-lg:px-3 max-lg:py-1.5 lg:min-h-11 lg:gap-x-0 lg:text-foreground">
-      <span className="max-lg:rounded max-lg:bg-[#e3f0e6] max-lg:px-1.5 max-lg:py-0.5 max-lg:text-[11px] max-lg:font-bold max-lg:text-[#246b38] lg:w-48 lg:text-meta lg:text-muted-foreground xl:w-50">
+    <div className="flex flex-wrap items-center text-sm max-lg:gap-x-2 max-lg:px-3 max-lg:py-1 max-lg:text-muted-foreground lg:min-h-11">
+      <span className="text-muted-foreground lg:w-48 lg:text-meta xl:w-50">
         공통 규칙
       </span>
       <span>{children}</span>
       <button
         type="button"
-        className="text-sm underline-offset-2 max-lg:ml-auto max-lg:font-semibold max-lg:text-[#246b38] max-lg:hover:underline lg:ml-3 lg:h-8 lg:text-primary-strong lg:underline lg:decoration-primary/40 lg:underline-offset-3 lg:hover:decoration-current"
+        className="text-primary-strong max-lg:ml-auto max-lg:h-11 lg:ml-3 lg:h-8 lg:underline lg:decoration-primary/40 lg:underline-offset-3 lg:hover:decoration-current"
         onClick={onOpen}
       >
         공통 규칙에서 수정

@@ -63,8 +63,7 @@ export type DialogFrameLayoutProps = {
 };
 
 /** Of `phoneScreen`. The title keeps its width; the context takes what is left. */
-export const phoneScreenBarClassName =
-  "h-12 [&>p]:flex-[0_1_auto] [&>p]:text-[0.9375rem] [&>p]:font-semibold";
+export const phoneScreenBarClassName = "[&>p]:flex-[0_1_auto]";
 
 type DialogWindowProps = Pick<
   DialogFrameLayoutProps,

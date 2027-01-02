@@ -53,11 +53,8 @@ const matchingReasonLabels: Record<
 // Phones show this inside a bottom sheet: 16px inputs keep iOS from zooming in on focus.
 const field =
   "h-8 w-full min-w-0 rounded-sm border border-input bg-white px-2 text-sm max-lg:h-11 max-lg:text-base";
-const phoneButton = "max-lg:h-11 max-lg:flex-1 max-lg:text-sm";
-const card =
-  "min-w-0 rounded-md border border-border bg-white px-2.5 py-2 lg:rounded-none lg:border-0 lg:p-0";
-const cardTitle =
-  "text-xs font-bold text-foreground-subtle lg:text-meta lg:font-normal lg:text-muted-foreground";
+const phoneButton = "max-lg:h-11 max-lg:flex-1 max-lg:text-[0.9375rem]";
+const sectionTitle = "text-sm text-muted-foreground lg:text-meta";
 const MAX_CANDIDATE_ROWS = 3;
 const link =
   "font-semibold text-accent-foreground underline-offset-4 hover:underline";
@@ -304,7 +301,7 @@ function ReviewForm({
       <header className="mb-2 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 lg:mb-1.5">
         {/* On phones the sheet title already names the row and its status. */}
         <span
-          className={`text-xs font-semibold text-muted-foreground lg:text-meta lg:font-normal ${correcting ? "" : "max-lg:hidden"}`}
+          className={`text-sm text-muted-foreground lg:text-meta ${correcting ? "" : "max-lg:hidden"}`}
         >
           {correcting ? "판독값 정정" : "선택한 행"}
         </span>
@@ -318,7 +315,7 @@ function ReviewForm({
             {statusLabels[status]}
           </span>
         )}
-        <span className="text-xs text-muted-foreground lg:text-meta">
+        <span className="text-sm text-muted-foreground lg:text-meta">
           {correcting && source
             ? `원래 판독: ${label(source.itemName)} ${source.grade ?? ""} · ${numberLabel(source.quantity, "분")} · ${numberLabel(source.saleAmount, "원")}`
             : excluded
@@ -454,7 +451,7 @@ function ReviewForm({
         </div>
       </header>
       {(connection || excluded || review.excludable) && !correcting && (
-        <p className="mb-2 text-xs text-muted-foreground md:hidden">
+        <p className="mb-2 text-sm break-keep text-muted-foreground md:hidden">
           {excluded
             ? "제외 취소는"
             : connection
@@ -464,7 +461,7 @@ function ReviewForm({
         </p>
       )}
       {error && (
-        <p role="alert" className="mb-2 text-xs text-destructive">
+        <p role="alert" className="mb-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -475,7 +472,7 @@ function ReviewForm({
           onSubmit={submitCorrection}
           onInput={() => setCorrected(true)}
           aria-label={`${label(row.auctionNumber)} 판독값 정정`}
-          className={`${card} grid grid-cols-2 gap-x-3 gap-y-2 @xl:grid-cols-4`}
+          className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 @xl:grid-cols-4"
         >
           <CorrectionField name="품목" wide>
             <input
@@ -548,7 +545,7 @@ function ReviewForm({
           {notes.length > 0 && (
             <dl
               aria-label="표에 없는 판독 정보"
-              className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-foreground-subtle lg:text-sm"
+              className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground-subtle"
             >
               {notes.map(({ name, value, warning }) => (
                 <div key={name} className="flex min-w-0 gap-1.5">
@@ -556,8 +553,8 @@ function ReviewForm({
                     {name}
                   </dt>
                   <dd
-                    className={`min-w-0 font-semibold break-words lg:font-normal ${
-                      warning ? "text-warning" : "lg:text-foreground"
+                    className={`min-w-0 break-words ${
+                      warning ? "text-warning" : "text-foreground"
                     }`}
                   >
                     {value}
@@ -569,13 +566,13 @@ function ReviewForm({
 
           {!excluded && (
             <section
-              className={`${card} flex flex-col gap-1.5`}
+              className="flex min-w-0 flex-col gap-1.5 max-lg:border-t max-lg:border-border max-lg:pt-3"
               aria-label="출하 품목 연결 정보"
             >
               <div className="flex items-baseline justify-between gap-2 lg:justify-start">
-                <h4 className={cardTitle}>출하 품목 연결</h4>
+                <h4 className={sectionTitle}>출하 품목 연결</h4>
                 <span
-                  className={`text-xs font-semibold lg:text-sm lg:font-normal ${
+                  className={`text-sm ${
                     status === "CONFIRMED" || status === "CORRECTION_REQUIRED"
                       ? statusStyles[status]
                       : "text-warning"
@@ -590,8 +587,8 @@ function ReviewForm({
               </div>
               {lotTable && (
                 // Phones: one line per lot; the seven columns would not fit.
-                <div className="text-sm lg:hidden">
-                  <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-xs font-semibold text-muted-foreground">
+                <div className="text-[0.9375rem] lg:hidden">
+                  <p className="flex justify-between gap-2 border-b border-border-subtle pb-1 text-sm text-muted-foreground">
                     <span>{lotTable.title}</span>
                     {lotTable.quantityLabel ? (
                       <span>{lotTable.quantityLabel}</span>
@@ -618,7 +615,7 @@ function ReviewForm({
                               <LotLink id={lotId} />
                             </span>
                             {lotTable.quantityLabel && quantity != null ? (
-                              <span className="shrink-0 font-bold tabular-nums">
+                              <span className="shrink-0 font-semibold tabular-nums">
                                 {numberLabel(quantity, "분")}
                               </span>
                             ) : null}
@@ -636,7 +633,7 @@ function ReviewForm({
                             </span>
                           ) : null}
                           {facts.length ? (
-                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                            <span className="mt-0.5 block text-sm text-muted-foreground">
                               {facts.join(" · ")}
                             </span>
                           ) : null}
@@ -754,13 +751,13 @@ function ReviewForm({
                 </table>
               )}
               {lotTable && lotTable.more > 0 && (
-                <p className="text-xs text-muted-foreground lg:text-meta">
+                <p className="text-sm text-muted-foreground lg:text-meta">
                   후보 {lotTable.more.toLocaleString("ko-KR")}건 더 있음 · 매칭
                   화면에서 확인
                 </p>
               )}
               {review.matchingReason && (
-                <p className="rounded-sm bg-muted px-2 py-1 text-xs text-foreground-subtle lg:bg-transparent lg:p-0 lg:text-sm">
+                <p className="text-sm break-keep text-foreground-subtle">
                   {matchingReasonLabels[review.matchingReason]}
                   {review.historicalLotId != null &&
                     review.historicalLotId !== primaryLotId && (
@@ -774,13 +771,13 @@ function ReviewForm({
               {loading && (
                 <p
                   role="status"
-                  className="text-xs text-muted-foreground lg:text-meta"
+                  className="text-sm text-muted-foreground lg:text-meta"
                 >
                   출하 품목 연결 정보를 불러오는 중입니다.
                 </p>
               )}
               {review.correctable && !loading && !lotRows.length && (
-                <p className="text-xs text-muted-foreground lg:text-meta">
+                <p className="text-sm text-muted-foreground lg:text-meta">
                   연결할 출하 품목 후보가 없습니다.
                 </p>
               )}
@@ -869,7 +866,7 @@ function CorrectionField({
 }) {
   return (
     <label
-      className={`grid min-w-0 gap-1 text-xs font-semibold text-foreground-subtle lg:text-meta lg:font-normal lg:text-muted-foreground ${
+      className={`grid min-w-0 gap-1 text-sm text-muted-foreground lg:text-meta ${
         full ? "col-span-full" : wide ? "col-span-2" : ""
       }`}
     >

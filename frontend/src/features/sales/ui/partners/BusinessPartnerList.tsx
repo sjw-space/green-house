@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { BusinessPartner } from "@/entities/farm/types";
 import { DataTable, type DataTableToolbar } from "@/shared/ui/DataTable";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { DataTableCreateButton } from "@/shared/ui/DataTableCreateButton";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 
@@ -105,19 +106,14 @@ export function BusinessPartnerList({
       onPageSizeChange={onPageSizeChange}
       onRowClick={(row) => onSelectBusinessPartner(row.id)}
       mobileCard={(row) => (
-        <>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-bold">
-              {row.name}
-            </span>
-            <PartnerStatus active={row.active} />
-          </span>
-          <span className="mt-1 block truncate text-sm text-muted-foreground">
-            {[partnerTypeLabel(row.partnerType), row.ownerName, row.phone]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </>
+        <PhoneRow
+          title={row.name}
+          status={<PartnerStatus active={row.active} />}
+          sub={[partnerTypeLabel(row.partnerType), row.ownerName, row.phone]
+            .filter(Boolean)
+            .join(" · ")}
+          muted={!row.active}
+        />
       )}
     />
   );

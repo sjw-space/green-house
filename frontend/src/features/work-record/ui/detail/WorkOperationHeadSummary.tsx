@@ -1,23 +1,31 @@
 import type { WorkOperation } from "@/entities/farm/types";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { DetailField, DetailFields, DetailStats } from "@/shared/ui/DetailCard";
 import {
   operationTotals,
   progressCounts,
 } from "../../lib/workOperationDisplay";
 
-/** Wide screens: the figures and the progress sit under the title, above the tabs. */
+/** The figures and the progress sit under the title, above the tabs. */
 export function WorkOperationHeadSummary({
   operation,
 }: {
   operation: WorkOperation;
 }) {
   const totals = operationTotals(operation);
+  const phone = useMobileLayout() === true;
+  const targets = [
+    { label: "난 묶음", value: totals.orchidGroups, unit: "개" },
+    { label: "입고 대상", value: totals.inbounds, unit: "건" },
+  ];
   return (
     <>
       <DetailStats
         items={[
-          { label: "난 묶음", value: totals.orchidGroups, unit: "개" },
-          { label: "입고 대상", value: totals.inbounds, unit: "건" },
+          // Work is usually on one kind of target: phones leave out the other, a plain 0.
+          ...(phone && targets.some((item) => item.value > 0)
+            ? targets.filter((item) => item.value > 0)
+            : targets),
           {
             label: "계획 수량",
             value: totals.quantity.toLocaleString(),

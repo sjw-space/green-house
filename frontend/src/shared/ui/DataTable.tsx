@@ -14,10 +14,11 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
+import { PhoneTopBar, usePhoneTopBar } from "./PhoneTopBar";
 import { EmptyListState } from "./EmptyListState";
 import {
   DataTableColumnMenu,
@@ -69,18 +70,21 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   filterTabs?: ReactNode;
   toolbar?: DataTableToolbar;
   totalLabel?: string;
+  /** What the top line of a phone says after the name of the screen, when the count is not enough. */
+  phoneLabel?: string;
   totalPages?: number;
   onPageChange?: (pageIndex: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   /**
-   * Below 1024px rows show as cards instead of the table, which a phone would cut off. A function
-   * draws the card: put only what tells rows apart, the detail holds the rest. "fields" lists the
-   * visible columns as label and value, for tables without a detail of their own.
+   * Below 1024px rows show as lines of text (`PhoneRow`) instead of the table, which a phone would
+   * cut off. Put only what tells rows apart; the detail or `mobileMore` holds the rest.
    */
-  mobileCard?: ((row: TData) => ReactNode) | "fields";
+  mobileCard?: (row: TData) => ReactNode;
+  /** Below 1024px a tap on a line opens this under it, for rows that lead to no other screen. */
+  mobileMore?: (row: TData) => ReactNode;
   /**
-   * The screen's own list, not a table inside a detail or dialog. Below 1024px it drops its frame
-   * (border, background, inner side padding) so the cards sit on the page.
+   * The screen's own list, not a table inside a detail or dialog. Below 1024px its count and
+   * `actions` stand on the top line of the screen (`PhoneTopBar`).
    */
   pageList?: boolean;
   /**
@@ -92,9 +96,9 @@ type DataTableProps<TData> = DataTableHeaderProps & {
 
 const ROW_NUMBER_COLUMN_SIZE = 40;
 /** What the first cell of a page list has on its left beyond the other cells. */
-const LIST_EDGE = 8;
-/** The first cell of a detail section has nothing on its left. */
-const SECTION_EDGE = -8;
+const LIST_EDGE = "8px";
+/** The first cell of a detail section has nothing on its left, on phones the edge of the page. */
+const SECTION_EDGE = "var(--section-edge)";
 
 export function DataTable<TData>({
   actions,
@@ -122,16 +126,20 @@ export function DataTable<TData>({
   title,
   toolbar,
   totalLabel,
+  phoneLabel = totalLabel,
   totalPages,
   onPageChange,
   onPageSizeChange,
   mobileCard,
+  mobileMore,
   pageList = false,
   section = false,
 }: DataTableProps<TData>) {
+  const inTopBar = usePhoneTopBar() != null && pageList;
   const tableBodyRef = useRef<HTMLDivElement | null>(null);
   // The selected row already brought into view: scrolling away from it afterwards is left alone.
   const shownRowRef = useRef<string | null>(null);
+  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set());
   const resizeTouchRef = useRef<{ columnId: string; time: number } | null>(
     null,
   );
@@ -259,59 +267,26 @@ export function DataTable<TData>({
     header.getResizeHandler()(event);
   }
 
-  function renderMobileCard(row: Row<TData>) {
-    if (typeof mobileCard === "function") return mobileCard(row.original);
-    const [first, ...rest] = row
-      .getVisibleCells()
-      .filter((cell) => cell.column.id !== ROW_NUMBER_COLUMN_ID)
-      // An accessor column with nothing in it only adds a "-" line to the card.
-      .filter((cell, index) => {
-        if (index === 0 || !cell.column.accessorFn) return true;
-        const value = cell.getValue();
-        return value != null && value !== "";
-      });
+  function toggleRow(rowId: string) {
+    setOpenRows((current) => {
+      const next = new Set(current);
+      if (!next.delete(rowId)) next.add(rowId);
+      return next;
+    });
+  }
+
+  function renderMobileLine(row: Row<TData>) {
     return (
       <>
-        {first ? (
-          <span className="block text-base font-bold">
-            {flexRender(first.column.columnDef.cell, first.getContext())}
-          </span>
-        ) : null}
-        <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-          {rest.map((cell) => {
-            const line = cell.column.columnDef.meta?.cardLine?.(row.original);
-            if (line === null) return null;
-            if (line !== undefined)
-              return (
-                <div key={cell.id} className="col-span-2">
-                  {line}
-                </div>
-              );
-            const header = table
-              .getFlatHeaders()
-              .find((item) => item.column.id === cell.column.id);
-            return (
-              <div key={cell.id} className="contents">
-                <dt className="text-muted-foreground">
-                  {header
-                    ? flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )
-                    : cell.column.id}
-                </dt>
-                <dd className="min-w-0 text-right break-words">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        <span className="w-5.5 shrink-0 text-right text-meta leading-6 text-muted-foreground tabular-nums">
+          {rowNumberOffset + row.index + 1}
+        </span>
+        <span className="min-w-0 flex-1">{mobileCard?.(row.original)}</span>
       </>
     );
   }
 
-  const edge = pageList ? LIST_EDGE : section ? SECTION_EDGE : 0;
+  const edge = pageList ? LIST_EDGE : section ? SECTION_EDGE : "0px";
   const hasPagination =
     pageIndex != null && pageSize != null && totalPages != null && onPageChange;
   const pageSizeSetting =
@@ -344,8 +319,8 @@ export function DataTable<TData>({
       {totalLabel ? (
         <span
           className={cn(
-            "text-xs whitespace-nowrap text-foreground-subtle",
-            section ? "lg:text-sm" : "lg:text-[0.9375rem]",
+            "text-sm whitespace-nowrap text-foreground-subtle",
+            !section && "lg:text-[0.9375rem]",
           )}
         >
           {totalLabel}
@@ -358,17 +333,19 @@ export function DataTable<TData>({
     <section
       className={cn(
         "@container flex h-full min-h-0 min-w-0 flex-col rounded-md border border-border bg-white",
+        section && "max-lg:h-auto",
         pageList &&
-          "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent flush:rounded-none flush:border-0 flush:border-r",
-        section && "lg:rounded-none lg:border-0",
+          "max-lg:rounded-none max-lg:border-0 flush:rounded-none flush:border-0 flush:border-r",
+        section && "rounded-none border-0",
       )}
     >
       <div
         className={cn(
-          "shrink-0 px-3 py-2 max-lg:border-b max-lg:border-border-subtle",
-          pageList && "max-lg:border-0 max-lg:px-0 max-lg:pt-0 flush:px-4",
+          "shrink-0 px-3 py-2 max-lg:border-b max-lg:border-border",
+          section && "max-lg:border-border-subtle max-lg:py-1.5",
+          pageList && "max-lg:py-2.5 flush:px-4",
           section && "lg:px-(--pane-x) lg:py-1.5",
-          filterTabs && "lg:pt-2 lg:pb-0",
+          filterTabs && "pt-2 pb-0 max-lg:border-0 max-lg:px-0",
         )}
       >
         {headerToolbar ? (
@@ -381,13 +358,18 @@ export function DataTable<TData>({
               "flex flex-wrap items-center justify-between gap-x-3 gap-y-2",
               // The tabs stand on the line above the table; what does not fit beside them goes above.
               filterTabs &&
-                "lg:flex-wrap-reverse lg:items-start lg:border-b lg:border-input",
+                "flex-wrap-reverse items-start border-b border-input max-lg:px-3",
             )}
           >
-            {heading}
+            {inTopBar ? (
+              <PhoneTopBar count={phoneLabel}>{actions}</PhoneTopBar>
+            ) : (
+              heading
+            )}
             <div
               className={cn(
                 "ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3 list-line:order-2",
+                inTopBar && "hidden",
                 section && "lg:gap-0",
                 filterTabs && "lg:mb-1",
                 section &&
@@ -395,7 +377,7 @@ export function DataTable<TData>({
                   "lg:[&>[role=group]>:last-child]:rounded-r-none lg:[&>div:last-child]:-ml-px lg:[&>div:last-child>button]:rounded-l-none",
               )}
             >
-              {actions}
+              {inTopBar ? null : actions}
               {typeof toolbar !== "function" ? (
                 <DataTableColumnMenu
                   table={table}
@@ -423,17 +405,13 @@ export function DataTable<TData>({
       {mobileCard ? (
         <div
           className={cn(
-            "min-h-0 flex-1 overflow-auto lg:hidden",
-            pageList ? "" : "bg-muted",
+            "lg:hidden",
+            // Inside a detail the detail itself scrolls.
+            !section && "min-h-0 flex-1 overflow-auto",
           )}
         >
           {isLoading || errorMessage || data.length === 0 ? (
-            <div
-              className={cn(
-                "bg-white px-3 py-14 text-center text-sm text-muted-foreground",
-                pageList && "rounded-md border border-border",
-              )}
-            >
+            <div className="px-3 py-14 text-center text-sm text-muted-foreground">
               {isLoading ? (
                 "불러오는 중입니다."
               ) : errorMessage ? (
@@ -448,22 +426,44 @@ export function DataTable<TData>({
               )}
             </div>
           ) : (
-            <ul
-              className={cn("flex flex-col gap-2", pageList ? "pb-2" : "p-2")}
-            >
+            <ul>
               {table.getRowModel().rows.map((row) => (
-                <li key={row.id}>
-                  {onRowClick ? (
+                <li key={row.id} className="border-b border-border-subtle">
+                  {mobileMore ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-expanded={openRows.has(row.id)}
+                        className="flex w-full gap-2 px-3 py-2.5 text-left hover:bg-panel focus-visible:-outline-offset-2"
+                        onClick={() => toggleRow(row.id)}
+                      >
+                        {renderMobileLine(row)}
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn(
+                            "mt-0.5 size-5 shrink-0 text-muted-foreground",
+                            openRows.has(row.id) && "rotate-180",
+                          )}
+                          strokeWidth={1.8}
+                        />
+                      </button>
+                      {openRows.has(row.id) ? (
+                        <div className="pr-3 pb-3 pl-10.5">
+                          {mobileMore(row.original)}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : onRowClick ? (
                     <button
                       type="button"
-                      className="block w-full rounded-md border border-border bg-white px-3.5 py-3 text-left shadow-sm hover:bg-panel"
+                      className="flex w-full gap-2 px-3 py-2.5 text-left hover:bg-panel focus-visible:-outline-offset-2"
                       onClick={() => onRowClick(row.original)}
                     >
-                      {renderMobileCard(row)}
+                      {renderMobileLine(row)}
                     </button>
                   ) : (
-                    <div className="rounded-md border border-border bg-white px-3.5 py-3 shadow-sm">
-                      {renderMobileCard(row)}
+                    <div className="flex gap-2 px-3 py-2.5">
+                      {renderMobileLine(row)}
                     </div>
                   )}
                 </li>
@@ -483,9 +483,9 @@ export function DataTable<TData>({
         )}
       >
         <table
-          className="w-full table-fixed border-separate border-spacing-0 text-left text-xs tabular-nums lg:text-sm"
+          className="w-full table-fixed border-separate border-spacing-0 text-left text-[0.9375rem] tabular-nums [--section-edge:8px] lg:text-sm lg:[--section-edge:-8px]"
           style={{
-            minWidth: `${table.getCenterTotalSize() + edge}px`,
+            minWidth: `calc(${table.getCenterTotalSize()}px + ${edge})`,
           }}
         >
           <colgroup>
@@ -493,7 +493,10 @@ export function DataTable<TData>({
               <col
                 key={column.id}
                 style={{
-                  width: `${column.getSize() + (index === 0 ? edge : 0)}px`,
+                  width:
+                    index === 0
+                      ? `calc(${column.getSize()}px + ${edge})`
+                      : `${column.getSize()}px`,
                 }}
               />
             ))}
@@ -511,9 +514,10 @@ export function DataTable<TData>({
                       key={header.id}
                       data-column-id={header.column.id}
                       className={[
-                        "relative h-7.5 border-b border-border-subtle px-2 font-normal whitespace-nowrap lg:text-meta",
+                        "relative h-7.5 border-b border-border-subtle px-2 text-meta font-normal whitespace-nowrap",
                         pageList && "first:pl-4",
-                        section && "first:pl-0",
+                        section &&
+                          "first:pr-0 first:pl-3 lg:first:pr-2 lg:first:pl-0",
                         alignClass(meta?.align),
                         meta?.headerClassName,
                       ]
@@ -603,7 +607,11 @@ export function DataTable<TData>({
                     row={row}
                     selected={selectedRowId === row.id}
                     firstCellClassName={
-                      pageList ? "first:pl-4" : section ? "first:pl-0" : ""
+                      pageList
+                        ? "first:pl-4"
+                        : section
+                          ? "first:pr-1 first:pl-3 lg:first:pr-2 lg:first:pl-0"
+                          : ""
                     }
                     onClick={onRowClick ? selectRow : undefined}
                   />
@@ -617,8 +625,7 @@ export function DataTable<TData>({
         <div
           className={cn(
             "flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-3 py-2.5",
-            pageList &&
-              "max-lg:border-0 max-lg:px-0 max-lg:pb-0 lg:border-border lg:py-1",
+            pageList && "border-border max-lg:py-2 lg:py-1",
           )}
         >
           <PaginationControls
@@ -660,7 +667,7 @@ function DataTableRow<TData>({
             key={cell.id}
             data-column-id={cell.column.id}
             className={[
-              "h-9 min-w-0 overflow-hidden border-b border-border-subtle px-2 py-1",
+              "h-9 min-w-0 overflow-hidden border-b border-border-subtle px-2 py-1 max-lg:h-11",
               firstCellClassName,
               alignClass(meta?.align),
               meta?.cellClassName,

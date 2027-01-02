@@ -9,7 +9,7 @@ import { useOptionalRuntimeContext } from "@/shared/runtime/RuntimeContext";
 import { DataTable } from "@/shared/ui/DataTable";
 import { DetailEmpty } from "@/shared/ui/DetailCard";
 import { Button } from "@/shared/ui/primitives/button";
-import { StatusBadge, type StatusBadgeTone } from "@/shared/ui/StatusBadge";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import {
   NOTIFICATION_TABLE_SIZES,
@@ -20,7 +20,7 @@ import {
 import {
   describeNotification,
   formatOccurredAt,
-  type NotificationTone,
+  NOTIFICATION_TONE_BADGE,
 } from "../lib/notificationView";
 import type { NotificationItem } from "../model/types";
 import {
@@ -34,16 +34,6 @@ import { useNotificationRenderers } from "./NotificationRenderersProvider";
 
 const DEFAULT_TIME_ZONE = "Asia/Seoul";
 const NO_ITEMS: NotificationItem[] = [];
-
-/** The same words as on the dashboard. */
-const TONE: Record<
-  NotificationTone,
-  { label: string; badge: StatusBadgeTone }
-> = {
-  critical: { label: "긴급", badge: "red" },
-  warning: { label: "주의", badge: "orange" },
-  info: { label: "확인", badge: "blue" },
-};
 
 /** Notifications on wide screens: the list, and the picked one beside it. */
 export function NotificationsScreen() {
@@ -88,11 +78,14 @@ export function NotificationsScreen() {
         header: "구분",
         size: 62,
         cell: ({ row }) => {
-          const tone = TONE[describeNotification(row.original, renderers).tone];
+          const badge =
+            NOTIFICATION_TONE_BADGE[
+              describeNotification(row.original, renderers).tone
+            ];
           return row.original.read ? (
-            <ReadText item={row.original}>{tone.label}</ReadText>
+            <ReadText item={row.original}>{badge.label}</ReadText>
           ) : (
-            <StatusBadge tone={tone.badge}>{tone.label}</StatusBadge>
+            <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           );
         },
       },

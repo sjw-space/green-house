@@ -13,11 +13,6 @@ import { workOperationDetailsQueryOptions } from "../../model/workRecordQueryOpt
 import type { WorkOperationDetail } from "../../model/types";
 import { DetailField, DetailFields } from "@/shared/ui/DetailCard";
 import { folderTabClass } from "@/shared/ui/FilterTabs";
-import {
-  operationTotals,
-  progressCounts,
-} from "../../lib/workOperationDisplay";
-import { operationStatusLabel } from "../common/workOperationLabels";
 import { useAppEnvironment } from "@/shared/runtime/RuntimeContext";
 import { WorkOperationFlowGraph } from "./WorkOperationFlowGraph";
 import {
@@ -27,7 +22,6 @@ import {
   resultTypeLabel,
 } from "./WorkOperationExecutionContent";
 import {
-  EmptyText,
   ErrorMessage,
   LoadingMessage,
   SectionTitle,
@@ -66,7 +60,6 @@ export function WorkOperationDetails({
   onSelectOperation: (id: number) => void;
   onSelectRelated: (id: number) => void;
 }) {
-  const mobile = useMobileLayout() === true;
   const appEnvironment = useAppEnvironment();
   const graphEnabled = appEnvironment === "dev";
   const visibleTabs = TABS.filter(
@@ -92,25 +85,17 @@ export function WorkOperationDetails({
   );
 
   return (
-    <section className="mt-4 overflow-hidden rounded-md border border-border bg-background lg:mt-0 lg:rounded-none lg:border-0 lg:bg-white">
+    <section className="bg-white">
       <div
         aria-label="작업 상세 정보"
-        className="flex border-b border-border bg-white px-2 lg:mx-(--pane-x) lg:gap-1 lg:border-input lg:px-0 lg:pt-2"
+        className="flex gap-1 border-b border-input pt-2 max-lg:px-3 lg:mx-(--pane-x)"
         role="tablist"
       >
         {visibleTabs.map((tab) => (
           <button
             aria-controls={`work-detail-${operation.id}-${tab.id}`}
             aria-selected={activeTab === tab.id}
-            className={
-              mobile
-                ? `border-b-2 px-3 py-3 text-sm font-bold whitespace-nowrap transition-colors ${
-                    activeTab === tab.id
-                      ? "border-primary text-primary-strong"
-                      : "border-transparent text-neutral hover:text-foreground-subtle"
-                  }`
-                : folderTabClass(activeTab === tab.id)
-            }
+            className={folderTabClass(activeTab === tab.id)}
             id={`work-detail-tab-${operation.id}-${tab.id}`}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -125,7 +110,7 @@ export function WorkOperationDetails({
 
       <div
         aria-labelledby={`work-detail-tab-${operation.id}-${activeTab}`}
-        className="p-4 lg:px-(--pane-x) lg:py-3"
+        className="px-(--pane-x) py-3"
         id={`work-detail-${operation.id}-${activeTab}`}
         role="tabpanel"
       >
@@ -165,6 +150,7 @@ export function WorkOperationDetails({
   );
 }
 
+/** The title block above already shows the type, state, period, figures and memo. */
 function OverviewTab({
   operation,
   details,
@@ -176,92 +162,6 @@ function OverviewTab({
 }) {
   // Wider screens list related work below the work list.
   const mobile = useMobileLayout() === true;
-  const totals = operationTotals(operation);
-  const sameDay = operation.plannedEndDate === operation.plannedStartDate;
-  const period =
-    operation.plannedEndDate && !(mobile && sameDay)
-      ? `${operation.plannedStartDate} ~ ${operation.plannedEndDate}`
-      : operation.plannedStartDate;
-  const commonItems = [
-    { key: "workType", label: "작업 유형", value: operation.workType },
-    {
-      key: "status",
-      label: "상태",
-      value: operationStatusLabel(operation.status),
-    },
-    { key: "period", label: "계획 기간", value: period },
-    ...(operation.actualStartAt
-      ? [
-          {
-            key: "actualStartAt",
-            label: "실제 시작",
-            value: formatDateTime(operation.actualStartAt),
-          },
-        ]
-      : []),
-    ...(operation.actualEndAt
-      ? [
-          {
-            key: "actualEndAt",
-            label: "실제 완료",
-            value: formatDateTime(operation.actualEndAt),
-          },
-        ]
-      : []),
-    ...(operation.worker
-      ? [{ key: "worker", label: "작업자", value: operation.worker }]
-      : []),
-    ...(operation.memo
-      ? [{ key: "memo", label: "메모", value: operation.memo }]
-      : []),
-  ];
-
-  if (!mobile) return <WideOverview operation={operation} details={details} />;
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <SectionTitle>작업 정보</SectionTitle>
-        <DetailList items={commonItems} />
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <SectionTitle>작업별 정보</SectionTitle>
-        {details.length > 0 ? (
-          <DetailList items={details} />
-        ) : (
-          <EmptyText>추가로 입력된 작업 정보가 없습니다.</EmptyText>
-        )}
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <SectionTitle>대상 및 진행 요약</SectionTitle>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <SummaryValue label="난 묶음" value={`${totals.orchidGroups}개`} />
-          <SummaryValue label="입고 대상" value={`${totals.inbounds}건`} />
-          <SummaryValue label="계획 수량" value={`${totals.quantity}분`} />
-          <SummaryValue
-            label="진행률"
-            value={`${operation.progress.progressPercent}%`}
-          />
-        </div>
-        <ProgressSummary operation={operation} />
-      </div>
-      {mobile ? (
-        <PhoneRelatedWork operation={operation} onSelect={onSelectRelated} />
-      ) : null}
-    </div>
-  );
-}
-
-/** The title block above already shows the type, state, period, figures and memo. */
-function WideOverview({
-  operation,
-  details,
-}: {
-  operation: WorkOperation;
-  details: Array<{ key: string; label: string; value: string }>;
-}) {
   const { actualStartAt, actualEndAt, worker } = operation;
   return (
     <>
@@ -299,6 +199,9 @@ function WideOverview({
           추가로 입력된 작업 정보가 없습니다.
         </p>
       )}
+      {mobile ? (
+        <PhoneRelatedWork operation={operation} onSelect={onSelectRelated} />
+      ) : null}
     </>
   );
 }
@@ -335,7 +238,7 @@ function ExecutionTab({
           {executions.length > 0 ? "실행 회차" : "완료 기록"}
         </SectionTitle>
         {dateCorrections.map((event) => (
-          <p key={event.id} className="mt-2 text-xs text-warning lg:text-meta">
+          <p key={event.id} className="mt-2 text-meta text-warning">
             작업일 {event.beforeWorkDate} → {event.afterWorkDate} ·{" "}
             {event.reason}
             {event.worker ? ` · ${event.worker}` : ""} ·{" "}
@@ -344,17 +247,14 @@ function ExecutionTab({
           </p>
         ))}
         {executions.length > 0 ? (
-          <ol className="mt-3 space-y-2 lg:mt-1 lg:space-y-0 lg:divide-y lg:divide-border-subtle">
+          <ol className="mt-1 divide-y divide-border-subtle">
             {executions.map((execution, index) => (
-              <li
-                className="rounded-md border border-border bg-white p-3 lg:rounded-none lg:border-x-0 lg:px-0 lg:first:border-t-0 lg:last:border-b-0"
-                key={execution.id}
-              >
+              <li className="py-3" key={execution.id}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-bold text-foreground-subtle lg:font-semibold">
+                  <p className="text-sm font-semibold text-foreground-subtle max-lg:text-[0.9375rem]">
                     {index + 1}회차 · {resultTypeLabel(execution.resultType)}
                   </p>
-                  <p className="text-xs text-muted-foreground lg:text-meta">
+                  <p className="text-meta text-muted-foreground">
                     {formatDateTime(execution.appliedAt)}
                     {execution.worker ? ` · ${execution.worker}` : ""}
                   </p>
@@ -380,53 +280,6 @@ function ExecutionTab({
         ) : (
           <TargetCompletionHistory operation={operation} />
         )}
-      </div>
-    </div>
-  );
-}
-
-function DetailList({
-  items,
-}: {
-  items: Array<{ key: string; label: string; value: string }>;
-}) {
-  return (
-    <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
-      {items.map((item) => (
-        <div className="min-w-0" key={item.key}>
-          <dt className="text-xs font-semibold text-muted-foreground">
-            {item.label}
-          </dt>
-          <dd className="mt-1 text-sm font-semibold break-words whitespace-pre-wrap text-foreground">
-            {item.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function SummaryValue({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md bg-white p-3 ring-1 ring-border">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-bold text-foreground">{value}</p>
-    </div>
-  );
-}
-
-function ProgressSummary({ operation }: { operation: WorkOperation }) {
-  return (
-    <div className="mt-3 rounded-md bg-neutral-soft p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground-subtle">
-        <span>{progressCounts(operation.progress)}</span>
-        <span>{operation.progress.progressPercent}%</span>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border">
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${operation.progress.progressPercent}%` }}
-        />
       </div>
     </div>
   );

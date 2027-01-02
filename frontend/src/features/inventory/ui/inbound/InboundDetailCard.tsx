@@ -93,6 +93,7 @@ export function InboundDetailCard({
           </StatusBadge>
         }
         summary={<DetailStats items={stats} />}
+        phoneBar={pottingButton && !editing ? 0 : undefined}
         primaryAction={editing ? editButton : (pottingButton ?? editButton)}
         actions={
           editing ? null : (
@@ -127,7 +128,7 @@ export function InboundDetailCard({
           (record.pottingDueDate && !dueDateInStats) ||
           record.worker?.trim() ? (
             <div data-detail-head>
-              <DetailFields className="max-lg:border-b max-lg:border-border-subtle">
+              <DetailFields>
                 <DetailField label="임시 위치" value={record.tempLocation} />
                 <DetailField
                   label="포트 예정일"
@@ -142,7 +143,7 @@ export function InboundDetailCard({
             </div>
           ) : null}
           {/* 배치된 난 묶음 표는 입고 유형과 무관하게 남은 높이를 모두 차지한다. */}
-          <div className="flex min-h-[14rem] flex-1 flex-col max-lg:px-3 max-lg:py-2">
+          <div className="flex flex-col lg:min-h-[14rem] lg:flex-1">
             <div className="min-h-0 flex-1">
               <DataTable
                 section

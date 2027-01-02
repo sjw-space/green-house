@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openSlipForm } from "./slip-form";
+import { chooseSlipOption, openSlipForm } from "./slip-form";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -42,7 +42,7 @@ test("phone: an auction house is registered from a slip and stays unregistered w
 
   await page.goto("/sales/slips");
   const form = await openSlipForm(page);
-  await form.getByRole("button", { name: "경매 판매", exact: true }).click();
+  await chooseSlipOption(form, "경매 판매");
   const field = form.getByRole("combobox", { name: "경매장", exact: true });
   await field.click();
   // Nothing was read from a photo, so there is nothing to register until a name is typed.

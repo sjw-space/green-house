@@ -18,18 +18,21 @@ export function SegmentedControl<T extends string>({
   options,
   onChange,
   disabled = false,
+  fill = false,
 }: {
   label: string;
   value: T;
   options: SegmentedOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** As wide as what holds it, in equal parts. */
+  fill?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap pl-px"
+      className={`max-w-full pl-px ${fill ? "flex w-full" : "inline-flex flex-wrap"}`}
     >
       {options.map((option) => {
         const pressed = option.value === value;
@@ -42,7 +45,9 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!pressed) onChange(option.value);
             }}
-            className={`-ml-px h-8 border border-input px-2.5 text-xs whitespace-nowrap text-foreground-subtle first:rounded-l-sm last:rounded-r-sm focus-visible:z-1 disabled:text-muted-foreground disabled:opacity-60 lg:px-3 lg:text-sm ${
+            className={`-ml-px h-8 border border-input px-3 text-sm whitespace-nowrap text-foreground-subtle first:rounded-l-sm last:rounded-r-sm focus-visible:z-1 disabled:text-muted-foreground disabled:opacity-60 max-lg:h-10 max-lg:px-3.5 max-lg:text-[0.9375rem] ${
+              fill ? "min-w-0 flex-1 max-lg:px-1!" : ""
+            } ${
               pressed ? "bg-accent font-semibold" : "bg-white hover:bg-panel"
             }`}
           >

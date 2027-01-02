@@ -6,12 +6,14 @@ import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
 import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
+import { useMobileLayout } from "@/shared/lib/useMobileLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
 import { readBusinessPartnerRouteState } from "../lib/salesRouteParams";
 import { useBusinessPartners } from "../model/useBusinessPartners";
 import { BusinessPartnerCreateForm } from "./partners/BusinessPartnerCreateForm";
 import {
   BusinessPartnerEditSection,
+  PhoneEditButton,
   type BusinessPartnerDetailMode,
 } from "./partners/BusinessPartnerEditSection";
 import { BusinessPartnerFilters } from "./partners/BusinessPartnerFilters";
@@ -27,6 +29,7 @@ export function SalesPartnersPage() {
     setPartnerDetailMode(mode);
     if (mode === "read") partners.resetEditForm();
   }
+  const phone = useMobileLayout() === true;
   const editingBasic = partnerDetailMode === "basic";
   useEditBack({
     editing: editingBasic,
@@ -112,6 +115,14 @@ export function SalesPartnersPage() {
               partner={partners.selectedPartner}
               embedded
               mode={partnerDetailMode === "print" ? "edit" : "read"}
+              action={
+                phone && partnerDetailMode === "read" ? (
+                  <PhoneEditButton
+                    label="인쇄 설정 수정"
+                    onClick={() => changeDetailMode("print")}
+                  />
+                ) : undefined
+              }
               onSaved={() => changeDetailMode("read")}
               onCancel={() => changeDetailMode("read")}
             />

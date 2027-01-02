@@ -16,18 +16,15 @@ const TONE_DOT: Record<NotificationTone, string> = {
   info: "bg-[#2f6fd1]",
 };
 
-/** One notification in the bell list and on the phone notification page. */
+/** One notification in the bell list. */
 export function NotificationRow({
   item,
   timeZone,
   onOpen,
-  large = false,
 }: {
   item: NotificationItem;
   timeZone: string;
   onOpen: () => void;
-  /** Phone page: taller rows for touch. */
-  large?: boolean;
 }) {
   const view = describeNotification(item, useNotificationRenderers());
   const content = (
@@ -62,10 +59,7 @@ export function NotificationRow({
       {item.read ? null : <span className="sr-only">읽지 않음</span>}
     </>
   );
-  const rowClass = cn(
-    "flex w-full gap-2 text-left hover:bg-muted",
-    large ? "min-h-14 px-4 py-3" : "px-3 py-2.5",
-  );
+  const rowClass = "flex w-full gap-2 px-3 py-2.5 text-left hover:bg-muted";
 
   return (
     <li>

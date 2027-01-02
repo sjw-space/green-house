@@ -66,7 +66,7 @@ export function ListFilterToolbar({
   // Phones: a bottom sheet, which has its own focus, outside tap and back press.
   const sheet = useMobileLayout() === true;
   const panelOpen = open && !sheet;
-  // Wide screens join the search box, the filter and the list settings into one box.
+  // The search box, the filter and the list settings are one box.
   const joined = showSearch && onKeywordChange != null;
   useBackLayer(panelOpen, close);
 
@@ -94,13 +94,20 @@ export function ListFilterToolbar({
   return (
     // In the header of a wide `DataTable` its rows take their place on the line of the title.
     <div className="flex flex-col gap-2 list-line:contents">
-      <div className="relative flex min-w-0 items-center gap-2 lg:gap-0 list-line:order-1 list-line:flex-1">
+      <div className="relative flex min-w-0 items-center max-lg:flex-wrap list-line:order-1 list-line:flex-1">
         {leadingControls ? (
-          <div className="min-w-0 lg:mr-2">{leadingControls}</div>
+          <div
+            className={cn(
+              "min-w-0 lg:mr-2",
+              joined ? "max-lg:mb-2.5 max-lg:basis-full" : "max-lg:flex-1",
+            )}
+          >
+            {leadingControls}
+          </div>
         ) : null}
         {showSearch && onKeywordChange ? (
           <form
-            className="group/search flex min-w-0 flex-1 items-center gap-2 lg:relative"
+            className="group/search relative flex min-w-0 flex-1 items-center max-lg:min-w-40"
             onSubmit={(event) => {
               event.preventDefault();
               onSearch();
@@ -108,7 +115,10 @@ export function ListFilterToolbar({
           >
             <div ref={searchRef} className="relative min-w-0 flex-1">
               <FilterInput
-                className="relative rounded-md pr-9 pl-3 focus-visible:z-1 lg:rounded-r-none lg:pr-16 lg:pl-2.5"
+                className={cn(
+                  "relative rounded-r-none pl-3 focus-visible:z-1 max-lg:h-11 max-lg:text-base max-lg:placeholder:text-[0.9375rem] lg:pr-16 lg:pl-2.5",
+                  keyword || appliedKeyword ? "max-lg:pr-10" : "max-lg:pr-1",
+                )}
                 hideLabel
                 label={searchLabel}
                 placeholder={searchPlaceholder}
@@ -119,7 +129,7 @@ export function ListFilterToolbar({
               (keyword.length > 0 || appliedKeyword.length > 0) ? (
                 <button
                   aria-label="검색어 조건 해제"
-                  className="absolute top-1/2 right-2 z-2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-neutral hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong lg:right-8.5 lg:h-7 lg:w-7"
+                  className="absolute top-1/2 right-1 z-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-neutral hover:bg-panel focus-visible:outline-2 focus-visible:outline-primary-strong lg:right-8.5 lg:h-7 lg:w-7"
                   type="button"
                   onClick={() => {
                     onClearKeyword();
@@ -128,7 +138,7 @@ export function ListFilterToolbar({
                 >
                   <X
                     aria-hidden="true"
-                    className="h-3 w-3 lg:h-3.5 lg:w-3.5"
+                    className="h-3.5 w-3.5"
                     strokeWidth={1.8}
                   />
                 </button>
@@ -136,7 +146,7 @@ export function ListFilterToolbar({
             </div>
             <FilterSearchButton
               className={cn(
-                "shrink-0 border border-input bg-white px-0 text-foreground-subtle hover:bg-panel lg:absolute lg:top-0.5 lg:right-0.5 lg:z-2 lg:mt-0 lg:h-7 lg:border-0",
+                "shrink-0 border border-input bg-white px-0 text-foreground-subtle hover:bg-panel max-lg:-ml-px max-lg:h-11 max-lg:w-11 max-lg:rounded-none lg:absolute lg:top-0.5 lg:right-0.5 lg:z-2 lg:mt-0 lg:h-7 lg:border-0",
                 hasAppliedSearch &&
                   "max-lg:bg-secondary max-lg:text-primary-strong",
               )}
@@ -146,11 +156,14 @@ export function ListFilterToolbar({
             />
           </form>
         ) : (
-          <div className="flex-1" />
+          <div className="lg:flex-1" />
         )}
         <div
           ref={rootRef}
-          className={cn("shrink-0", joined && "lg:-ml-px")}
+          className={cn(
+            "shrink-0",
+            joined ? "-ml-px" : "max-lg:ml-auto max-lg:pl-2",
+          )}
           onBlur={(event) => {
             if (
               panelOpen &&
@@ -174,10 +187,10 @@ export function ListFilterToolbar({
             aria-haspopup="dialog"
             aria-label={`필터 선택${activeCount > 0 ? `, ${activeCount}개 적용` : ""}`}
             className={cn(
-              "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-primary-strong",
-              joined && "lg:rounded-l-none",
-              settingsControl && "lg:rounded-r-none",
-              activeCount > 0 && "lg:w-auto lg:gap-1 lg:bg-accent lg:px-2",
+              "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-input bg-white text-foreground-subtle hover:bg-panel focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-primary-strong max-lg:size-11",
+              joined && "rounded-l-none",
+              settingsControl && "rounded-r-none",
+              activeCount > 0 && "w-auto gap-1 bg-accent px-2 max-lg:w-auto",
             )}
             title="필터"
             type="button"
@@ -185,7 +198,7 @@ export function ListFilterToolbar({
           >
             <Funnel aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
             {activeCount > 0 ? (
-              <span className="absolute -top-1 -right-1 rounded bg-accent px-1 text-xxs leading-3 text-accent-foreground lg:static lg:bg-transparent lg:px-0 lg:text-meta lg:font-semibold lg:text-foreground-subtle">
+              <span className="text-meta font-semibold text-foreground-subtle">
                 {activeCount}
               </span>
             ) : null}
@@ -246,7 +259,7 @@ export function ListFilterToolbar({
           ) : null}
         </div>
         {settingsControl ? (
-          <div className="max-lg:contents lg:-ml-px lg:[&>div>button]:rounded-l-none">
+          <div className="-ml-px [&>div>button]:rounded-l-none">
             {settingsControl}
           </div>
         ) : null}
@@ -322,7 +335,7 @@ export function AppliedFilterBadges({
       >
         {badges.map((badge) => (
           <li
-            className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-input bg-white px-2 py-1 text-xs whitespace-nowrap text-foreground-subtle max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal lg:h-8 lg:gap-0 lg:py-0 lg:pr-0.5 lg:pl-2.5 lg:text-sm"
+            className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-input bg-white px-2 py-1 text-sm whitespace-nowrap text-foreground-subtle max-lg:min-h-9 max-lg:max-w-full max-lg:shrink max-lg:whitespace-normal lg:h-8 lg:gap-0 lg:py-0 lg:pr-0.5 lg:pl-2.5 lg:text-sm"
             key={badge.key}
           >
             {badge.label}
