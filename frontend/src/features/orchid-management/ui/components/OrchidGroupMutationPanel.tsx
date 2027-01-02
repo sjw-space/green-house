@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { BedZone, House, OrchidGroup } from "@/entities/farm/types";
 import type {
+  CellRange,
   MapCellRangePick,
   MutationPayload,
   OrchidFormDraft,
@@ -21,7 +22,7 @@ export default function OrchidGroupMutationPanel({
   onCancel,
   onCreate,
   onEdit,
-  onStartMapCellRangePick,
+  onEntered,
   onSyncMapCellRangePick,
 }: {
   errorMessage: string | null;
@@ -35,20 +36,9 @@ export default function OrchidGroupMutationPanel({
   onCancel: () => void;
   onCreate: (payload: MutationPayload) => Promise<void>;
   onEdit: (payload: MutationPayload) => Promise<void>;
-  onStartMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number | null;
-  }) => void;
-  onSyncMapCellRangePick: (options: {
-    endCell: string;
-    excludeOrchidGroupId?: number | null;
-    maxCell: number;
-    startCell: string;
-    targetBedZoneId: number;
-  }) => void;
+  /** Something was entered in the form. */
+  onEntered: () => void;
+  onSyncMapCellRangePick: (range: CellRange) => void;
 }) {
   const [createDraft, setCreateDraft] = useState<OrchidFormDraft | null>(null);
 
@@ -70,8 +60,10 @@ export default function OrchidGroupMutationPanel({
       mapCellRangePick={mapCellRangePick}
       targetZone={resolvedZone}
       onCancel={onCancel}
-      onDraftChange={mode === "CREATE" ? setCreateDraft : undefined}
-      onStartMapCellRangePick={onStartMapCellRangePick}
+      onDraftChange={(draft) => {
+        onEntered();
+        if (mode === "CREATE") setCreateDraft(draft);
+      }}
       onSyncMapCellRangePick={onSyncMapCellRangePick}
       onSubmit={
         mode === "EDIT"

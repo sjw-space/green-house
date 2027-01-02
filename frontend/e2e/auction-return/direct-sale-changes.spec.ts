@@ -436,6 +436,12 @@ test("partial price adjustment retries the original request and a return uses it
     page.getByText("가격 조정·반품 반영 후 판매 구성", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/20개 × 8,000원 = 160,000원/)).toBeVisible();
+  const preview = page.getByRole("dialog", { name: "판매 전표 미리보기" });
+  await expect(
+    preview.getByRole("button", { name: "인쇄", exact: true }),
+  ).toBeEnabled();
+  await preview.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(preview).toHaveCount(0);
 });
 
 test("unfinished and canceled slips do not expose adjustment or return actions", async ({

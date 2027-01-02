@@ -34,7 +34,8 @@ export function useFarmBedCarousel(
     slidesToScroll: 1,
   });
   const [activeIndex, setActiveIndex] = useState(0);
-  const [visibleCount, setVisibleCount] = useState(1);
+  // Not measured yet: 0.
+  const [visibleCount, setVisibleCount] = useState(0);
 
   useEffect(() => {
     if (!api) return;

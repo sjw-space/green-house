@@ -33,6 +33,7 @@ export type OrchidListSelection =
 
 export type MutationMode = "CREATE" | "EDIT" | null;
 
+/** Where the form of a group places it, picked on the map of beds while that form is open. */
 export type MapCellRangePick = {
   active: boolean;
   completed: boolean;
@@ -41,6 +42,12 @@ export type MapCellRangePick = {
   startCell: number | null;
   endCell: number | null;
   version: number;
+};
+
+export type CellRange = {
+  targetBedZoneId: number;
+  startCell: number;
+  endCell: number;
 };
 
 export type OrchidFormState = {

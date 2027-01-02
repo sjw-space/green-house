@@ -244,24 +244,29 @@ test("naming a numbered variety explains the change or offers a merge", async ({
   await shot(page, "variety-list");
 
   await page.getByRole("button", { name: "수정", exact: true }).click();
-  const name = page.getByLabel("품종명", { exact: true });
+  const edit = page.getByRole("dialog", { name: "품종 수정" });
+  const name = edit.getByLabel("품종명");
   await name.fill("새이름");
   await expect(
-    page.getByText(/^저장하면 무명-2는 별칭으로 남습니다\./),
+    edit.getByText(/^저장하면 무명-2는 별칭으로 남습니다\./),
   ).toBeVisible();
   await name.fill("반환테스트 품종");
-  await expect(page.getByText(`${registered}은 이미 있습니다.`)).toBeVisible();
+  await expect(edit.getByText(`${registered}은 이미 있습니다.`)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "저장", exact: true }),
+    edit.getByRole("button", { name: "저장", exact: true }),
   ).toBeDisabled();
   await shot(page, "variety-taken");
-  await page.getByRole("button", { name: `${registered}과 합치기` }).click();
+  await edit.getByRole("button", { name: `${registered}과 합치기` }).click();
   const merge = page.getByRole("dialog", { name: "품종 합치기" });
   await expect(merge.getByLabel(`${registered} 이름으로 남기기`)).toBeChecked();
   expect(previews).toEqual([
     "/api/varieties/9/merge-preview?otherVarietyId=11",
   ]);
   await shot(page, "variety-merge");
+  // Leaving the merge goes back to what was being edited.
+  await merge.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(merge).toHaveCount(0);
+  await expect(name).toHaveValue("반환테스트 품종");
 });
 
 for (const viewport of [

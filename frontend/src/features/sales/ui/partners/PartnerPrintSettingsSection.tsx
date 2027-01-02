@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type {
   BusinessPartner,
   PartnerSettlementSettings,
@@ -10,9 +16,12 @@ import {
   updatePartnerSettlementSettings,
 } from "../../api/salesApi";
 import { DetailField, DetailFields } from "@/shared/ui/DetailCard";
+import { DialogFrame } from "@/shared/ui/DialogFrame";
+import { CardFields, CardHint, CardRow } from "@/shared/ui/CardFields";
 import { FormField } from "@/shared/ui/FormField";
 import { Button } from "@/shared/ui/primitives/button";
-import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
+import { Input } from "@/shared/ui/primitives/input";
 
 export function PartnerPrintSettingsSection({
   partner,
@@ -33,11 +42,7 @@ export function PartnerPrintSettingsSection({
   const [settings, setSettings] = useState<PartnerSettlementSettings | null>(
     null,
   );
-  const [stored, setStored] = useState<PartnerSettlementSettings | null>(null);
-  // Leaving the edit without saving shows the stored values again.
-  if (mode !== "edit" && settings !== stored) setSettings(stored);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +56,6 @@ export function PartnerPrintSettingsSection({
         const result = await getPartnerSettlementSettings(partner.id);
         if (!active) return;
         setSettings(result);
-        setStored(result);
       } catch (error) {
         if (!active) return;
         setMessage(
@@ -68,58 +72,6 @@ export function PartnerPrintSettingsSection({
       active = false;
     };
   }, [partner]);
-
-  useEditBack({
-    editing: mode === "edit",
-    changed: useDraftChanged(mode === "edit", settings),
-    saving,
-    onDiscard: () => onCancel?.(),
-  });
-
-  function update<K extends keyof PartnerSettlementSettings>(
-    key: K,
-    value: PartnerSettlementSettings[K],
-  ) {
-    setSettings((current) =>
-      current ? { ...current, [key]: value } : current,
-    );
-  }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!partner || !settings) return;
-
-    setSaving(true);
-    setMessage(null);
-    try {
-      const saved = await updatePartnerSettlementSettings(partner.id, {
-        settlementUnit: settings.settlementUnit,
-        paymentDelayDays: settings.paymentDelayDays,
-        paymentDayMode: settings.paymentDayMode,
-        autoMatchEnabled: settings.autoMatchEnabled,
-        autoSettleEnabled: settings.autoSettleEnabled,
-        amountTolerance: settings.amountTolerance,
-        depositorAliases: settings.depositorAliases,
-        allowPrepayment: settings.allowPrepayment,
-        creditAutoApplyEnabled: settings.creditAutoApplyEnabled,
-        ruleJson: settings.ruleJson,
-        memo: settings.memo,
-        printTemplate: settings.printTemplate,
-        shipperCode: settings.shipperCode,
-        shipperName: settings.shipperName,
-      });
-      setSettings(saved);
-      setStored(saved);
-      setMessage("인쇄 설정 저장 완료");
-      onSaved?.();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "설정을 저장하지 못했습니다.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (!partner) {
     if (embedded) return null;
@@ -144,7 +96,7 @@ export function PartnerPrintSettingsSection({
         <div>
           {embedded ? (
             <h3 className="text-sm font-semibold max-lg:text-base">
-              {mode === "edit" ? "인쇄 수정" : "인쇄 설정"}
+              인쇄 설정
             </h3>
           ) : (
             <>
@@ -160,76 +112,6 @@ export function PartnerPrintSettingsSection({
         <p className="py-8 text-center text-sm text-muted-foreground">
           불러오는 중
         </p>
-      ) : mode === "edit" ? (
-        <form
-          className={`${embedded ? "mt-4" : "px-4 pb-4"} space-y-4`}
-          onSubmit={save}
-        >
-          {/* TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 정산 값은 기존 값 그대로 저장한다. */}
-          {partner.partnerType === "AUCTION_HOUSE" ? (
-            <>
-              <section>
-                <h4 className="text-sm text-muted-foreground lg:text-meta">
-                  출하 전표 인쇄
-                </h4>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <FormField label="기본 양식">
-                    <select
-                      className={controlClass}
-                      value={settings.printTemplate}
-                      onChange={(event) =>
-                        update(
-                          "printTemplate",
-                          event.target
-                            .value as PartnerSettlementSettings["printTemplate"],
-                        )
-                      }
-                    >
-                      <option value="STANDARD_A5">기본 A5</option>
-                      <option value="YANGJAE_AUCTION_SHIPMENT">
-                        양재 경매장 출하 양식
-                      </option>
-                    </select>
-                  </FormField>
-                  <FormField label="출하자 코드">
-                    <input
-                      className={controlClass}
-                      maxLength={50}
-                      value={settings.shipperCode ?? ""}
-                      onChange={(event) =>
-                        update("shipperCode", event.target.value || null)
-                      }
-                    />
-                  </FormField>
-                  <FormField label="출하자 성명">
-                    <input
-                      className={controlClass}
-                      maxLength={100}
-                      value={settings.shipperName ?? ""}
-                      onChange={(event) =>
-                        update("shipperName", event.target.value || null)
-                      }
-                    />
-                  </FormField>
-                </div>
-                <FieldHint tone="muted" className="mt-2">
-                  저장한 출하자 정보는 인쇄 시 기본값이며 인쇄 창에서 수정할 수
-                  있습니다.
-                </FieldHint>
-              </section>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              일반 판매 전표는 기본 A5 양식을 사용합니다.
-            </p>
-          )}
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={saving}>
-              {saving ? "저장 중" : "설정 저장"}
-            </Button>
-          </div>
-        </form>
       ) : (
         <PrintReadView
           settings={settings}
@@ -244,30 +126,162 @@ export function PartnerPrintSettingsSection({
           {message}
         </p>
       ) : null}
+
+      {mode === "edit" ? (
+        <PrintSettingsDialog
+          key={settings ? "ready" : "loading"}
+          partner={partner}
+          settings={settings}
+          loadError={loading ? null : message}
+          onSaved={(saved) => {
+            setSettings(saved);
+            setMessage("인쇄 설정 저장 완료");
+            onSaved?.();
+          }}
+          onClose={() => onCancel?.()}
+        />
+      ) : null}
     </section>
   );
 }
 
-const controlClass =
-  "mt-1 h-9 w-full rounded-md border border-input bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:text-[#748178]";
-
-function FieldHint({
-  children,
-  tone = "muted",
-  className = "",
+/** What a slip is printed with. Only an auction house has something to choose. */
+function PrintSettingsDialog({
+  partner,
+  settings,
+  loadError,
+  onSaved,
+  onClose,
 }: {
-  children: ReactNode;
-  tone?: "muted" | "warning";
-  className?: string;
+  partner: BusinessPartner;
+  /** Null while it loads, or when it could not. */
+  settings: PartnerSettlementSettings | null;
+  loadError: string | null;
+  onSaved: (saved: PartnerSettlementSettings) => void;
+  onClose: () => void;
 }) {
+  const formId = useId();
+  const [draft, setDraft] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const auctionHouse = partner.partnerType === "AUCTION_HOUSE";
+
+  function update<K extends keyof PartnerSettlementSettings>(
+    key: K,
+    value: PartnerSettlementSettings[K],
+  ) {
+    setDraft((current) => (current ? { ...current, [key]: value } : current));
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft) return;
+
+    setSaving(true);
+    setError(null);
+    try {
+      // TODO: 수납 비활성화 — 전표 등록 마무리 후 연결 예정. 정산 값은 기존 값 그대로 저장한다.
+      onSaved(
+        await updatePartnerSettlementSettings(partner.id, {
+          settlementUnit: draft.settlementUnit,
+          paymentDelayDays: draft.paymentDelayDays,
+          paymentDayMode: draft.paymentDayMode,
+          autoMatchEnabled: draft.autoMatchEnabled,
+          autoSettleEnabled: draft.autoSettleEnabled,
+          amountTolerance: draft.amountTolerance,
+          depositorAliases: draft.depositorAliases,
+          allowPrepayment: draft.allowPrepayment,
+          creditAutoApplyEnabled: draft.creditAutoApplyEnabled,
+          ruleJson: draft.ruleJson,
+          memo: draft.memo,
+          printTemplate: draft.printTemplate,
+          shipperCode: draft.shipperCode,
+          shipperName: draft.shipperName,
+        }),
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "설정을 저장하지 못했습니다.",
+      );
+      setSaving(false);
+    }
+  }
+
   return (
-    <p
-      className={`mt-1 text-meta ${
-        tone === "warning" ? "text-warning" : "text-muted-foreground"
-      } ${className}`}
+    <DialogFrame
+      title="인쇄 설정 수정"
+      context={partner.name}
+      width="max-w-xl"
+      phoneBack={partner.name}
+      form
+      saving={saving}
+      error={error ?? loadError}
+      actions={
+        draft && auctionHouse ? (
+          <Button type="submit" form={formId} disabled={saving}>
+            {saving ? "저장 중" : "저장"}
+          </Button>
+        ) : undefined
+      }
+      onClose={onClose}
     >
-      {children}
-    </p>
+      {!draft ? (
+        loadError ? null : (
+          <p className="text-sm text-label">불러오는 중</p>
+        )
+      ) : !auctionHouse ? (
+        <p className="text-sm">일반 판매 전표는 기본 A5 양식을 사용합니다.</p>
+      ) : (
+        <form id={formId} onSubmit={save}>
+          <div>
+            <CardFields>
+              <CardRow>
+                <FormField label="기본 양식">
+                  <NativeSelect
+                    value={draft.printTemplate}
+                    onChange={(event) =>
+                      update(
+                        "printTemplate",
+                        event.target
+                          .value as PartnerSettlementSettings["printTemplate"],
+                      )
+                    }
+                  >
+                    <option value="STANDARD_A5">기본 A5</option>
+                    <option value="YANGJAE_AUCTION_SHIPMENT">
+                      양재 경매장 출하 양식
+                    </option>
+                  </NativeSelect>
+                </FormField>
+              </CardRow>
+              <CardRow columns={2}>
+                <FormField label="출하자 코드">
+                  <Input
+                    maxLength={50}
+                    value={draft.shipperCode ?? ""}
+                    onChange={(event) =>
+                      update("shipperCode", event.target.value || null)
+                    }
+                  />
+                </FormField>
+                <FormField label="출하자 성명">
+                  <Input
+                    maxLength={100}
+                    value={draft.shipperName ?? ""}
+                    onChange={(event) =>
+                      update("shipperName", event.target.value || null)
+                    }
+                  />
+                </FormField>
+              </CardRow>
+            </CardFields>
+            <CardHint>
+              인쇄 창에 미리 채워지는 값입니다. 인쇄할 때 고칠 수 있습니다.
+            </CardHint>
+          </div>
+        </form>
+      )}
+    </DialogFrame>
   );
 }
 

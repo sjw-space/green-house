@@ -604,6 +604,7 @@ src/
 |---|---|---|
 | Server state | API가 원본이며 재조회·무효화 대상 | React Query cache |
 | URL state | 공유, 새로고침, deep link, back/forward 복원이 필요 | path/search params |
+| 기기별 보기 설정 | 보는 방식만 바꾸고 다음에 와도 그대로여야 하는 값. 목록 너비, 지도의 배치·색상 기준, 눈금 | 그 기기의 localStorage. `shared/lib/useStoredChoice` |
 | Local UI state | 입력 중 값, dialog, hover, 임시 선택처럼 짧게 유지 | 가장 가까운 컴포넌트 또는 응집된 hook |
 | Derived state | 기존 props·state·query 결과로 계산 가능 | 렌더 중 계산, 비용이 클 때만 memoization |
 | Shared client state | API나 URL로 표현할 수 없고 먼 형제 트리가 함께 변경 | 필요한 최소 범위의 Context |
@@ -612,6 +613,7 @@ src/
 - props나 query 결과에 맞추기 위한 `useEffect` state 동기화를 만들기 전에 derived 계산, event handler, URL, React Query로 대체할 수 있는지 확인한다.
 - Context는 런타임 컨텍스트처럼 넓은 트리에서 안정적으로 공유해야 하는 값에만 사용한다. feature 내부 편의를 위한 전역 Context는 만들지 않는다.
 - 목록의 탭·필터·정렬·페이지와 상세 선택 중 사용자 탐색 맥락에 포함되는 값은 URL을 단일 기준으로 사용한다. 폼 입력 중간값과 dialog 열림 여부는 URL에 두지 않는다.
+- 기기별 보기 설정은 URL에 두지 않는다. 메뉴로 다른 화면에 다녀오면 URL 조건이 사라져 처음으로 돌아가기 때문이다. `useStoredChoice`·`useStoredFlag`에 화면 이름이 든 키(`farm-status:layout`)를 준다. 저장할 수 없는 브라우저에서는 새로고침 전까지만 유지된다.
 - 판매·입고·일반 Work 생성의 미확인 요청 키는 local transport state로 두고, 같은 탭 재진입/새로고침에는 업무별 sessionStorage namespace로 보존한다. 일반 Work의 계획과 완료 기록도 별도 범위를 사용한다. 공통 키 수명 코드가 서로 독립적인 업무의 저장 키를 공유하게 만들지 않는다. 성공 응답 확인 직후 키를 해제하며, 확인 전에는 cache 갱신 실패·폼 닫기·입력 오류만으로 새 키를 발급하지 않는다. 서버 응답·폼 내용은 이 저장소에 복제하지 않는다.
 
 AI 전표 진행 상태의 서버 원본은 요청별 SSE가 제공하고 프론트는 이벤트를 React Query cache에 반영한다. 연결·재연결 여부는 local transport state이며 요청·사진 ID는 작성 흐름이 소유한다. SSE는 공통 API client의 `requestApiEventStream`으로 세션 쿠키·클라이언트 식별·인증 오류 처리를 공유한다. 뷰어 연결 해제는 추출 작업의 취소나 재실행을 뜻하지 않으며 명시적 중지는 기존 API를 따른다.

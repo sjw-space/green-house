@@ -4,12 +4,18 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import type { FarmBedCarousel, FarmBedOrder } from "./useFarmBedCarousel";
 
-type NavigationProps = { bedOrder: FarmBedOrder; carousel: FarmBedCarousel };
+type NavigationProps = {
+  bedOrder: FarmBedOrder;
+  carousel: FarmBedCarousel;
+  /** There are no beds to go to now. The buttons keep their place. */
+  disabled?: boolean;
+};
 
 /** Wide screens: from house to house. With `picker` the house can be chosen from a list too. */
 export function HouseStepper({
   bedOrder,
   carousel,
+  disabled = false,
   picker = false,
 }: NavigationProps & { picker?: boolean }) {
   const houses = bedOrder.filter(
@@ -28,8 +34,10 @@ export function HouseStepper({
   return (
     <Stepper
       unit="동"
-      previousDisabled={activeHouse <= 0}
-      nextDisabled={activeHouse < 0 || activeHouse >= houses.length - 1}
+      previousDisabled={disabled || activeHouse <= 0}
+      nextDisabled={
+        disabled || activeHouse < 0 || activeHouse >= houses.length - 1
+      }
       onPrevious={() => showHouse(houses[activeHouse - 1]?.houseId)}
       onNext={() => showHouse(houses[activeHouse + 1]?.houseId)}
     >
@@ -57,8 +65,15 @@ export function HouseStepper({
   );
 }
 
-/** Wide screens: on to the beds of the house that do not fit, as many at a time as are shown. */
-export function BedStepper({ bedOrder, carousel }: NavigationProps) {
+/**
+ * Wide screens: on to the beds of the house that do not fit, as many at a time as are shown.
+ * Nothing when all of them are in sight.
+ */
+export function BedStepper({
+  bedOrder,
+  carousel,
+  disabled = false,
+}: NavigationProps) {
   const { activeIndex, visibleCount } = carousel;
   const houseId = bedOrder[activeIndex]?.houseId;
   const first = bedOrder.findIndex((bed) => bed.houseId === houseId);
@@ -66,12 +81,15 @@ export function BedStepper({ bedOrder, carousel }: NavigationProps) {
   const lastShown = Math.min(last, activeIndex + visibleCount - 1);
   const from = bedOrder[activeIndex]?.number;
   const to = bedOrder[lastShown]?.number;
+  const count = last - first + 1;
+
+  if (from == null || !visibleCount || count <= visibleCount) return null;
 
   return (
     <Stepper
       unit="다이"
-      previousDisabled={activeIndex <= first}
-      nextDisabled={lastShown >= last}
+      previousDisabled={disabled || activeIndex <= first}
+      nextDisabled={disabled || lastShown >= last}
       onPrevious={() =>
         carousel.api?.scrollTo(Math.max(first, activeIndex - visibleCount))
       }
@@ -81,9 +99,7 @@ export function BedStepper({ bedOrder, carousel }: NavigationProps) {
         aria-live="polite"
         className="flex min-w-24 items-center justify-center px-2 text-sm whitespace-nowrap text-foreground tabular-nums"
       >
-        {from == null
-          ? ""
-          : `${from === to ? from : `${from}–${to}`}다이 / ${last - first + 1}`}
+        {count}개 중 {from === to ? from : `${from}–${to}`}다이
       </span>
     </Stepper>
   );

@@ -18,15 +18,9 @@ import {
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
-import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { MaterialEditDialog } from "../components/InventoryDialog";
 import type { Material, MaterialPayload } from "../../model/types";
-import { DetailRow } from "../common/InventoryPrimitives";
-import { Input } from "@/shared/ui/primitives/input";
-import { NativeSelect } from "@/shared/ui/primitives/native-select";
-import { Textarea } from "@/shared/ui/primitives/textarea";
-import { FormField } from "@/shared/ui/FormField";
-import { Button } from "@/shared/ui/primitives/button";
 import { useConfirm } from "@/shared/ui/ConfirmDialog";
 import { InlineError } from "@/shared/ui/InlineError";
 
@@ -68,20 +62,6 @@ export function MaterialView({
     id: number;
     message: string;
   } | null>(null);
-  const [form, setForm] = useState<MaterialPayload>({
-    category: selected?.category ?? "자재",
-    name: selected?.name ?? "",
-    manufacturer: selected?.manufacturer ?? "",
-    specification: selected?.specification ?? "",
-    stockQuantity: selected?.stockQuantity ?? "",
-    storageLocation: selected?.storageLocation ?? "",
-    usage: selected?.usage ?? "",
-  });
-  useEditBack({
-    editing,
-    changed: useDraftChanged(editing, form),
-    onDiscard: () => setEditing(false),
-  });
   const columns = useMemo<ColumnDef<Material, unknown>[]>(
     () => [
       {
@@ -209,72 +189,28 @@ export function MaterialView({
                 />
               }
               primaryAction={
-                <DetailActionButton
-                  onClick={() => {
-                    if (editing) {
-                      setEditing(false);
-                      return;
-                    }
-
-                    setForm({
-                      category: selected.category,
-                      name: selected.name,
-                      manufacturer: selected.manufacturer,
-                      specification: selected.specification,
-                      stockQuantity: selected.stockQuantity,
-                      storageLocation: selected.storageLocation,
-                      usage: selected.usage,
-                    });
-                    setEditing(true);
-                  }}
-                >
-                  {editing ? "취소" : "수정"}
+                <DetailActionButton onClick={() => setEditing(true)}>
+                  수정
                 </DetailActionButton>
               }
               actions={
                 // 되돌릴 수 없는 작업은 뒤에 두어 폭이 좁으면 먼저 ⋯ 메뉴로 접힌다.
-                editing ? null : (
-                  <>
-                    {selected.status === "ACTIVE" ? (
-                      <DetailActionButton
-                        tone="danger"
-                        onClick={async () => {
-                          if (
-                            !(await confirm({
-                              title: `${selected.name} 자재를 비활성화할까요?`,
-                              confirmLabel: "비활성화",
-                              tone: "destructive",
-                            }))
-                          ) {
-                            return;
-                          }
-                          setActionError(null);
-                          void onDeactivate(selected.id).catch(
-                            (error: Error) => {
-                              setActionError({
-                                id: selected.id,
-                                message: error.message,
-                              });
-                            },
-                          );
-                        }}
-                      >
-                        비활성화
-                      </DetailActionButton>
-                    ) : null}
+                <>
+                  {selected.status === "ACTIVE" ? (
                     <DetailActionButton
                       tone="danger"
                       onClick={async () => {
                         if (
                           !(await confirm({
-                            title: "이 자재를 삭제할까요?",
-                            confirmLabel: "삭제",
+                            title: `${selected.name} 자재를 비활성화할까요?`,
+                            confirmLabel: "비활성화",
                             tone: "destructive",
                           }))
-                        )
+                        ) {
                           return;
+                        }
                         setActionError(null);
-                        void onDelete(selected.id).catch((error: Error) => {
+                        void onDeactivate(selected.id).catch((error: Error) => {
                           setActionError({
                             id: selected.id,
                             message: error.message,
@@ -282,10 +218,32 @@ export function MaterialView({
                         });
                       }}
                     >
-                      삭제
+                      비활성화
                     </DetailActionButton>
-                  </>
-                )
+                  ) : null}
+                  <DetailActionButton
+                    tone="danger"
+                    onClick={async () => {
+                      if (
+                        !(await confirm({
+                          title: "이 자재를 삭제할까요?",
+                          confirmLabel: "삭제",
+                          tone: "destructive",
+                        }))
+                      )
+                        return;
+                      setActionError(null);
+                      void onDelete(selected.id).catch((error: Error) => {
+                        setActionError({
+                          id: selected.id,
+                          message: error.message,
+                        });
+                      });
+                    }}
+                  >
+                    삭제
+                  </DetailActionButton>
+                </>
               }
             />
             {actionError?.id === selected.id ? (
@@ -293,139 +251,33 @@ export function MaterialView({
                 {actionError.message}
               </InlineError>
             ) : null}
-            {editing ? (
-              <form
-                className="grid gap-3 px-(--pane-x) py-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setActionError(null);
-                  void onUpdate(selected.id, form)
-                    .then(() => setEditing(false))
-                    .catch((error: Error) => {
-                      setActionError({
-                        id: selected.id,
-                        message: error.message,
-                      });
-                    });
-                }}
-              >
-                <DetailRow label="자재코드" value={selected.code} />
-                <FormField label="종류">
-                  <NativeSelect
-                    className="h-9"
-                    value={form.category}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        category: event.target
-                          .value as MaterialPayload["category"],
-                      }))
-                    }
-                  >
-                    <option value="자재">자재</option>
-                    <option value="농약">농약</option>
-                    <option value="비료">비료</option>
-                  </NativeSelect>
-                </FormField>
-                <FormField label="자재명">
-                  <Input
-                    className="h-9"
-                    required
-                    value={form.name}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="제조사">
-                  <Input
-                    className="h-9"
-                    value={form.manufacturer}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        manufacturer: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="규격/용량">
-                  <Input
-                    className="h-9"
-                    value={form.specification}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        specification: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="현재 수량">
-                  <Input
-                    className="h-9"
-                    value={form.stockQuantity}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        stockQuantity: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="보관 위치">
-                  <Input
-                    className="h-9"
-                    value={form.storageLocation}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        storageLocation: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
-                  <span>사용 방법</span>
-                  <Textarea
-                    value={form.usage}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        usage: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <div className="flex justify-end">
-                  <Button type="submit">저장</Button>
-                </div>
-              </form>
-            ) : (
-              <div data-detail-head>
-                <DetailFields>
-                  <DetailField label="제조사" value={selected.manufacturer} />
-                  <DetailField
-                    label="규격/용량"
-                    value={selected.specification}
-                  />
-                  <DetailField
-                    label="사용 방법"
-                    value={selected.usage}
-                    span="full"
-                  />
-                </DetailFields>
-              </div>
-            )}
+            <div data-detail-head>
+              <DetailFields>
+                <DetailField label="제조사" value={selected.manufacturer} />
+                <DetailField label="규격/용량" value={selected.specification} />
+                <DetailField
+                  label="사용 방법"
+                  value={selected.usage}
+                  span="full"
+                />
+              </DetailFields>
+            </div>
             <DetailFooterMeta
               items={[
                 `등록 ${formatShortDate(selected.registeredAt)}`,
                 `수정 ${formatShortDate(selected.updatedAt)}`,
               ]}
             />
+            {editing ? (
+              <MaterialEditDialog
+                material={selected}
+                onClose={() => setEditing(false)}
+                onSubmit={async (values) => {
+                  await onUpdate(selected.id, values);
+                  setEditing(false);
+                }}
+              />
+            ) : null}
           </DetailCard>
         ) : null}
       </TabSplit>

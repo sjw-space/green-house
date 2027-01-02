@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { House, OrchidGroup } from "@/entities/farm/types";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
@@ -157,26 +157,46 @@ export function FarmGroupSelectionDialog({
     toggleIds(targetGroups.map((group) => group.id));
   }
 
-  const ready = !error && !loading && visibleTree.length > 0;
-  const bedStepper = ready ? (
-    <BedStepper bedOrder={bedOrder} carousel={carousel} />
+  const loaded = !error && !loading;
+  const ready = loaded && visibleTree.length > 0;
+  // Without results the buttons stay where they are, so that the search does not move.
+  const bedStepper = loaded ? (
+    <BedStepper bedOrder={bedOrder} carousel={carousel} disabled={!ready} />
   ) : null;
   const activeHouseId = bedOrder[carousel.activeIndex]?.houseId;
+  const housesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = housesRef.current;
+    const house = list?.querySelector(`[data-house-id="${activeHouseId}"]`);
+    if (!list || !house) return;
+    const view = list.getBoundingClientRect();
+    const item = house.getBoundingClientRect();
+    if (item.left < view.left) list.scrollLeft += item.left - view.left;
+    else if (item.right > view.right)
+      list.scrollLeft += item.right - view.right;
+  }, [activeHouseId, ready]);
   const housePicker = ready ? (
-    <div className="table-scroll min-w-0 overflow-x-auto max-lg:pb-1">
+    // The frame is around what is in sight, not around all the houses: its ends stay closed.
+    <div className="relative max-w-full min-w-0">
       <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-1 h-8 rounded-sm border border-input max-lg:h-11"
+      />
+      <div
+        ref={housesRef}
         role="group"
         aria-label="동 선택"
-        className="flex h-8 w-max rounded-sm border border-input bg-white max-lg:h-11"
+        className="table-scroll flex overflow-x-auto rounded-sm"
       >
         {visibleTree.map((house) => {
           const current = house.id === activeHouseId;
           return (
             <div
               className={cn(
-                "flex items-center border-input pl-2.5 not-first:border-l first:rounded-l-[3px] last:rounded-r-[3px]",
+                "flex h-8 shrink-0 items-center border-input pl-2.5 not-first:border-l max-lg:h-11",
                 current && "bg-accent",
               )}
+              data-house-id={house.id}
               key={house.id}
             >
               <SelectionCheckbox
@@ -236,8 +256,9 @@ export function FarmGroupSelectionDialog({
           <DialogTitleBar title={title} context={description} />
 
           <div className="shrink-0 space-y-2 border-b border-border px-4 py-2 max-lg:px-3">
-            <div className="flex items-center gap-3">
-              <label className="flex h-8 w-82 min-w-50 items-center gap-2 rounded-sm border border-input bg-white px-2.5 text-foreground-subtle focus-within:border-primary focus-within:ring-1 focus-within:ring-primary max-lg:h-11 max-lg:w-full lg:mr-auto">
+            {/* As high as the houses with their scroll bar, whatever the search finds. */}
+            <div className="flex items-start gap-3 lg:min-h-10.5">
+              <label className="flex h-8 w-64 shrink-0 items-center gap-2 rounded-sm border border-input bg-white px-2.5 text-foreground-subtle focus-within:border-primary focus-within:ring-1 focus-within:ring-primary max-lg:h-11 max-lg:w-full">
                 <Search className="size-4 shrink-0" aria-hidden="true" />
                 <input
                   autoFocus
@@ -251,9 +272,17 @@ export function FarmGroupSelectionDialog({
                   onChange={(event) => updateKeyword(event.target.value)}
                 />
               </label>
-              {mobile ? null : housePicker}
-              {ready ? (
-                <HouseStepper bedOrder={bedOrder} carousel={carousel} />
+              {mobile ? null : (
+                <div className="flex min-w-0 flex-1 justify-end">
+                  {housePicker}
+                </div>
+              )}
+              {loaded ? (
+                <HouseStepper
+                  bedOrder={bedOrder}
+                  carousel={carousel}
+                  disabled={!ready}
+                />
               ) : null}
               {renderQuickSelection ? null : bedStepper}
             </div>

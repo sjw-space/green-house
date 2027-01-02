@@ -2,26 +2,27 @@
 
 import { useMemo, useState } from "react";
 import type { HouseStatusSummary, OrchidGroup } from "@/entities/farm/types";
-import { useSearchParams } from "next/navigation";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
-import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
-import {
-  readColorMode,
-  readLayoutMode,
-  writeColorMode,
-  writeLayoutMode,
-} from "../lib/farmStatusUrl";
+import { useStoredChoice } from "@/shared/lib/useStoredChoice";
 import {
   useFarmStatusMap,
   type FarmStatusScreen,
 } from "../model/useFarmStatusMap";
-import type { FarmStatusMapProps, FarmStatusView } from "../model/types";
+import type {
+  FarmStatusColorMode,
+  FarmStatusLayoutMode,
+  FarmStatusMapProps,
+  FarmStatusView,
+} from "../model/types";
 import { Button } from "@/shared/ui/primitives/button";
 import { InlineError } from "@/shared/ui/InlineError";
 import FarmMapCanvas from "./components/FarmMapCanvas";
 import { FarmSelectionSummary } from "./components/FarmSelectionSummary";
 import { FarmStatusSearchPanel } from "./components/FarmStatusSearchPanel";
 import { MobileFarmStatus } from "./mobile/MobileFarmStatus";
+
+const LAYOUT_MODES: FarmStatusLayoutMode[] = ["NORMALIZED", "ACTUAL"];
+const COLOR_MODES: FarmStatusColorMode[] = ["STATUS", "VARIETY", "AGE"];
 
 export function FarmStatusMap(props: FarmStatusMapProps) {
   const { mapData } = props;
@@ -31,17 +32,23 @@ export function FarmStatusMap(props: FarmStatusMapProps) {
     ...props,
     mapData: { ...mapData, houses },
   });
-  const searchParams = useSearchParams();
-  const writeParams = useUrlSearchParamsWriter();
+  const [layoutMode, onLayoutModeChange] = useStoredChoice(
+    "farm-status:layout",
+    LAYOUT_MODES,
+    "NORMALIZED",
+  );
+  const [colorMode, onColorModeChange] = useStoredChoice(
+    "farm-status:color",
+    COLOR_MODES,
+    "STATUS",
+  );
   const mobile = useMobileLayout();
   const view: FarmStatusView = {
-    colorMode: readColorMode(searchParams),
+    colorMode,
     houses,
-    layoutMode: readLayoutMode(searchParams),
-    onColorModeChange: (mode) =>
-      writeParams((params) => writeColorMode(params, mode)),
-    onLayoutModeChange: (mode) =>
-      writeParams((params) => writeLayoutMode(params, mode)),
+    layoutMode,
+    onColorModeChange,
+    onLayoutModeChange,
   };
 
   if (mobile === null) return null;

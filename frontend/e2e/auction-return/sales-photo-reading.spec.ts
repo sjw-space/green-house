@@ -357,6 +357,10 @@ test("keeps typed values through a new crop and reads only one document again", 
   await dialog.getByRole("button", { name: "전표 영역 수정" }).click();
   const editor = page.getByRole("dialog", { name: "전표 영역 수정" });
   await editor.getByLabel("너비").fill("80");
+  // What was changed is not dropped without asking.
+  await editor.getByRole("button", { name: "취소" }).click();
+  await page.getByRole("button", { name: "계속 작성" }).click();
+  await expect(editor.getByLabel("너비")).toHaveValue("80");
   await editor.getByRole("button", { name: "수정 적용" }).click();
   await expect(
     dialog.getByText("사진 영역이 변경되었습니다.", { exact: false }),

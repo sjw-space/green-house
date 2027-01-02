@@ -15,7 +15,7 @@ import type { OrchidManagementScreen } from "./useOrchidManagementScreen";
 type BeforeClick = {
   selection: OrchidSelection | null;
   path: SelectionPath | null;
-  /** False while clicks mean something else: picking several groups or cells, or a form is open. */
+  /** False while clicks mean something else: picking several groups, or a form is open. */
   climbs: boolean;
 };
 
@@ -54,7 +54,6 @@ export function useMapClicks(screen: OrchidManagementScreen) {
         path: orchidManagement.selectionPath,
         climbs:
           !multiSelection.enabled &&
-          !screen.mapCellRangePick.active &&
           orchidManagement.mutationMode == null &&
           !(
             screen.correctionOperationId != null &&
@@ -72,7 +71,6 @@ export function useMapClicks(screen: OrchidManagementScreen) {
       ),
     clickEmptyCell: (bedZoneId: number, click: MapClick) =>
       handleClick({ type: "BED_ZONE", bedZoneId }, click, () => {
-        screen.clearMapCellRangePick();
         orchidManagement.actions.selectBedZone(bedZoneId);
       }),
   };

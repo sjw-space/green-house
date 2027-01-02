@@ -70,7 +70,9 @@ export default function PhysicalBedBlock({
             (bedSelected || houseSelected) &&
               "bg-map-selected-soft hover:bg-map-selected-soft",
           )}
-          onClick={() => onSelectPhysicalBed(bed.id)}
+          onClick={() => {
+            if (!cellRangePick.active) onSelectPhysicalBed(bed.id);
+          }}
         >
           {bed.houseNumber}동 {bed.number}다이
         </button>

@@ -1,5 +1,5 @@
 import type { SubmitEvent, ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { BusinessPartner } from "@/entities/farm/types";
 import {
   DetailActionButton,
@@ -10,12 +10,10 @@ import {
   DetailHeader,
 } from "@/shared/ui/DetailCard";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
-import { InlineError } from "@/shared/ui/InlineError";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { DialogFrame } from "@/shared/ui/DialogFrame";
 import type { BusinessPartnerForm } from "../../model/types";
-import { TextField } from "../common/FormFields";
 import { PartnerStatus, partnerTypeLabel } from "./BusinessPartnerList";
-import { PartnerAliasField } from "./PartnerAliasField";
+import { BusinessPartnerFields } from "./BusinessPartnerFields";
 import { Button } from "@/shared/ui/primitives/button";
 
 export type BusinessPartnerDetailMode = "read" | "basic" | "print";
@@ -44,23 +42,20 @@ export function BusinessPartnerEditSection({
   children?: ReactNode;
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => boolean | Promise<boolean>;
 }) {
+  const formId = useId();
   const [saved, setSaved] = useState(false);
   // Phones: each part has its own button next to its name.
   const phone = useMobileLayout() === true;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
-    setSaved(false);
     const result = await onSubmit(event);
     setSaved(result);
     if (result) onModeChange("read");
   }
 
-  function change<K extends keyof BusinessPartnerForm>(
-    field: K,
-    value: BusinessPartnerForm[K],
-  ) {
+  function edit(next: BusinessPartnerDetailMode) {
     setSaved(false);
-    onChange(field, value);
+    onModeChange(next);
   }
 
   if (!partner) {
@@ -72,137 +67,79 @@ export function BusinessPartnerEditSection({
       <DetailHeader
         meta={[`거래처 #${partner.id}`, partnerTypeLabel(partner.partnerType)]}
         title={partner.name}
-        status={
-          mode === "read" ? (
-            <PartnerStatus active={partner.active} />
-          ) : (
-            <StatusBadge tone="blue">
-              {mode === "basic" ? "기본 정보 수정 중" : "인쇄 설정 수정 중"}
-            </StatusBadge>
-          )
-        }
+        status={<PartnerStatus active={partner.active} />}
         primaryAction={
-          mode === "read" ? (
-            phone ? null : (
-              <DetailActionButton onClick={() => onModeChange("basic")}>
-                기본 정보 수정
-              </DetailActionButton>
-            )
-          ) : (
-            <DetailActionButton onClick={() => onModeChange("read")}>
-              취소
+          phone ? null : (
+            <DetailActionButton onClick={() => edit("basic")}>
+              기본 정보 수정
             </DetailActionButton>
           )
         }
         actions={
-          mode === "read" && !phone ? (
-            <DetailActionButton onClick={() => onModeChange("print")}>
+          phone ? null : (
+            <DetailActionButton onClick={() => edit("print")}>
               인쇄 설정 수정
             </DetailActionButton>
-          ) : null
+          )
         }
       />
 
       <div className="space-y-3 px-(--pane-x) py-2 lg:py-2.5">
-        {errorMessage ? (
-          <InlineError>{errorMessage}</InlineError>
-        ) : saved ? (
+        {saved ? (
           <p role="status" className="text-sm text-primary-strong">
             거래처 정보 저장 완료
           </p>
         ) : null}
 
-        {mode === "basic" ? (
-          <form className="space-y-3" onSubmit={submit}>
-            <label className="block text-sm font-semibold text-foreground-subtle">
-              거래처 유형
-              <select
-                className={controlClass}
-                value={form.partnerType}
-                onChange={(event) =>
-                  change(
-                    "partnerType",
-                    event.target.value as BusinessPartnerForm["partnerType"],
-                  )
-                }
-              >
-                <option value="WHOLESALE">도매</option>
-                <option value="RETAIL">소매</option>
-                <option value="AUCTION_HOUSE">경매장</option>
-              </select>
-            </label>
-            <TextField
-              label="거래처명"
-              required
-              value={form.name}
-              onChange={(value) => change("name", value)}
-            />
-            <PartnerAliasField
-              value={form.alias}
-              onChange={(value) => change("alias", value)}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <TextField
-                label="대표자"
-                value={form.ownerName}
-                onChange={(value) => change("ownerName", value)}
+        <section>
+          <div className="flex items-center justify-between gap-3">
+            <SectionTitle>기본 정보</SectionTitle>
+            {phone ? (
+              <PhoneEditButton
+                label="기본 정보 수정"
+                onClick={() => edit("basic")}
               />
-              <TextField
-                label="전화번호"
-                value={form.phone}
-                onChange={(value) => change("phone", value)}
-              />
-            </div>
-            <TextField
-              label="주소"
-              value={form.address}
-              onChange={(value) => change("address", value)}
-            />
-            <TextField
-              label="메모"
-              value={form.memo}
-              onChange={(value) => change("memo", value)}
-            />
-            <div className="flex justify-end">
-              <Button type="submit" disabled={saving}>
-                {saving ? "저장 중" : "정보 저장"}
-              </Button>
-            </div>
-          </form>
-        ) : mode === "print" ? (
-          children
-        ) : (
-          <section>
-            <div className="flex items-center justify-between gap-3">
-              <SectionTitle>기본 정보</SectionTitle>
-              {phone ? (
-                <PhoneEditButton
-                  label="기본 정보 수정"
-                  onClick={() => onModeChange("basic")}
-                />
-              ) : null}
-            </div>
-            <DetailFields inset={false} className="mt-2">
-              <DetailField label="별칭" value={partner.alias} span="full" />
-              <DetailField label="대표자" value={partner.ownerName} />
-              <DetailField label="전화번호" value={partner.phone} />
-              <DetailField label="주소" value={partner.address} span="full" />
-              <DetailField label="메모" value={partner.memo} span="full" />
-            </DetailFields>
-            {children ? (
-              <div className="-mx-(--pane-x) mt-3 border-t border-border-strong px-(--pane-x) pt-2.5">
-                {children}
-              </div>
             ) : null}
-          </section>
-        )}
+          </div>
+          <DetailFields inset={false} className="mt-2">
+            <DetailField label="별칭" value={partner.alias} span="full" />
+            <DetailField label="대표자" value={partner.ownerName} />
+            <DetailField label="전화번호" value={partner.phone} />
+            <DetailField label="주소" value={partner.address} span="full" />
+            <DetailField label="메모" value={partner.memo} span="full" />
+          </DetailFields>
+          {children ? (
+            <div className="-mx-(--pane-x) mt-3 border-t border-border-strong px-(--pane-x) pt-2.5">
+              {children}
+            </div>
+          ) : null}
+        </section>
       </div>
+
+      {mode === "basic" ? (
+        <DialogFrame
+          title="거래처 수정"
+          context={partner.name}
+          width="max-w-2xl"
+          phoneBack={partner.name}
+          form
+          saving={saving}
+          error={errorMessage}
+          actions={
+            <Button type="submit" form={formId} disabled={saving}>
+              {saving ? "저장 중" : "저장"}
+            </Button>
+          }
+          onClose={() => onModeChange("read")}
+        >
+          <form id={formId} onSubmit={submit}>
+            <BusinessPartnerFields form={form} onChange={onChange} />
+          </form>
+        </DialogFrame>
+      ) : null}
     </DetailCard>
   );
 }
-
-const controlClass =
-  "mt-1 h-10 w-full rounded-sm border border-input bg-white px-3 text-sm";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return <h3 className="text-sm font-semibold max-lg:text-base">{children}</h3>;

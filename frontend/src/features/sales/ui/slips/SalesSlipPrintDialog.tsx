@@ -8,18 +8,23 @@ import { salesDispatchLabel } from "../../lib/salesDisplay";
 import { getPartnerSettlementSettings } from "../../api/salesApi";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { Printer, X } from "lucide-react";
 import type {
   PartnerPrintTemplate,
   SalesSlip,
   SalesSlipItem,
 } from "@/entities/farm/types";
+import { CardFields, CardRow } from "@/shared/ui/CardFields";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+  DialogFootBar,
+  DialogTitleBar,
+  phoneScreenBarClassName,
+} from "@/shared/ui/DialogFrame";
+import { FormField } from "@/shared/ui/FormField";
+import { InlineError } from "@/shared/ui/InlineError";
 import { Button } from "@/shared/ui/primitives/button";
+import { Dialog, DialogContent } from "@/shared/ui/primitives/dialog";
+import { Input } from "@/shared/ui/primitives/input";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
 
 export function SalesSlipPrintDialog({
   salesSlip,
@@ -77,17 +82,7 @@ export function SalesSlipPrintDialog({
     salesSlip.salesType === "AUCTION"
       ? "경매 출하 전표 미리보기"
       : "판매 전표 미리보기";
-  const printButton = (className?: string) => (
-    <Button
-      type="button"
-      className={className}
-      disabled={settingsLoading || commercialLoading || !!commercialError}
-      onClick={() => window.print()}
-    >
-      <Printer className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-      {settingsLoading ? "불러오는 중" : "인쇄"}
-    </Button>
-  );
+  const auction = salesSlip.salesType === "AUCTION";
 
   return (
     <Dialog
@@ -97,101 +92,79 @@ export function SalesSlipPrintDialog({
       }}
     >
       <DialogContent
-        aria-describedby={undefined}
-        className="sales-slip-print-dialog flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col rounded-lg bg-muted print:h-auto"
+        className="sales-slip-print-dialog flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col overflow-hidden rounded-sm border border-input bg-white print:h-auto"
         phoneScreen={{
           title: previewTitle,
           back: "전표 상세",
-          action: printButton("mr-1.5 h-8 max-lg:h-8"),
+          className: phoneScreenBarClassName,
         }}
         showCloseButton={false}
       >
-        <DialogTitle className="sr-only">판매 전표 인쇄 미리보기</DialogTitle>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d7ddd4] bg-white p-4 max-lg:hidden">
-          <div>
-            <p className="text-sm font-semibold text-[#3d6f91]">A5 출력</p>
-            <h2 className="mt-1 text-xl font-semibold">{previewTitle}</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            {printButton()}
-            <button
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#d9dfda] text-[#435047] hover:bg-muted"
-              type="button"
-              onClick={onClose}
-              aria-label="닫기"
-            >
-              <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <DialogTitleBar
+          title={previewTitle}
+          context="A5 출력"
+          phoneContext="A5"
+        />
 
-        {salesSlip.salesType === "AUCTION" ? (
-          <div className="sales-slip-print-controls grid shrink-0 gap-3 border-b border-[#d7ddd4] bg-white px-4 py-3 sm:grid-cols-3">
-            <label className="text-xs font-semibold text-[#526057]">
-              인쇄 양식
-              <select
-                className="mt-1 h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
-                value={printTemplate}
-                onChange={(event) =>
-                  setPrintTemplate(event.target.value as PartnerPrintTemplate)
-                }
-              >
-                <option value="STANDARD_A5">기본 A5</option>
-                <option value="YANGJAE_AUCTION_SHIPMENT">
-                  양재 경매장 출하 양식
-                </option>
-              </select>
-            </label>
-            <label className="text-xs font-semibold text-[#526057]">
-              출하자 코드
-              <input
-                className="mt-1 h-9 w-full rounded-md border border-input px-3 text-sm"
-                maxLength={50}
-                value={shipperCode}
-                onChange={(event) => setShipperCode(event.target.value)}
-              />
-            </label>
-            <label className="text-xs font-semibold text-[#526057]">
-              출하자 성명
-              <input
-                className="mt-1 h-9 w-full rounded-md border border-input px-3 text-sm"
-                maxLength={100}
-                value={shipperName}
-                onChange={(event) => setShipperName(event.target.value)}
-              />
-            </label>
-            {settingsMessage ? (
-              <p className="text-xs font-semibold text-red-700 sm:col-span-3">
-                {settingsMessage}
-              </p>
-            ) : null}
+        {auction ? (
+          <div className="sales-slip-print-controls shrink-0 border-b border-border px-4 py-3 max-lg:px-3">
+            <CardFields>
+              <CardRow columns={3}>
+                <FormField label="인쇄 양식">
+                  <NativeSelect
+                    value={printTemplate}
+                    onChange={(event) =>
+                      setPrintTemplate(
+                        event.target.value as PartnerPrintTemplate,
+                      )
+                    }
+                  >
+                    <option value="STANDARD_A5">기본 A5</option>
+                    <option value="YANGJAE_AUCTION_SHIPMENT">
+                      양재 경매장 출하 양식
+                    </option>
+                  </NativeSelect>
+                </FormField>
+                <FormField label="출하자 코드">
+                  <Input
+                    maxLength={50}
+                    value={shipperCode}
+                    onChange={(event) => setShipperCode(event.target.value)}
+                  />
+                </FormField>
+                <FormField label="출하자 성명">
+                  <Input
+                    maxLength={100}
+                    value={shipperName}
+                    onChange={(event) => setShipperName(event.target.value)}
+                  />
+                </FormField>
+              </CardRow>
+            </CardFields>
           </div>
         ) : null}
 
         <div
           ref={setPreviewElement}
           style={{ "--sheet-zoom": previewZoom } as CSSProperties}
-          className="sales-slip-print-preview min-h-0 overflow-auto p-4 max-lg:p-3"
+          className="sales-slip-print-preview table-scroll min-h-0 flex-1 overflow-auto bg-panel p-4 max-lg:p-3"
         >
           {commercialError ? (
-            <div role="alert" className="bg-white p-4 text-red-700">
-              <p>
+            <div className="space-y-2">
+              <InlineError>
                 현재 거래금액을 불러오지 못했습니다. {commercialError.message}
-              </p>
-              <button type="button" onClick={() => void changes.refetch()}>
+              </InlineError>
+              <Button variant="outline" onClick={() => void changes.refetch()}>
                 다시 불러오기
-              </button>
+              </Button>
             </div>
-          ) : commercialLoading ? (
-            <div className="bg-white p-4">
-              현재 거래금액을 불러오는 중입니다.
-            </div>
-          ) : settingsLoading ? (
-            <div className="mx-auto flex min-h-[210mm] w-[148mm] max-w-full items-center justify-center bg-white text-sm font-semibold text-muted-foreground shadow-sm">
-              경매장 인쇄 기본값을 불러오는 중입니다.
-            </div>
-          ) : salesSlip.salesType === "AUCTION" &&
-            printTemplate === "YANGJAE_AUCTION_SHIPMENT" ? (
+          ) : commercialLoading || settingsLoading ? (
+            <p role="status" className="py-12 text-center text-sm text-label">
+              {commercialLoading
+                ? "현재 거래금액을 불러오는 중입니다."
+                : "경매장 인쇄 기본값을 불러오는 중입니다."}
+            </p>
+          ) : auction && printTemplate === "YANGJAE_AUCTION_SHIPMENT" ? (
             <YangjaeAuctionPrintSheets
               salesSlip={salesSlip}
               shipperCode={shipperCode}
@@ -204,6 +177,21 @@ export function SalesSlipPrintDialog({
             />
           )}
         </div>
+
+        <DialogFootBar
+          closeLabel="닫기"
+          error={settingsMessage}
+          actions={
+            <Button
+              disabled={
+                settingsLoading || commercialLoading || !!commercialError
+              }
+              onClick={() => window.print()}
+            >
+              인쇄
+            </Button>
+          }
+        />
       </DialogContent>
     </Dialog>
   );

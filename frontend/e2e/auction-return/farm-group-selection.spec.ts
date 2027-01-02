@@ -26,43 +26,46 @@ test("house cards move the shared layout and search moves to the first matching 
   const houses = [1, 2, 3].map((houseNumber) => ({
     id: houseNumber,
     number: houseNumber,
-    physicalBeds: [1, 2, 3].map((bedNumber) => {
-      const id = houseNumber * 10 + bedNumber;
-      const zoneId = id * 10;
-      const group =
-        bedNumber === 1
-          ? [
-              {
-                ...selectionGroups[0],
-                id: houseNumber * 100,
-                houseId: houseNumber,
-                houseNumber,
-                physicalBedNumber: bedNumber,
-                bedZoneId: zoneId,
-                varietyName:
-                  houseNumber === 1
-                    ? "첫번째 품종"
-                    : `검색 대상 ${houseNumber === 2 ? "A" : "B"}`,
-              },
-            ]
-          : [];
-      return {
-        id,
-        houseId: houseNumber,
-        houseNumber,
-        number: bedNumber,
-        positionUnitCount: 10,
-        bedZones: [
-          {
-            id: zoneId,
-            name: "앞",
-            side: "LEFT",
-            active: true,
-            orchidGroups: group,
-          },
-        ],
-      };
-    }),
+    // The third house has more beds than fit side by side.
+    physicalBeds: (houseNumber === 3 ? [1, 2, 3, 4] : [1, 2, 3]).map(
+      (bedNumber) => {
+        const id = houseNumber * 10 + bedNumber;
+        const zoneId = id * 10;
+        const group =
+          bedNumber === 1
+            ? [
+                {
+                  ...selectionGroups[0],
+                  id: houseNumber * 100,
+                  houseId: houseNumber,
+                  houseNumber,
+                  physicalBedNumber: bedNumber,
+                  bedZoneId: zoneId,
+                  varietyName:
+                    houseNumber === 1
+                      ? "첫번째 품종"
+                      : `검색 대상 ${houseNumber === 2 ? "A" : "B"}`,
+                },
+              ]
+            : [];
+        return {
+          id,
+          houseId: houseNumber,
+          houseNumber,
+          number: bedNumber,
+          positionUnitCount: 10,
+          bedZones: [
+            {
+              id: zoneId,
+              name: "앞",
+              side: "LEFT",
+              active: true,
+              orchidGroups: group,
+            },
+          ],
+        };
+      },
+    ),
   }));
   const beds = houses.flatMap((house) => house.physicalBeds);
   const groups = beds.flatMap((bed) =>
@@ -119,8 +122,13 @@ test("house cards move the shared layout and search moves to the first matching 
   const house = (number: number) =>
     dialog.getByRole("button", { name: `${number}동 배치 보기` });
   await expect(house(1)).toHaveAttribute("aria-current", "true");
+  // Nothing to step through while every bed of the house is in sight.
+  const nextBeds = dialog.getByRole("button", { name: "다음 다이" });
+  await expect(nextBeds).toHaveCount(0);
   await house(3).click();
   await expect(house(3)).toHaveAttribute("aria-current", "true");
+  await expect(dialog.getByText("4개 중 1–3다이")).toBeVisible();
+  await expect(nextBeds).toBeEnabled();
   await expect(dialog.getByText("0묶음 0분", { exact: true })).toBeVisible();
   await dialog.getByRole("checkbox", { name: "1동 전체" }).check();
   await expect(house(1)).toHaveAttribute("aria-current", "true");
@@ -132,6 +140,16 @@ test("house cards move the shared layout and search moves to the first matching 
   await expect(house(3)).toHaveAttribute("aria-current", "true");
   await search.fill("검색 대상 A");
   await expect(house(2)).toHaveAttribute("aria-current", "true");
+
+  // The search stays where it is when it finds nothing, and so do the buttons beside it.
+  const place = await search.boundingBox();
+  await search.fill("없는 품종");
+  await expect(dialog.getByText("검색 결과가 없습니다.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "다음 동" })).toBeDisabled();
+  expect(await search.boundingBox()).toEqual(place);
+  await search.fill("");
+  await expect(house(1)).toBeVisible();
+  expect(await search.boundingBox()).toEqual(place);
 });
 
 test("sales creates variety-grouped items from a mixed selection and keeps the parent form", async ({

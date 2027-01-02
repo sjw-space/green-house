@@ -3,7 +3,6 @@ import type { ReactNode, SubmitEvent } from "react";
 import { useState } from "react";
 import { FilterResetButton } from "@/shared/ui/FilterControls";
 import { hasFilterConditions } from "@/shared/ui/listFilterBadges";
-import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { useSearchParams } from "next/navigation";
 import { TabError, TabLayout, TabSplit } from "@/shared/ui/TabLayout";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
@@ -30,13 +29,6 @@ export function SalesPartnersPage() {
     if (mode === "read") partners.resetEditForm();
   }
   const phone = useMobileLayout() === true;
-  const editingBasic = partnerDetailMode === "basic";
-  useEditBack({
-    editing: editingBasic,
-    changed: useDraftChanged(editingBasic, partners.editForm),
-    saving: partners.savingEdit,
-    onDiscard: () => changeDetailMode("read"),
-  });
   async function handleCreateBusinessPartner(
     event: SubmitEvent<HTMLFormElement>,
   ) {
@@ -116,7 +108,7 @@ export function SalesPartnersPage() {
               embedded
               mode={partnerDetailMode === "print" ? "edit" : "read"}
               action={
-                phone && partnerDetailMode === "read" ? (
+                phone ? (
                   <PhoneEditButton
                     label="인쇄 설정 수정"
                     onClick={() => changeDetailMode("print")}

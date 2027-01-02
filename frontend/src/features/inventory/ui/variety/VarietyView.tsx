@@ -18,7 +18,6 @@ import {
 } from "@/shared/ui/DetailCard";
 import { TabSplit, TabStack } from "@/shared/ui/TabLayout";
 import { pushMobileDetailPanel } from "@/shared/lib/mobileDetailPanel";
-import { useDraftChanged, useEditBack } from "@/shared/ui/useEditBack";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import type {
   ConnectedOrchidGroup,
@@ -26,16 +25,8 @@ import type {
   VarietyMergeRecord,
   VarietyPayload,
 } from "../../model/types";
-import { withParticle } from "@/shared/lib/koreanParticle";
-import { findTakenName, namingNote } from "../../lib/varietyNaming";
+import { VarietyEditDialog } from "../components/InventoryDialog";
 import { mergeRecordLine } from "../../lib/varietyMerge";
-import { DetailRow } from "../common/InventoryPrimitives";
-import { ColorField } from "../common/ColorField";
-import { PotSizeInput } from "../common/PotSizeInput";
-import { Input } from "@/shared/ui/primitives/input";
-import { Textarea } from "@/shared/ui/primitives/textarea";
-import { FormField } from "@/shared/ui/FormField";
-import { Button } from "@/shared/ui/primitives/button";
 import { useConfirm } from "@/shared/ui/ConfirmDialog";
 import { InlineError } from "@/shared/ui/InlineError";
 
@@ -144,22 +135,6 @@ export function VarietyView({
     id: number;
     message: string;
   } | null>(null);
-  const [form, setForm] = useState<VarietyPayload>({
-    genus: selected?.genus ?? "",
-    name: selected?.name ?? "",
-    alias: selected?.alias ?? "",
-    defaultPotSize: selected?.potSize ?? "",
-    color: selected?.color ?? null,
-    description: selected?.description ?? "",
-    memo: selected?.memo ?? "",
-  });
-  const nameTaken =
-    editing && selected ? findTakenName(selected, form, lookup) : null;
-  useEditBack({
-    editing,
-    changed: useDraftChanged(editing, form),
-    onDiscard: () => setEditing(false),
-  });
   const columns = useMemo<ColumnDef<Variety, unknown>[]>(
     () => [
       {
@@ -295,72 +270,28 @@ export function VarietyView({
                 </>
               }
               primaryAction={
-                <DetailActionButton
-                  onClick={() => {
-                    if (editing) {
-                      setEditing(false);
-                      return;
-                    }
-
-                    setForm({
-                      genus: selected.genus,
-                      name: selected.name,
-                      alias: selected.alias,
-                      defaultPotSize: selected.potSize,
-                      color: selected.color,
-                      description: selected.description,
-                      memo: selected.memo,
-                    });
-                    setEditing(true);
-                  }}
-                >
-                  {editing ? "취소" : "수정"}
+                <DetailActionButton onClick={() => setEditing(true)}>
+                  수정
                 </DetailActionButton>
               }
               actions={
                 // 되돌릴 수 없는 작업은 뒤에 두어 폭이 좁으면 먼저 ⋯ 메뉴로 접힌다.
-                editing ? null : (
-                  <>
-                    {selected.status === "ACTIVE" ? (
-                      <DetailActionButton
-                        tone="danger"
-                        onClick={async () => {
-                          if (
-                            !(await confirm({
-                              title: `${selected.name} 품종을 비활성화할까요?`,
-                              confirmLabel: "비활성화",
-                              tone: "destructive",
-                            }))
-                          ) {
-                            return;
-                          }
-                          setActionError(null);
-                          void onDeactivate(selected.id).catch(
-                            (error: Error) => {
-                              setActionError({
-                                id: selected.id,
-                                message: error.message,
-                              });
-                            },
-                          );
-                        }}
-                      >
-                        비활성화
-                      </DetailActionButton>
-                    ) : null}
+                <>
+                  {selected.status === "ACTIVE" ? (
                     <DetailActionButton
                       tone="danger"
                       onClick={async () => {
                         if (
                           !(await confirm({
-                            title: "이 품종을 삭제할까요?",
-                            confirmLabel: "삭제",
+                            title: `${selected.name} 품종을 비활성화할까요?`,
+                            confirmLabel: "비활성화",
                             tone: "destructive",
                           }))
-                        )
+                        ) {
                           return;
+                        }
                         setActionError(null);
-                        void onDelete(selected.id).catch((error: Error) => {
+                        void onDeactivate(selected.id).catch((error: Error) => {
                           setActionError({
                             id: selected.id,
                             message: error.message,
@@ -368,13 +299,35 @@ export function VarietyView({
                         });
                       }}
                     >
-                      삭제
+                      비활성화
                     </DetailActionButton>
-                    <DetailActionButton onClick={() => onMerge(selected)}>
-                      합치기
-                    </DetailActionButton>
-                  </>
-                )
+                  ) : null}
+                  <DetailActionButton
+                    tone="danger"
+                    onClick={async () => {
+                      if (
+                        !(await confirm({
+                          title: "이 품종을 삭제할까요?",
+                          confirmLabel: "삭제",
+                          tone: "destructive",
+                        }))
+                      )
+                        return;
+                      setActionError(null);
+                      void onDelete(selected.id).catch((error: Error) => {
+                        setActionError({
+                          id: selected.id,
+                          message: error.message,
+                        });
+                      });
+                    }}
+                  >
+                    삭제
+                  </DetailActionButton>
+                  <DetailActionButton onClick={() => onMerge(selected)}>
+                    합치기
+                  </DetailActionButton>
+                </>
               }
               summary={
                 <DetailStats
@@ -405,200 +358,75 @@ export function VarietyView({
                 {actionError.message}
               </InlineError>
             ) : null}
+            {selected.alias?.trim() ||
+            selected.description?.trim() ||
+            selected.memo?.trim() ? (
+              <div data-detail-head>
+                <DetailFields>
+                  <DetailField label="별칭" value={selected.alias} />
+                  <DetailField
+                    label="특징/설명"
+                    value={selected.description}
+                    span="full"
+                  />
+                  <DetailField label="메모" value={selected.memo} span="full" />
+                </DetailFields>
+              </div>
+            ) : null}
+            {merges.length ? (
+              <section aria-label="이름 기록" className="px-(--pane-x) py-2.5">
+                <h3 className="text-sm font-semibold max-lg:text-base">
+                  이름 기록
+                </h3>
+                <ul className="mt-1 divide-y divide-border-subtle text-sm lg:max-h-40 lg:overflow-y-auto">
+                  {merges.map((record) => (
+                    <li key={record.id} className="flex gap-3 py-1.5">
+                      <span className="shrink-0 text-muted-foreground tabular-nums lg:text-meta">
+                        {formatShortDate(record.mergedAt)}
+                      </span>
+                      <span className="min-w-0 break-words">
+                        {mergeRecordLine(record, selected.name)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {/* 연결된 난 묶음 표는 패널의 남은 높이를 모두 차지하고 그 안에서 스크롤한다. */}
+            <div className="flex flex-col border-t border-border-strong lg:min-h-[16rem] lg:flex-1">
+              <div className="min-h-0 flex-1">
+                <DataTable
+                  section
+                  columns={connectedGroupColumns}
+                  data={connectedGroups}
+                  emptyMessage="연결된 난 묶음 없음"
+                  getRowId={(row) => String(row.id)}
+                  isLoading={loadingGroups}
+                  settingsKey="inventory.varieties.connectedGroups"
+                  title="연결된 난 묶음"
+                  totalLabel={`${(connectedGroupCountLabel ?? 0).toLocaleString()}개`}
+                />
+              </div>
+            </div>
+            <DetailFooterMeta
+              items={[
+                `등록 ${formatShortDate(selected.registeredAt)}`,
+                `수정 ${formatShortDate(selected.updatedAt)}`,
+              ]}
+            />
             {editing ? (
-              <form
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-(--pane-x) py-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setActionError(null);
-                  void onUpdate(selected.id, form)
-                    .then(() => setEditing(false))
-                    .catch((error: Error) => {
-                      setActionError({
-                        id: selected.id,
-                        message: error.message,
-                      });
-                    });
+              <VarietyEditDialog
+                variety={selected}
+                lookup={lookup}
+                connectedGroupCount={connectedGroupCountLabel ?? 0}
+                onClose={() => setEditing(false)}
+                onMerge={(taken) => onMerge(taken, selected.id)}
+                onSubmit={async (values) => {
+                  await onUpdate(selected.id, values);
+                  setEditing(false);
                 }}
-              >
-                <DetailRow label="품종코드" value={selected.code} />
-                <FormField label="속">
-                  <Input
-                    className="h-9"
-                    required
-                    value={form.genus}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        genus: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="품종명">
-                  <Input
-                    className="h-9"
-                    required
-                    value={form.name}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                {nameTaken ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
-                    <p role="status" className="min-w-0 break-words">
-                      <strong className="block">
-                        {withParticle(nameTaken.name, "은/는")} 이미 있습니다.
-                      </strong>
-                      같은 꽃이면 합쳐 주세요.
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => onMerge(nameTaken, selected.id)}
-                    >
-                      {withParticle(nameTaken.name, "와/과")} 합치기
-                    </Button>
-                  </div>
-                ) : selected.unnamed &&
-                  form.name.trim() &&
-                  form.name.trim() !== selected.name ? (
-                  <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    {namingNote(
-                      withParticle(selected.name, "은/는"),
-                      connectedGroupCountLabel ?? 0,
-                    )}
-                  </p>
-                ) : null}
-                <FormField label="별칭">
-                  <Input
-                    className="h-9"
-                    value={form.alias}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        alias: event.target.value,
-                      }))
-                    }
-                  />
-                </FormField>
-                <PotSizeInput
-                  label="기본 화분 크기"
-                  value={form.defaultPotSize}
-                  onChange={(value) =>
-                    setForm((current) => ({
-                      ...current,
-                      defaultPotSize: value,
-                    }))
-                  }
-                />
-                <ColorField
-                  color={form.color}
-                  onChange={(color) =>
-                    setForm((current) => ({ ...current, color }))
-                  }
-                />
-                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
-                  <span>특징/설명</span>
-                  <Textarea
-                    value={form.description}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        description: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <label className="space-y-1 text-xs font-semibold text-foreground-subtle">
-                  <span>메모</span>
-                  <Textarea
-                    value={form.memo}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        memo: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={nameTaken != null}>
-                    저장
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <>
-                {selected.alias?.trim() ||
-                selected.description?.trim() ||
-                selected.memo?.trim() ? (
-                  <div data-detail-head>
-                    <DetailFields>
-                      <DetailField label="별칭" value={selected.alias} />
-                      <DetailField
-                        label="특징/설명"
-                        value={selected.description}
-                        span="full"
-                      />
-                      <DetailField
-                        label="메모"
-                        value={selected.memo}
-                        span="full"
-                      />
-                    </DetailFields>
-                  </div>
-                ) : null}
-                {merges.length ? (
-                  <section
-                    aria-label="이름 기록"
-                    className="px-(--pane-x) py-2.5"
-                  >
-                    <h3 className="text-sm font-semibold max-lg:text-base">
-                      이름 기록
-                    </h3>
-                    <ul className="mt-1 divide-y divide-border-subtle text-sm lg:max-h-40 lg:overflow-y-auto">
-                      {merges.map((record) => (
-                        <li key={record.id} className="flex gap-3 py-1.5">
-                          <span className="shrink-0 text-muted-foreground tabular-nums lg:text-meta">
-                            {formatShortDate(record.mergedAt)}
-                          </span>
-                          <span className="min-w-0 break-words">
-                            {mergeRecordLine(record, selected.name)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ) : null}
-                {/* 연결된 난 묶음 표는 패널의 남은 높이를 모두 차지하고 그 안에서 스크롤한다. */}
-                <div className="flex flex-col border-t border-border-strong lg:min-h-[16rem] lg:flex-1">
-                  <div className="min-h-0 flex-1">
-                    <DataTable
-                      section
-                      columns={connectedGroupColumns}
-                      data={connectedGroups}
-                      emptyMessage="연결된 난 묶음 없음"
-                      getRowId={(row) => String(row.id)}
-                      isLoading={loadingGroups}
-                      settingsKey="inventory.varieties.connectedGroups"
-                      title="연결된 난 묶음"
-                      totalLabel={`${(connectedGroupCountLabel ?? 0).toLocaleString()}개`}
-                    />
-                  </div>
-                </div>
-                <DetailFooterMeta
-                  items={[
-                    `등록 ${formatShortDate(selected.registeredAt)}`,
-                    `수정 ${formatShortDate(selected.updatedAt)}`,
-                  ]}
-                />
-              </>
-            )}
+              />
+            ) : null}
           </DetailCard>
         ) : null}
       </TabSplit>

@@ -276,7 +276,14 @@ function WorkGroupSuggestions({
             </div>
           ) : null}
         </div>
-      ) : null}
+      ) : options.isError ? null : (
+        // Phones have no line kept for the groups.
+        <p className="text-meta leading-8 text-label max-lg:hidden">
+          {normalizedKeyword
+            ? "이름이 맞는 그룹이 없습니다."
+            : "검색하면 이름이 맞는 자동 그룹과 사용자 그룹이 여기에 나옵니다."}
+        </p>
+      )}
 
       {groupError || options.isError ? (
         <InlineError>
