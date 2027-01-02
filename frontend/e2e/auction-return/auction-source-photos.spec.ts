@@ -480,7 +480,9 @@ test.describe("phone", () => {
 
     await matching.getByRole("button", { name: "경매 결과 고르기" }).click();
     await matching.getByRole("checkbox", { name: /12-40/ }).check();
-    await matching.getByRole("button", { name: /^2026-10-07/ }).click();
+    await matching
+      .getByRole("button", { name: "경매 26-10-07 사진 보기" })
+      .click();
     await expect(sheetScreen.getByText("2쪽 1행")).toBeVisible();
     await expect(
       sheetScreen.getByRole("img", { name: "경매 결과지 2쪽 사진" }),
