@@ -1,20 +1,26 @@
+import { Fragment } from "react";
 import { Marker, Rectangle } from "react-leaflet";
 import type {
   BedZone,
   FarmStatusZoomData,
   HouseStatusSummary,
-  OrchidGroupStatusCategory,
   PhysicalBed,
 } from "@/entities/farm/types";
-import { getOrchidVarietyColor } from "@/entities/farm/orchidColors";
+import {
+  countOrchidStatuses,
+  ORCHID_BLOCK_COLORS,
+} from "@/entities/farm/orchidBlock";
+import {
+  getOrchidVarietyColor,
+  getTextColorForHex,
+} from "@/entities/farm/orchidColors";
 import type {
   FarmStatusColorMode,
   FarmStatusFilterMatches,
-  FarmStatusLayoutMode,
   SelectedFarmStatusOrchidGroup,
   SelectedTarget,
 } from "../../../model/types";
-import { hasHouseWarning } from "../../../lib/farmStatusView";
+import { AGE_COLORS } from "../../../lib/farmStatusView";
 import {
   BED_VISIBLE_ZOOM,
   ORCHID_VISIBLE_ZOOM,
@@ -34,22 +40,27 @@ import {
   type VisualZoneGeometry,
 } from "./geometry";
 import {
-  createBottomMetricIcon,
-  createCompactHouseIcon,
-  createLabelIcon,
+  createHouseCardIcon,
+  createHouseNumberIcon,
+  createNameIcon,
   createOrchidBlockIcon,
-  createSmallLabelIcon,
-  createTinyBadgeIcon,
-  createZoneLabelIcon,
   stopLeafletClick,
+  textFits,
 } from "./icons";
+
+const SELECTED = ORCHID_BLOCK_COLORS.SELECTED;
+const MUTED = ORCHID_BLOCK_COLORS.MUTED;
+/** Around what a search found: the pale blocks would not stand out from the grey ones. */
+const FOUND_BORDER = "#14803e";
+const LINE = "#d7ddd4";
 
 export function FarmHouseFeature({
   geometry,
   filterMatches,
+  fontScale,
   hasActiveSearch,
   house,
-  layoutMode,
+  houseGap,
   mapZoom,
   colorMode,
   selectedBedZoneId,
@@ -66,9 +77,12 @@ export function FarmHouseFeature({
 }: {
   geometry: FarmHouseGeometry;
   filterMatches: FarmStatusFilterMatches;
+  /** How much larger than normal the text is (the font size setting). */
+  fontScale: number;
   hasActiveSearch: boolean;
   house: HouseStatusSummary;
-  layoutMode: FarmStatusLayoutMode;
+  /** Free space beside the house, in the units of the map. */
+  houseGap: number;
   mapZoom: number;
   colorMode: FarmStatusColorMode;
   selectedBedZoneId: number | null;
@@ -90,16 +104,20 @@ export function FarmHouseFeature({
   const selected =
     selectedHouseId === house.houseId ||
     (selectedTarget?.type === "HOUSE" && selectedTarget.id === house.houseId);
-  const warning = hasHouseWarning(house);
-  const labelColor = selected ? "#246df2" : warning ? "#b76600" : "#155c30";
   const matched = !hasActiveSearch || filterMatches.houseIds.has(house.houseId);
-  const mutedOpacity = matched ? 1 : 0.34;
+  const scale = 2 ** mapZoom;
+  const housePx = geometry.width * scale;
   const showBedLabels = mapZoom >= BED_VISIBLE_ZOOM;
   const showZoneLabels = mapZoom >= ZONE_VISIBLE_ZOOM;
   const showOrchidLabels = mapZoom >= ORCHID_VISIBLE_ZOOM;
   const detailSource = getHouseDetailSource(house, zoomData);
   const bedGeometries = getBedGeometries(geometry, detailSource.physicalBeds);
   const selectHouseFirst = phone && !showBedLabels;
+  const statuses = countOrchidStatuses(
+    detailSource.physicalBeds.flatMap((bed) =>
+      bed.bedZones.flatMap((zone) => zone.orchidGroups),
+    ),
+  );
   const selectHouse = () => onSelectHouse(house);
   // Orchid blocks are too small to aim at below bed zoom, so a tap there does nothing.
   const selectOrchidGroup = selectHouseFirst
@@ -119,61 +137,45 @@ export function FarmHouseFeature({
           },
         }}
         pathOptions={{
-          color: matched
-            ? selected
-              ? "#1d6ff2"
-              : warning
-                ? "#f59e0b"
-                : "#6e9169"
-            : "#9aa19a",
-          fillColor: matched ? (selected ? "#dcecff" : "#f7f8f5") : "#e4e6e3",
-          fillOpacity: matched ? (selected ? 0.94 : 0.88) : 0.72,
-          opacity: mutedOpacity,
-          weight: selected ? 5 : 2,
+          color: selected ? SELECTED.border : matched ? LINE : MUTED.border,
+          fillColor: selected
+            ? SELECTED.fill
+            : matched
+              ? "#ffffff"
+              : MUTED.fill,
+          fillOpacity: 1,
+          weight: selected ? 3 : 1,
         }}
       />
 
       <Marker
         icon={
-          selectHouseFirst
-            ? createCompactHouseIcon({
-                background: labelColor,
+          selectHouseFirst && housePx < 84 * fontScale
+            ? createHouseNumberIcon({
+                houseNumber: house.houseNumber,
+                selected,
+              })
+            : createHouseCardIcon({
+                abnormalCount: statuses.abnormal,
                 groupCount: house.orchidGroupCount,
                 houseNumber: house.houseNumber,
-                width: geometry.width * 2 ** mapZoom,
-              })
-            : createLabelIcon({
-                background: labelColor,
-                text: String(house.houseNumber) + "동",
-                width: 54,
+                maxWidth: Math.max(
+                  housePx + houseGap * scale - 4,
+                  phone ? 120 * fontScale : 0,
+                ),
+                minWidth: Math.min(housePx, 200),
+                oneLine: phone,
+                selected,
+                warningCount: statuses.warning,
               })
         }
         interactive={false}
         keyboard={false}
         position={toLatLng({
           x: geometry.x + geometry.width / 2,
-          y: geometry.y - 8,
+          y: geometry.y,
         })}
       />
-
-      {!showBedLabels && !selectHouseFirst ? (
-        <Marker
-          icon={createBottomMetricIcon({
-            status: warning ? "주의" : "정상",
-            text: String(house.orchidGroupCount) + "묶음",
-            warning,
-          })}
-          interactive={false}
-          keyboard={false}
-          position={toLatLng({
-            x: geometry.x + geometry.width / 2,
-            y:
-              layoutMode === "NORMALIZED"
-                ? geometry.y + 16
-                : geometry.y + geometry.height + 18,
-          })}
-        />
-      ) : null}
 
       {bedGeometries.map(({ bed, rect }) => (
         <FarmBedFeature
@@ -181,6 +183,7 @@ export function FarmHouseFeature({
           bed={bed}
           detailSource={detailSource}
           filterMatches={filterMatches}
+          fontScale={fontScale}
           hasActiveSearch={hasActiveSearch}
           colorMode={colorMode}
           mapZoom={mapZoom}
@@ -189,7 +192,7 @@ export function FarmHouseFeature({
           selectedOrchidGroup={selectedOrchidGroup}
           selectedPhysicalBedId={selectedPhysicalBedId}
           showBedLabel={showBedLabels}
-          showGroupCount={!showZoneLabels && !selectHouseFirst}
+          showGroupCount={showBedLabels && !showZoneLabels}
           showOrchidLabels={showOrchidLabels}
           showZoneLabels={showZoneLabels}
           onSelectBed={(selectedBed) => {
@@ -212,6 +215,7 @@ function FarmBedFeature({
   bed,
   detailSource,
   filterMatches,
+  fontScale,
   hasActiveSearch,
   colorMode,
   mapZoom,
@@ -230,6 +234,7 @@ function FarmBedFeature({
   bed: PhysicalBed;
   detailSource: DetailSource;
   filterMatches: FarmStatusFilterMatches;
+  fontScale: number;
   hasActiveSearch: boolean;
   colorMode: FarmStatusColorMode;
   mapZoom: number;
@@ -245,18 +250,15 @@ function FarmBedFeature({
   onSelectBedZone: (zone: BedZone) => void;
   onSelectOrchidGroup: (group: SelectedFarmStatusOrchidGroup) => void;
 }) {
-  const selected =
-    selectedPhysicalBedId === bed.id ||
-    bed.bedZones.some((zone) => zone.id === selectedBedZoneId);
-  const matched =
-    !hasActiveSearch ||
-    filterMatches.physicalBedKeys.has(`${bed.houseId}:${bed.number}`);
-  const mutedOpacity = matched ? 1 : 0.34;
+  const selected = selectedPhysicalBedId === bed.id;
+  const bedPx = rect.width * 2 ** mapZoom;
+  const nameText = `${bed.number}다이`;
   const zoneGeometries = getZoneGeometries(rect, bed.bedZones);
   const groupCount = bed.bedZones.reduce(
     (sum, zone) => sum + zone.orchidGroups.length,
     0,
   );
+  const groupCountText = `${groupCount}묶음`;
 
   return (
     <>
@@ -269,33 +271,39 @@ function FarmBedFeature({
           },
         }}
         pathOptions={{
-          color: matched ? (selected ? "#1976f3" : "#9fb49a") : "#9aa19a",
-          fillColor: matched ? (selected ? "#e7f0ff" : "#dbe9d1") : "#e4e6e3",
-          fillOpacity: matched ? 0.96 : 0.72,
-          opacity: mutedOpacity,
-          weight: selected ? 4 : 2,
+          color: SELECTED.border,
+          fillColor: SELECTED.fill,
+          // Not selected it only takes clicks: what is below shows through.
+          fillOpacity: selected ? 1 : 0,
+          opacity: selected ? 1 : 0,
+          weight: 3,
         }}
       />
-      {showBedLabel ? (
+      {showBedLabel && textFits(nameText, bedPx, fontScale) ? (
         <Marker
-          icon={createSmallLabelIcon({
-            background: selected ? "#246df2" : "#28713f",
-            text: String(bed.number) + "다이",
-            width: 48,
+          icon={createNameIcon({
+            line: showZoneLabels ? 1 : 0,
+            selected,
+            side: "below",
+            text: nameText,
           })}
           interactive={false}
           keyboard={false}
-          position={toLatLng({ x: rect.x + rect.width / 2, y: rect.y - 7 })}
+          position={toLatLng({ x: rect.x + rect.width / 2, y: rect.y })}
         />
       ) : null}
-      {showGroupCount ? (
+      {showGroupCount && textFits(groupCountText, bedPx, fontScale) ? (
         <Marker
-          icon={createTinyBadgeIcon(String(groupCount) + "묶음")}
+          icon={createNameIcon({
+            selected: false,
+            side: "above",
+            text: groupCountText,
+          })}
           interactive={false}
           keyboard={false}
           position={toLatLng({
             x: rect.x + rect.width / 2,
-            y: rect.y + rect.height + 11,
+            y: rect.y + rect.height,
           })}
         />
       ) : null}
@@ -305,6 +313,7 @@ function FarmBedFeature({
           key={`${bed.id}-${zone.side}-${zone.id}`}
           detailSource={detailSource}
           filterMatches={filterMatches}
+          fontScale={fontScale}
           hasActiveSearch={hasActiveSearch}
           colorMode={colorMode}
           mapZoom={mapZoom}
@@ -327,6 +336,7 @@ function FarmZoneFeature({
   bed,
   detailSource,
   filterMatches,
+  fontScale,
   hasActiveSearch,
   colorMode,
   mapZoom,
@@ -342,6 +352,7 @@ function FarmZoneFeature({
   bed: PhysicalBed;
   detailSource: DetailSource;
   filterMatches: FarmStatusFilterMatches;
+  fontScale: number;
   hasActiveSearch: boolean;
   colorMode: FarmStatusColorMode;
   mapZoom: number;
@@ -356,9 +367,10 @@ function FarmZoneFeature({
 }) {
   const hasGroups = zone.orchidGroups.length > 0;
   const matched = !hasActiveSearch || filterMatches.bedZoneIds.has(zone.id);
-  const mutedOpacity = matched ? 1 : 0.34;
   const sideLabel =
-    zone.side === "LEFT" ? "좌" : zone.side === "RIGHT" ? "우" : zone.side;
+    zone.side === "LEFT" ? "좌" : zone.side === "RIGHT" ? "우" : zone.name;
+  const nameText = `${sideLabel} ${zone.orchidGroups.length}`;
+  const scale = 2 ** mapZoom;
   const orchidBlockGeometries = getOrchidBlockGeometries(zoneRect, zone, bed);
 
   return (
@@ -374,36 +386,25 @@ function FarmZoneFeature({
           },
         }}
         pathOptions={{
-          color: matched
-            ? selected
-              ? "#1976f3"
-              : hasGroups
-                ? "#2e9d4d"
-                : "#8fa88b"
-            : "#9aa19a",
-          fillColor: matched
-            ? selected
-              ? "#dbeafe"
-              : hasGroups
-                ? "#cde6c4"
-                : "#eef2ea"
-            : "#e4e6e3",
-          fillOpacity: matched ? 0.98 : 0.72,
-          opacity: mutedOpacity,
-          weight: selected ? 4 : 2,
+          color: selected ? SELECTED.border : LINE,
+          fillColor: selected
+            ? SELECTED.fill
+            : matched
+              ? "#ffffff"
+              : MUTED.fill,
+          fillOpacity: 1,
+          weight: selected ? 3 : 1,
         }}
       />
-      {showZoneLabel ? (
+      {showZoneLabel &&
+      textFits(nameText, zoneRect.width * scale + 4, fontScale) ? (
         <Marker
-          icon={createZoneLabelIcon({
-            selected,
-            text: `${sideLabel} ${zone.orchidGroups.length}`,
-          })}
+          icon={createNameIcon({ selected, side: "below", text: nameText })}
           interactive={false}
           keyboard={false}
           position={toLatLng({
             x: zoneRect.x + zoneRect.width / 2,
-            y: zoneRect.y + 2,
+            y: zoneRect.y,
           })}
         />
       ) : null}
@@ -412,89 +413,71 @@ function FarmZoneFeature({
             const selectedGroup = selectedOrchidGroupId === group.id;
             const matchedGroup =
               !hasActiveSearch || filterMatches.orchidGroupIds.has(group.id);
-            const fillColor = getOrchidFillColor(group, colorMode);
-            const statusColor = getStatusColor(group.statusCategory);
+            const colors = selectedGroup
+              ? SELECTED
+              : matchedGroup
+                ? getBlockColors(group, colorMode)
+                : MUTED;
+            const found = hasActiveSearch && matchedGroup && !selectedGroup;
+            const icon = showOrchidLabels
+              ? createOrchidBlockIcon({
+                  color: matchedGroup
+                    ? getTextColorForHex(colors.fill) === "#FFFFFF"
+                      ? "#ffffff"
+                      : "#17251b"
+                    : "#5f6b63",
+                  fontScale,
+                  group,
+                  height: rect.height * scale,
+                  plain: colorMode !== "STATUS" && !selectedGroup,
+                  width: rect.width * scale,
+                })
+              : null;
 
             return (
-              <Rectangle
-                key={group.id}
-                bounds={boundsOf(rect)}
-                eventHandlers={{
-                  click: (event) => {
-                    stopLeafletClick(event);
-                    onSelectOrchidGroup(toFarmStatusItem(group, zone));
-                  },
-                }}
-                pathOptions={{
-                  color: !matchedGroup
-                    ? "#9aa19a"
-                    : selectedGroup
-                      ? "#1d6ff2"
-                      : hasActiveSearch
-                        ? "#7c3aed"
-                        : statusColor,
-                  fillColor: matchedGroup
-                    ? selectedGroup
-                      ? "#dbeafe"
-                      : fillColor
-                    : "#bfc5bf",
-                  fillOpacity: matchedGroup
-                    ? selectedGroup
-                      ? 0.96
-                      : 0.82
-                    : 0.68,
-                  opacity: matchedGroup ? 1 : 0.38,
-                  weight:
-                    selectedGroup || (hasActiveSearch && matchedGroup)
-                      ? 4
-                      : 1.5,
-                }}
-              />
+              <Fragment key={group.id}>
+                <Rectangle
+                  bounds={boundsOf(rect)}
+                  eventHandlers={{
+                    click: (event) => {
+                      stopLeafletClick(event);
+                      onSelectOrchidGroup(toFarmStatusItem(group, zone));
+                    },
+                  }}
+                  pathOptions={{
+                    color: found ? FOUND_BORDER : colors.border,
+                    fillColor: colors.fill,
+                    fillOpacity: 1,
+                    weight: selectedGroup || found ? 2 : 1,
+                  }}
+                />
+                {icon ? (
+                  <Marker
+                    icon={icon}
+                    interactive={false}
+                    keyboard={false}
+                    position={toLatLng({
+                      x: rect.x + rect.width / 2,
+                      y: rect.y + rect.height / 2,
+                    })}
+                  />
+                ) : null}
+              </Fragment>
             );
           })
-        : null}
-      {showOrchidLabels && hasGroups
-        ? orchidBlockGeometries.map(({ group, rect }) => (
-            <Marker
-              key={`${group.id}-label`}
-              icon={createOrchidBlockIcon(
-                group,
-                !hasActiveSearch || filterMatches.orchidGroupIds.has(group.id),
-                getOrchidFillColor(group, colorMode),
-                mapZoom,
-              )}
-              interactive={false}
-              keyboard={false}
-              position={toLatLng({
-                x: rect.x + rect.width / 2,
-                y: rect.y + rect.height / 2,
-              })}
-            />
-          ))
         : null}
     </>
   );
 }
 
-function getStatusColor(category: OrchidGroupStatusCategory) {
-  if (category === "ABNORMAL") return "#dc2626";
-  if (category === "WARNING") return "#d97706";
-  return "#16853b";
-}
-
-function getOrchidFillColor(
+function getBlockColors(
   group: BedZone["orchidGroups"][number],
   colorMode: FarmStatusColorMode,
-) {
-  if (colorMode === "VARIETY") {
-    return getOrchidVarietyColor(group).fill;
-  }
+): { fill: string; border: string } {
+  if (colorMode === "VARIETY") return getOrchidVarietyColor(group);
   if (colorMode === "AGE") {
     const age = group.ageYear ?? 0;
-    if (age >= 5) return "#6d28d9";
-    if (age >= 3) return "#8b5cf6";
-    if (age >= 1) return "#a78bfa";
-    return "#c4b5fd";
+    return AGE_COLORS[age >= 5 ? 3 : age >= 3 ? 2 : age >= 1 ? 1 : 0];
   }
-  return getStatusColor(group.statusCategory);
+  return ORCHID_BLOCK_COLORS[group.statusCategory];
 }

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { MapContainer } from "react-leaflet";
 import { canvas, CRS, point, type Map as LeafletMap } from "leaflet";
 import type {
@@ -41,6 +48,7 @@ import {
   boundsOf,
   findOrchidGroupCenter,
   getScaledHouseLayout,
+  HOUSE_GAPS,
   toLatLng,
   type FarmHouseGeometry,
 } from "./leaflet-farm-map/geometry";
@@ -80,6 +88,9 @@ export type LeafletFarmMapProps = {
    * (`onControlsChange`) and selects a house first when zoomed out.
    */
   variant?: "desktop" | "phone";
+  /** Desktop: the search box and what went wrong, in the row over the map. */
+  search?: ReactNode;
+  notice?: ReactNode;
   onControlsChange?: (controls: FarmMapControls) => void;
 };
 
@@ -90,6 +101,10 @@ const PHONE_FARM_BOTTOM_INSET = 64;
 const PHONE_PANEL_SHARE = 0.5;
 /** Narrowest a focused house may be: its beds are wide enough to tap and their names fit. */
 const PHONE_HOUSE_MIN_WIDTH = 152;
+/** Two lines of text below a house at the farthest zoom, in the units of the map. */
+const HOUSE_CARD_HEIGHT = 100;
+/** Half of what the selection summary covers: it moves the middle of the free part of the map. */
+const SUMMARY_SHIFT = 212;
 
 export default function LeafletFarmMap({
   colorMode,
@@ -115,11 +130,15 @@ export default function LeafletFarmMap({
   onColorModeChange,
   onLayoutModeChange,
   variant = "desktop",
+  search,
+  notice,
   onControlsChange,
 }: LeafletFarmMapProps) {
   const phone = variant === "phone";
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [mapZoom, setMapZoom] = useState(INITIAL_ZOOM);
+  const [fontScale] = useState(readFontScale);
+  const lastOrchidGroupIdRef = useRef<number | null>(null);
   const mapRenderer = useMemo(() => canvas({ padding: 0.5 }), []);
   const currentLevel = getLevelByMapZoom(mapZoom);
 
@@ -129,8 +148,13 @@ export default function LeafletFarmMap({
     return items;
   }, [houses]);
   const scaledHouseLayout = useMemo(
-    () => getScaledHouseLayout(houses, layoutMode),
-    [houses, layoutMode],
+    () =>
+      getScaledHouseLayout(
+        houses,
+        layoutMode,
+        phone ? 0 : HOUSE_CARD_HEIGHT * fontScale,
+      ),
+    [fontScale, houses, layoutMode, phone],
   );
 
   const resetMap = useCallback(() => {
@@ -217,6 +241,11 @@ export default function LeafletFarmMap({
   }, [map, phone, scaledHouseLayout]);
 
   useEffect(() => {
+    // Back from a group to the list: the map stays where the group was.
+    const leftOrchidGroup =
+      lastOrchidGroupIdRef.current != null && !selectedOrchidGroup;
+    lastOrchidGroupIdRef.current = selectedOrchidGroup?.orchidGroupId ?? null;
+    if (leftOrchidGroup) return;
     if (
       phone ||
       !map ||
@@ -253,7 +282,7 @@ export default function LeafletFarmMap({
     const selectedCenter = toLatLng(center);
     const targetCenter = detailPanelOpen
       ? map.unproject(
-          map.project(selectedCenter, map.getZoom()).add([180, 0]),
+          map.project(selectedCenter, map.getZoom()).add([SUMMARY_SHIFT, 0]),
           map.getZoom(),
         )
       : selectedCenter;
@@ -271,15 +300,11 @@ export default function LeafletFarmMap({
   ]);
 
   return (
-    <div
-      className={`relative h-full min-h-0 overflow-hidden bg-[#95b969] ${
-        phone ? "" : "border border-[#cdd9c8] shadow-sm"
-      }`}
-    >
+    <div className="relative h-full min-h-0 overflow-hidden bg-[#9fbe72]">
       <MapContainer
         attributionControl={false}
         center={toLatLng({ x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 })}
-        className="farm-leaflet-map h-full w-full bg-[#a6c77a]"
+        className="farm-leaflet-map h-full w-full"
         crs={CRS.Simple}
         doubleClickZoom={false}
         maxBounds={
@@ -313,9 +338,10 @@ export default function LeafletFarmMap({
               key={house.houseId}
               geometry={geometry}
               filterMatches={filterMatches}
+              fontScale={fontScale}
               hasActiveSearch={hasActiveSearch}
               house={house}
-              layoutMode={layoutMode}
+              houseGap={HOUSE_GAPS[layoutMode]}
               mapZoom={mapZoom}
               colorMode={colorMode}
               selectedBedZoneId={selectedBedZoneId}
@@ -341,17 +367,23 @@ export default function LeafletFarmMap({
           houses={houses}
           layoutMode={layoutMode}
           map={map}
-          mapZoom={mapZoom}
+          notice={notice}
           resetMap={resetMap}
           onColorModeChange={onColorModeChange}
           onLayoutModeChange={(mode) => {
             onLayoutModeChange(mode);
             resetMap();
           }}
-        />
+        >
+          {search}
+        </FarmMapOverlay>
       )}
     </div>
   );
+}
+
+function readFontScale() {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
 }
 
 /** Fits every house on a phone screen, letting the map zoom out that far. */

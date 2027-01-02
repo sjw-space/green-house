@@ -776,7 +776,7 @@ async function navigateToHouseAndWait(page: Page, house: House) {
 
 async function clickPhysicalBed(page: Page, bedId: number) {
   await physicalBedMapSection(page)
-    .getByTestId(`physical-bed-${bedId}`)
+    .getByTestId(`bed-name-${bedId}`)
     .filter({ visible: true })
     .first()
     .click();

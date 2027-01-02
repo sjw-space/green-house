@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react";
 import type { BedZone } from "@/entities/farm/types";
-import { useMobileLayout } from "@/shared/lib/useMobileLayout";
+import { cn } from "@/shared/lib/cn";
+import type { MapClick } from "../../lib/selectionPath";
 import type { MapCellRangePick } from "../../model/types";
 import {
   buildOccupiedCells,
@@ -11,14 +12,15 @@ import {
 } from "../../lib/orchidManagementUtils";
 import OrchidGroupBlock from "./OrchidGroupBlock";
 
-const DENSITY_REFERENCE_HEIGHT = 590;
+/** Until the real height is measured. */
+const INITIAL_HEIGHT = 590;
 
 export default function BedZoneBlock({
-  maxPosition,
-  layoutMaxPosition,
+  maxCell,
+  layoutMaxCell,
+  placementHeight,
   distinguishVarietyColors,
   filteredOrchidGroupIds,
-  showScale,
   cellRangePick,
   zone,
   selected,
@@ -26,14 +28,15 @@ export default function BedZoneBlock({
   multiSelectEnabled,
   selectedOrchidGroupIds,
   onPickCellRange,
+  onClickEmptyCell,
   onSelectBedZone,
   onSelectOrchidGroup,
 }: {
-  maxPosition: number | null;
-  layoutMaxPosition: number | null;
+  maxCell: number;
+  layoutMaxCell: number;
+  placementHeight: string;
   distinguishVarietyColors: boolean;
   filteredOrchidGroupIds: Set<number>;
-  showScale: boolean;
   cellRangePick: MapCellRangePick;
   zone: BedZone;
   selected: boolean;
@@ -41,23 +44,13 @@ export default function BedZoneBlock({
   multiSelectEnabled: boolean;
   selectedOrchidGroupIds: Set<number>;
   onPickCellRange: (bedZoneId: number, cell: number) => void;
+  onClickEmptyCell: (bedZoneId: number, click: MapClick) => void;
   onSelectBedZone: (bedZoneId: number) => void;
-  onSelectOrchidGroup: (orchidGroupId: number) => void;
+  onSelectOrchidGroup: (orchidGroupId: number, click: MapClick) => void;
 }) {
-  const resolvedMaxPosition = maxPosition && maxPosition > 0 ? maxPosition : 28;
-  const resolvedLayoutMaxPosition = Math.max(
-    resolvedMaxPosition,
-    layoutMaxPosition ?? resolvedMaxPosition,
-  );
-  const mobile = useMobileLayout() === true;
   const [measureRef, measuredHeight] = useTextScaledHeight();
-  const densityCellHeight =
-    Math.min(DENSITY_REFERENCE_HEIGHT, measuredHeight) /
-    resolvedLayoutMaxPosition;
-  const placementHeight = `${
-    (resolvedMaxPosition / resolvedLayoutMaxPosition) * 100
-  }%`;
-  const cells = buildCells(resolvedMaxPosition);
+  const textCellHeight = measuredHeight / layoutMaxCell;
+  const cells = buildCells(maxCell);
   const canRestartPickInAnyZone =
     cellRangePick.active && cellRangePick.completed;
   const rangePickActive =
@@ -79,66 +72,41 @@ export default function BedZoneBlock({
   const occupiedCells = buildOccupiedCells(
     zone.orchidGroups,
     cellRangePick.excludeOrchidGroupId,
-    resolvedMaxPosition,
+    maxCell,
   );
 
   return (
     <div
       data-testid={`bed-zone-${zone.id}`}
-      className={`flex h-full min-h-0 touch-manipulation flex-col rounded-l border p-2 text-left transition ${
-        selected
-          ? "border-[#246df2] bg-[#f4f8ff] ring-2 ring-[#246df2]/20"
-          : "border-border bg-white hover:border-primary"
-      } ${rangePickActive ? "border-primary bg-secondary ring-2 ring-primary/20" : ""}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        if (!cellRangePick.active) {
-          onSelectBedZone(zone.id);
-        }
-      }}
-      role="button"
-      tabIndex={0}
+      className="flex h-full min-h-0 min-w-0 flex-col"
     >
-      <div ref={measureRef} className="flex min-h-0 flex-1 items-start gap-0">
-        {showScale ? (
-          <div
-            className="grid w-3 shrink-0"
-            style={{
-              gridTemplateRows: `repeat(${resolvedMaxPosition}, minmax(0, 1fr))`,
-              height: placementHeight,
-            }}
-          >
-            {cells.map((cell) => (
-              <div
-                key={cell}
-                className="flex min-h-0 items-start justify-end gap-0.5"
-              >
-                {isScaleLabelCell(cell, resolvedMaxPosition) ? (
-                  <div className="flex h-full -translate-x-2 items-center">
-                    <span className="text-[11px] font-bold text-[#2d5a3b]">
-                      {cell}
-                    </span>
-                    <div className="relative h-full w-1 shrink-0">
-                      <span className="absolute top-0 left-0 h-full w-[1px] bg-[#d9e2d7]" />
-                      <span className="absolute top-0 left-0 h-[1px] w-full bg-[#d9e2d7]" />
-                      <span className="absolute bottom-0 left-0 h-[1px] w-full bg-[#d9e2d7]" />
-                    </div>
-                  </div>
-                ) : (
-                  ""
-                )}
-              </div>
-            ))}
-          </div>
-        ) : null}
-
+      <button
+        type="button"
+        data-testid={`zone-name-${zone.id}`}
+        aria-pressed={selected}
+        className={cn(
+          "h-8 w-full shrink-0 truncate rounded-sm px-2 text-sm text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-lg:hidden",
+          selected &&
+            "bg-map-selected-soft font-semibold hover:bg-map-selected-soft",
+        )}
+        onClick={() => {
+          if (!cellRangePick.active) onSelectBedZone(zone.id);
+        }}
+      >
+        {zone.name}
+      </button>
+      <div ref={measureRef} className="min-h-0 flex-1">
         <div
-          className={`relative grid min-w-0 flex-1 overflow-hidden border border-[#e4e8e4] bg-white ${
-            rangePickActive ? "cursor-crosshair" : ""
-          }`}
+          className={cn(
+            "relative grid min-w-0 overflow-hidden border border-border bg-white",
+            rangePickActive && "cursor-crosshair border-primary",
+          )}
           style={{
-            gridTemplateRows: `repeat(${resolvedMaxPosition}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${maxCell}, minmax(0, 1fr))`,
             height: placementHeight,
+          }}
+          onClick={(event) => {
+            if (!cellRangePick.active) onClickEmptyCell(zone.id, event);
           }}
         >
           {cells.map((cell) => {
@@ -147,10 +115,10 @@ export default function BedZoneBlock({
               cell >= pickedRange.start &&
               cell <= pickedRange.end;
             const occupiedCell = occupiedCells.has(cell);
-            const boundary = resolvedMaxPosition - cell + 1;
-            const major = isScaleLabelCell(cell, resolvedMaxPosition);
+            const boundary = maxCell - cell + 1;
+            const major = isScaleLabelCell(cell, maxCell);
             const cellClass = `z-0 border-t ${
-              major ? "border-[#d9e2d7]" : "border-border-subtle"
+              major ? "border-border" : "border-border-subtle"
             } ${
               selectedCell
                 ? "bg-primary/20"
@@ -191,7 +159,7 @@ export default function BedZoneBlock({
           })}
 
           {rangePickActive && !pickedRange ? (
-            <div className="pointer-events-none absolute inset-x-2 top-2 z-20 rounded-md border border-dashed border-primary bg-white/90 px-2 py-1 text-center text-xs font-bold text-[#167c3a]">
+            <div className="pointer-events-none absolute inset-x-1 top-1 z-20 rounded-sm border border-primary bg-white px-1 py-1 text-center text-meta text-primary-strong">
               시작 칸을 선택하세요
             </div>
           ) : null}
@@ -201,7 +169,7 @@ export default function BedZoneBlock({
             const range = resolveGroupCellRange({
               startPosition: orchidGroup.startPosition,
               endPosition: orchidGroup.endPosition,
-              maxCell: resolvedMaxPosition,
+              maxCell: maxCell,
             });
             const previewRange =
               cellRangePick.excludeOrchidGroupId === orchidGroup.id &&
@@ -227,16 +195,16 @@ export default function BedZoneBlock({
             const rangePickExcluded =
               cellRangePick.excludeOrchidGroupId === orchidGroup.id &&
               (rangePickActive || previewMoved);
-            const gridRowStart = resolvedMaxPosition - displayRange.endCell + 1;
-            const gridRowEnd = resolvedMaxPosition - displayRange.startCell + 2;
+            const gridRowStart = maxCell - displayRange.endCell + 1;
+            const gridRowEnd = maxCell - displayRange.startCell + 2;
             const heightPx =
               (displayRange.endCell - displayRange.startCell + 1) *
-              densityCellHeight;
+              textCellHeight;
 
             return (
               <div
                 key={orchidGroup.id}
-                className={`z-10 min-h-0 min-w-0 ${
+                className={`z-10 min-h-0 min-w-0 pb-px ${
                   rangePickActive
                     ? "pointer-events-none"
                     : "pointer-events-auto"
@@ -249,12 +217,10 @@ export default function BedZoneBlock({
                 }}
               >
                 <OrchidGroupBlock
-                  compactDetails={mobile}
                   distinguishVarietyColors={distinguishVarietyColors}
                   heightPx={heightPx}
                   muted={!matched}
                   orchidGroup={orchidGroup}
-                  orchidGroupId={orchidGroup.id}
                   positionLabel={
                     previewMoved
                       ? `${displayRange.startCell}-${displayRange.endCell}칸`
@@ -270,6 +236,9 @@ export default function BedZoneBlock({
               </div>
             );
           })}
+          {selected ? (
+            <div className="pointer-events-none absolute -inset-px z-20 border-2 border-map-selected" />
+          ) : null}
         </div>
       </div>
     </div>
@@ -278,7 +247,7 @@ export default function BedZoneBlock({
 
 /** Height of an element in px at the normal text size: larger text leaves room for less. */
 function useTextScaledHeight() {
-  const [height, setHeight] = useState(DENSITY_REFERENCE_HEIGHT);
+  const [height, setHeight] = useState(INITIAL_HEIGHT);
   const ref = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const measure = () => {

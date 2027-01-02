@@ -13,30 +13,24 @@ export default function CopiedOrchidGroupPanel({
   onPaste: () => void;
 }) {
   return (
-    <div className="mt-3 flex shrink-0 items-center justify-between gap-2 rounded-md border border-[#dbe8d8] bg-[#f5faf3] px-3 py-2 text-xs">
-      <span className="min-w-0 truncate font-semibold text-[#34503b]">
-        복사됨: {copiedOrchidGroup.varietyName} / {copiedOrchidGroup.quantity}분
-      </span>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          size="sm"
-          className="px-2.5"
-          disabled={!resolvedZone}
-          onClick={onPaste}
-          type="button"
-        >
-          붙여넣기
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="px-2.5"
-          onClick={onClear}
-          type="button"
-        >
-          Clear
-        </Button>
-      </div>
+    <div className="flex h-9.5 shrink-0 items-center gap-1.5 rounded-sm border border-border pr-0.75 pl-2.5">
+      <p className="min-w-0 flex-1 truncate text-sm text-foreground">
+        복사함:{" "}
+        <span className="font-semibold">{copiedOrchidGroup.varietyName}</span>{" "}
+        {copiedOrchidGroup.quantity}분
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!resolvedZone}
+        title={resolvedZone ? undefined : "붙여넣을 구역을 먼저 선택하세요."}
+        onClick={onPaste}
+      >
+        붙여넣기
+      </Button>
+      <Button variant="outline" size="sm" onClick={onClear}>
+        지우기
+      </Button>
     </div>
   );
 }

@@ -668,7 +668,7 @@ function buildSearchGroups(
         group.ageYear == null ? "년생 미지정" : `${group.ageYear}년생`,
         formatPotSize(group.potSizeCode, group.potSize),
       ].join(" "),
-      description: `${group.orchidGroupCount}묶음 ${group.totalQuantity}분`,
+      description: `${group.orchidGroupCount}묶음 ${group.totalQuantity.toLocaleString("ko-KR")}분`,
     }));
   const collections: FarmStatusSearchGroup[] = options.collections
     .filter((group) =>
@@ -681,7 +681,7 @@ function buildSearchGroups(
       key: `COLLECTION:${group.id}`,
       type: "COLLECTION",
       label: group.name,
-      description: `${group.orchidGroupCount}묶음 ${group.totalQuantity}분`,
+      description: `${group.orchidGroupCount}묶음 ${group.totalQuantity.toLocaleString("ko-KR")}분`,
     }));
 
   return [...derivedGroups, ...collections];

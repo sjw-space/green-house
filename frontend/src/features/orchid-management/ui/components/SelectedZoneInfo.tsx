@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,13 @@ import type {
   OrchidGroupWorkHistory,
   PhysicalBed,
 } from "@/entities/farm/types";
+import { ORCHID_STATUS_TEXT_COLORS } from "@/entities/farm/orchidBlock";
+import { OrchidStatusCounts } from "@/entities/farm/ui/OrchidStatusCounts";
+import { cn } from "@/shared/lib/cn";
+import { formatShortDate } from "@/shared/lib/dateFormat";
+import { Button } from "@/shared/ui/primitives/button";
 import { findBedZone } from "../../lib/orchidManagementUtils";
+import type { SelectionPath } from "../../lib/selectionPath";
 import type {
   OrchidGroupLineage,
   OrchidGroupLineageItem,
@@ -24,7 +30,6 @@ import type {
   WorkHistoryPage,
   WorkRecordSummary,
 } from "../../model/types";
-import InfoMetric from "./InfoMetric";
 
 export default function SelectedZoneInfo({
   house,
@@ -32,6 +37,7 @@ export default function SelectedZoneInfo({
   selectedOrchidGroup,
   selectedPhysicalBed,
   selection,
+  selectionPath,
   workRecordSummary,
   workRecordSummaryLoading,
   orchidGroupHistory,
@@ -42,12 +48,14 @@ export default function SelectedZoneInfo({
   orchidGroupLineageLoading,
   onOpenCorrection,
   onOrchidGroupHistoryPageChange,
+  onSelect,
 }: {
   house: House;
   selectedBedZone: BedZone | null;
   selectedOrchidGroup: OrchidGroup | null;
   selectedPhysicalBed: PhysicalBed | null;
   selection: OrchidSelection | null;
+  selectionPath: SelectionPath | null;
   workRecordSummary: WorkRecordSummary;
   workRecordSummaryLoading: boolean;
   orchidGroupHistory: OrchidGroupWorkHistory[];
@@ -58,6 +66,8 @@ export default function SelectedZoneInfo({
   orchidGroupLineageLoading: boolean;
   onOpenCorrection: (workOperationId: number) => void;
   onOrchidGroupHistoryPageChange: (page: number) => void;
+  /** A unit of the path was picked. */
+  onSelect: (selection: OrchidSelection) => void;
 }) {
   const zone = selectedOrchidGroup
     ? (findBedZone(house, selectedOrchidGroup.bedZoneId)?.zone ?? null)
@@ -66,31 +76,6 @@ export default function SelectedZoneInfo({
   const physicalBed = zone
     ? (house.physicalBeds.find((bed) => bed.id === zone.physicalBedId) ?? null)
     : selectedPhysicalBed;
-  const targetLabel = selectedOrchidGroup
-    ? "선택한 난 묶음"
-    : zone
-      ? "선택한 구역"
-      : physicalBed
-        ? "선택한 다이"
-        : selectedHouse
-          ? "선택한 동"
-          : null;
-  const targetName = selectedOrchidGroup
-    ? selectedOrchidGroup.varietyName
-    : zone
-      ? zone.name
-      : physicalBed
-        ? `${physicalBed.number}다이`
-        : selectedHouse
-          ? `${house.number}동`
-          : null;
-  const targetContext = zone
-    ? `${zone.houseNumber}동 ${zone.physicalBedNumber}다이`
-    : physicalBed
-      ? `${physicalBed.houseNumber}동`
-      : selectedHouse
-        ? house.name
-        : null;
   const targetGroups = selectedOrchidGroup
     ? [selectedOrchidGroup]
     : zone
@@ -102,16 +87,15 @@ export default function SelectedZoneInfo({
               bed.bedZones.flatMap((bedZone) => bedZone.orchidGroups),
             )
           : [];
-  const totalQuantity =
-    targetGroups.reduce((sum, orchidGroup) => sum + orchidGroup.quantity, 0) ??
-    0;
-  const zoneCount = physicalBed
-    ? physicalBed.bedZones.length
-    : selectedHouse
-      ? house.physicalBeds.reduce((sum, bed) => sum + bed.bedZones.length, 0)
-      : zone
-        ? 1
-        : 0;
+  const totalQuantity = targetGroups.reduce(
+    (sum, orchidGroup) => sum + orchidGroup.quantity,
+    0,
+  );
+  const zoneCount = zone
+    ? 1
+    : physicalBed
+      ? physicalBed.bedZones.length
+      : house.physicalBeds.reduce((sum, bed) => sum + bed.bedZones.length, 0);
   const selectionType = selection?.type ?? "NONE";
   const selectionId = selectedOrchidGroup
     ? selectedOrchidGroup.id
@@ -125,63 +109,66 @@ export default function SelectedZoneInfo({
   const historyLoading = selectedOrchidGroup
     ? orchidGroupHistoryLoading
     : workRecordSummaryLoading;
+  const hasTarget = Boolean(
+    selectedOrchidGroup || zone || physicalBed || selectedHouse,
+  );
 
   return (
     <section
       aria-busy={historyLoading}
-      className="rounded-md border border-[#d7ddd4] bg-white p-2.5 shadow-sm"
+      className="@container h-15.25 shrink-0 border-t border-border"
       data-testid="selected-history"
       data-selection-id={selectionId ?? ""}
       data-selection-type={selectionType}
     >
-      {targetLabel && targetName ? (
-        <div className="flex flex-col gap-1 lg:flex-row lg:items-center">
-          <div className="min-w-0 shrink-0 lg:w-44">
-            <p className="text-xs font-semibold text-[#6f7b72]">
-              {targetLabel}
-            </p>
-            <div className="mt-1 flex min-w-0 items-center gap-1.5">
-              {targetContext ? (
-                <span className="shrink-0 text-sm font-semibold text-[#5c6a60]">
-                  {targetContext}
-                </span>
-              ) : null}
-              <span
-                className="min-w-0 truncate rounded-md bg-[#e6f0ff] px-2 py-1 text-sm font-semibold text-[#246df2]"
-                title={selectedOrchidGroup ? targetName : undefined}
-              >
-                {targetName}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className={`grid shrink-0 gap-1 text-center ${
-              selectedOrchidGroup
-                ? "grid-cols-2 lg:min-w-32"
-                : "grid-cols-4 lg:w-60"
-            }`}
-          >
-            {!selectedOrchidGroup ? (
-              <InfoMetric
-                label="난 묶음 수"
-                value={`${targetGroups.length}개`}
-              />
-            ) : null}
-            <InfoMetric label="총 수량" value={`${totalQuantity}분`} nowrap />
-            {!selectedOrchidGroup ? (
-              <InfoMetric
-                label={zone ? "구역 수" : "하위 구역"}
-                value={`${zoneCount}개`}
-              />
-            ) : null}
-            <InfoMetric
-              label="상태"
-              value={selectedOrchidGroup?.status ?? "정상"}
+      <div className="flex h-full items-center gap-5 px-4">
+        {hasTarget && selection && selectionPath ? (
+          <>
+            <SelectionPathButtons
+              path={selectionPath}
+              selection={selection}
+              onSelect={onSelect}
             />
-          </div>
-
-          <div className="min-w-0 flex-1 border-t border-border pt-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-3">
+            <dl className="flex shrink-0 gap-5">
+              {selectedOrchidGroup ? null : (
+                <Figure label="난 묶음 수">{targetGroups.length}개</Figure>
+              )}
+              <Figure label="총 수량">
+                {totalQuantity.toLocaleString("ko-KR")}분
+              </Figure>
+              {selectedOrchidGroup ? null : (
+                <Figure
+                  label={zone ? "구역 수" : "하위 구역"}
+                  className="@max-[46rem]:hidden"
+                >
+                  {zoneCount}개
+                </Figure>
+              )}
+              <Figure label="상태">
+                {selectedOrchidGroup ? (
+                  <span
+                    className={cn(
+                      selectedOrchidGroup.statusCategory !== "NORMAL" &&
+                        "font-semibold",
+                    )}
+                    style={{
+                      color:
+                        ORCHID_STATUS_TEXT_COLORS[
+                          selectedOrchidGroup.statusCategory
+                        ],
+                    }}
+                  >
+                    {selectedOrchidGroup.status}
+                  </span>
+                ) : (
+                  <OrchidStatusCounts groups={targetGroups} />
+                )}
+              </Figure>
+            </dl>
+            <span
+              aria-hidden="true"
+              className="h-9 w-px shrink-0 bg-border @max-[46rem]:hidden"
+            />
             {selectedOrchidGroup ? (
               <OrchidGroupActivityView
                 key={selectedOrchidGroup.id}
@@ -200,14 +187,104 @@ export default function SelectedZoneInfo({
                 summary={workRecordSummary}
               />
             )}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-[#5c6a60]">
-          구역 또는 난 묶음을 선택하세요.
-        </p>
-      )}
+          </>
+        ) : (
+          <p className="text-sm text-label">구역 또는 난 묶음을 선택하세요.</p>
+        )}
+      </div>
     </section>
+  );
+}
+
+/** From the house down to the group: any unit can be picked, also below the selected one. */
+function SelectionPathButtons({
+  path,
+  selection,
+  onSelect,
+}: {
+  path: SelectionPath;
+  selection: OrchidSelection;
+  onSelect: (selection: OrchidSelection) => void;
+}) {
+  const units: Array<{
+    label: string;
+    target: OrchidSelection;
+    disabled?: boolean;
+  }> = [
+    {
+      label: `${path.house.number}동`,
+      target: { type: "HOUSE", houseId: path.house.id },
+      disabled: !path.loaded,
+    },
+  ];
+  if (path.bed)
+    units.push({
+      label: `${path.bed.number}다이`,
+      target: { type: "PHYSICAL_BED", physicalBedId: path.bed.id },
+      disabled: !path.loaded,
+    });
+  if (path.zone)
+    units.push({
+      label: path.zone.name,
+      target: { type: "BED_ZONE", bedZoneId: path.zone.id },
+      disabled: !path.loaded,
+    });
+  if (path.group)
+    units.push({
+      label: path.group.name,
+      target: { type: "ORCHID_GROUP", orchidGroupId: path.group.id },
+    });
+  const current = units.findIndex(
+    (unit) => unit.target.type === selection.type,
+  );
+
+  return (
+    <div
+      role="group"
+      aria-label="선택한 위치"
+      className="flex h-8 shrink-0 divide-x divide-input overflow-hidden rounded-sm border border-input bg-white"
+    >
+      {units.map(({ label, target, disabled }, index) => (
+        <button
+          key={target.type}
+          type="button"
+          aria-pressed={index === current}
+          disabled={disabled}
+          title={target.type === "ORCHID_GROUP" ? label : undefined}
+          className={cn(
+            "px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-label",
+            target.type === "ORCHID_GROUP" && "max-w-34 truncate",
+            index === current
+              ? "bg-map-selected-soft font-semibold text-foreground"
+              : index > current
+                ? "bg-white text-muted-foreground enabled:hover:bg-panel"
+                : "bg-white text-foreground-subtle enabled:hover:bg-panel",
+          )}
+          onClick={() => {
+            if (index !== current) onSelect(target);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Figure({
+  children,
+  className,
+  label,
+}: {
+  children: ReactNode;
+  className?: string;
+  label: string;
+}) {
+  return (
+    <div className={cn("shrink-0 whitespace-nowrap", className)}>
+      <dt className="text-meta text-label">{label}</dt>
+      <dd className="text-sm text-foreground tabular-nums">{children}</dd>
+    </div>
   );
 }
 
@@ -415,40 +492,28 @@ function OrchidGroupActivityView({
   const hasDetails = history.length > 0 || lineageLoading || lineageCount > 0;
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xs font-bold text-foreground-subtle">최근 작업</h3>
-        {hasDetails ? (
-          <button
-            className="!min-h-0 text-[11px] font-semibold text-primary-strong"
-            type="button"
-            aria-expanded={detailOpen}
-            onClick={() => {
-              if (!detailOpen) onHistoryPageChange(0);
-              setDetailOpen((current) => !current);
-            }}
-          >
-            상세 보기
-          </button>
-        ) : (
-          <span className="text-[11px] text-[#6f7b72]">{history.length}건</span>
-        )}
-      </div>
-      {loading ? (
-        <p className="mt-1 rounded-md bg-muted px-2 py-0.5 text-xs text-[#5c6a60]">
-          최근 작업 확인 중
-        </p>
-      ) : history.length === 0 ? (
-        <p className="mt-1 rounded-md bg-muted px-2 py-0.5 text-xs text-[#5c6a60]">
-          등록된 작업 없음
-        </p>
-      ) : (
-        <ul className="mt-1 grid gap-1 sm:grid-cols-2">
-          {history.slice(0, 2).map((item) => (
-            <ActivityItem item={item} key={historyItemKey(item)} />
-          ))}
-        </ul>
-      )}
+    <div className="flex min-w-0 flex-1 items-center gap-4">
+      <RecentWork
+        loading={loading}
+        records={history.slice(0, 2).map((item) => ({
+          key: historyItemKey(item),
+          label: item.title,
+          date: item.workDate,
+        }))}
+      />
+      {hasDetails ? (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={detailOpen}
+          onClick={() => {
+            if (!detailOpen) onHistoryPageChange(0);
+            setDetailOpen((current) => !current);
+          }}
+        >
+          상세 보기
+        </Button>
+      ) : null}
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent
@@ -609,64 +674,26 @@ function WorkRecordSummaryView({
   loading: boolean;
   summary: WorkRecordSummary;
 }) {
-  if (loading) {
-    return (
-      <p className="mt-1 rounded-md bg-muted p-2 text-xs text-[#5c6a60]">
-        최근 작업 확인 중
-      </p>
-    );
-  }
-
-  const summaryRows = (
+  return (
     <>
-      <SummaryRow label="농약" record={summary.latestByType.pesticide} />
-      <SummaryRow label="비료" record={summary.latestByType.fertilizer} />
-      <SummaryRow label="분갈이" record={summary.latestByType.repot} />
+      <dl className="hidden shrink-0 gap-5 @min-[60rem]:flex">
+        <LatestWork label="농약" record={summary.latestByType.pesticide} />
+        <LatestWork label="비료" record={summary.latestByType.fertilizer} />
+        <LatestWork label="분갈이" record={summary.latestByType.repot} />
+      </dl>
+      <RecentWork
+        loading={loading}
+        records={summary.latestRecords.slice(0, 2).map((record) => ({
+          key: historyItemKey(record),
+          label: record.workType,
+          date: record.workDate,
+        }))}
+      />
     </>
   );
-
-  return (
-    <div className="mt-1 grid gap-2 xl:grid-cols-[210px_minmax(0,1fr)]">
-      <dl className="hidden grid-cols-3 gap-1 text-[11px] text-[#5c6a60] xl:grid">
-        {summaryRows}
-      </dl>
-      <RecentWorkList records={summary.latestRecords.slice(0, 2)} />
-    </div>
-  );
 }
 
-function RecentWorkList({ records }: { records: OrchidGroupWorkHistory[] }) {
-  if (records.length === 0) {
-    return (
-      <p className="rounded-md bg-muted p-2 text-xs text-[#5c6a60]">
-        등록된 작업 기록 없음
-      </p>
-    );
-  }
-
-  return (
-    <ul className={"space-y-1"}>
-      {records.map((record) => (
-        <li
-          key={historyItemKey(record)}
-          className="rounded-md border border-border bg-background px-2 text-xs"
-          data-testid="history-item"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-semibold text-foreground">
-              {record.workType}
-            </span>
-            <span className="shrink-0 text-[#5c6a60]">
-              {formatShortDate(record.workDate)}
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function SummaryRow({
+function LatestWork({
   label,
   record,
 }: {
@@ -674,21 +701,36 @@ function SummaryRow({
   record: OrchidGroupWorkHistory | null;
 }) {
   return (
-    <div className="rounded-md bg-muted px-2 py-1">
-      <dt>{label}</dt>
-      <dd className="mt-0.5 truncate font-semibold text-foreground">
-        {record ? formatShortDate(record.workDate) : "없음"}
-      </dd>
-    </div>
+    <Figure label={label}>
+      {record ? formatShortDate(record.workDate) : "없음"}
+    </Figure>
   );
 }
 
-function formatShortDate(value: string) {
-  const [year, month, day] = value.split("-");
-
-  if (!year || !month || !day) {
-    return value;
-  }
-
-  return `${year.slice(-2)}${month}${day}`;
+function RecentWork({
+  loading,
+  records,
+}: {
+  loading: boolean;
+  records: Array<{ key: string; label: string; date: string }>;
+}) {
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="text-meta text-label">최근 작업</p>
+      {loading ? (
+        <p className="truncate text-sm text-label">확인 중</p>
+      ) : records.length === 0 ? (
+        <p className="truncate text-sm text-label">등록된 작업 없음</p>
+      ) : (
+        <ul className="truncate text-sm text-foreground tabular-nums">
+          {records.map((record, index) => (
+            <li key={record.key} className="inline" data-testid="history-item">
+              {index > 0 ? " · " : null}
+              {record.label} {formatShortDate(record.date)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
