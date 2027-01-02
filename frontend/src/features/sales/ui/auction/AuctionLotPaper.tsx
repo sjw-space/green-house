@@ -15,11 +15,8 @@ import {
   useAuctionLotPapers,
   type AuctionTimelineRow,
 } from "./useAuctionLotPapers";
-import {
-  AuctionPaperPanel,
-  PanelButton,
-  type AuctionPaper,
-} from "./AuctionPaperPanel";
+import { AuctionPaperPanel, type AuctionPaper } from "./AuctionPaperPanel";
+import { PanelButton } from "../slips/PhotoPager";
 import { MobileAuctionPaper } from "../mobile/MobileAuctionPaper";
 
 type LotPaper = {
@@ -141,6 +138,7 @@ export function AuctionLotPaper({
           </PanelButton>
         </>
       }
+      zoomCaption={rows}
       className="absolute inset-0 border-r border-border"
     />
   );

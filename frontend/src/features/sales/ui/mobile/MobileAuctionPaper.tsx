@@ -73,6 +73,7 @@ export function MobileAuctionPaper({
               </span>
             )
           }
+          zoomCaption={rows}
           className="flex-1"
         />
       </DialogContent>

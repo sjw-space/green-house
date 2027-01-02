@@ -405,6 +405,16 @@ test("collected results are visible without any lot and zero is distinct from un
   await expect(
     source.getByRole("img", { name: "팩스 원본 1쪽" }),
   ).toBeVisible();
+  await source.getByRole("button", { name: "팩스 원본 1쪽 크게 보기" }).click();
+  const large = page.getByRole("dialog", { name: "팩스 원본" });
+  await large.getByRole("button", { name: "다음 쪽" }).click();
+  await expect(large.getByRole("img", { name: "팩스 원본 2쪽" })).toBeVisible();
+  await large.getByRole("button", { name: "이전 쪽" }).click();
+  await expect(large.getByRole("img", { name: "팩스 원본 1쪽" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    source.getByRole("button", { name: "팩스 원본 1쪽 크게 보기" }),
+  ).toBeFocused();
   await source.getByRole("button", { name: "다음 페이지" }).click();
   await expect(
     source.getByRole("img", { name: "팩스 원본 2쪽" }),

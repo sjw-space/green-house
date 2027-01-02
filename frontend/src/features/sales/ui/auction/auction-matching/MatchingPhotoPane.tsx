@@ -96,7 +96,7 @@ export function MatchingPhotoPane({
           ? "불러오는 중입니다."
           : "받은 결과지 사진이 없습니다."
       }
-      heading={
+      switcher={
         <SegmentedControl<PhotoSide>
           label="볼 사진"
           value={showSlip ? "slip" : "sheet"}

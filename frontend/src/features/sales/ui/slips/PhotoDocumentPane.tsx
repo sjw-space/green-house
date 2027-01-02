@@ -7,7 +7,7 @@ import {
   PhotoFigureImage,
   photoDataUrl,
 } from "./PhotoRegistrationParts";
-import { PhotoZoomDialog } from "./SalesSlipPhotoViewer";
+import { PhotoZoomDialog } from "./PhotoZoomDialog";
 import type {
   PhotoEntry,
   PhotoRegistrationScreen,

@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { requestApi } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/openapi";
 import { Button } from "@/shared/ui/primitives/button";
+import { PhotoPager } from "../slips/PhotoPager";
+import { PhotoZoomDialog } from "../slips/PhotoZoomDialog";
 import { SalesSlipPhotoViewer } from "../slips/SalesSlipPhotoViewer";
 import type { Result } from "./collectedAuctionDisplay";
 
@@ -63,6 +65,27 @@ export function CollectedAuctionSourcePanel({
     retry: false,
     gcTime: 0,
   });
+  const [zoomed, setZoomed] = useState(false);
+  const photoArea = useRef<HTMLDivElement>(null);
+  const photo = image.data?.contentBase64
+    ? {
+        src: `data:image/png;base64,${image.data.contentBase64}`,
+        alt: `팩스 원본 ${page}쪽`,
+      }
+    : null;
+  const status = !reference ? (
+    <p className="py-10 text-center text-sm text-muted-foreground">
+      이 결과지에 연결된 팩스 사진이 없습니다.
+    </p>
+  ) : image.isPending ? (
+    <p role="status" className="py-10 text-center text-sm">
+      원본 사진을 불러오는 중입니다.
+    </p>
+  ) : image.isError ? (
+    <p role="alert" className="py-10 text-center text-sm text-destructive">
+      {image.error.message}
+    </p>
+  ) : null;
 
   return (
     <section
@@ -138,37 +161,47 @@ export function CollectedAuctionSourcePanel({
           {toggle}
         </div>
       </div>
-      <div className="min-h-0 flex-1 bg-muted p-2 [&>button]:h-full">
-        {!reference ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            이 결과지에 연결된 팩스 사진이 없습니다.
-          </p>
-        ) : image.isPending ? (
-          <p role="status" className="py-10 text-center text-sm">
-            원본 사진을 불러오는 중입니다.
-          </p>
-        ) : image.isError ? (
-          <p
-            role="alert"
-            className="py-10 text-center text-sm text-destructive"
-          >
-            {image.error.message}
-          </p>
+      <div
+        ref={photoArea}
+        tabIndex={-1}
+        className="min-h-0 flex-1 bg-muted p-2 outline-none [&>button]:h-full"
+      >
+        {photo ? (
+          <SalesSlipPhotoViewer
+            key={`${currentDocument}/${page}`}
+            {...photo}
+            width={image.data?.width}
+            height={image.data?.height}
+            className="h-full w-full object-contain"
+            marked
+            onOpen={() => setZoomed(true)}
+          />
         ) : (
-          image.data?.contentBase64 && (
-            <SalesSlipPhotoViewer
-              key={`${currentDocument}/${page}`}
-              alt={`팩스 원본 ${page}쪽`}
-              title="팩스 원본"
-              back="경매 결과"
-              src={`data:image/png;base64,${image.data.contentBase64}`}
-              width={image.data.width}
-              height={image.data.height}
-              className="h-full w-full object-contain"
-            />
-          )
+          status
         )}
       </div>
+      {zoomed && (
+        <PhotoZoomDialog
+          {...photo}
+          title="팩스 원본"
+          back="경매 결과"
+          status={status}
+          pages={
+            <PhotoPager
+              key={currentDocument}
+              page={page}
+              pageCount={image.data?.pageCount}
+              onChange={(next) => setChoice({ documentId, page: next })}
+            />
+          }
+          caption={selectedSource && `선택한 행 ${selectedSource.pageNumber}쪽`}
+          onClose={() => setZoomed(false)}
+          onReturnFocus={() => {
+            const area = photoArea.current;
+            (area?.querySelector("button") ?? area)?.focus();
+          }}
+        />
+      )}
     </section>
   );
 }

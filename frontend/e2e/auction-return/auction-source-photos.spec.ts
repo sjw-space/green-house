@@ -280,6 +280,77 @@ test("the matching window keeps the photo of the last choice beside the lists", 
   ).toBeVisible();
 });
 
+test("the large photo turns pages, changes paper and moves with the wheel", async ({
+  page,
+  context,
+}) => {
+  await openFixture(page, context);
+  await mockMatching(page);
+  await page.goto("/sales/auction?lotId=42");
+  await page.getByRole("button", { name: "경매 결과 매칭" }).click();
+  const matching = page.getByRole("dialog", { name: "경매 결과 매칭" });
+  await matching.getByRole("checkbox", { name: "12-20 선택" }).check();
+  const open = matching.getByRole("button", { name: "크게 보기" });
+  await open.click();
+
+  const large = page.getByRole("dialog", { name: "사진 크게 보기" });
+  const area = large.getByRole("region", { name: "크게 본 사진" });
+  const scrolled = () =>
+    area.evaluate(({ scrollLeft, scrollTop }) => [scrollLeft, scrollTop]);
+  const widthOf = async (name: string) =>
+    (await large.getByRole("img", { name }).boundingBox())!.width;
+  await expect(large.getByText("고른 줄 1쪽 2행")).toBeVisible();
+  await expect(
+    large.getByRole("button", { name: "너비 맞춤" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const reading = await widthOf("경매 결과지 1쪽 사진");
+
+  // The wheel moves the photo and does not enlarge it.
+  const box = (await area.boundingBox())!;
+  const spot = [box.x + box.width * 0.6, box.y + box.height * 0.6] as const;
+  await page.mouse.move(...spot);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(scrolled).toEqual([0, 120]);
+  expect(await widthOf("경매 결과지 1쪽 사진")).toBe(reading);
+
+  // Two presses enlarge the spot that was pressed.
+  const spotOnPhoto = async () => {
+    const photo = (await large.getByRole("img").boundingBox())!;
+    return (spot[1] - photo.y) / photo.height;
+  };
+  const before = await spotOnPhoto();
+  await page.mouse.dblclick(...spot);
+  await expect
+    .poll(() => widthOf("경매 결과지 1쪽 사진"))
+    .toBeCloseTo(reading * 2, 0);
+  expect(await spotOnPhoto()).toBeCloseTo(before, 2);
+  await page.mouse.down();
+  await page.mouse.move(spot[0], spot[1] - 50, { steps: 3 });
+  const [, top] = await scrolled();
+  await page.mouse.up();
+  await page.mouse.move(...spot);
+  expect(top).toBeGreaterThan(120);
+
+  await large.getByRole("button", { name: "다음 쪽" }).click();
+  await expect(
+    large.getByRole("img", { name: "경매 결과지 2쪽 사진" }),
+  ).toBeVisible();
+  expect(await scrolled()).toEqual([0, 0]);
+  await page.keyboard.press("0");
+  await expect.poll(() => widthOf("경매 결과지 2쪽 사진")).toBe(reading);
+  await large.getByRole("button", { name: "전표 #87" }).click();
+  await expect(large.getByRole("img", { name: "전표 #87 사진" })).toBeVisible();
+  await expect(large.getByRole("button", { name: "다음 쪽" })).toHaveCount(0);
+
+  // Only the large photo closes, and the pane shows the same paper.
+  await page.keyboard.press("Escape");
+  await expect(large).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await expect(
+    matching.getByRole("img", { name: "전표 #87 사진" }),
+  ).toBeVisible();
+});
+
 test("the photo pane of the matching window stays off once turned off", async ({
   page,
   context,
@@ -389,6 +460,22 @@ test.describe("phone", () => {
     await expect(
       slipScreen.getByRole("img", { name: "전표 #87 사진" }),
     ).toBeVisible();
+    await slipScreen.getByRole("button", { name: "크게 보기" }).click();
+    const area = page.getByRole("region", { name: "크게 본 사진" });
+    const photo = area.getByRole("img", { name: "전표 #87 사진" });
+    await expect(photo).toBeVisible();
+    const first = (await photo.boundingBox())!.width;
+    await page.touchscreen.tap(200, 300);
+    await page.touchscreen.tap(200, 300);
+    await expect
+      .poll(async () => (await photo.boundingBox())!.width)
+      .toBeCloseTo(first * 2, 0);
+    await page.getByRole("button", { name: "처음 크기" }).click();
+    await expect
+      .poll(async () => (await photo.boundingBox())!.width)
+      .toBe(first);
+    await page.goBack();
+    await expect(area).toHaveCount(0);
     await slipScreen.getByRole("button", { name: "경매 결과 매칭" }).click();
 
     await matching.getByRole("button", { name: "경매 결과 고르기" }).click();
