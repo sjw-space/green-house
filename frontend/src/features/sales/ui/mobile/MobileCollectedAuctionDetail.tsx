@@ -1,10 +1,17 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
+import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { backLayers } from "@/shared/lib/backLayers";
 import { cn } from "@/shared/lib/cn";
-import { DetailHeader } from "@/shared/ui/DetailCard";
-import { Button } from "@/shared/ui/primitives/button";
+import { formatShortDate } from "@/shared/lib/dateFormat";
+import {
+  DetailActionButton,
+  DetailHeader,
+  DetailStats,
+} from "@/shared/ui/DetailCard";
+import { folderTabClass } from "@/shared/ui/FilterTabs";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
 import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
@@ -27,12 +34,12 @@ import {
   statusLabels,
   type Group,
   type Result,
+  type ResultFilter,
 } from "../auction/collectedAuctionDisplay";
 
 /**
- * 휴대폰용 경매 결과 상세: 짧은 요약과 원본 단추, 한 줄 상태 탭, 처리 단추가 달린 결과 행 카드.
- * 행을 누르면 PC 화면의 "선택한 행" 내용을 아래 시트로 연다. 시트는 URL의 `row`를 따르므로
- * 뒤로 가기로 닫힌다.
+ * 휴대폰용 경매 결과 상세: 짧은 요약과 원본 단추, 한 줄 상태 탭, 결과 행 목록. 행의 상세는 PC
+ * 화면의 "선택한 행" 내용을 아래 시트로 연다. 시트는 URL의 `row`를 따르므로 뒤로 가기로 닫힌다.
  */
 export function MobileCollectedAuctionDetail({
   detail,
@@ -64,13 +71,16 @@ export function MobileCollectedAuctionDetail({
 
   if (!group)
     return (
-      <p className="p-3 text-sm text-muted-foreground" role="status">
+      <p className="p-3 text-[0.9375rem] text-muted-foreground" role="status">
         경매일과 경매장을 선택하면 세부 결과를 볼 수 있습니다.
       </p>
     );
 
   return (
-    <section aria-label="경매 결과 상세" className="flex min-w-0 flex-col pb-3">
+    <section
+      aria-label="경매 결과 상세"
+      className="@container flex min-h-full min-w-0 flex-col bg-white"
+    >
       <GroupSummary
         group={group}
         sourceShown={detail.view === "source"}
@@ -82,7 +92,7 @@ export function MobileCollectedAuctionDetail({
       />
       <ViewTabs detail={detail} />
       {detail.view === "source" ? (
-        <div className="flex h-[70dvh] min-h-80 flex-col px-3 pt-2">
+        <div className="flex h-[70dvh] min-h-80 flex-col">
           <CollectedAuctionSourcePanel
             documents={detail.documents}
             selected={detail.selected}
@@ -108,7 +118,7 @@ export function MobileCollectedAuctionDetail({
                   {label(sheetRow.auctionNumber)} · {label(sheetRow.itemName)}
                 </span>
                 <span
-                  className={`shrink-0 text-xs font-semibold ${rowStatus(sheetRow)?.className}`}
+                  className={`shrink-0 text-sm font-semibold ${rowStatus(sheetRow)?.className}`}
                 >
                   {rowStatus(sheetRow)?.text}
                 </span>
@@ -142,150 +152,90 @@ function GroupSummary({
   onAddRow: (trigger: HTMLButtonElement) => void;
   onToggleSource: () => void;
 }) {
-  const total = group.resultCount ?? 0;
-  const review = group.reviewCount ?? 0;
   return (
-    <section className="min-w-0 bg-white">
-      <DetailHeader
-        meta={["경매 결과", group.auctionDate ?? "날짜 미확인"]}
-        title={group.auctionHouseName ?? "경매장 미확인"}
-        status={
-          review > 0 ? (
-            <StatusBadge tone="orange">
-              검토 {review.toLocaleString("ko-KR")}건
-            </StatusBadge>
-          ) : null
-        }
-      />
-      <div className="flex items-center justify-between gap-3 px-3 pt-2.5">
-        <dl className="min-w-0">
-          <SummaryStat label="판매금액">
-            {group.totalSaleAmount == null
-              ? "–"
-              : `${group.totalSaleAmount.toLocaleString("ko-KR")}원`}
-          </SummaryStat>
-        </dl>
-        {group.rowAddable && (
-          <Button
-            type="button"
-            className="ml-auto h-10 shrink-0 px-3 text-sm max-md:hidden"
+    <DetailHeader
+      meta={[
+        "경매 결과",
+        group.auctionDate ? formatShortDate(group.auctionDate) : "날짜 미확인",
+      ]}
+      title={group.auctionHouseName ?? "경매장 미확인"}
+      actions={
+        group.rowAddable ? (
+          <DetailActionButton
+            className="max-md:hidden"
             onClick={(event) => onAddRow(event.currentTarget)}
           >
             줄 추가
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 shrink-0 px-3 text-sm"
-          disabled={sourceDisabled}
-          onClick={onToggleSource}
-        >
+          </DetailActionButton>
+        ) : null
+      }
+      primaryAction={
+        <DetailActionButton disabled={sourceDisabled} onClick={onToggleSource}>
           {sourceShown ? "결과 보기" : "원본 보기"}
-        </Button>
-      </div>
-      <dl className="grid grid-cols-[auto_auto_auto] justify-between gap-x-3 px-3 pt-1.5 pb-2.5">
-        <SummaryStat label="연결 완료" valueClassName="text-primary-strong">
-          {(group.confirmedCount ?? 0).toLocaleString("ko-KR")}
-          <span className="ml-0.5 text-xs font-medium text-muted-foreground">
-            / {total.toLocaleString("ko-KR")}건
-          </span>
-        </SummaryStat>
-        <SummaryStat label="매칭 대기">
-          {(group.pendingCount ?? 0).toLocaleString("ko-KR")}건
-        </SummaryStat>
-        <SummaryStat
-          label="검토 필요"
-          valueClassName={review > 0 ? "text-warning" : undefined}
-        >
-          {review.toLocaleString("ko-KR")}건
-        </SummaryStat>
-      </dl>
-    </section>
+        </DetailActionButton>
+      }
+      summary={
+        <DetailStats
+          items={[
+            {
+              label: "판매금액",
+              value: group.totalSaleAmount?.toLocaleString("ko-KR") ?? "–",
+              unit: group.totalSaleAmount == null ? null : "원",
+            },
+            {
+              label: "연결 완료",
+              value: (group.confirmedCount ?? 0).toLocaleString("ko-KR"),
+              unit: ` / ${(group.resultCount ?? 0).toLocaleString("ko-KR")}건`,
+            },
+          ]}
+        />
+      }
+    />
   );
 }
 
-function SummaryStat({
-  label,
-  valueClassName,
-  children,
-}: {
-  label: string;
-  valueClassName?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-      <dd
-        className={cn(
-          "text-base font-bold whitespace-nowrap tabular-nums",
-          valueClassName,
-        )}
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
+/** 탭 다섯 개가 한 줄에 들어가도록 줄인 이름. 읽어 주는 이름은 `statusLabels`다. */
+const shortLabels: Record<ResultFilter, string> = {
+  "": "전체",
+  MATCH_PENDING: "대기",
+  REVIEW_REQUIRED: "검토",
+  CONFIRMED: "완료",
+  EXCLUDED: "제외",
+};
 
-/** 연결 상태 필터를 한 줄 탭으로. 넘치면 옆으로 민다. */
+/** 연결 상태로 거르는 탭. 넘치면 옆으로 민다. */
 function ViewTabs({ detail }: { detail: CollectedAuctionDetailView }) {
   const { view, status, filters, loading } = detail;
   return (
     <div
       role="group"
       aria-label="결과 행 보기"
-      className="scrollbar-hidden flex overflow-x-auto border-y border-border bg-white px-1.5"
+      className="scrollbar-hidden flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-input bg-white px-3 pt-2"
     >
-      {filters.map(({ value, count }) => (
-        <ViewTab
-          key={value || "all"}
-          pressed={view === "rows" && status === value}
-          disabled={loading}
-          onClick={() => {
-            detail.onViewChange("rows");
-            detail.onStatusChange(value);
-          }}
-        >
-          {value ? statusLabels[value] : "전체"}
-          <span className="ml-1 tabular-nums">
-            {(count ?? 0).toLocaleString("ko-KR")}
-          </span>
-        </ViewTab>
-      ))}
+      {filters.map(({ value, count }) => {
+        const pressed = view === "rows" && status === value;
+        const total = (count ?? 0).toLocaleString("ko-KR");
+        return (
+          <button
+            key={value || "all"}
+            type="button"
+            aria-pressed={pressed}
+            aria-label={`${value ? statusLabels[value] : "전체"} ${total}`}
+            disabled={loading}
+            // Inside a part that scrolls the picked tab cannot hang over the line below.
+            className={cn(folderTabClass(pressed), "mb-0 border-b-0")}
+            onClick={() => {
+              if (pressed) return;
+              detail.onViewChange("rows");
+              detail.onStatusChange(value);
+            }}
+          >
+            {shortLabels[value]}
+            <span className="ml-1 tabular-nums">{total}</span>
+          </button>
+        );
+      })}
     </div>
-  );
-}
-
-function ViewTab({
-  pressed,
-  disabled,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      disabled={disabled}
-      className={cn(
-        "flex h-11 shrink-0 items-center border-b-2 px-2.5 text-sm whitespace-nowrap disabled:opacity-50",
-        pressed
-          ? "border-primary font-bold text-primary-strong"
-          : "border-transparent font-medium text-foreground-subtle",
-      )}
-      onClick={() => {
-        if (!pressed) onClick();
-      }}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -305,26 +255,30 @@ function ResultRows({
       role="region"
       tabIndex={-1}
       aria-label="수집된 결과 행"
-      className="flex flex-col gap-2 px-3 pt-2 outline-none"
+      className="outline-none"
     >
       {error ? (
-        <p role="alert" className="py-6 text-center text-sm text-destructive">
+        <p
+          role="alert"
+          className="px-3 py-8 text-center text-[0.9375rem] text-destructive"
+        >
           {error}
         </p>
       ) : loading ? (
-        <p role="status" className="py-6 text-center text-sm">
+        <p role="status" className="px-3 py-8 text-center text-[0.9375rem]">
           결과 행을 불러오는 중입니다.
         </p>
       ) : rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
+        <p className="px-3 py-8 text-center text-[0.9375rem] text-muted-foreground">
           조건에 맞는 세부 행이 없습니다.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <ResultCard
+        <ul>
+          {rows.map((row, index) => (
+            <ResultLine
               key={rowKey(row)}
               row={row}
+              number={index + 1}
               onOpen={() => onOpenRow(row)}
               onOpenMatching={(trigger) => detail.onOpenMatching(trigger, row)}
             />
@@ -332,87 +286,89 @@ function ResultRows({
         </ul>
       )}
       {truncated && (
-        <p className="text-sm text-muted-foreground">{truncatedRowsText}</p>
+        <p className="px-3 py-2.5 text-sm break-keep text-muted-foreground">
+          {truncatedRowsText}
+        </p>
       )}
     </div>
   );
 }
 
-function ResultCard({
+/**
+ * 결과 행 하나. 매칭을 기다리는 행을 누르면 바로 매칭 창이 열리고, 판독값과 후보는 옆의 `⋯`로
+ * 본다. 다른 행은 눌러서 본다.
+ */
+function ResultLine({
   row,
+  number,
   onOpen,
   onOpenMatching,
 }: {
   row: Result;
+  number: number;
   onOpen: () => void;
   onOpenMatching: (trigger: HTMLButtonElement) => void;
 }) {
   const memo = memoLabel(row);
-  const needsReview =
-    row.status === "REVIEW_REQUIRED" || row.status === "CORRECTION_REQUIRED";
+  const status = rowStatus(row);
   const canMatch = row.status === "MATCH_PENDING" && row.resultId != null;
+  const name = `${label(row.auctionNumber)} · ${rowPlace(row)}`;
+  const detailName = `${name} 상세 보기`;
+  const excluded = row.status === "EXCLUDED";
   return (
-    <li className="rounded-md border border-border bg-white shadow-sm">
+    <li className="flex items-stretch border-b border-border-subtle">
       <button
         type="button"
-        aria-label={`${label(row.auctionNumber)} · ${rowPlace(row)} 상세 보기`}
-        className="block w-full px-3.5 pt-3 pb-2.5 text-left"
-        onClick={onOpen}
+        aria-label={canMatch ? `${name} 경매 결과 매칭` : detailName}
+        className="flex min-h-16.5 min-w-0 flex-1 gap-2 py-2.5 pl-3 text-left focus-visible:-outline-offset-2 active:bg-panel"
+        onClick={(event) =>
+          canMatch ? onOpenMatching(event.currentTarget) : onOpen()
+        }
       >
-        <span className="flex items-center gap-2">
-          <span className="shrink-0 text-sm font-bold tabular-nums">
-            {label(row.auctionNumber)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-            {label(row.itemName)}{" "}
-            <span className="text-xs font-medium text-muted-foreground">
-              {[row.variety, gradeLabel(row)].filter(Boolean).join(" · ")}
-            </span>
-          </span>
-          <span
-            className={`shrink-0 text-xs font-semibold ${rowStatus(row)?.className}`}
-          >
-            {rowStatus(row)?.text}
-          </span>
+        <span className="w-5.5 shrink-0 text-right text-sm leading-6 text-muted-foreground tabular-nums">
+          {number}
         </span>
-        <span
-          className={`mt-1 flex items-baseline justify-between gap-2 text-sm ${excludedText(row)}`}
-        >
-          <span className="min-w-0 truncate text-foreground-subtle tabular-nums">
-            {numberLabel(row.quantity, "분")} ×{" "}
-            {numberLabel(row.unitPrice, "원")}
-          </span>
-          <span className="shrink-0 font-bold tabular-nums">
-            {numberLabel(row.saleAmount, "원")}
-          </span>
+        <span className={cn("min-w-0 flex-1", excludedText(row))}>
+          <PhoneRow
+            title={`${label(row.auctionNumber)} ${label(row.itemName)}`}
+            note={gradeLabel(row)}
+            status={
+              status ? (
+                <StatusBadge tone={status.tone}>
+                  {status.text === statusLabels.CONFIRMED
+                    ? shortLabels.CONFIRMED
+                    : status.text}
+                </StatusBadge>
+              ) : null
+            }
+            sub={[
+              `${numberLabel(row.quantity, "분")} × ${numberLabel(row.unitPrice, "원")}`,
+              row.variety,
+              memo === "판독 불가" ? "메모 판독 불가" : memo !== "빈칸" && memo,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            value={numberLabel(row.saleAmount)}
+            unit={row.saleAmount == null ? null : "원"}
+            muted={excluded}
+          />
         </span>
-        {memo !== "빈칸" && (
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            메모 {memo}
-          </span>
+        {canMatch ? null : (
+          <ChevronRight
+            aria-hidden="true"
+            className="mr-3 size-5 shrink-0 self-center text-muted-foreground"
+          />
         )}
       </button>
-      {(canMatch || needsReview) && (
-        <div className="px-3.5 pb-3">
-          {canMatch ? (
-            <Button
-              type="button"
-              className="h-11 w-full text-sm"
-              onClick={(event) => onOpenMatching(event.currentTarget)}
-            >
-              경매 결과 매칭
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full text-sm"
-              onClick={onOpen}
-            >
-              판독값 확인
-            </Button>
-          )}
-        </div>
+      {canMatch && (
+        <button
+          type="button"
+          aria-label={detailName}
+          className="flex w-11 shrink-0 items-center justify-center text-foreground-subtle focus-visible:-outline-offset-2 active:bg-panel"
+          onClick={onOpen}
+        >
+          <MoreHorizontal className="size-5" aria-hidden="true" />
+        </button>
       )}
     </li>
   );
@@ -431,11 +387,11 @@ function RowSheet({
   return (
     <>
       <div>
-        <DialogDescription className="text-sm text-foreground-subtle tabular-nums">
+        <DialogDescription className="text-[0.9375rem] text-foreground-subtle tabular-nums">
           {[row.variety, gradeLabel(row)].filter(Boolean).join(" · ")} ·{" "}
           {numberLabel(row.quantity, "분")} × {numberLabel(row.unitPrice, "원")}{" "}
           ={" "}
-          <span className="font-bold text-foreground">
+          <span className="font-semibold text-foreground">
             {numberLabel(row.saleAmount, "원")}
           </span>
         </DialogDescription>

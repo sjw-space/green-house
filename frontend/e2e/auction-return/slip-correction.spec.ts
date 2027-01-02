@@ -431,6 +431,8 @@ test("a direct sale shows the new amount and what is owed on a tablet", async ({
       };
     },
   });
+  const more = page.getByRole("button", { name: "상세 작업 더보기" });
+  await more.click();
   await page.getByRole("button", { name: "전표 정정" }).click();
   const dialog = page.getByRole("dialog", { name: "전표 정정" });
   await expect(dialog.getByRole("button", { name: "품목 추가" })).toHaveCount(
@@ -450,6 +452,7 @@ test("a direct sale shows the new amount and what is owed on a tablet", async ({
   // By key: the badge of the Next.js dev server lies over this corner of the sheet.
   await page.getByRole("button", { name: "새로고침" }).press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(more).toBeFocused();
 });
 
 test("a slip whose values are blocked still has its memos corrected", async ({

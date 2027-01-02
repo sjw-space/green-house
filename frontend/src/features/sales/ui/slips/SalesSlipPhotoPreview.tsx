@@ -75,7 +75,7 @@ export function useSalesSlipItemView({
     <p
       role="alert"
       data-detail-head
-      className="px-(--pane-x) py-2 text-sm text-destructive max-lg:border-b max-lg:border-border-subtle"
+      className="px-(--pane-x) py-2 text-sm text-destructive"
     >
       첨부 사진을 확인하지 못했습니다.{" "}
       <button
@@ -141,8 +141,8 @@ function ItemViewPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-white lg:rounded-none lg:border-0">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-3 py-2 max-lg:border-b max-lg:border-border-subtle lg:px-(--pane-x) lg:py-1.5">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-(--pane-x) py-1.5 max-lg:border-b max-lg:border-border-subtle">
         <h2 className="flex h-8 items-center text-base font-semibold text-foreground lg:text-sm">
           {title}
         </h2>
