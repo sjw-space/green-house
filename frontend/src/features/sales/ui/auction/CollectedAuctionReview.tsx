@@ -57,7 +57,7 @@ const phoneButton = "max-lg:h-11 max-lg:flex-1 max-lg:text-[0.9375rem]";
 const sectionTitle = "text-sm text-muted-foreground lg:text-meta";
 const MAX_CANDIDATE_ROWS = 3;
 const link =
-  "font-semibold text-accent-foreground underline-offset-4 hover:underline";
+  "font-semibold text-primary-strong underline-offset-4 hover:underline";
 export function CollectedAuctionReview({
   row,
   onOpenMatching,
@@ -626,7 +626,7 @@ function ReviewForm({
                                 .filter(Boolean)
                                 .join(" · ")}
                               {lot.gradeMatches ? (
-                                <span className="ml-1 whitespace-nowrap text-accent-foreground">
+                                <span className="ml-1 whitespace-nowrap text-primary-strong">
                                   ✓ 등급 일치
                                 </span>
                               ) : null}
@@ -717,7 +717,7 @@ function ReviewForm({
                             {lot?.grade ?? "–"}
                             {lot?.gradeMatches && (
                               <span
-                                className="ml-1 text-accent-foreground"
+                                className="ml-1 text-primary-strong"
                                 aria-label="등급 일치"
                               >
                                 ✓

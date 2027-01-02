@@ -97,7 +97,7 @@ export function DirectReturnArrivalsPanel({
                     {arrival.quantity.toLocaleString()}분
                     {arrival.canceledAt ? " · 도착 취소됨" : ""}
                   </p>
-                  <p className="text-meta text-label">
+                  <p className="text-meta text-muted-foreground">
                     {arrival.recordOnly
                       ? "재고 반영 없이 기록만 등록"
                       : `생성 난 묶음 #${arrival.orchidGroupId}`}

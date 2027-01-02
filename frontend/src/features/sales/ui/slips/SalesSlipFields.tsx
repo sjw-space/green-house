@@ -195,7 +195,7 @@ export function SalesSlipFields({
             ]}
             onChange={(value) => onRecordingModeChange(value === "RECORD")}
           />
-          <p className="text-meta break-keep text-label">
+          <p className="text-meta break-keep text-muted-foreground">
             {form.recordOnly
               ? "이미 끝난 판매·출하를 재고 변경 없이 기록합니다. 등록한 전표는 다시 등록하지 마세요."
               : "난 묶음을 골라 담습니다. 출고·출하 상태에 따라 재고에 반영됩니다."}
@@ -235,7 +235,7 @@ export function SalesSlipFields({
         <h3 className="text-sm font-semibold text-foreground">판매 품목</h3>
         {noItems ? null : (
           <>
-            <span className="text-sm text-label tabular-nums">
+            <span className="text-sm text-muted-foreground tabular-nums">
               {form.items.length}건
             </span>
             {form.recordOnly ? null : (
@@ -245,7 +245,7 @@ export function SalesSlipFields({
         )}
       </div>
       {noItems ? (
-        <div className="mt-0! flex min-h-32 flex-1 flex-col items-center justify-center gap-3 rounded-sm border border-border text-sm text-label">
+        <div className="mt-0! flex min-h-32 flex-1 flex-col items-center justify-center gap-3 rounded-sm border border-border text-sm text-muted-foreground">
           난 묶음을 고르면 품종, 위치, 가용 수량이 줄로 들어옵니다.
           {groupSelect}
         </div>

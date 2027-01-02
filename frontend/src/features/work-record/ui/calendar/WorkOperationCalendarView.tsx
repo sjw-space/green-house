@@ -294,7 +294,7 @@ function CalendarOperation({
     <button
       aria-pressed={selected}
       className={cn(
-        "block w-full rounded-sm px-1.5 py-1 text-left text-meta leading-4.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "block w-full rounded-sm px-1.5 py-1 text-left text-meta leading-4.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
         open && "font-semibold",
         tone === "blue" && "bg-info-soft text-info",
         tone === "orange" && "bg-warning-soft text-warning",

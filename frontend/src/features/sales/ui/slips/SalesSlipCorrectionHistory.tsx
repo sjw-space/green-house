@@ -79,7 +79,7 @@ export function SalesSlipCorrectionHistory({
                 );
               })}
             </dl>
-            <p className="rounded bg-muted px-3 py-2 break-words whitespace-pre-wrap">
+            <p className="rounded bg-panel px-3 py-2 break-words whitespace-pre-wrap">
               <span className="mr-2 text-xs font-semibold text-muted-foreground">
                 사유
               </span>

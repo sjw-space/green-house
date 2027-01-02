@@ -32,7 +32,7 @@ export function SalesSlipSourceRegions({
   const [ratio, setRatio] = useState(1);
   return (
     <div
-      className="relative mx-auto max-w-full overflow-hidden rounded border border-[#d5e1d8] bg-muted"
+      className="relative mx-auto max-w-full overflow-hidden rounded border border-border bg-panel"
       style={{
         width: `min(100%, calc((${maxHeight}) * ${ratio}))`,
         aspectRatio: ratio,
@@ -62,9 +62,9 @@ export function SalesSlipSourceRegions({
               width={item.region.width}
               height={item.region.height}
               vectorEffect="non-scaling-stroke"
-              stroke="#159447"
+              stroke="var(--primary)"
               strokeWidth={current === item.id ? 3.5 : 2}
-              fill="#159447"
+              fill="var(--primary)"
               fillOpacity={current && current !== item.id ? 0 : 0.07}
               className={
                 disabled
@@ -78,7 +78,7 @@ export function SalesSlipSourceRegions({
                 x={item.region.x + 0.006}
                 y={item.region.y + 0.025}
                 fontSize=".022"
-                fill="#075c2b"
+                fill="var(--primary-strong)"
                 paintOrder="stroke"
                 stroke="white"
                 strokeWidth=".003"

@@ -162,7 +162,7 @@ const selectStyles = {
       ? "var(--accent)"
       : state.isFocused
         ? "var(--panel)"
-        : "#ffffff",
+        : "white",
     color: "var(--foreground)",
     padding: "6px 8px",
   }),

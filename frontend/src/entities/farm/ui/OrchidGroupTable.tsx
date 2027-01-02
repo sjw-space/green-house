@@ -55,7 +55,7 @@ export function OrchidGroupTable<T extends OrchidGroupRow>({
 
   if (groups.length === 0)
     return (
-      <div className="min-h-0 flex-1 px-4 py-8 text-center text-sm text-label">
+      <div className="min-h-0 flex-1 px-4 py-8 text-center text-sm text-muted-foreground">
         {empty}
       </div>
     );
@@ -73,7 +73,7 @@ export function OrchidGroupTable<T extends OrchidGroupRow>({
           <col className={detail === "PLACE" ? "w-32" : "w-24"} />
           <col className="w-16" />
         </colgroup>
-        <thead className="sticky top-0 z-1 bg-white text-meta text-label">
+        <thead className="sticky top-0 z-1 bg-white text-meta text-muted-foreground">
           <tr className="h-7.5">
             <HeadCell className="pl-4 @max-[22rem]:hidden">No.</HeadCell>
             <HeadCell className="@max-[22rem]:pl-4">품종</HeadCell>
@@ -107,7 +107,7 @@ export function OrchidGroupTable<T extends OrchidGroupRow>({
                 aria-current={selected || undefined}
                 tabIndex={0}
                 className={cn(
-                  "h-9 cursor-pointer scroll-mt-7.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "h-9 cursor-pointer scroll-mt-7.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
                   selected ? "bg-map-selected-soft" : "hover:bg-panel",
                 )}
                 onClick={() => onSelect(group)}
@@ -117,7 +117,7 @@ export function OrchidGroupTable<T extends OrchidGroupRow>({
                   onSelect(group);
                 }}
               >
-                <Cell className="pl-4 text-label @max-[22rem]:hidden">
+                <Cell className="pl-4 text-muted-foreground @max-[22rem]:hidden">
                   {index + 1}
                 </Cell>
                 <Cell

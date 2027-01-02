@@ -279,12 +279,15 @@ export function PhotoEntryNotes({
           {entry.error}
         </p>
       ) : null}
-      <p className="mt-2 text-sm text-label lg:text-meta">
+      <p className="mt-2 text-sm text-muted-foreground lg:text-meta">
         사진 ID: {entry.id.slice(0, 12)}
         {fileName ? ` · ${entry.photo.fileName}` : ""}
       </p>
       {entry.recognition ? (
-        <p className="mt-0.5 text-sm text-label lg:text-meta" role="status">
+        <p
+          className="mt-0.5 text-sm text-muted-foreground lg:text-meta"
+          role="status"
+        >
           인식 신뢰도 {entry.recognition.confidence}/100 · AI 자체 평가
           {entry.recognition.imageLongEdge
             ? ` · 긴 변 ${entry.recognition.imageLongEdge}px`

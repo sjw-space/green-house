@@ -8,7 +8,7 @@ import type {
 } from "./usePhotoRegistrationScreen";
 
 const toneClassNames = {
-  waiting: "text-label",
+  waiting: "text-muted-foreground",
   processing: "text-info",
   review: "font-semibold text-warning",
   complete: "text-primary-strong",
@@ -38,7 +38,7 @@ export function PhotoStatusText({
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 text-meta tabular-nums",
-        plain ? "text-label" : toneClassNames[tone],
+        plain ? "text-muted-foreground" : toneClassNames[tone],
       )}
     >
       {tone === "processing" ? (
@@ -99,7 +99,7 @@ export function PhotoRegistrationList({
               disabled={blocking}
               title={entry.parentId ? undefined : name}
               className={cn(
-                "flex w-full items-center gap-2 border-b border-border-subtle pr-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60",
+                "flex w-full items-center gap-2 border-b border-border-subtle pr-3 text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none focus-visible:ring-inset disabled:opacity-60",
                 entry.parentId
                   ? "h-10 pl-5.5 text-sm"
                   : "h-8.5 pl-3.5 text-meta",
@@ -107,7 +107,7 @@ export function PhotoRegistrationList({
                   ? "bg-accent font-semibold text-foreground"
                   : entry.parentId
                     ? "text-foreground hover:bg-panel"
-                    : "bg-panel text-label hover:bg-accent",
+                    : "bg-panel text-muted-foreground hover:bg-accent",
               )}
               onClick={() => photos.setSelectedId(entry.id)}
             >

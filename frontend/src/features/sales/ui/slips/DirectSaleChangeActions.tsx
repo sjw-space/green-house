@@ -301,7 +301,10 @@ export function useDirectSaleChangeActions(
             }
           >
             {changes.query.isPending ? (
-              <p role="status" className="py-6 text-center text-sm text-label">
+              <p
+                role="status"
+                className="py-6 text-center text-sm text-muted-foreground"
+              >
                 가격 조정·반품을 불러오는 중입니다.
               </p>
             ) : null}
@@ -431,7 +434,7 @@ function DirectSaleHistory({
                   {portion.itemName}
                   {portion.spec ? ` · ${portion.spec}` : ""}
                 </span>
-                <span className="shrink-0 text-meta text-label">
+                <span className="shrink-0 text-meta text-muted-foreground">
                   {source(portion)}
                 </span>
               </p>
@@ -513,7 +516,7 @@ function DirectSaleHistory({
                       {labels[change.type]} #{change.id}
                       {change.canceled ? " · 취소됨" : ""}
                     </strong>{" "}
-                    <span className="text-meta text-label">
+                    <span className="text-meta text-muted-foreground">
                       {change.changeDate}
                     </span>
                   </p>
@@ -525,7 +528,7 @@ function DirectSaleHistory({
                     · {change.amountDelta > 0 ? "+" : ""}
                     {change.amountDelta.toLocaleString()}원
                   </p>
-                  <p className="text-meta text-label">
+                  <p className="text-meta text-muted-foreground">
                     {change.reason}
                     {change.canceledChangeId == null
                       ? ""

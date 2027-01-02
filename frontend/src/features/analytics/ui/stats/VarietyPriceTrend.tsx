@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/shared/lib/cn";
+import { CHART_COLORS } from "@/shared/config/colors";
 import {
   formatNumber,
   formatWon,
@@ -42,14 +43,14 @@ const SERIES = [
 }[];
 const SYNC_ID = "variety-price-weeks";
 // rem이라 글자 크기 설정을 따라간다.
-const TICK = { fontSize: "0.8125rem", fill: "#5f6c63" };
+const TICK = { fontSize: "0.8125rem", fill: "var(--muted-foreground)" };
 // 두 차트의 가로축을 맞추려고 같은 너비를 쓴다.
 const AXIS_WIDTH = 60;
 const COMPACT_AXIS_WIDTH = 46;
 const MARGIN = { top: 8, right: 12, bottom: 0, left: 0 };
 // 맨 아래 단가 눈금의 글자가 잘리지 않을 여백.
 const PRICE_MARGIN = { ...MARGIN, bottom: 8 };
-const QUANTITY_COLOR = "#b9c4bb";
+const QUANTITY_COLOR = CHART_COLORS.quiet;
 
 const TREND_NOTE = "단위: 원 · 판매 없는 주는 선을 끊습니다";
 
@@ -109,7 +110,7 @@ export function VarietyPriceTrend({
       <div className={compact ? "h-44" : "min-h-0 flex-1"}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={weeks} syncId={SYNC_ID} margin={PRICE_MARGIN}>
-            <CartesianGrid stroke="#edf0ec" vertical={false} />
+            <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
             <XAxis
               dataKey="weekStart"
               hide
@@ -146,7 +147,7 @@ export function VarietyPriceTrend({
                 dot={{
                   r: dense ? 2 : 3.5,
                   fill: SALES_TYPE_COLORS[series.type],
-                  stroke: "#fff",
+                  stroke: "white",
                   strokeWidth: dense ? 0 : 1.5,
                 }}
                 connectNulls={false}
@@ -176,7 +177,7 @@ export function VarietyPriceTrend({
               axisLine={false}
               width={axisWidth}
             />
-            <Tooltip cursor={{ fill: "#f6f8f5" }} content={() => null} />
+            <Tooltip cursor={{ fill: "var(--panel)" }} content={() => null} />
             <Bar
               dataKey="quantity"
               fill={QUANTITY_COLOR}

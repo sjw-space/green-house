@@ -58,7 +58,7 @@ export function PageHeader({
               <>
                 <span className="shrink-0 text-muted-foreground">{title}</span>
                 <ChevronRight
-                  className="h-3 w-3 shrink-0 text-[#9aa49e]"
+                  className="h-3 w-3 shrink-0 text-border-strong"
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
@@ -69,11 +69,11 @@ export function PageHeader({
                       key={item.href}
                     >
                       {index > 0 ? (
-                        <span className="shrink-0 text-[#9aa49e]">·</span>
+                        <span className="shrink-0 text-border-strong">·</span>
                       ) : null}
                       <Link
                         href={item.href as Route}
-                        className={`inline-flex !h-[15px] !min-h-0 items-center truncate leading-[15px] hover:text-accent-foreground ${
+                        className={`inline-flex !h-[15px] !min-h-0 items-center truncate leading-[15px] hover:text-primary-strong ${
                           item.active
                             ? "font-semibold text-foreground"
                             : "text-muted-foreground"
@@ -90,7 +90,7 @@ export function PageHeader({
                 <span className="flex min-w-0 items-center gap-1" key={item}>
                   {index > 0 ? (
                     <ChevronRight
-                      className="h-3 w-3 shrink-0 text-[#9aa49e]"
+                      className="h-3 w-3 shrink-0 text-border-strong"
                       strokeWidth={1.8}
                       aria-hidden="true"
                     />
@@ -114,7 +114,7 @@ export function PageHeader({
             <h1 className="truncate text-xl font-bold text-foreground transition-[font-size,line-height] duration-200 ease-out">
               {title}
             </h1>
-            <p className="max-h-5 max-w-[40rem] translate-y-0 truncate text-sm text-[#7a8680] opacity-100 transition-[max-width,max-height,opacity,transform] duration-200 ease-out">
+            <p className="max-h-5 max-w-[40rem] translate-y-0 truncate text-sm text-muted-foreground opacity-100 transition-[max-width,max-height,opacity,transform] duration-200 ease-out">
               {_description}
             </p>
           */}
@@ -137,15 +137,15 @@ export function PageHeader({
             <span>{todayLabel}</span>
           </div>
 
-          {/* <span className="hidden h-6 w-px bg-[#d7ddd4] md:block" />
+          {/* <span className="hidden h-6 w-px bg-border md:block" />
 
           <div className="hidden items-center gap-2 md:flex">
             <CloudSun
-              className="h-6 w-6 text-[#3a8cff]"
+              className="h-6 w-6 text-info"
               strokeWidth={1.8}
               aria-hidden="true"
             />
-            <span className="font-semibold text-[#2f3a34]">
+            <span className="font-semibold text-foreground-subtle">
               {temperatureLabel}
             </span>
           </div> TODO: 온실 내부 온도 연동 전 비활성화*/}

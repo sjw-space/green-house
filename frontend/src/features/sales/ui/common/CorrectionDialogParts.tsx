@@ -98,7 +98,7 @@ export function Change({
 }) {
   return (
     <FactItem label={name} wide={text}>
-      <del className="mr-2 font-normal text-label">
+      <del className="mr-2 font-normal text-muted-foreground">
         <span className="sr-only">변경 전 </span>
         {before}
       </del>
@@ -134,7 +134,7 @@ export function ChangesSection({
             {children}
           </FactCard>
         ) : (
-          <DialogCard className="text-label">
+          <DialogCard className="text-muted-foreground">
             {loading ? "바뀌는 내용을 계산하고 있습니다." : "–"}
           </DialogCard>
         )}

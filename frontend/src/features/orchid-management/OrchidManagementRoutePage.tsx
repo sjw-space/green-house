@@ -53,7 +53,7 @@ function OrchidManagementPage({
   if (initialBedOrder.length === 0) {
     return (
       <main className="space-y-4">
-        <div className="rounded-md border border-[#d7ddd4] bg-white p-5 text-sm text-[#5c6a60]">
+        <div className="rounded-md border border-border bg-white p-5 text-sm text-muted-foreground">
           표시할 데이터가 없습니다.
         </div>
       </main>

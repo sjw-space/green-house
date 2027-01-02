@@ -54,7 +54,7 @@ export function FarmSelectionSummary({
     >
       <div className="flex shrink-0 items-center gap-1.5 px-4 pt-2.5 pb-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-meta text-label">
+          <p className="truncate text-meta text-muted-foreground">
             {selectedOrchidGroup ? (
               [placeOf(selectedOrchidGroup), selectedOrchidGroup.genus]
                 .filter(Boolean)
@@ -215,7 +215,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex min-h-9 gap-4 py-2">
-      <dt className="w-22 shrink-0 text-label">{label}</dt>
+      <dt className="w-22 shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 flex-1 break-words text-foreground">{children}</dd>
     </div>
   );
@@ -232,7 +232,7 @@ function Metric({
 }) {
   return (
     <div className="min-w-0 flex-1 px-4 first:pl-0 last:pr-0">
-      <dt className="text-meta text-label">{label}</dt>
+      <dt className="text-meta text-muted-foreground">{label}</dt>
       <dd className="truncate text-sm text-foreground">
         <span className="text-lg leading-6 font-semibold tabular-nums">
           {value.toLocaleString("ko-KR")}

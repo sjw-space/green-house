@@ -95,9 +95,9 @@ function OrchidGroupBlock({
         .filter(Boolean)
         .join(" · ")}
       className={cn(
-        "@container flex h-full w-full min-w-0 touch-manipulation flex-col overflow-hidden border text-left text-sm leading-5 text-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "@container flex h-full w-full min-w-0 touch-manipulation flex-col overflow-hidden border text-left text-sm leading-5 text-foreground outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
         selected && "ring-1 ring-map-selected ring-inset",
-        muted ? "cursor-default text-label" : "cursor-pointer",
+        muted ? "cursor-default text-muted-foreground" : "cursor-pointer",
         !muted && !selected && "hover:brightness-97",
         lines <= 1 ? "justify-center" : "justify-start",
       )}

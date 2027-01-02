@@ -111,7 +111,7 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
           </DialogNotice>
           <div role="status">
             {match.isPending ? (
-              <p className="py-6 text-center text-sm text-label">
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 경매 결과를 매칭하고 있습니다.
               </p>
             ) : counts ? (
@@ -122,7 +122,7 @@ export function CollectedAuctionAutoMatch({ enabled }: { enabled: boolean }) {
                 }))}
               />
             ) : preview.isFetching ? (
-              <p className="py-6 text-center text-sm text-label">
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 연결 가능한 결과를 계산하고 있습니다.
               </p>
             ) : null}

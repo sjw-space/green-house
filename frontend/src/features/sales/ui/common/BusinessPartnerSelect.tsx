@@ -260,7 +260,7 @@ export function BusinessPartnerSelect({
         }}
       />
       {hasError ? (
-        <p role="alert" className="text-xs text-[#9b341e]">
+        <p role="alert" className="text-xs text-destructive">
           거래처를 불러오지 못했습니다.{" "}
           <button
             className="font-semibold underline"
@@ -338,7 +338,7 @@ function uniqueOptions(options: BusinessPartnerOption[]) {
 function writtenPlaceholder(base: CSSObjectWithLabel) {
   return {
     ...selectStyles.placeholder(base),
-    color: "#78350f",
+    color: "var(--warning)",
     fontWeight: 600,
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -382,7 +382,7 @@ const selectStyles = {
   }),
   placeholder: (base: CSSObjectWithLabel) => ({
     ...base,
-    color: "#7d887f",
+    color: "var(--muted-foreground)",
     fontSize: 14,
     ...phoneFontSize,
   }),
@@ -393,7 +393,7 @@ const selectStyles = {
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
-    color: "#17251b",
+    color: "var(--foreground)",
     fontSize: 14,
     fontWeight: 600,
     ...phoneFontSize,
@@ -414,11 +414,11 @@ const selectStyles = {
   ) => ({
     ...base,
     backgroundColor: state.isSelected
-      ? "#eaf7eb"
+      ? "var(--accent)"
       : state.isFocused
-        ? "#f3f9f3"
-        : "#ffffff",
-    color: state.data.__isNew__ ? "#10783a" : "#17251b",
+        ? "var(--panel)"
+        : "white",
+    color: state.data.__isNew__ ? "var(--primary-strong)" : "var(--foreground)",
     fontSize: 14,
     padding: "8px 12px",
   }),

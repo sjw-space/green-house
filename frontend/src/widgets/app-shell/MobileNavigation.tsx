@@ -45,7 +45,7 @@ export function MobileNavigation({
   const [open, setOpen] = useState(false);
   const page = usePhoneBack();
   const backClass =
-    "flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle hover:bg-muted";
+    "flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle hover:bg-panel";
   const backIcon = (
     <ChevronLeft
       className="h-[22px] w-[22px]"
@@ -74,7 +74,7 @@ export function MobileNavigation({
           </button>
         ) : (
           <DialogTrigger
-            className="flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-muted"
+            className="flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground-subtle hover:bg-panel"
             aria-label="메뉴 열기"
           >
             <Menu
@@ -106,8 +106,8 @@ export function MobileNavigation({
       </header>
 
       <DialogContent
-        overlayClassName="bg-[#0a1810]/50 lg:hidden"
-        className="right-auto m-0 flex h-auto w-[min(18.5rem,85vw)] flex-col bg-[#003b1f] px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[4px_0_24px_rgba(0,0,0,0.25)] lg:hidden"
+        overlayClassName="bg-overlay/50 lg:hidden"
+        className="right-auto m-0 flex h-auto w-[min(18.5rem,85vw)] flex-col bg-sidebar px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[4px_0_24px_rgba(0,0,0,0.25)] lg:hidden"
         aria-describedby={undefined}
       >
         <div className="flex h-14 shrink-0 items-center gap-2.5 pr-1 pl-1.5">
@@ -116,10 +116,10 @@ export function MobileNavigation({
             <DialogTitle className="text-base leading-tight font-bold text-white">
               농장
             </DialogTitle>
-            <p className="text-xs text-[#c8d8cd]">관리 시스템</p>
+            <p className="text-xs text-sidebar-foreground">관리 시스템</p>
           </div>
           <DialogClose
-            className="flex h-11 w-11 items-center justify-center rounded-md text-[#dcebe0] hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-sidebar-foreground hover:bg-white/10 hover:text-white"
             aria-label="메뉴 닫기"
           >
             <X
@@ -185,8 +185,8 @@ function DrawerItem({
           className={cn(
             "flex h-[46px] min-w-0 flex-1 items-center gap-3 rounded-md px-3 text-sm",
             active
-              ? "bg-[#2f8f4e] font-semibold text-white"
-              : "font-medium text-[#dcebe0] hover:bg-white/10 hover:text-white",
+              ? "bg-primary font-semibold text-white"
+              : "font-medium text-sidebar-foreground hover:bg-white/10 hover:text-white",
           )}
         >
           <Icon
@@ -199,7 +199,7 @@ function DrawerItem({
         {children ? (
           <button
             type="button"
-            className="flex h-[46px] w-11 shrink-0 items-center justify-center rounded-md text-[#dcebe0] hover:bg-white/10 hover:text-white"
+            className="flex h-[46px] w-11 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-white/10 hover:text-white"
             aria-expanded={expanded}
             aria-controls={subNavId}
             aria-label={`${item.label} 하위 메뉴 ${expanded ? "접기" : "펼치기"}`}
@@ -230,7 +230,7 @@ function DrawerItem({
                     "flex h-[42px] items-center rounded-md px-3 text-sm",
                     childActive
                       ? "bg-white/14 font-semibold text-white"
-                      : "text-[#c8d8cd] hover:bg-white/10 hover:text-white",
+                      : "text-sidebar-foreground hover:bg-white/10 hover:text-white",
                   )}
                 >
                   {child.label}

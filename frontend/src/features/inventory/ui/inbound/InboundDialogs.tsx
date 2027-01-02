@@ -387,7 +387,7 @@ const selectStyles = {
   }),
   placeholder: (base: CSSObjectWithLabel) => ({
     ...base,
-    color: "#7d887f",
+    color: "var(--muted-foreground)",
     fontSize: 14,
     ...phoneFontSize,
   }),
@@ -398,7 +398,7 @@ const selectStyles = {
   }),
   singleValue: (base: CSSObjectWithLabel) => ({
     ...base,
-    color: "#17251b",
+    color: "var(--foreground)",
     fontSize: 14,
     fontWeight: 600,
     ...phoneFontSize,
@@ -415,11 +415,11 @@ const selectStyles = {
   ) => ({
     ...base,
     backgroundColor: state.isSelected
-      ? "#eaf7eb"
+      ? "var(--accent)"
       : state.isFocused
-        ? "#f3f9f3"
-        : "#ffffff",
-    color: "#17251b",
+        ? "var(--panel)"
+        : "white",
+    color: "var(--foreground)",
     padding: "8px 12px",
   }),
 } satisfies Record<string, unknown>;

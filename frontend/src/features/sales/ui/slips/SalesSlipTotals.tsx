@@ -35,7 +35,10 @@ export function SalesSlipTotals({
         </span>
       )}
       {missing ? (
-        <span role="status" className="ml-auto pr-1.5 text-meta text-label">
+        <span
+          role="status"
+          className="ml-auto pr-1.5 text-meta text-muted-foreground"
+        >
           {missing}
         </span>
       ) : null}

@@ -41,7 +41,7 @@ export default function MapSidePanel({
         {actions ? (
           context ? (
             <p
-              className="min-w-0 flex-1 truncate text-meta text-label"
+              className="min-w-0 flex-1 truncate text-meta text-muted-foreground"
               title={context}
             >
               {context}
@@ -60,7 +60,7 @@ export default function MapSidePanel({
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
         {description ? (
-          <div className="text-sm text-label">{description}</div>
+          <div className="text-sm text-muted-foreground">{description}</div>
         ) : null}
         {children}
       </div>
@@ -86,7 +86,7 @@ export default function MapSidePanel({
 /** Something to know before saving. */
 export function PanelWarning({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-sm border border-[#d9ae62] bg-warning-soft px-2.5 py-1.75 text-sm text-warning">
+    <p className="rounded-sm border border-warning-border bg-warning-soft px-2.5 py-1.75 text-sm text-warning">
       {children}
     </p>
   );

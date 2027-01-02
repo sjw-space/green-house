@@ -124,19 +124,21 @@ export function MatchingActionBar({
                   </span>
                   {/* Gives way first: a name that is short of even a pixel ends in `…`. */}
                   <span
-                    className="min-w-0 shrink-[9999] truncate text-meta text-label"
+                    className="min-w-0 shrink-[9999] truncate text-meta text-muted-foreground"
                     title={history}
                   >
                     {history}
                   </span>
                 </>
               ) : (
-                <span className="text-label">출하 품목을 고르세요</span>
+                <span className="text-muted-foreground">
+                  출하 품목을 고르세요
+                </span>
               )}
             </span>
             <ArrowRight
               aria-hidden="true"
-              className="size-4 shrink-0 text-label"
+              className="size-4 shrink-0 text-muted-foreground"
             />
             <span
               role="group"
@@ -159,7 +161,9 @@ export function MatchingActionBar({
                   )}
                 </>
               ) : (
-                <span className="text-label">경매 결과를 고르세요</span>
+                <span className="text-muted-foreground">
+                  경매 결과를 고르세요
+                </span>
               )}
             </span>
             {notice && (
@@ -170,7 +174,7 @@ export function MatchingActionBar({
                   "ml-auto min-w-24 truncate pr-1.5 text-meta",
                   session.completed
                     ? "font-semibold text-primary-strong"
-                    : "text-label",
+                    : "text-muted-foreground",
                 )}
               >
                 {exceeded && !session.completed

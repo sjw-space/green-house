@@ -101,7 +101,7 @@ export function FarmPlacementBedCarousel({
                   <h4 className="text-sm leading-5 font-semibold text-foreground">
                     {bedOrderItem.houseNumber}동 {bedOrderItem.number}다이
                   </h4>
-                  <span className="text-meta text-label">
+                  <span className="text-meta text-muted-foreground">
                     {bed ? `${maxCell}칸` : "불러오는 중"}
                   </span>
                 </div>
@@ -131,7 +131,7 @@ export function FarmPlacementBedCarousel({
                     </div>
                   ))
                 ) : (
-                  <div className="mt-5 ml-7 min-h-40 bg-neutral-soft" />
+                  <div className="mt-5 ml-7 min-h-40 bg-panel" />
                 )}
               </section>
             );
@@ -164,7 +164,7 @@ export function PlacementLegend({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-meta text-label",
+        "flex flex-wrap items-center gap-x-3.5 gap-y-1 text-meta text-muted-foreground",
         className,
       )}
     >
@@ -190,10 +190,7 @@ export function PlacementLegend({
           label="이번 작업에서 잡은 자리 (고치면 비움)"
         />
       ) : null}
-      <Legend
-        color="border border-input bg-neutral-soft"
-        label="이미 있는 묶음"
-      />
+      <Legend color="border border-input bg-panel" label="이미 있는 묶음" />
     </div>
   );
 }
@@ -249,7 +246,9 @@ function ZonePreview({
         )}
       >
         {zone.name}{" "}
-        <span className="text-label">{zone.orchidGroups.length}묶음</span>
+        <span className="text-muted-foreground">
+          {zone.orchidGroups.length}묶음
+        </span>
       </p>
       <div className="border-y border-l border-border group-last/zone:border-r">
         {cells.map((cell) => {
@@ -335,7 +334,7 @@ function ZonePreview({
                       reference
                         ? referenceCellClass(reference)
                         : occupied
-                          ? "bg-neutral-soft text-label"
+                          ? "bg-panel text-muted-foreground"
                           : "bg-white hover:bg-map-selected-soft",
                     ],
               )}
@@ -364,7 +363,7 @@ function referenceCellClass(reference: FarmPlacementReference) {
   }
   return isHeldByWork(reference)
     ? "border-map-held bg-map-held-soft text-foreground"
-    : "border-border bg-neutral-soft text-label";
+    : "border-border bg-panel text-muted-foreground";
 }
 
 function OverflowMarquee({

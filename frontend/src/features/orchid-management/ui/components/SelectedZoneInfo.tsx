@@ -189,7 +189,9 @@ export default function SelectedZoneInfo({
             )}
           </>
         ) : (
-          <p className="text-sm text-label">구역 또는 난 묶음을 선택하세요.</p>
+          <p className="text-sm text-muted-foreground">
+            구역 또는 난 묶음을 선택하세요.
+          </p>
         )}
       </div>
     </section>
@@ -252,7 +254,7 @@ function SelectionPathButtons({
           disabled={disabled}
           title={target.type === "ORCHID_GROUP" ? label : undefined}
           className={cn(
-            "px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:text-label",
+            "px-3 text-sm whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:text-muted-foreground",
             target.type === "ORCHID_GROUP" && "max-w-34 truncate",
             index === current
               ? "bg-map-selected-soft font-semibold text-foreground"
@@ -282,7 +284,7 @@ function Figure({
 }) {
   return (
     <div className={cn("shrink-0 whitespace-nowrap", className)}>
-      <dt className="text-meta text-label">{label}</dt>
+      <dt className="text-meta text-muted-foreground">{label}</dt>
       <dd className="text-sm text-foreground tabular-nums">{children}</dd>
     </div>
   );
@@ -348,7 +350,7 @@ function LineageTransformation({
   transformation: OrchidGroupLineageTransformation;
 }) {
   return (
-    <section className="rounded-md border border-[#cfe0d0] bg-muted p-2.5 text-xs">
+    <section className="rounded-md border border-[#cfe0d0] bg-panel p-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-bold text-primary-strong">
           {lineageLabel(transformation.relationType)} 실행 · 작업 #
@@ -408,7 +410,7 @@ function LineageGroup({
   items: OrchidGroupLineageItem[];
 }) {
   return (
-    <div className="rounded-md border border-[#dce7dc] bg-muted p-2.5">
+    <div className="rounded-md border border-[#dce7dc] bg-panel p-2.5">
       <p className="text-xs font-bold text-primary-strong">
         {direction === "SOURCE"
           ? "이 난 묶음의 원본"
@@ -435,7 +437,7 @@ function LineageGroup({
                     {connected.bedZoneName} · 현재 {connected.quantity}분
                   </p>
                 </div>
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-semibold text-primary-strong">
+                <span className="shrink-0 rounded bg-panel px-1.5 py-0.5 font-semibold text-primary-strong">
                   {lineageLabel(item.relationType)}
                 </span>
               </div>
@@ -707,11 +709,13 @@ function RecentWork({
 }) {
   return (
     <div className="min-w-0 flex-1">
-      <p className="text-meta text-label">최근 작업</p>
+      <p className="text-meta text-muted-foreground">최근 작업</p>
       {loading ? (
-        <p className="truncate text-sm text-label">확인 중</p>
+        <p className="truncate text-sm text-muted-foreground">확인 중</p>
       ) : records.length === 0 ? (
-        <p className="truncate text-sm text-label">등록된 작업 없음</p>
+        <p className="truncate text-sm text-muted-foreground">
+          등록된 작업 없음
+        </p>
       ) : (
         <ul className="truncate text-sm text-foreground tabular-nums">
           {records.map((record, index) => (

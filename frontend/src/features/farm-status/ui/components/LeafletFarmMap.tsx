@@ -17,6 +17,7 @@ import type {
   HouseStatusSummary,
   PhysicalBed,
 } from "@/entities/farm/types";
+import { FARM_GROUND_COLORS } from "@/shared/config/colors";
 import type {
   FarmStatusColorMode,
   FarmStatusFilterMatches,
@@ -300,7 +301,10 @@ export default function LeafletFarmMap({
   ]);
 
   return (
-    <div className="relative h-full min-h-0 overflow-hidden bg-[#9fbe72]">
+    <div
+      className="relative h-full min-h-0 overflow-hidden"
+      style={{ backgroundColor: FARM_GROUND_COLORS.grass }}
+    >
       <MapContainer
         attributionControl={false}
         center={toLatLng({ x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 })}

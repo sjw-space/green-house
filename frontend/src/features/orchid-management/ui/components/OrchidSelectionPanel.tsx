@@ -339,7 +339,7 @@ export default function OrchidSelectionPanel({
   }
 
   const outsideViewportNote = selectedOrchidGroupOutsideViewport ? (
-    <p className="shrink-0 rounded-sm border border-[#d9ae62] bg-warning-soft px-2.5 py-1.75 text-sm text-warning">
+    <p className="shrink-0 rounded-sm border border-warning-border bg-warning-soft px-2.5 py-1.75 text-sm text-warning">
       선택한 난 묶음은 현재 화면 밖에 있습니다.
     </p>
   ) : null;
@@ -437,11 +437,11 @@ export default function OrchidSelectionPanel({
           relatedDerivedGroups.length > 0 ||
           relatedUserGroups.length > 0) ? (
           <section aria-label="관련 그룹">
-            <h3 className="mb-1 text-meta text-label">관련 그룹</h3>
+            <h3 className="mb-1 text-meta text-muted-foreground">관련 그룹</h3>
             {/* Three rows and a half: the cut one tells that there are more. */}
             <ul className="max-h-31.5 divide-y divide-border overflow-y-auto border border-border">
               {searchGroupsLoading ? (
-                <li className="flex h-9 items-center px-2 text-sm text-label">
+                <li className="flex h-9 items-center px-2 text-sm text-muted-foreground">
                   확인 중
                 </li>
               ) : null}
@@ -511,7 +511,7 @@ export default function OrchidSelectionPanel({
           onSelectSearchResult={onSelectSearchResult}
         />
       ) : (
-        <p className="min-h-0 flex-1 px-4 py-8 text-center text-sm text-label">
+        <p className="min-h-0 flex-1 px-4 py-8 text-center text-sm text-muted-foreground">
           동, 다이, 구역을 선택하면 해당 범위의 난 묶음 목록을 볼 수 있습니다.
         </p>
       )}

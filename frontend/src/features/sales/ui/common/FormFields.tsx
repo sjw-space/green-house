@@ -60,7 +60,10 @@ export function TextField({
       {trailing ? (
         <span className="flex items-center gap-2">
           {input}
-          <span id={`${id}-trailing`} className="shrink-0 text-meta text-label">
+          <span
+            id={`${id}-trailing`}
+            className="shrink-0 text-meta text-muted-foreground"
+          >
             {trailing}
           </span>
         </span>

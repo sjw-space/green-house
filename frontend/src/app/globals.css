@@ -39,33 +39,21 @@
   --background: #f7f8f6;
   --foreground: #17251b;
   --foreground-subtle: #344138;
-  --card: #ffffff;
-  --card-foreground: #17251b;
-  --popover: #ffffff;
-  --popover-foreground: #17251b;
   --primary: #14803e;
   --primary-strong: #0f6a32;
-  --primary-foreground: #ffffff;
-  --secondary: #eef5ed;
-  --secondary-foreground: #214f31;
-  --muted: #f6f8f5;
   --muted-foreground: #5f6c63;
   --accent: #e7f3e8;
-  --accent-foreground: #214f31;
   --destructive: #a8352c;
   --destructive-soft: #fff1ef;
   --destructive-border: #d9a19b;
-  --success: #16853b;
-  --success-soft: #e7f7e8;
   --info: #1f5a90;
   --info-soft: #e9f1fb;
+  --info-border: #b5cce6;
   --warning: #8a4b00;
   --warning-soft: #fff1d6;
+  --warning-border: #e3c48f;
+  --warning-dot: #d98a00;
   --panel: #f3f5f1;
-  --track: #e8ece5;
-  --label: #5f6b63;
-  --neutral: #657169;
-  --neutral-soft: #eef1ee;
   --border: #d7ddd4;
   --border-strong: #b3beb1;
   --border-subtle: #e6ebe3;
@@ -76,7 +64,11 @@
   /* Cells that the work in progress holds: changing the work frees them. */
   --map-held: #dba583;
   --map-held-soft: #fdeadd;
-  --ring: #14803e;
+  /* The menu on the left. */
+  --sidebar: #003b1f;
+  --sidebar-foreground: #dcebe0;
+  /* Over the page behind a window. */
+  --overlay: #0a1810;
   --radius: 0.5rem;
   /* Buttons and search boxes. Phones keep the height that fits a finger. */
   --control: 2.25rem;
@@ -90,33 +82,21 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-foreground-subtle: var(--foreground-subtle);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-border: var(--destructive-border);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-warning-dot: var(--warning-dot);
   --color-panel: var(--panel);
-  --color-track: var(--track);
-  --color-label: var(--label);
-  --color-neutral: var(--neutral);
-  --color-neutral-soft: var(--neutral-soft);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-border-subtle: var(--border-subtle);
@@ -125,7 +105,9 @@
   --color-map-selected-soft: var(--map-selected-soft);
   --color-map-held: var(--map-held);
   --color-map-held-soft: var(--map-held-soft);
-  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-overlay: var(--overlay);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
@@ -620,5 +602,5 @@ button:disabled {
 }
 
 .farm-leaflet-map.leaflet-container {
-  background: #9fbe72;
+  background: transparent;
 }

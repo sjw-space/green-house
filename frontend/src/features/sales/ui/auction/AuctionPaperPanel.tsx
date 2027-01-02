@@ -192,7 +192,7 @@ export function AuctionPaperPanel({
       <div
         key={photo?.src}
         className={cn(
-          "min-h-0 flex-1 overflow-auto overscroll-contain bg-muted p-2",
+          "min-h-0 flex-1 overflow-auto overscroll-contain bg-panel p-2",
           slipId != null && "overflow-hidden",
         )}
       >

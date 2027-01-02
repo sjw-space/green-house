@@ -66,7 +66,7 @@ export default function PhysicalBedBlock({
           data-testid={`bed-name-${bed.id}`}
           aria-pressed={bedSelected || houseSelected}
           className={cn(
-            "h-8 w-full truncate rounded-sm px-2 text-sm font-semibold text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "h-8 w-full truncate rounded-sm px-2 text-sm font-semibold text-foreground outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
             (bedSelected || houseSelected) &&
               "bg-map-selected-soft hover:bg-map-selected-soft",
           )}
@@ -137,7 +137,7 @@ export default function PhysicalBedBlock({
 function CellScale({ height, maxCell }: { height: string; maxCell: number }) {
   return (
     <div
-      className="grid text-meta leading-none text-label tabular-nums"
+      className="grid text-meta leading-none text-muted-foreground tabular-nums"
       style={{
         gridTemplateRows: `repeat(${maxCell}, minmax(0, 1fr))`,
         height,

@@ -147,7 +147,7 @@ function WorkOperationRegistrationContent({
             {registration.saveUnavailableReason ? (
               <span
                 role="status"
-                className="ml-auto pr-1.5 text-meta text-label"
+                className="ml-auto pr-1.5 text-meta text-muted-foreground"
               >
                 {registration.saveUnavailableReason}
               </span>
@@ -191,7 +191,10 @@ function WorkOperationRegistrationContent({
                 ]}
                 onChange={registration.setRegistrationMode}
               />
-              <p id={methodNoteId} className="text-meta break-keep text-label">
+              <p
+                id={methodNoteId}
+                className="text-meta break-keep text-muted-foreground"
+              >
                 {plan
                   ? "앞으로 할 작업을 등록하고 진행 상태를 관리합니다."
                   : goesOn

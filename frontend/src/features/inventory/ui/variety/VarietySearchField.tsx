@@ -73,7 +73,7 @@ export function VarietySearchField({
                 control: (base) => ({
                   ...base,
                   minHeight: 40,
-                  borderColor: "#cfd8cc",
+                  borderColor: "var(--input)",
                   borderRadius: 6,
                 }),
                 input: (base) => ({ ...base, fontSize: 14, ...phoneFontSize }),
@@ -85,8 +85,8 @@ export function VarietySearchField({
                 option: (base, state) => ({
                   ...base,
                   fontSize: 14,
-                  color: "#17251b",
-                  backgroundColor: state.isFocused ? "#f3f9f3" : "#fff",
+                  color: "var(--foreground)",
+                  backgroundColor: state.isFocused ? "var(--panel)" : "white",
                 }),
               }}
               onInputChange={(value, action) => {

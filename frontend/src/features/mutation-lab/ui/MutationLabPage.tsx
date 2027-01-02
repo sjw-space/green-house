@@ -72,7 +72,7 @@ export function MutationLabPage() {
               <GitBranch className="h-5 w-5" aria-hidden="true" />
               <h2 className="text-lg font-bold">Mutation 원장 탐색기</h2>
             </div>
-            <p className="mt-1 text-sm text-neutral">
+            <p className="mt-1 text-sm text-muted-foreground">
               변경 원인과 난 묶음별 revision, 전후 snapshot, 보정 관계를 읽기
               전용으로 확인합니다.
             </p>
@@ -242,7 +242,7 @@ function MutationCard({
                   <Badge>{mutation.relations.length}개 관계</Badge>
                 ) : null}
               </div>
-              <p className="mt-1 truncate text-xs text-neutral">
+              <p className="mt-1 truncate text-xs text-muted-foreground">
                 {mutation.sourceType} #{mutation.sourceReferenceId} ·{" "}
                 {mutation.sourceOperationKey}
               </p>
@@ -257,7 +257,7 @@ function MutationCard({
               ) : null}
             </div>
           </div>
-          <div className="text-right text-xs text-neutral">
+          <div className="text-right text-xs text-muted-foreground">
             <p className="font-semibold text-[#3e5545]">
               {mutation.effectiveBusinessDate}
             </p>
@@ -266,7 +266,7 @@ function MutationCard({
         </div>
       </summary>
 
-      <div className="border-t border-[#e5ebe3] bg-muted p-4">
+      <div className="border-t border-[#e5ebe3] bg-panel p-4">
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="space-y-3">
             {mutation.entries.map((entry) => (
@@ -450,7 +450,7 @@ function RelationCard({
             return (
               <div
                 key={relation.id}
-                className="rounded bg-muted px-2 py-2 font-semibold text-[#3b5542]"
+                className="rounded bg-panel px-2 py-2 font-semibold text-[#3b5542]"
               >
                 #{relation.mutationId} → #{relation.relatedMutationId}
                 <span className="ml-1 text-[#2c7a43]">
@@ -485,7 +485,7 @@ function FilterField({
 
 function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-[#45604b]">
+    <span className="rounded-full bg-panel px-2 py-0.5 text-[11px] font-bold text-[#45604b]">
       {children}
     </span>
   );

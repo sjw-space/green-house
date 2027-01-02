@@ -1,4 +1,5 @@
 import { cn } from "@/shared/lib/cn";
+import { CHART_COLORS } from "@/shared/config/colors";
 import {
   formatNumber,
   formatWon,
@@ -30,14 +31,14 @@ export function MobileVarietyAuctionRounds({
     label: `${round.round}번째`,
     count: round.soldOutLotCount ?? 0,
     average: round.averageUnitPrice,
-    color: SALES_TYPE_COLORS.AUCTION as string,
+    color: SALES_TYPE_COLORS.AUCTION,
   }));
   if (unsold > 0)
     rounds.push({
       label: "다 안 팔림",
       count: unsold,
       average: undefined,
-      color: "#b9c4bb",
+      color: CHART_COLORS.quiet,
     });
   const longest = Math.max(1, ...rounds.map((round) => round.count));
 

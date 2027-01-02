@@ -51,16 +51,16 @@ export function MobileSalesChart({
           >
             <XAxis
               dataKey="label"
-              tick={{ fontSize: "0.8125rem", fill: "#5f6c63" }}
+              tick={{ fontSize: "0.8125rem", fill: "var(--muted-foreground)" }}
               tickLine={false}
-              axisLine={{ stroke: "#d7ddd4" }}
+              axisLine={{ stroke: "var(--border)" }}
               height={26}
               // 월 이름을 숫자로 줄여 빠짐없이 쓴다. 12개월이 넘으면 일정한 간격으로 쓴다.
               interval={Math.ceil(points.length / 12) - 1}
               tickFormatter={monthNumber}
             />
             <Tooltip
-              cursor={{ fill: "#f6f8f5" }}
+              cursor={{ fill: "var(--panel)" }}
               formatter={(value) => [
                 metric === "QUANTITY"
                   ? formatNumber(Number(value))

@@ -412,7 +412,7 @@ export default function WorkOperationCorrectionForm({
       <div className="border-t border-border pt-3 text-sm">
         <h3 className="font-semibold text-foreground">기존 보정 이력</h3>
         {loading ? (
-          <p className="mt-1 text-label">확인 중</p>
+          <p className="mt-1 text-muted-foreground">확인 중</p>
         ) : corrections?.corrections.length ? (
           <ul className="divide-y divide-border-subtle">
             {corrections.corrections.map((item) => (
@@ -440,7 +440,7 @@ export default function WorkOperationCorrectionForm({
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-label">등록된 보정이 없습니다.</p>
+          <p className="mt-1 text-muted-foreground">등록된 보정이 없습니다.</p>
         )}
       </div>
     </MapSidePanel>
@@ -458,7 +458,7 @@ function PanelFields({
   return (
     <div
       className={cn(
-        "grid gap-x-2 gap-y-3 [&_input]:h-8 [&_label]:text-meta [&_label]:font-normal [&_label]:text-label",
+        "grid gap-x-2 gap-y-3 [&_input]:h-8 [&_label]:text-meta [&_label]:font-normal [&_label]:text-muted-foreground",
         columns === 2 && "grid-cols-2",
       )}
     >

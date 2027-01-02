@@ -323,7 +323,7 @@ function KeepableField({
 }) {
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-meta text-label">
+      <div className="mb-1 flex items-center justify-between gap-2 text-meta text-muted-foreground">
         <span aria-hidden="true">{label}</span>
         <label className="flex items-center gap-1 whitespace-nowrap text-foreground-subtle">
           <input

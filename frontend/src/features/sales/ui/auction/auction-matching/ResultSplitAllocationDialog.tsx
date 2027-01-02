@@ -145,7 +145,7 @@ export function ResultSplitAllocationDialog({
                       {varietyName && ` · ${varietyName}`}
                       {recommended[lotId] && " · 추천"}
                     </p>
-                    <p className="text-meta text-label">
+                    <p className="text-meta text-muted-foreground">
                       {shipmentDate && `${shipmentDate} 출하 · `}연결 가능{" "}
                       {formatAmount(availableQuantity)}분
                       {grade && ` · 출하 규격 ${grade}`}

@@ -63,7 +63,7 @@ function ProfileNameForm({ currentName }: { currentName: string }) {
       <div className="flex gap-2 max-lg:flex-col max-lg:gap-3">
         <div className="contents max-lg:flex max-lg:items-center max-lg:rounded-sm max-lg:border max-lg:border-input max-lg:focus-within:border-primary max-lg:focus-within:ring-1 max-lg:focus-within:ring-primary">
           <label
-            className="w-23 shrink-0 pl-3 text-[0.9375rem] text-label lg:hidden"
+            className="w-23 shrink-0 pl-3 text-[0.9375rem] text-muted-foreground lg:hidden"
             htmlFor={FIELD_ID}
           >
             내 이름
@@ -97,7 +97,7 @@ function ProfileNameForm({ currentName }: { currentName: string }) {
         </div>
       ) : null}
       {rename.isSuccess ? (
-        <p className="text-sm text-success" role="status">
+        <p className="text-sm text-primary" role="status">
           이름을 바꿨습니다.
         </p>
       ) : null}

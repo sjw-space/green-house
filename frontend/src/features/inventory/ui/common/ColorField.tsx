@@ -1,3 +1,4 @@
+import { NEW_VARIETY_COLOR } from "@/shared/config/colors";
 export function ColorField({
   color,
   onChange,
@@ -11,7 +12,9 @@ export function ColorField({
         className="size-5 shrink-0 accent-primary"
         checked={color !== null}
         type="checkbox"
-        onChange={(event) => onChange(event.target.checked ? "#4f8f86" : null)}
+        onChange={(event) =>
+          onChange(event.target.checked ? NEW_VARIETY_COLOR : null)
+        }
       />
       품종 색상 지정
       {color ? (

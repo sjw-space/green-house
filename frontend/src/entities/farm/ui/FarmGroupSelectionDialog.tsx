@@ -218,7 +218,7 @@ export function FarmGroupSelectionDialog({
                 <span className={current ? "font-semibold" : undefined}>
                   {house.number}동
                 </span>{" "}
-                <span className="text-meta text-label">
+                <span className="text-meta text-muted-foreground">
                   {countSelectedGroups(house.groups, selectedIds)}/
                   {house.groups.length}
                 </span>
@@ -261,7 +261,7 @@ export function FarmGroupSelectionDialog({
                 <Search className="size-4 shrink-0" aria-hidden="true" />
                 <input
                   autoFocus
-                  className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-label"
+                  className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
                   placeholder={searchPlaceholder}
                   aria-label="난 묶음 검색"
                   onKeyDown={(event) => {
@@ -313,7 +313,10 @@ export function FarmGroupSelectionDialog({
                 ) : null}
               </p>
             ) : loading ? (
-              <p role="status" className="py-12 text-center text-sm text-label">
+              <p
+                role="status"
+                className="py-12 text-center text-sm text-muted-foreground"
+              >
                 난 묶음 확인 중
               </p>
             ) : ready ? (
@@ -333,7 +336,7 @@ export function FarmGroupSelectionDialog({
                 />
               </>
             ) : (
-              <p className="py-12 text-center text-sm text-label">
+              <p className="py-12 text-center text-sm text-muted-foreground">
                 검색 결과가 없습니다.
               </p>
             )}
@@ -345,7 +348,7 @@ export function FarmGroupSelectionDialog({
                 {selectedGroups.length.toLocaleString("ko-KR")}묶음{" "}
                 {selectedQuantity.toLocaleString("ko-KR")}분
               </span>{" "}
-              <span className="ml-1.5 text-meta text-label">
+              <span className="ml-1.5 text-meta text-muted-foreground">
                 {selectedZoneCount}개 구역에서 선택
               </span>
             </p>

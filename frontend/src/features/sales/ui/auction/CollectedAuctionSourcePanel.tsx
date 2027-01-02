@@ -164,7 +164,7 @@ export function CollectedAuctionSourcePanel({
       <div
         ref={photoArea}
         tabIndex={-1}
-        className="min-h-0 flex-1 bg-muted p-2 outline-none [&>button]:h-full"
+        className="min-h-0 flex-1 bg-panel p-2 outline-none [&>button]:h-full"
       >
         {photo ? (
           <SalesSlipPhotoViewer

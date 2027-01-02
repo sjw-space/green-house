@@ -148,7 +148,7 @@ function StepButton({
       type="button"
       aria-label={label}
       disabled={disabled}
-      className="flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:bg-panel disabled:text-border-strong"
+      className="flex w-8 items-center justify-center text-foreground-subtle outline-none hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:bg-panel disabled:text-border-strong"
       onClick={onClick}
     >
       {children}
@@ -170,7 +170,7 @@ function ViewToggle({
       type="button"
       aria-pressed={pressed}
       className={cn(
-        "px-3 text-sm whitespace-nowrap text-foreground-subtle outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "px-3 text-sm whitespace-nowrap text-foreground-subtle outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
         pressed ? "bg-accent font-semibold" : "hover:bg-panel",
       )}
       onClick={onClick}

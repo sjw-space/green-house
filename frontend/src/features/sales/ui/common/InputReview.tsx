@@ -49,8 +49,7 @@ export function useReviewCell(review?: InputReview) {
     className: review
       ? cn(
           "bg-warning-soft",
-          active &&
-            "outline-2 -outline-offset-2 outline-[#c77700] outline-solid",
+          active && "outline-2 -outline-offset-2 outline-warning outline-solid",
         )
       : undefined,
   };

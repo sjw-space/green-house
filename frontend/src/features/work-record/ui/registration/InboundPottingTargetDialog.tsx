@@ -75,12 +75,12 @@ export function InboundPottingTargetDialog({
             />
             <span className="min-w-0 flex-1">
               <span className="font-semibold">{candidate.varietyName}</span>{" "}
-              <span className="text-meta text-label">
+              <span className="text-meta text-muted-foreground">
                 {candidate.tempLocation ?? "임시 위치 미지정"} · 예상{" "}
                 {candidate.estimatedQuantity ?? "-"}분
               </span>
             </span>
-            <span className="text-meta whitespace-nowrap text-label">
+            <span className="text-meta whitespace-nowrap text-muted-foreground">
               예정 {candidate.pottingDueDate ?? "미지정"}
             </span>
           </label>

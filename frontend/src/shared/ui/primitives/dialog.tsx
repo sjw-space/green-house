@@ -145,7 +145,7 @@ function PhoneScreenBar({
     >
       <button
         type="button"
-        className="flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        className="flex h-11 shrink-0 items-center gap-0.5 rounded-sm pr-2 pl-1 text-[0.9375rem] text-foreground-subtle focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-50"
         disabled={saving}
         onClick={onBack ?? requestClose}
       >
@@ -176,7 +176,7 @@ function PhoneSheetBar({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         aria-label="닫기"
-        className="flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        className="flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-subtle focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:opacity-50"
         disabled={saving}
         onClick={requestClose}
       >

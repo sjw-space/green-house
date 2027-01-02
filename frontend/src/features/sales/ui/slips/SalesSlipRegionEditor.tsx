@@ -145,7 +145,7 @@ function RegionFields({
           ]}
           onChange={(mode) => setDrawing(mode === "draw")}
         />
-        <p className="text-meta text-label">
+        <p className="text-meta text-muted-foreground">
           {drafts.length}개 ·{" "}
           {drawing ? "빈 곳을 드래그해 전표 영역 선택" : "사각형을 선택해 수정"}
         </p>

@@ -65,7 +65,9 @@ export function VarietyName({
     <span title={varietyLabel(name, genus)}>
       <span className="font-semibold">{name}</span>
       {genus && genus !== name ? (
-        <span className={cn("ml-1 text-meta text-label", genusClassName)}>
+        <span
+          className={cn("ml-1 text-meta text-muted-foreground", genusClassName)}
+        >
           {genus}
         </span>
       ) : null}
@@ -254,19 +256,19 @@ export function SalesRecordedVarietySelect({
             control: (base) => ({
               ...base,
               minHeight: 40,
-              borderColor: review ? "#d97706" : "#cfd8cc",
+              borderColor: review ? "var(--warning)" : "var(--input)",
               borderRadius: 6,
             }),
             menu: (base) => ({ ...base, zIndex: 1300 }),
             option: (base, state) => ({
               ...base,
               fontSize: 14,
-              color: "#17251b",
+              color: "var(--foreground)",
               backgroundColor: state.isSelected
-                ? "#eaf7eb"
+                ? "var(--accent)"
                 : state.isFocused
-                  ? "#f3f9f3"
-                  : "#fff",
+                  ? "var(--panel)"
+                  : "white",
             }),
           }}
           onInputChange={(value, action) => {
@@ -290,12 +292,12 @@ export function SalesRecordedVarietySelect({
         />
       </div>
       {register.isError ? (
-        <p role="alert" className="text-xs text-[#9b341e]">
+        <p role="alert" className="text-xs text-destructive">
           {register.error.message} 다시 골라 주세요.
         </p>
       ) : null}
       {listError ? (
-        <p role="alert" className="text-xs text-[#9b341e]">
+        <p role="alert" className="text-xs text-destructive">
           품종을 불러오지 못했습니다.{" "}
           <button
             type="button"

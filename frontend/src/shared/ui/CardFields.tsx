@@ -132,7 +132,7 @@ export function CardCell({
         className,
       )}
     >
-      <span className="w-(--card-label,78px) shrink-0 text-meta leading-4.5 break-keep text-label group-has-[textarea]/cell:self-start group-has-[textarea]/cell:pt-2.5 max-lg:w-(--card-label,88px) max-lg:text-[0.9375rem] max-lg:group-has-[textarea]/cell:pt-3.5">
+      <span className="w-(--card-label,78px) shrink-0 text-meta leading-4.5 break-keep text-muted-foreground group-has-[textarea]/cell:self-start group-has-[textarea]/cell:pt-2.5 max-lg:w-(--card-label,88px) max-lg:text-[0.9375rem] max-lg:group-has-[textarea]/cell:pt-3.5">
         {label}
       </span>
       <span
@@ -143,7 +143,7 @@ export function CardCell({
       >
         {children}
         {hint ? (
-          <span className="pb-1.5 text-meta leading-4.5 break-keep text-label">
+          <span className="pb-1.5 text-meta leading-4.5 break-keep text-muted-foreground">
             {hint}
           </span>
         ) : null}
@@ -197,7 +197,10 @@ export function CardHint({
   return (
     <p
       role={role}
-      className={cn("mt-1.5 px-3 text-meta break-keep text-label", className)}
+      className={cn(
+        "mt-1.5 px-3 text-meta break-keep text-muted-foreground",
+        className,
+      )}
     >
       {children}
     </p>
@@ -236,7 +239,7 @@ export function SegmentedRadio<T extends string>({
         <label
           key={option.value}
           className={cn(
-            "relative flex items-center justify-center border border-input bg-white px-3 text-sm text-foreground-subtle not-first:-ml-px first:rounded-l-sm last:rounded-r-sm hover:bg-panel has-checked:bg-accent has-checked:font-semibold has-checked:text-foreground has-focus-visible:z-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-primary has-disabled:bg-panel has-disabled:text-label",
+            "relative flex items-center justify-center border border-input bg-white px-3 text-sm text-foreground-subtle not-first:-ml-px first:rounded-l-sm last:rounded-r-sm hover:bg-panel has-checked:bg-accent has-checked:font-semibold has-checked:text-foreground has-focus-visible:z-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-primary has-disabled:bg-panel has-disabled:text-muted-foreground",
             wide
               ? "min-h-9 flex-1 text-center leading-4.5 text-balance break-keep max-lg:min-h-13 max-lg:text-[0.9375rem]"
               : "h-8 whitespace-nowrap max-lg:h-11 max-lg:text-[0.9375rem]",

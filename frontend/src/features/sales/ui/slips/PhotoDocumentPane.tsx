@@ -68,7 +68,7 @@ export function PhotoDocumentPane({
         current={entry.id}
         tags
         maxHeight="200vh"
-        className="h-auto w-full rounded-sm border border-border bg-muted"
+        className="h-auto w-full rounded-sm border border-border bg-panel"
         onOpen={() => setZoomed(true)}
       />
       <PhotoEntryNotes entry={entry} fileName />

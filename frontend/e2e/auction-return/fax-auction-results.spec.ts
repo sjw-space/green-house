@@ -741,7 +741,7 @@ async function verifyCollectedResultMatching(
   const initialResultRow = matching
     .getByRole("row")
     .filter({ has: page.getByRole("checkbox", { name: "233-10 선택" }) });
-  const chosen = "rgb(231, 247, 232)";
+  const chosen = "rgb(231, 243, 232)";
   await expect(initialResult).toBeChecked();
   await expect(initialResultRow).toHaveCSS("background-color", chosen);
   await initialResult.uncheck();
@@ -781,7 +781,7 @@ async function verifyCollectedResultMatching(
   await expect(preferredLot).toHaveAttribute("aria-pressed", "true");
   await expect(preferredLotRow).toHaveCSS(
     "background-color",
-    "rgb(231, 247, 232)",
+    "rgb(231, 243, 232)",
   );
   await expect(lotSummary.getByText(/^#51 미니퍼플/)).toBeVisible();
   await expect(confirm).toHaveAccessibleDescription(
@@ -1132,7 +1132,7 @@ test("reconciles multiple results while retaining the reference and independent 
   const candidateLotRow = left.getByRole("row", { name: /출하 품목 #43 선택/ });
   await expect(candidateLotRow).toHaveCSS(
     "background-color",
-    "rgb(231, 247, 232)",
+    "rgb(231, 243, 232)",
   );
   await left.getByRole("button", { name: "출하 품목 #42 선택" }).click();
   await expect(
@@ -1148,7 +1148,7 @@ test("reconciles multiple results while retaining the reference and independent 
     });
     await expect(selectedResult).toHaveCSS(
       "background-color",
-      "rgb(231, 247, 232)",
+      "rgb(231, 243, 232)",
     );
   }
   await expect(splitAllocation).toHaveCount(0);

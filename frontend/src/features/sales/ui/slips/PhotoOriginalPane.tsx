@@ -38,7 +38,7 @@ export function PhotoOriginalPane({
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
           {entry.photo.fileName}
         </h3>
-        <label className="flex items-center gap-2 text-meta text-label">
+        <label className="flex items-center gap-2 text-meta text-muted-foreground">
           회전
           <NativeSelect
             drawn
@@ -101,7 +101,7 @@ export function PhotoOriginalPane({
             maxHeight="100dvh - 17rem"
             onOpen={() => setZoomed(true)}
           />
-          <p className="mt-2.5 text-meta break-keep text-label">
+          <p className="mt-2.5 text-meta break-keep text-muted-foreground">
             {children.length
               ? "영역이 맞지 않으면 전표 영역 수정으로 조정하세요. 전표를 누르면 입력 내용을 봅니다."
               : "자동 입력을 누르면 전표를 찾아 내용을 입력합니다. 직접 영역 선택으로 전표 영역을 먼저 지정할 수도 있습니다."}
@@ -115,7 +115,7 @@ export function PhotoOriginalPane({
                 <button
                   type="button"
                   disabled={screen.blocking}
-                  className="block w-full rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+                  className="block w-full rounded-sm text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
                   onClick={() => photos.setSelectedId(child.id)}
                 >
                   <span className="flex h-6.5 items-center gap-2 text-sm text-foreground">
@@ -131,7 +131,7 @@ export function PhotoOriginalPane({
                     width={600}
                     height={400}
                     unoptimized
-                    className="h-auto max-h-56 w-full rounded-sm border border-border bg-muted object-contain"
+                    className="h-auto max-h-56 w-full rounded-sm border border-border bg-panel object-contain"
                   />
                 </button>
               </li>

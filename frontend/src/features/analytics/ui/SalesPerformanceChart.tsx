@@ -27,7 +27,7 @@ import type { SalesPerformance } from "../model/types";
 import { ColorDot } from "./ColorDot";
 
 // rem이라 글자 크기 설정을 따라간다.
-const TICK = { fontSize: "0.8125rem", fill: "#5f6c63" };
+const TICK = { fontSize: "0.8125rem", fill: "var(--muted-foreground)" };
 
 /** 넓은 화면의 차트. 월은 세로 막대, 그 밖은 값이 큰 순서의 가로 막대다. */
 export function SalesPerformanceChart({
@@ -111,12 +111,12 @@ function MonthBars({
           data={points}
           margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
         >
-          <CartesianGrid stroke="#e6ebe3" vertical={false} />
+          <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
           <XAxis
             dataKey="label"
             tick={TICK}
             tickLine={false}
-            axisLine={{ stroke: "#c9d1c6" }}
+            axisLine={{ stroke: "var(--input)" }}
             interval="equidistantPreserveStart"
           />
           <YAxis
@@ -127,7 +127,7 @@ function MonthBars({
             width="auto"
           />
           <Tooltip
-            cursor={{ fill: "#f3f5f1" }}
+            cursor={{ fill: "var(--panel)" }}
             formatter={(value) => [
               exactValue(Number(value), metric),
               CHART_METRIC_LABELS[metric],

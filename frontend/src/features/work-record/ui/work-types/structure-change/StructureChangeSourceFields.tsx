@@ -44,7 +44,7 @@ export function StructureChangeSourceFields({
       title={
         <>
           이번 실행 원본{" "}
-          <span className="font-normal text-label max-lg:hidden">
+          <span className="font-normal text-muted-foreground max-lg:hidden">
             계획 잔여 수량을 기본 작업 수량으로 선택했습니다.
           </span>
         </>
@@ -73,7 +73,7 @@ export function StructureChangeSourceFields({
                     <span className="block font-semibold">
                       {group.varietyName} · {sourceLocationLabel(group)}
                     </span>
-                    <span className="block text-meta text-label">
+                    <span className="block text-meta text-muted-foreground">
                       현재 {group.quantity}분 ·{" "}
                       {recordMode ? "기록 수량" : "계획 잔여"}{" "}
                       {target.remainingQuantity}분{sourcePositionLabel(group)}
