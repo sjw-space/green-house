@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import type { WorkOperation } from "@/entities/farm/types";
 import type { WorkOperationRelationKind } from "../../lib/workOperationRelations";
 import { workOperationRelationsQueryOptions } from "../../model/workRecordQueryOptions";
-import { operationStatusLabel } from "../common/workOperationLabels";
+import { formatShortDate } from "@/shared/lib/dateFormat";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
+import { WorkStatusBadge } from "../common/WorkStatusBadge";
 import { SectionTitle } from "../detail/WorkOperationDetailText";
 
 /** The operations wider screens list below the work list, inside the phone detail. */
@@ -48,7 +49,7 @@ function RelatedList({
   const related = (query.data ?? []).filter((item) => item.id !== operationId);
   if (query.isPending || (query.isSuccess && related.length === 0)) return null;
   return (
-    <div className="border-t border-border pt-4">
+    <div className="-mx-(--pane-x) mt-4 border-t border-border-strong px-(--pane-x) pt-3">
       <SectionTitle>{title}</SectionTitle>
       {query.isError ? (
         <p role="alert" className="mt-3 text-sm text-destructive">
@@ -62,26 +63,21 @@ function RelatedList({
           </button>
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-border-subtle rounded-md border border-border bg-white">
+        <ul className="-mx-(--pane-x) mt-1">
           {related.map((item) => (
-            <li key={item.id}>
+            <li
+              key={item.id}
+              className="border-b border-border-subtle first:border-t"
+            >
               <button
                 type="button"
-                className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left"
+                className="block w-full px-(--pane-x) py-2.5 text-left"
                 onClick={() => onSelect(item.id)}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-[#26352b]">
-                    {item.title}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {item.plannedStartDate} · {item.workType} ·{" "}
-                    {operationStatusLabel(item.status)}
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
+                <PhoneRow
+                  title={item.title}
+                  status={<WorkStatusBadge status={item.status} />}
+                  sub={`${formatShortDate(item.plannedStartDate)} · ${item.workType}`}
                 />
               </button>
             </li>

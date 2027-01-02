@@ -31,7 +31,7 @@ export function ExecutionContent({
   }>;
 }) {
   return (
-    <div className="mt-2 space-y-1 text-xs text-muted-foreground lg:text-sm">
+    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
       {execution.inboundRecordId != null ? (
         <p>입고 기록 #{execution.inboundRecordId}</p>
       ) : null}
@@ -175,22 +175,22 @@ function ExecutionResultCard({
   }
 
   return (
-    <div className="rounded-md border border-border bg-muted p-3 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pt-2 lg:pb-1">
+    <div className="border-t border-border pt-2 pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-bold text-foreground lg:font-semibold">
+        <p className="text-sm font-semibold text-foreground">
           결과 {index + 1}
           {result.varietyName ? ` · ${result.varietyName}` : ""}
         </p>
         {result.orchidGroupId != null ? (
           <div className="flex items-center gap-2">
-            <p className="text-[11px] text-muted-foreground lg:text-meta">
+            <p className="text-meta text-muted-foreground">
               난 묶음 #{result.orchidGroupId}
             </p>
             {operation.availableActions.includes("CORRECT") ? (
               <button
                 aria-label={`난 묶음 #${result.orchidGroupId} 보정`}
                 aria-haspopup="dialog"
-                className="rounded border border-warning/30 bg-warning-soft px-2 py-1 text-xs font-semibold text-warning hover:bg-warning/20 disabled:opacity-50 lg:h-8 lg:border-input lg:bg-white lg:px-3 lg:text-sm lg:font-normal lg:text-foreground-subtle lg:hover:bg-panel"
+                className="h-8 rounded-sm border border-input bg-white px-3 text-sm text-foreground-subtle hover:bg-panel disabled:opacity-50 max-lg:h-9"
                 disabled={actionLoading}
                 type="button"
                 onClick={(event) => {
@@ -205,7 +205,7 @@ function ExecutionResultCard({
         ) : null}
       </div>
       {attributes.length > 0 ? (
-        <p className="mt-1.5 font-semibold text-foreground-subtle lg:mt-0.5 lg:font-normal">
+        <p className="mt-0.5 text-foreground-subtle">
           {attributes.join(" · ")}
         </p>
       ) : null}

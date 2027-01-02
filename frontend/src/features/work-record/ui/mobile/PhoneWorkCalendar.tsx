@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import type { WorkOperationSummary } from "@/entities/farm/types";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
 import { useRuntimeContext } from "@/shared/runtime/RuntimeContext";
@@ -9,7 +10,8 @@ import {
   calendarDay,
   includesDate,
 } from "../../lib/workCalendar";
-import { operationStatusLabel } from "../common/workOperationLabels";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
+import { WorkStatusBadge } from "../common/WorkStatusBadge";
 
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
@@ -36,17 +38,20 @@ export function PhoneWorkCalendar({
 
   return (
     <div className="lg:hidden">
-      <div className="grid grid-cols-7 border-b border-border text-center">
+      <div className="grid grid-cols-7 border-t border-b border-border-strong border-t-border-subtle text-center">
         {WEEKDAYS.map((weekday) => (
-          <span
-            className="bg-muted py-1.5 text-xs font-semibold text-[#4b584f]"
-            key={weekday}
-          >
+          <span className="py-1 text-meta text-muted-foreground" key={weekday}>
             {weekday}
           </span>
         ))}
         {cells.map((date, index) => {
-          if (!date) return <span key={`blank-${index}`} />;
+          if (!date)
+            return (
+              <span
+                className="border-t border-border-subtle"
+                key={`blank-${index}`}
+              />
+            );
           const count = operations.filter((operation) =>
             includesDate(operation, date),
           ).length;
@@ -55,8 +60,10 @@ export function PhoneWorkCalendar({
             <button
               aria-label={`${dayLabel(date)}, 작업 ${count}건`}
               aria-pressed={selected}
-              className={`flex min-h-12 flex-col items-center gap-0.5 rounded-md py-1 ${
-                selected ? "bg-primary text-white" : "text-foreground"
+              className={`flex min-h-12 flex-col items-center border-t border-border-subtle py-1 text-foreground ${
+                selected
+                  ? "bg-accent outline-2 -outline-offset-2 outline-primary"
+                  : ""
               }`}
               key={date}
               type="button"
@@ -65,20 +72,14 @@ export function PhoneWorkCalendar({
               }
             >
               <span
-                className={`text-sm font-semibold ${
+                className={`text-base leading-5.5 ${selected ? "font-semibold" : ""} ${
                   date === businessDate ? "underline underline-offset-4" : ""
                 }`}
               >
                 {Number(date.slice(-2))}
               </span>
               {count > 0 ? (
-                <span
-                  className={`rounded-full px-1.5 text-[11px] leading-4 font-bold whitespace-nowrap ${
-                    selected
-                      ? "bg-white text-primary"
-                      : "bg-secondary text-[#2d5a3b]"
-                  }`}
-                >
+                <span className="text-meta leading-4.5 font-semibold whitespace-nowrap text-primary-strong">
                   {count}건
                 </span>
               ) : null}
@@ -87,47 +88,49 @@ export function PhoneWorkCalendar({
         })}
       </div>
 
-      <section aria-live="polite" className="px-3 py-3">
-        <h3 className="text-sm font-bold text-foreground">
+      <section aria-live="polite">
+        <h3 className="border-b border-border-subtle px-3 py-3 text-base font-semibold text-foreground">
           {dayLabel(day)}
           {ready ? (
-            <span className="ml-2 font-semibold text-muted-foreground">
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
               {dayOperations.length}건
             </span>
           ) : null}
         </h3>
         {!ready ? (
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="px-3 py-4 text-sm text-muted-foreground">
             작업을 불러오는 중입니다.
           </p>
         ) : dayOperations.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="px-3 py-4 text-sm text-muted-foreground">
             이날은 작업이 없습니다.
           </p>
         ) : (
-          <ul className="mt-2 divide-y divide-border-subtle rounded-md border border-border">
+          <ul>
             {dayOperations.map((operation) => (
-              <li key={operation.id}>
+              <li key={operation.id} className="border-b border-border-subtle">
                 <button
-                  className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left"
+                  className="flex w-full items-start gap-2 px-3 py-2.5 text-left"
                   type="button"
                   onClick={() => onSelect(operation.id)}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-foreground">
-                      {operation.title}
-                    </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {operation.workType}
-                      {operation.plannedEndDate &&
-                      operation.plannedEndDate !== operation.plannedStartDate
-                        ? ` · ${shortDay(operation.plannedStartDate)}~${shortDay(operation.plannedEndDate)}`
-                        : ""}
-                    </span>
+                    <PhoneRow
+                      title={operation.title}
+                      status={<WorkStatusBadge status={operation.status} />}
+                      sub={`${operation.workType}${
+                        operation.plannedEndDate &&
+                        operation.plannedEndDate !== operation.plannedStartDate
+                          ? ` · ${shortDay(operation.plannedStartDate)}~${shortDay(operation.plannedEndDate)}`
+                          : ""
+                      }`}
+                    />
                   </span>
-                  <span className="shrink-0 rounded bg-border-subtle px-2 py-1 text-[11px] font-bold text-[#435047]">
-                    {operationStatusLabel(operation.status)}
-                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                    strokeWidth={1.8}
+                  />
                 </button>
               </li>
             ))}
