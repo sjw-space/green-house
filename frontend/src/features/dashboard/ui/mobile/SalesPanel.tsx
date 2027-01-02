@@ -11,7 +11,7 @@ export function SalesPanel({ sales }: { sales: DashboardSales }) {
       title="판매"
     >
       {/* Phones: amounts take a full line each, below the two counts. */}
-      <div className="grid grid-cols-2 gap-2 max-sm:grid-flow-dense 2xl:gap-2.5">
+      <div className="grid grid-cols-2 gap-2 max-sm:grid-flow-dense">
         <DashboardMetric
           label="이번 달 완료 전표"
           unit="건"

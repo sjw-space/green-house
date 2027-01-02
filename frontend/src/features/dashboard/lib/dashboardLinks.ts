@@ -11,6 +11,16 @@ export const ATTENTION_HREF: Record<DashboardAttentionType, string> = {
   OPEN_WORK_OPERATIONS: COMMON_ROUTES.workRecords,
 };
 
+/** Name of the screen each item opens. */
+export const ATTENTION_SCREEN: Record<DashboardAttentionType, string> = {
+  ABNORMAL_ORCHID_GROUPS: "농장 현황",
+  AUCTION_REVIEW_REQUIRED: "경매 관리",
+  WARNING_ORCHID_GROUPS: "농장 현황",
+  AUCTION_RETURN_PENDING: "경매 관리",
+  DRAFT_SALES_SLIPS: "판매 전표",
+  OPEN_WORK_OPERATIONS: "작업 관리",
+};
+
 export function houseHref(firstPhysicalBedId: number | null) {
   return (
     firstPhysicalBedId == null

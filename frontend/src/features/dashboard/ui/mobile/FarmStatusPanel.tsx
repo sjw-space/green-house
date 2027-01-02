@@ -11,11 +11,9 @@ const STATUS_LEGEND = [
 ] as const;
 
 export function FarmStatusPanel({
-  className,
   farm,
   houses,
 }: {
-  className?: string;
   farm: DashboardFarm;
   houses: DashboardHouse[];
 }) {
@@ -28,12 +26,11 @@ export function FarmStatusPanel({
 
   return (
     <DashboardPanel
-      className={className}
       href={DASHBOARD_HREF.farmStatus}
       linkLabel="농장 현황"
       title="농장 상태"
     >
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:gap-2.5">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         <DashboardMetric
           label="동"
           unit="개"
@@ -61,7 +58,7 @@ export function FarmStatusPanel({
       </div>
 
       <div>
-        <div className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] 2xl:text-sm">
+        <div className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           <span className="font-bold">난 묶음 상태</span>
           {STATUS_LEGEND.map((status, index) => (
             <span key={status.key} className="inline-flex items-center gap-1.5">
@@ -75,7 +72,7 @@ export function FarmStatusPanel({
         </div>
         <div
           aria-hidden="true"
-          className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[#eef1ef] 2xl:h-3"
+          className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[#eef1ef]"
         >
           {shares
             ? STATUS_LEGEND.map((status, index) =>
@@ -91,29 +88,28 @@ export function FarmStatusPanel({
         </div>
       </div>
 
-      <h3 className="text-[15px] font-bold 2xl:text-base">
+      <h3 className="text-[15px] font-bold">
         동별 현황
-        <span className="ml-1.5 text-xs font-normal text-muted-foreground 2xl:text-[13px]">
+        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
           · 주의·이상 건수
         </span>
       </h3>
-      <ul className="grid flex-1 auto-rows-fr grid-cols-3 gap-2 sm:grid-cols-5 2xl:gap-2.5 fit-screen:min-h-0">
+      <ul className="grid flex-1 auto-rows-fr grid-cols-3 gap-2 sm:grid-cols-5">
         {houses.map((house) => (
           <li key={house.houseId} className="min-h-14">
             <Link
-              className="flex h-full flex-col justify-center gap-1 rounded-lg border border-border bg-white px-2 py-1.5 hover:bg-secondary max-sm:px-1.5 2xl:px-3.5"
+              className="flex h-full flex-col justify-center gap-1 rounded-lg border border-border bg-white px-2 py-1.5 hover:bg-secondary max-sm:px-1.5"
               href={houseHref(house.firstPhysicalBedId)}
             >
               <span className="flex items-baseline justify-between gap-1">
-                <span className="text-[17px] font-bold 2xl:text-xl">
+                <span className="text-[17px] font-bold">
                   {house.houseNumber}동
                 </span>
-                <span className="text-xs text-muted-foreground 2xl:text-[13px]">
+                <span className="text-xs text-muted-foreground">
                   {formatCount(house.orchidGroupCount)}
-                  <span className="hidden 2xl:inline">묶음</span>
                 </span>
               </span>
-              <span className="flex gap-1.5 text-[13px] max-sm:flex-wrap max-sm:gap-y-0 2xl:gap-2.5 2xl:text-sm">
+              <span className="flex gap-1.5 text-[13px] max-sm:flex-wrap max-sm:gap-y-0">
                 <HouseCount
                   className="text-[#8a4b00]"
                   count={house.warningGroupCount}

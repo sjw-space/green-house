@@ -19,10 +19,10 @@ export function DashboardPanel({
 }) {
   return (
     <section
-      className={`flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-white p-4 lg:gap-2.5 lg:p-3 2xl:gap-3 2xl:p-5 ${className}`}
+      className={`flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-white p-4 ${className}`}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[17px] font-bold text-foreground 2xl:text-[19px]">
+        <h2 className="text-[17px] font-bold text-foreground">
           {title}
           {subtitle ? (
             <span className="ml-2 text-sm font-normal text-muted-foreground max-sm:ml-0 max-sm:block">
@@ -59,17 +59,15 @@ export function DashboardMetric({
 }) {
   return (
     <div
-      className={`min-w-0 rounded-lg px-3 py-2 2xl:px-4 2xl:py-3 ${emphasis ? "bg-[#fff6f6]" : "bg-[#f8faf8]"} ${className}`}
+      className={`min-w-0 rounded-lg px-3 py-2 ${emphasis ? "bg-[#fff6f6]" : "bg-[#f8faf8]"} ${className}`}
     >
-      <p className="truncate text-[13px] text-muted-foreground 2xl:text-sm">
-        {label}
-      </p>
+      <p className="truncate text-[13px] text-muted-foreground">{label}</p>
       <p
-        className={`mt-0.5 truncate text-[21px] font-bold 2xl:text-[26px] ${emphasis ? "text-[#b42318]" : "text-foreground"}`}
+        className={`mt-0.5 truncate text-[21px] font-bold ${emphasis ? "text-[#b42318]" : "text-foreground"}`}
       >
         {value}
         {unit ? (
-          <span className="ml-1 text-[13px] font-normal text-muted-foreground 2xl:text-sm">
+          <span className="ml-1 text-[13px] font-normal text-muted-foreground">
             {unit}
           </span>
         ) : null}

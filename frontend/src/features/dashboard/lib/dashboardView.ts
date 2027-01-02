@@ -2,6 +2,7 @@ import type {
   DashboardAttention,
   DashboardAttentionType,
   DashboardFarm,
+  DashboardOverview,
   DashboardTone,
 } from "../model/types";
 
@@ -36,6 +37,36 @@ export function describeAttention(item: DashboardAttention) {
     badge: SEVERITY_BADGE[item.severity],
     tone: item.count > 0 ? SEVERITY_TONE[item.severity] : ("muted" as const),
   };
+}
+
+/** Where the items are or what they wait for; empty when there is nothing to do. */
+export function attentionDetail(
+  item: DashboardAttention,
+  { houses, work }: Pick<DashboardOverview, "houses" | "work">,
+) {
+  if (item.count === 0) return "";
+  const byHouse = (count: (house: (typeof houses)[number]) => number) =>
+    houses
+      .filter((house) => count(house) > 0)
+      // No line break between a house and its count.
+      .map(
+        (house) => `${house.houseNumber}동\u00a0${formatCount(count(house))}`,
+      )
+      .join(" · ");
+  switch (item.type) {
+    case "ABNORMAL_ORCHID_GROUPS":
+      return byHouse((house) => house.abnormalGroupCount);
+    case "WARNING_ORCHID_GROUPS":
+      return byHouse((house) => house.warningGroupCount);
+    case "AUCTION_REVIEW_REQUIRED":
+      return "검수가 필요한 출하 품목";
+    case "AUCTION_RETURN_PENDING":
+      return "반환을 기다리는 출하 품목";
+    case "DRAFT_SALES_SLIPS":
+      return "수량만 예약된 전표";
+    case "OPEN_WORK_OPERATIONS":
+      return `진행 ${formatCount(work.inProgressCount)} · 예정 ${formatCount(work.plannedCount)}`;
+  }
 }
 
 /** Share of each status in the status bar, in normal, warning, abnormal order. */

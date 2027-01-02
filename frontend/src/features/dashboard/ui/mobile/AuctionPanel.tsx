@@ -36,21 +36,21 @@ export function AuctionPanel({ auction }: { auction: DashboardAuction }) {
       linkLabel="경매 관리"
       title="경매"
     >
-      <ul className="grid grid-cols-3 gap-2 2xl:grid-cols-1">
+      <ul className="grid grid-cols-3 gap-2">
         {rows.map((row) => (
           <li key={row.label}>
             <Link
-              className={`flex flex-col rounded-lg px-3 py-2 hover:brightness-[0.98] 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:px-4 2xl:py-2.5 ${row.emphasis ? "bg-[#fff6f6]" : "bg-[#f8faf8]"}`}
+              className={`flex flex-col rounded-lg px-3 py-2 hover:brightness-[0.98] ${row.emphasis ? "bg-[#fff6f6]" : "bg-[#f8faf8]"}`}
               href={row.href as Route}
             >
-              <span className="text-[13px] text-muted-foreground 2xl:text-sm">
+              <span className="text-[13px] text-muted-foreground">
                 {row.label}
               </span>
               <span
-                className={`text-[21px] font-bold 2xl:text-2xl ${row.emphasis ? "text-[#b42318]" : "text-foreground"}`}
+                className={`text-[21px] font-bold ${row.emphasis ? "text-[#b42318]" : "text-foreground"}`}
               >
                 {formatCount(row.value)}
-                <span className="ml-1 text-[13px] font-normal text-muted-foreground 2xl:text-sm">
+                <span className="ml-1 text-[13px] font-normal text-muted-foreground">
                   {row.unit}
                 </span>
               </span>
