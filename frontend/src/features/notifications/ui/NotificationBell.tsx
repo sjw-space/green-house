@@ -29,7 +29,7 @@ const DEFAULT_TIME_ZONE = "Asia/Seoul";
  * Header bell: unread notification count and the latest notifications. What still needs work
  * today lives on the dashboard; the bell only reports what happened.
  */
-export function NotificationBell({ className }: { className?: string }) {
+export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const summary = useNotificationSummary(true);
   useNotificationPushSignal();
@@ -58,7 +58,6 @@ export function NotificationBell({ className }: { className?: string }) {
           className={cn(
             "-mx-1.5 -my-1.5 flex items-center gap-2 rounded-md px-1.5 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-foreground",
             badge ? "font-semibold text-[#d92d20]" : "text-[#4f5d55]",
-            className,
           )}
           aria-label={unread > 0 ? `알림, 읽지 않은 알림 ${unread}건` : "알림"}
         >

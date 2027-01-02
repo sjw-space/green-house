@@ -73,7 +73,6 @@ export function BusinessPartnerFilters({
       onSearch={onSearch}
     >
       <FilterSelect
-        layout="row"
         label="거래처 유형"
         value={filters.partnerType}
         onChange={(value) =>
@@ -91,7 +90,6 @@ export function BusinessPartnerFilters({
         <option value="AUCTION_HOUSE">경매장</option>
       </FilterSelect>
       <FilterSelect
-        layout="row"
         label="상태"
         value={filters.active}
         onChange={(value) =>

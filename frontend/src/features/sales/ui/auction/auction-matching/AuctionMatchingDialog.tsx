@@ -128,7 +128,6 @@ export function AuctionMatchingDialog({
         }}
       >
         <DialogContent
-          showCloseButton={false}
           overlayClassName="bg-transparent"
           className="bg-background text-foreground"
           phoneScreen={{

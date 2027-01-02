@@ -1,4 +1,4 @@
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use } from "react";
 import { components, type GroupBase, type InputProps } from "react-select";
 import { cn } from "@/shared/lib/cn";
 
@@ -33,7 +33,7 @@ export function ReviewSelectInput<
 /** The target of the line being looked at in the list. */
 export const ActiveReviewContext = createContext<string | null>(null);
 
-export function useActiveReview(review?: InputReview) {
+function useActiveReview(review?: InputReview) {
   const active = use(ActiveReviewContext);
   return review != null && review.target === active;
 }
@@ -69,41 +69,4 @@ export function ReviewReason({
       확인 필요 · {review.reason}
     </span>
   ) : null;
-}
-
-/**
- * Marks a field that has to be looked at. The reason and the button that settles it are in
- * `SalesSlipReviewList`; screen readers also hear the reason at the field.
- */
-export function ReviewField({
-  id,
-  review,
-  className,
-  inCell = false,
-  children,
-}: {
-  id: string;
-  review?: InputReview;
-  className?: string;
-  /** The cell around it is marked instead: see `useReviewCell`. */
-  inCell?: boolean;
-  children: ReactNode;
-}) {
-  const active = useActiveReview(review);
-  return (
-    <div
-      data-review-target={inCell ? undefined : review?.target}
-      className={cn(
-        className,
-        active &&
-          !inCell &&
-          "rounded-md outline-3 outline-offset-4 outline-amber-400/60 outline-solid",
-      )}
-    >
-      {children}
-      <span id={id} className="sr-only">
-        {review ? `확인 필요 · ${review.reason}` : null}
-      </span>
-    </div>
-  );
 }

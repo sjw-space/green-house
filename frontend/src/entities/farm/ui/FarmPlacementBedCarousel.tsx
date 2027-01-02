@@ -25,7 +25,6 @@ export function FarmPlacementBedCarousel({
   overlapping,
   bedOrder,
   bedsById,
-  excludeOrchidGroupId,
   excludeOrchidGroupIds,
   hiddenOrchidGroupIds,
   referencePlacements,
@@ -40,7 +39,6 @@ export function FarmPlacementBedCarousel({
   overlapping: boolean;
   bedOrder: FarmBedOrder;
   bedsById: Map<number, import("../types").PhysicalBed>;
-  excludeOrchidGroupId: number | null;
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   referencePlacements: FarmPlacementReference[];
@@ -119,7 +117,6 @@ export function FarmPlacementBedCarousel({
                       {zones.map((zone) => (
                         <ZonePreview
                           key={zone.id}
-                          excludeOrchidGroupId={excludeOrchidGroupId}
                           excludeOrchidGroupIds={excludeOrchidGroupIds}
                           hiddenOrchidGroupIds={hiddenOrchidGroupIds}
                           maxCell={maxCell}
@@ -202,7 +199,6 @@ export function PlacementLegend({
 }
 
 function ZonePreview({
-  excludeOrchidGroupId,
   excludeOrchidGroupIds,
   hiddenOrchidGroupIds,
   maxCell,
@@ -213,7 +209,6 @@ function ZonePreview({
   zone,
   onSelectCell,
 }: {
-  excludeOrchidGroupId: number | null;
   excludeOrchidGroupIds: number[];
   hiddenOrchidGroupIds: number[];
   maxCell: number;
@@ -228,10 +223,7 @@ function ZonePreview({
   const orchidGroups = zone.orchidGroups.filter(
     (group) => !hiddenOrchidGroupIds.includes(group.id),
   );
-  const referenceOrchidGroupIds = new Set([
-    ...excludeOrchidGroupIds,
-    ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
-  ]);
+  const referenceOrchidGroupIds = new Set(excludeOrchidGroupIds);
   const occupiedCells = buildOccupiedCells(
     orchidGroups,
     referenceOrchidGroupIds,

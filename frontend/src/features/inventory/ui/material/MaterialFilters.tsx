@@ -74,7 +74,6 @@ export function MaterialFilters({
       onSearch={onSearch}
     >
       <FilterSelect
-        layout="row"
         label="자재 종류"
         value={filters.category}
         onChange={(value) => onChange("category", value)}
@@ -85,14 +84,12 @@ export function MaterialFilters({
         ))}
       </FilterSelect>
       <FilterInput
-        layout="row"
         label="제조사"
         placeholder="제조사를 입력하세요"
         value={filters.manufacturer}
         onChange={(value) => onChange("manufacturer", value)}
       />
       <FilterSelect
-        layout="row"
         label="상태"
         value={filters.status}
         onChange={(value) =>

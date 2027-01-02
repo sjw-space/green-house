@@ -42,8 +42,6 @@ export type FarmStatusFilterMatches = {
   physicalBedKeys: Set<string>;
 };
 
-export type FarmStatusSearchResult = OrchidGroup;
-
 export type FarmStatusDerivedGroup = {
   groupKey: string;
   varietyName: string;

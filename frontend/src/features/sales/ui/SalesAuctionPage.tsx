@@ -14,7 +14,7 @@ import { AuctionLotDetail } from "./auction/AuctionLotDetail";
 import { AuctionLotList } from "./auction/AuctionLotList";
 import { AuctionLotPaper, useAuctionLotPaper } from "./auction/AuctionLotPaper";
 
-export function SalesAuctionPage({ actions }: { actions?: ReactNode }) {
+export function SalesAuctionPage() {
   const routeState = readAuctionRouteState(useSearchParams());
   const tracking = useAuctionTracking({ routeState });
   const selectedLot = tracking.selectedLot;
@@ -74,7 +74,6 @@ export function SalesAuctionPage({ actions }: { actions?: ReactNode }) {
                       />
                     ) : undefined
                   }
-                  actions={actions}
                   lots={tracking.lots}
                   loading={tracking.listLoading}
                   page={tracking.page}

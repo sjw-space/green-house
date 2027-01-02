@@ -98,7 +98,6 @@ export function SalesSlipPrintDialog({
           back: "전표 상세",
           className: phoneScreenBarClassName,
         }}
-        showCloseButton={false}
       >
         <DialogTitleBar
           title={previewTitle}

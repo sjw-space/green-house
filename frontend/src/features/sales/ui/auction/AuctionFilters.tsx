@@ -133,32 +133,27 @@ export function AuctionFilters({
       }
     >
       <FilterDateRange
-        layout="row"
         from={filters.from}
         to={filters.to}
         onFromChange={(value) => onChange("from", value)}
         onToChange={(value) => onChange("to", value)}
       />
       <FilterInput
-        layout="row"
         label="경매장"
         value={filters.market}
         onChange={(value) => onChange("market", value)}
       />
       <FilterInput
-        layout="row"
         label="품종명"
         value={filters.variety}
         onChange={(value) => onChange("variety", value)}
       />
       <FilterInput
-        layout="row"
         label="등급"
         value={filters.grade}
         onChange={(value) => onChange("grade", value)}
       />
       <FilterSelect
-        layout="row"
         label="단계"
         value={filters.stage}
         onChange={(value) =>

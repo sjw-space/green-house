@@ -14,7 +14,6 @@ export function AuctionLotList({
   toolbar,
   emptyAction,
   hasAppliedFilters = false,
-  actions,
   lots,
   loading,
   page,
@@ -29,7 +28,6 @@ export function AuctionLotList({
   toolbar?: DataTableToolbar;
   emptyAction?: ReactNode;
   hasAppliedFilters?: boolean;
-  actions?: ReactNode;
   lots: AuctionLot[];
   loading: boolean;
   page: number;
@@ -131,7 +129,6 @@ export function AuctionLotList({
       toolbar={toolbar}
       emptyAction={emptyAction}
       hasAppliedFilters={hasAppliedFilters}
-      actions={actions}
       columns={columns}
       data={lots}
       emptyMessage="등록된 출하 품목이 없습니다."

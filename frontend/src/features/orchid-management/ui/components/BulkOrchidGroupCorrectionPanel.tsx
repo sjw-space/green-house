@@ -157,7 +157,6 @@ export default function BulkOrchidGroupCorrectionPanel({
           onToggle={() => toggleKeep("varietyId")}
         >
           <VarietySearchSelect
-            labelHidden
             disabled={saving || keepFields.has("varietyId")}
             selectedVariety={selectedVariety}
             onSelect={(option) => {

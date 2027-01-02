@@ -1,6 +1,6 @@
 "use client";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useSearchParams } from "next/navigation";
@@ -102,7 +102,7 @@ const resultColumns: ColumnDef<AuctionProceedsResult, unknown>[] = [
     meta: { align: "right" },
   },
 ];
-export function AuctionSettlementView({ actions }: { actions?: ReactNode }) {
+export function AuctionSettlementView() {
   const queryClient = useQueryClient();
   const route = readProceedsRouteState(useSearchParams(), "default");
   const writeUrlParams = useUrlSearchParamsWriter();
@@ -152,7 +152,6 @@ export function AuctionSettlementView({ actions }: { actions?: ReactNode }) {
         gap="gap-3"
       >
         <DataTable
-          actions={actions}
           columns={columns}
           data={pageQuery.data?.content ?? []}
           isLoading={pageQuery.isPending}

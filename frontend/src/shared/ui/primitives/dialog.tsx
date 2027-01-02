@@ -237,7 +237,7 @@ const DialogElementContext = React.createContext<HTMLElement | null>(null);
  * - neither: a box in the middle, for a yes/no question only.
  *
  * Both draw their own top line on phones, so hide the wide layout's title and close buttons there
- * (`max-lg:hidden`), and put the content in `DialogBody` and the buttons in `DialogActions`.
+ * (`max-lg:hidden`), and put the buttons in `DialogActions`.
  */
 function DialogContent({
   children,
@@ -245,7 +245,6 @@ function DialogContent({
   overlayClassName,
   phoneScreen,
   phoneSheet,
-  showCloseButton = true,
   onInput,
   onClick,
   onInteractOutside,
@@ -256,7 +255,6 @@ function DialogContent({
   overlayClassName?: string;
   phoneScreen?: PhoneScreen;
   phoneSheet?: PhoneSheet;
-  showCloseButton?: boolean;
 }) {
   const { markEntered } = React.useContext(DialogControlsContext);
   const parentName = React.useContext(PhoneWindowNameContext);
@@ -348,78 +346,23 @@ function DialogContent({
             <OutsideCardFields>{children}</OutsideCardFields>
           </DialogElementContext>
         </PhoneWindowNameContext>
-        {showCloseButton ? (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className={cn(
-              "absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-md border border-border text-foreground-subtle hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              (phoneScreen || phoneSheet) && "max-lg:hidden",
-            )}
-          >
-            <XIcon className="h-4 w-4" aria-hidden="true" />
-            <span className="sr-only">닫기</span>
-          </DialogPrimitive.Close>
-        ) : null}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
 
 /**
- * The scrolling part of a `phoneScreen` or `phoneSheet` window. Wide layouts do not see it
- * (`display: contents`), so spacing between the children (`space-y-*`) goes here, not on
- * `DialogContent`.
- */
-function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-body"
-      className={cn(
-        "contents max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:px-4 max-lg:pt-3",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-/**
  * The window's buttons. On phones they stay at the bottom edge at full width; leave the button
- * that only closes out there (`max-lg:hidden`). `flush` when it is outside `DialogBody`.
+ * that only closes out there (`max-lg:hidden`).
  */
-function DialogActions({
-  className,
-  flush = false,
-  ...props
-}: React.ComponentProps<"div"> & { flush?: boolean }) {
+function DialogActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-actions"
       className={cn(
         className,
         "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:mt-auto max-lg:flex max-lg:shrink-0 max-lg:flex-nowrap max-lg:items-center max-lg:gap-2 max-lg:border-t max-lg:border-border-subtle max-lg:bg-white max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:[&>button]:h-12 max-lg:[&>button]:flex-1 max-lg:[&>button]:text-base",
-        !flush && "max-lg:-mx-4",
       )}
-      {...props}
-    />
-  );
-}
-
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn("flex flex-col gap-1 pr-10", className)}
-      {...props}
-    />
-  );
-}
-
-function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn("flex flex-wrap justify-end gap-2", className)}
       {...props}
     />
   );
@@ -454,13 +397,10 @@ function DialogDescription({
 export {
   Dialog,
   DialogActions,
-  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogElementContext,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
   PhoneSheetBar,

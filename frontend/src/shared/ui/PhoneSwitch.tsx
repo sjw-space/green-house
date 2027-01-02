@@ -7,7 +7,6 @@ export function PhoneSwitch({
   disabled = false,
   label,
   note,
-  className,
   onChange,
 }: {
   checked: boolean;
@@ -15,7 +14,6 @@ export function PhoneSwitch({
   label: ReactNode;
   /** Below the name. */
   note?: ReactNode;
-  className?: string;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -24,10 +22,7 @@ export function PhoneSwitch({
       role="switch"
       aria-checked={checked}
       disabled={disabled}
-      className={cn(
-        "flex min-h-12 w-full items-center gap-3 py-1.5 text-left disabled:opacity-60",
-        className,
-      )}
+      className="flex min-h-12 w-full items-center gap-3 py-1.5 text-left disabled:opacity-60"
       onClick={() => onChange(!checked)}
     >
       <span className="min-w-0 flex-1">

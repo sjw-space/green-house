@@ -105,7 +105,6 @@ export function SalesPartnersPage() {
             <PartnerPrintSettingsSection
               key={partners.selectedPartner?.id ?? "empty"}
               partner={partners.selectedPartner}
-              embedded
               mode={partnerDetailMode === "print" ? "edit" : "read"}
               action={
                 phone ? (

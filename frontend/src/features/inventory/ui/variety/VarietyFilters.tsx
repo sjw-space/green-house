@@ -72,7 +72,6 @@ export function VarietyFilters({
       onSearch={onSearch}
     >
       <FilterSelect
-        layout="row"
         label="속"
         value={filters.genus}
         onChange={(value) => onChange("genus", value)}
@@ -83,7 +82,6 @@ export function VarietyFilters({
         ))}
       </FilterSelect>
       <FilterSelect
-        layout="row"
         label="상태"
         value={filters.status}
         onChange={(value) =>
@@ -95,7 +93,6 @@ export function VarietyFilters({
         <option value="INACTIVE">비활성</option>
       </FilterSelect>
       <FilterSelect
-        layout="row"
         label="이름"
         value={filters.name}
         onChange={(value) =>

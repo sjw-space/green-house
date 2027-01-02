@@ -132,7 +132,6 @@ function ConditionsForm({
       <div className="grid grid-cols-2 gap-3">
         <FilterSelect
           label="규격"
-          layout="row"
           value={form.spec}
           onChange={(spec) => update({ spec })}
         >
@@ -145,7 +144,6 @@ function ConditionsForm({
         </FilterSelect>
         <FilterSelect
           label="판매 유형"
-          layout="row"
           value={form.salesType}
           onChange={(value) => update({ salesType: value as SalesType | "" })}
         >
@@ -159,7 +157,6 @@ function ConditionsForm({
       </div>
       <FilterSelect
         label="판매처"
-        layout="row"
         value={form.partnerId}
         onChange={(partnerId) => update({ partnerId })}
       >

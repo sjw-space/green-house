@@ -45,7 +45,6 @@ export function BusinessPartnerFields({
         </CardRow>
         <CardRow>
           <PartnerAliasField
-            brief
             value={form.alias}
             onChange={(value) => onChange("alias", value)}
           />

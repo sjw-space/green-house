@@ -19,7 +19,6 @@ import {
 import type { CSSObjectWithLabel, SingleValue } from "react-select";
 import CreatableSelect from "react-select/creatable";
 import {
-  ReviewField,
   ReviewReason,
   ReviewSelectInput,
   useReviewCell,
@@ -74,6 +73,7 @@ export function BusinessPartnerSelect({
   activeOnly?: boolean;
   required?: boolean;
   disabled?: boolean;
+  /** Only for a `cell`. */
   review?: InputReview;
   /** Offers to register a name that is not in the list. */
   creatable?: boolean;
@@ -205,7 +205,7 @@ export function BusinessPartnerSelect({
         }}
         required={required}
         inputId={id}
-        aria-describedby={`${id}-review`}
+        aria-describedby={review ? `${id}-review` : undefined}
         instanceId={id}
         inputValue={keyword}
         isClearable
@@ -244,18 +244,6 @@ export function BusinessPartnerSelect({
               }
             : {}),
           ...(written ? { placeholder: writtenPlaceholder } : {}),
-          ...(review && layout !== "cell"
-            ? {
-                control: (
-                  base: CSSObjectWithLabel,
-                  state: { isFocused: boolean },
-                ) => ({
-                  ...selectStyles.control(base, state),
-                  borderColor: "#d97706",
-                  backgroundColor: "#fffbeb",
-                }),
-              }
-            : {}),
         }}
         value={selectedOption}
         onChange={handleChange}
@@ -304,14 +292,10 @@ export function BusinessPartnerSelect({
       ) : (
         <>
           {layout === "row" ? labelElement : null}
-          <ReviewField
-            id={`${id}-review`}
-            review={review}
-            className="min-w-0 space-y-1"
-          >
+          <div className="min-w-0 space-y-1">
             {layout === "row" ? null : labelElement}
             {control}
-          </ReviewField>
+          </div>
         </>
       )}
       {newName !== null ? (

@@ -18,7 +18,6 @@ export type DirectSaleChangeState = Omit<
 export type DirectChangePayload = Schema["DirectSaleChangeRequest"];
 export type DirectChangeCancellationPayload =
   Schema["CancelDirectSaleChangeRequest"];
-export type DirectChangeType = NonNullable<DirectChangeHistory["type"]>;
 
 export type DirectReturnArrivalPayload = Schema["DirectReturnArrivalRequest"];
 export type DirectArrivalCancellationPayload =

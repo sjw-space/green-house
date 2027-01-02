@@ -25,32 +25,12 @@ const splitGrid =
 const resizedColumns =
   "lg:grid-cols-[minmax(22rem,var(--list-share))_minmax(22rem,1fr)]";
 
-export function TabLayout({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`flex h-full min-h-0 flex-col gap-3 ${className}`}>
-      {children}
-    </div>
-  );
+export function TabLayout({ children }: { children: ReactNode }) {
+  return <div className="flex h-full min-h-0 flex-col gap-3">{children}</div>;
 }
 
-export function TabStack({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`flex h-full min-h-0 flex-col gap-3 ${className}`}>
-      {children}
-    </div>
-  );
+export function TabStack({ children }: { children: ReactNode }) {
+  return <div className="flex h-full min-h-0 flex-col gap-3">{children}</div>;
 }
 
 export function TabSplit({

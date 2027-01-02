@@ -21,7 +21,6 @@ import type {
   AuctionLot,
   AuctionLotPage,
   AuctionTrackingSummary,
-  AuctionShipmentOption,
   AuctionProceeds,
   AuctionProceedsPage,
 } from "@/entities/farm/types";
@@ -153,10 +152,6 @@ export function searchSalesOrchidGroups(
     `/sales/orchid-groups/search${query}`,
     { signal },
   );
-}
-
-export function getAuctionShipmentOptions() {
-  return fetchApi<AuctionShipmentOption[]>("/sales-slips/auction-shipments");
 }
 
 export function getAuctionLots(

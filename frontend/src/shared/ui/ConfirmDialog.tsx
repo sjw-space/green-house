@@ -60,7 +60,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         {pending ? (
           <DialogContent
             className="flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col overflow-hidden rounded-sm border border-input"
-            showCloseButton={false}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               // Back to the form that asked, unless it went away or the focus already went on.

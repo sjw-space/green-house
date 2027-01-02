@@ -162,12 +162,10 @@ export const changedCellClassName = "[&_[data-control]]:font-semibold";
 /** A line of a box that is not a field: a checkbox, a button, a sentence. */
 export function CardLine({
   as: Tag = "div",
-  className,
   children,
 }: {
   /** `label` when it holds one checkbox. */
   as?: "div" | "label";
-  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -175,7 +173,6 @@ export function CardLine({
       className={cn(
         "relative flex min-h-9.5 min-w-0 items-center gap-2 rounded-[3px] px-3 py-1 text-sm max-lg:min-h-11.5 max-lg:text-base",
         Tag === "label" && "cursor-pointer hover:bg-panel",
-        className,
       )}
     >
       {children}
@@ -189,24 +186,21 @@ export const tableControlClassName =
 
 /** A sentence under a box, about what is in it. */
 export function CardHint({
-  as: Tag = "p",
   role,
   className,
   children,
 }: {
-  /** `div` when it holds more than a sentence. */
-  as?: "p" | "div";
   role?: "alert" | "status";
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <Tag
+    <p
       role={role}
       className={cn("mt-1.5 px-3 text-meta break-keep text-label", className)}
     >
       {children}
-    </Tag>
+    </p>
   );
 }
 
@@ -219,7 +213,6 @@ export function SegmentedRadio<T extends string>({
   wide = false,
   required = false,
   describedBy,
-  className,
 }: {
   label: string;
   value: T | "";
@@ -230,7 +223,6 @@ export function SegmentedRadio<T extends string>({
   /** When nothing is chosen at first (`value=""`). */
   required?: boolean;
   describedBy?: string;
-  className?: string;
 }) {
   const name = useId();
   return (
@@ -238,7 +230,7 @@ export function SegmentedRadio<T extends string>({
       role="radiogroup"
       aria-label={label}
       aria-describedby={describedBy}
-      className={cn("flex", !wide && "w-fit max-lg:my-1", className)}
+      className={cn("flex", !wide && "w-fit max-lg:my-1")}
     >
       {options.map((option) => (
         <label

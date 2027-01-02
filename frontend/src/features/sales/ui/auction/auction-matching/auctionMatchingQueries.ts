@@ -4,7 +4,6 @@ import type { components } from "@/shared/api/generated/openapi";
 import { salesQueryKeys } from "../../../model/salesQueryKeys";
 
 type Schemas = components["schemas"];
-export type MatchingLot = Schemas["MatchingLot"];
 export type MatchingShipmentGroup = Schemas["MatchingShipmentGroup"];
 export type MatchingAuctionGroup = Schemas["MatchingAuctionGroup"];
 export type MatchingResult = Schemas["MatchingResult"];

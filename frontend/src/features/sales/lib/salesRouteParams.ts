@@ -5,10 +5,6 @@ import type {
   SalesFilterState,
 } from "../model/types";
 
-export type RouteSearchParams =
-  | Record<string, string | string[] | undefined>
-  | undefined;
-
 export type SalesRouteState<Filters> = {
   filters: Filters;
   page: number;

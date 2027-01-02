@@ -5,25 +5,6 @@ import {
   requestApiBlob,
   requestApiEventStream,
 } from "@/shared/api/client";
-
-export function readSalesSlipPhoto(
-  photo: import("./types").SalesSlipPhotoInput,
-  signal?: AbortSignal,
-) {
-  const bytes = Uint8Array.from(atob(photo.contentBase64), (char) =>
-    char.charCodeAt(0),
-  );
-  const body = new FormData();
-  body.append(
-    "image",
-    new Blob([bytes], { type: photo.contentType }),
-    photo.fileName,
-  );
-  return requestApi<import("./types").SalesSlipPhotoExtraction>(
-    "/ai/slips/extract",
-    { method: "POST", body, signal },
-  );
-}
 export function openSalesSlipPhotoSession(signal?: AbortSignal) {
   return requestApi<
     import("@/shared/api/generated/openapi").components["schemas"]["AiSlipSession"]

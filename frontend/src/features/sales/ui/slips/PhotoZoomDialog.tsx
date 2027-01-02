@@ -113,7 +113,6 @@ export function PhotoZoomDialog({
     >
       <DialogContent
         ref={content}
-        showCloseButton={false}
         className="flex h-[calc(100dvh-2rem)] max-w-[90rem] flex-col overflow-hidden rounded-sm border border-input bg-white"
         phoneScreen={{ title, back, className: phoneScreenBarClassName }}
         onOpenAutoFocus={(event) => {

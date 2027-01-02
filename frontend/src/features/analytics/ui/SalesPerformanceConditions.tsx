@@ -136,7 +136,6 @@ export function SalesPerformanceConditions({
       >
         <FilterSelect
           label="판매 유형"
-          layout="row"
           value={filters.salesType}
           onChange={(value) =>
             setFilters({ ...filters, salesType: value as SalesType | "" })
@@ -151,7 +150,6 @@ export function SalesPerformanceConditions({
         </FilterSelect>
         <FilterSelect
           label="거래처"
-          layout="row"
           value={filters.partnerId}
           onChange={(partnerId) => setFilters({ ...filters, partnerId })}
         >
@@ -164,7 +162,6 @@ export function SalesPerformanceConditions({
         </FilterSelect>
         <FilterSelect
           label="속"
-          layout="row"
           value={filters.genus}
           onChange={(genus) => setFilters({ ...filters, genus })}
         >
@@ -177,7 +174,6 @@ export function SalesPerformanceConditions({
         </FilterSelect>
         <FilterSelect
           label="품종"
-          layout="row"
           value={filters.varietyId}
           onChange={(varietyId) => setFilters({ ...filters, varietyId })}
         >

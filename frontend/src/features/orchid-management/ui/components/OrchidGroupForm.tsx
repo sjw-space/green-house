@@ -288,7 +288,6 @@ export default function OrchidGroupForm({
             >
               <VarietySearchSelect
                 disabled={saving}
-                labelHidden
                 selectedVariety={selectedVariety}
                 onSelect={handleSelectVariety}
               />
