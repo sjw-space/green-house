@@ -31,6 +31,42 @@ const featureBoundaryConfigs = featureNames.map((featureName) => ({
   },
 }));
 
+/** How windows are placed and stacked. */
+const windowRules = [
+  ...[
+    "Literal[value=/(^|[\\s:])-?translate-/]",
+    "TemplateElement[value.raw=/(^|[\\s:])-?translate-/]",
+  ].map((classNames) => ({
+    selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.object.name="DialogPrimitive"][name.property.name="Content"]) ${classNames}`,
+    message:
+      "Place windows by inset and margin: under translate the fixed menus of react-select open away from their field.",
+  })),
+  ...[
+    "Literal[value=/(^|[\\s:])z-(\\[|\\d)/]",
+    "TemplateElement[value.raw=/(^|[\\s:])z-(\\[|\\d)/]",
+  ].map((classNames) => ({
+    selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.name="SheetContent"]) ${classNames}`,
+    message:
+      "Windows share one z-index: the one opened last is on top. A number of its own puts a later window behind it.",
+  })),
+];
+
+/** Colours go by the names in globals.css, or come from shared/config/colors.ts. */
+const COLOR_VALUE =
+  "(^|[^&\\w])#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])";
+const PALETTE_CLASS =
+  "-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\\d{2,3}\\b";
+const colorRules = [COLOR_VALUE, PALETTE_CLASS].flatMap((pattern) =>
+  [
+    `Literal[value=/${pattern}/]`,
+    `TemplateElement[value.raw=/${pattern}/]`,
+  ].map((selector) => ({
+    selector,
+    message:
+      "Use a colour name from app/globals.css. What needs a value takes it from shared/config/colors.ts.",
+  })),
+);
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -109,28 +145,27 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    name: "greenhouse/windows",
-    files: ["src/**/*.tsx"],
+    name: "greenhouse/windows-and-colors",
+    files: ["src/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...[
-          "Literal[value=/(^|[\\s:])-?translate-/]",
-          "TemplateElement[value.raw=/(^|[\\s:])-?translate-/]",
-        ].map((classNames) => ({
-          selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.object.name="DialogPrimitive"][name.property.name="Content"]) ${classNames}`,
-          message:
-            "Place windows by inset and margin: under translate the fixed menus of react-select open away from their field.",
-        })),
-        ...[
-          "Literal[value=/(^|[\\s:])z-(\\[|\\d)/]",
-          "TemplateElement[value.raw=/(^|[\\s:])z-(\\[|\\d)/]",
-        ].map((classNames) => ({
-          selector: `JSXOpeningElement:matches([name.name="DialogContent"], [name.name="SheetContent"]) ${classNames}`,
-          message:
-            "Windows share one z-index: the one opened last is on top. A number of its own puts a later window behind it.",
-        })),
-      ],
+      "no-restricted-syntax": ["error", ...windowRules, ...colorRules],
+    },
+  },
+  {
+    // The A5 sheet has the colours of paper. The rest is off, for developers only, or to be redrawn.
+    name: "greenhouse/own-colors",
+    files: [
+      "src/shared/config/colors.ts",
+      "src/features/sales/ui/slips/SalesSlipPrintDialog.tsx",
+      "src/features/sales/ui/partners/PartnerSettlement*.tsx",
+      "src/features/sales/ui/payment/**/*.tsx",
+      "src/features/sales/ui/auction/{ManualPayment,AuctionSettlement}*.tsx",
+      "src/features/orchid-management/ui/components/{BedPrecision*,SelectedZoneInfo}.tsx",
+      "src/features/work-record/ui/detail/WorkOperation{Flow,}Graph*.tsx",
+      "src/features/mutation-lab/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-syntax": ["error", ...windowRules],
     },
   },
   {
