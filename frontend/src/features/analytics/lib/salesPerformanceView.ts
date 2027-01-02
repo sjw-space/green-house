@@ -145,22 +145,39 @@ export function metricValue(
   }
 }
 
+/** 지표 값이 큰 순서. 같은 값은 원래 순서를 지킨다. */
+export function sortByMetric<Row extends SalesPerformanceViewRow>(
+  rows: readonly Row[],
+  metric: ChartMetric,
+): Row[];
+export function sortByMetric<Item>(
+  items: readonly Item[],
+  metric: ChartMetric,
+  rowOf: (item: Item) => SalesPerformanceViewRow,
+): Item[];
+export function sortByMetric<Item>(
+  items: readonly Item[],
+  metric: ChartMetric,
+  rowOf: (item: Item) => SalesPerformanceViewRow = (item) =>
+    item as SalesPerformanceViewRow,
+): Item[] {
+  // Array.prototype.sort is stable.
+  return [...items].sort(
+    (left, right) =>
+      metricValue(rowOf(right), metric) - metricValue(rowOf(left), metric),
+  );
+}
+
 /** 순위 차트 대상. 월 기준이 아니면 지표 값이 큰 순서로 상위 {@code limit}개다. */
 export function rankedRows<Row extends SalesPerformanceViewRow>(
   rows: readonly Row[],
   metric: ChartMetric,
   limit = 10,
 ): Row[] {
-  return rows
-    .filter((row) => metricValue(row, metric) > 0)
-    .map((row, index) => ({ row, index }))
-    .sort(
-      (left, right) =>
-        metricValue(right.row, metric) - metricValue(left.row, metric) ||
-        left.index - right.index,
-    )
-    .slice(0, limit)
-    .map(({ row }) => row);
+  return sortByMetric(
+    rows.filter((row) => metricValue(row, metric) > 0),
+    metric,
+  ).slice(0, limit);
 }
 
 export type VarietySection<Row extends SalesPerformanceViewRow> = {

@@ -33,19 +33,17 @@ export function PeriodForm({
       className={cn("flex items-center gap-2", className)}
       onSubmit={submit}
     >
-      <span className="text-meta text-muted-foreground max-lg:sr-only">
-        기간
-      </span>
+      <span className="text-meta text-muted-foreground">기간</span>
       <div
         className={cn(
-          "flex h-8 items-center gap-1 rounded-md border bg-white px-2 text-sm max-lg:h-11 max-lg:min-w-0 max-lg:flex-1 max-lg:text-base",
+          "flex h-8 items-center gap-1 rounded-md border bg-white px-2 text-sm",
           invalid ? "border-destructive" : "border-input",
         )}
       >
         <input
           aria-label="시작일"
           aria-invalid={invalid || undefined}
-          className="w-[7.5rem] bg-transparent tabular-nums outline-none max-lg:w-full max-lg:min-w-0"
+          className="w-[7.5rem] bg-transparent tabular-nums outline-none"
           max={to || undefined}
           type="date"
           value={from}
@@ -57,7 +55,7 @@ export function PeriodForm({
         <input
           aria-label="종료일"
           aria-invalid={invalid || undefined}
-          className="w-[7.5rem] bg-transparent tabular-nums outline-none max-lg:w-full max-lg:min-w-0"
+          className="w-[7.5rem] bg-transparent tabular-nums outline-none"
           min={from || undefined}
           type="date"
           value={to}
@@ -65,7 +63,6 @@ export function PeriodForm({
         />
       </div>
       <Button
-        className="max-lg:h-11 max-lg:border-0 max-lg:bg-primary max-lg:px-4 max-lg:text-sm max-lg:font-semibold max-lg:text-white max-lg:disabled:border-0 max-lg:disabled:bg-primary max-lg:disabled:text-white max-lg:disabled:opacity-60"
         disabled={
           loading ||
           invalid ||

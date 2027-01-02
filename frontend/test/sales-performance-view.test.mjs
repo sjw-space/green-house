@@ -10,6 +10,7 @@ import {
   partialMonthNote,
   rankedRows,
   rowLabel,
+  sortByMetric,
 } from "../src/features/analytics/lib/salesPerformanceView.ts";
 
 test("row labels render unspecified values on the client", () => {
@@ -42,6 +43,26 @@ test("ranked rows sort by the selected metric and keep response order on ties", 
   assert.deepEqual(
     rankedRows(rows, "AVERAGE_UNIT_PRICE", 1).map((row) => row.varietyName),
     ["A"],
+  );
+});
+
+test("a table sorted by a metric keeps its empty rows, also for rows inside something", () => {
+  const rows = [
+    { varietyName: "A", amount: 0 },
+    { varietyName: "B", amount: 100 },
+    { varietyName: "C", amount: 100 },
+  ];
+  const names = (sorted) => sorted.map((row) => row.varietyName).join("");
+  assert.equal(names(sortByMetric(rows, "AMOUNT")), "BCA");
+  assert.equal(names(rows), "ABC");
+  const sections = rows.map((row) => ({ rows: [row] }));
+  assert.equal(
+    names(
+      sortByMetric(sections, "AMOUNT", (section) => section.rows[0]).map(
+        (section) => section.rows[0],
+      ),
+    ),
+    "BCA",
   );
 });
 
