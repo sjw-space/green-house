@@ -709,6 +709,6 @@ test("the place picker says what is in the way, and opens again at the picked be
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await place.click();
-  await expect(picker.getByText("4다이 / 4", { exact: true })).toBeVisible();
+  await expect(picker.getByText("4개 중 4다이", { exact: true })).toBeVisible();
   await expect(cell(7)).toBeInViewport();
 });
