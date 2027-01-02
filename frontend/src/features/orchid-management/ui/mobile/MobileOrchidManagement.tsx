@@ -9,8 +9,12 @@ import type { OrchidGroup } from "@/entities/farm/types";
 import { farmQueryKeys } from "@/entities/farm/model/farmQueryKeys";
 import { cn } from "@/shared/lib/cn";
 import { useUrlSearchParamsWriter } from "@/shared/lib/useUrlSearchParamsWriter";
+import { DetailStats } from "@/shared/ui/DetailCard";
+import { PhoneRow } from "@/shared/ui/PhoneRow";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { Button } from "@/shared/ui/primitives/button";
 import { Dialog, DialogDescription } from "@/shared/ui/primitives/dialog";
+import { NativeSelect } from "@/shared/ui/primitives/native-select";
 import { SheetContent } from "@/shared/ui/primitives/sheet";
 import { fetchHouse } from "../../api/orchidManagementApi";
 import { formatCellRange } from "../../lib/orchidManagementUtils";
@@ -25,7 +29,7 @@ const VIEW_PARAM = "view";
 const LIST_VIEW = "list";
 
 const pagerButton =
-  "flex size-11 shrink-0 items-center justify-center rounded-md border border-input bg-white disabled:opacity-40";
+  "flex h-10.5 w-11 shrink-0 items-center justify-center active:bg-panel disabled:opacity-40 max-[23rem]:w-9";
 
 /**
  * Phone version of 난 묶음 관리: one bed at a time or a house-wide list, a detail sheet,
@@ -77,68 +81,70 @@ export function MobileOrchidManagement({
     setSheetGroupId(orchidGroup.id);
   }
 
+  const bedIndex = bedViewport.startBedIndex;
+  const houseBeds = bedViewport.bedOrder.filter(
+    (bed) => bed.houseId === houseId,
+  );
+  const bedPosition = houseBeds.findIndex((bed) => bed.id === currentBed?.id);
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="이전 동"
-            className={pagerButton}
-            disabled={!bedViewport.hasPreviousHouse}
-            onClick={bedViewport.actions.previousHouse}
-          >
-            <ChevronLeft size={20} aria-hidden="true" />
-          </button>
-          <select
-            aria-label="동"
-            value={houseId ?? ""}
-            onChange={(event) => screen.goToHouse(Number(event.target.value))}
-            className="h-11 rounded-md border border-input bg-white px-2 text-base font-bold"
-          >
-            {houses.map((bed) => (
-              <option key={bed.houseId} value={bed.houseId}>
-                {bed.houseNumber}동
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            aria-label="다음 동"
-            className={pagerButton}
-            disabled={!bedViewport.hasNextHouse}
-            onClick={bedViewport.actions.nextHouse}
-          >
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
-        </div>
-        <div
-          role="group"
-          aria-label="보기"
-          className="ml-auto flex shrink-0 rounded-md border border-input bg-muted p-0.5"
+    <div data-flush className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+        <NativeSelect
+          aria-label="동"
+          value={houseId ?? ""}
+          onChange={(event) => screen.goToHouse(Number(event.target.value))}
+          className="h-11 w-auto shrink-0 rounded-sm px-2.5 text-base"
         >
-          {[
-            { label: "배치도", list: false },
-            {
-              label: `목록${house.data ? ` ${houseGroups.length}` : ""}`,
-              list: true,
-            },
-          ].map((option) => (
-            <button
-              key={option.label}
-              type="button"
-              aria-pressed={listView === option.list}
-              onClick={() => setListView(option.list)}
-              className={cn(
-                "h-[38px] rounded-md px-3 text-sm whitespace-nowrap",
-                listView === option.list
-                  ? "bg-white font-bold shadow-xs"
-                  : "text-foreground-subtle",
-              )}
-            >
-              {option.label}
-            </button>
+          {houses.map((bed) => (
+            <option key={bed.houseId} value={bed.houseId}>
+              {bed.houseNumber}동
+            </option>
           ))}
+        </NativeSelect>
+        {/* The list is of the whole house. */}
+        {listView ? null : (
+          <div
+            role="group"
+            aria-label="다이"
+            className="flex min-w-34 flex-1 rounded-sm border border-input"
+          >
+            <button
+              type="button"
+              aria-label="이전 다이"
+              className={pagerButton}
+              disabled={bedIndex <= 0}
+              onClick={() => bedViewport.actions.setStartIndex(bedIndex - 1)}
+            >
+              <ChevronLeft size={20} aria-hidden="true" />
+            </button>
+            <p className="flex min-w-0 flex-1 items-center justify-center gap-1 border-x border-border text-base whitespace-nowrap tabular-nums">
+              {currentBed ? `${currentBed.number}다이` : null}
+              <span className="text-sm text-muted-foreground">
+                {bedPosition + 1}/{houseBeds.length}
+              </span>
+            </p>
+            <button
+              type="button"
+              aria-label="다음 다이"
+              className={pagerButton}
+              disabled={bedIndex >= bedViewport.bedOrder.length - 1}
+              onClick={() => bedViewport.actions.setStartIndex(bedIndex + 1)}
+            >
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        <div className="ml-auto shrink-0 *:*:h-11! *:*:px-2.5!">
+          <SegmentedControl
+            label="보기"
+            value={listView ? "list" : "map"}
+            options={[
+              { value: "map", label: "배치도" },
+              { value: "list", label: "목록" },
+            ]}
+            onChange={(next) => setListView(next === "list")}
+          />
         </div>
       </div>
       {listView ? (
@@ -161,7 +167,11 @@ export function MobileOrchidManagement({
       {multiSelection.enabled ? (
         <MultiSelectionBar screen={screen} />
       ) : listView ? null : (
-        <HouseSummary groups={houseGroups} loading={house.isPending} />
+        <HouseSummary
+          groups={houseGroups}
+          houseNumber={currentBed?.houseNumber}
+          loading={house.isPending}
+        />
       )}
       <OrchidGroupSheet
         screen={screen}
@@ -181,57 +191,26 @@ function BedMap({
 }) {
   const { bedViewport, orchidManagement, multiSelection } = screen;
   const [viewOpen, setViewOpen] = useState(false);
-  const index = bedViewport.startBedIndex;
-  const bed = bedViewport.bedOrder[index];
-  const houseBeds = bedViewport.bedOrder.filter(
-    (item) => item.houseId === bed?.houseId,
-  );
-  const position = houseBeds.findIndex((item) => item.id === bed?.id);
 
   return (
     <section
       aria-label="배치도"
-      className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-white px-1.5 pt-1 pb-1.5"
+      className="relative flex min-h-0 flex-1 flex-col px-3 pb-3"
     >
-      <div className="flex h-11 shrink-0 items-center">
-        <button
-          type="button"
-          aria-label="이전 다이"
-          className="flex size-11 items-center justify-center disabled:opacity-30"
-          disabled={index <= 0}
-          onClick={() => bedViewport.actions.setStartIndex(index - 1)}
-        >
-          <ChevronLeft size={22} aria-hidden="true" />
-        </button>
-        <h2 className="min-w-0 flex-1 text-center text-base font-bold whitespace-nowrap">
-          {bed ? `${bed.houseNumber}동 ${bed.number}다이` : ""}{" "}
-          <span className="text-xs font-medium text-muted-foreground">
-            {position + 1} / {houseBeds.length}
-          </span>
-        </h2>
-        <button
-          type="button"
-          aria-label="배치도 보기 설정"
-          className="flex size-11 items-center justify-center text-foreground-subtle"
-          onClick={() => setViewOpen(true)}
-        >
-          <Layers size={20} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label="다음 다이"
-          className="flex size-11 items-center justify-center disabled:opacity-30"
-          disabled={index >= bedViewport.bedOrder.length - 1}
-          onClick={() => bedViewport.actions.setStartIndex(index + 1)}
-        >
-          <ChevronRight size={22} aria-hidden="true" />
-        </button>
-      </div>
+      {/* On the line of the zone names. */}
+      <button
+        type="button"
+        aria-label="배치도 보기 설정"
+        className="absolute top-0 right-0 z-10 flex h-9 w-12 items-center justify-center text-foreground-subtle after:absolute after:inset-x-0 after:top-0 after:-bottom-2"
+        onClick={() => setViewOpen(true)}
+      >
+        <Layers size={20} aria-hidden="true" />
+      </button>
       <div className="min-h-0 flex-1">
         <ContinuousBedMap
           bedOrder={bedViewport.bedOrder}
           bedsById={bedViewport.bedsById}
-          startBedIndex={index}
+          startBedIndex={bedViewport.startBedIndex}
           visibleBedCount={bedViewport.visibleBedCount}
           slideCount={1}
           distinguishVarietyColors={screen.distinguishVarietyColors}
@@ -295,14 +274,14 @@ function ViewOption({
   return (
     <label className="flex min-h-12 items-center justify-between gap-3">
       <span>
-        <span className="block text-base font-semibold">{label}</span>
+        <span className="block text-base">{label}</span>
         <span className="block text-sm text-muted-foreground">
           {description}
         </span>
       </span>
       <input
         type="checkbox"
-        className="size-6 shrink-0 accent-primary"
+        className="size-5.5 shrink-0 accent-primary"
         checked={checked}
         onChange={onChange}
       />
@@ -347,12 +326,9 @@ function HouseGroupList({
     : groups;
 
   return (
-    <section
-      aria-label="난 묶음 목록"
-      className="flex min-h-0 flex-1 flex-col gap-2"
-    >
-      <div className="flex shrink-0 gap-2">
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-white px-3 focus-within:border-primary">
+    <section aria-label="난 묶음 목록" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 gap-2 border-b border-border px-3 py-2">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-sm border border-input bg-white px-3 focus-within:border-primary">
           <Search
             size={18}
             aria-hidden="true"
@@ -364,7 +340,7 @@ function HouseGroupList({
             onChange={(event) => setSearch(event.target.value)}
             aria-label="난 묶음 검색"
             placeholder="품종, 규격, 상태"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
         </label>
         <button
@@ -376,9 +352,9 @@ function HouseGroupList({
             multiSelection.toggleEnabled();
           }}
           className={cn(
-            "h-11 shrink-0 rounded-md border px-3 text-sm font-semibold",
+            "h-11 shrink-0 rounded-sm border px-3 text-[0.9375rem]",
             multiSelection.enabled
-              ? "border-primary bg-success-soft text-primary-strong"
+              ? "border-primary bg-accent font-semibold"
               : // Phones have nothing to do with a selection; keep only the way out of it.
                 "border-input bg-white max-md:hidden",
           )}
@@ -386,17 +362,17 @@ function HouseGroupList({
           다중 선택
         </button>
       </div>
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-2">
+      <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {loading ? (
-          <li role="status" className="py-6 text-center text-sm">
+          <li role="status" className="px-3 py-6 text-center text-[0.9375rem]">
             난 묶음을 불러오는 중입니다.
           </li>
         ) : error ? (
-          <li role="alert" className="py-6 text-center text-sm">
+          <li role="alert" className="px-3 py-6 text-center text-[0.9375rem]">
             {error}
           </li>
         ) : shown.length === 0 ? (
-          <li className="py-6 text-center text-sm text-muted-foreground">
+          <li className="px-3 py-6 text-center text-[0.9375rem] text-muted-foreground">
             표시할 난 묶음이 없습니다.
             {query ? (
               <span className="mt-1 block">
@@ -415,23 +391,21 @@ function HouseGroupList({
           shown.map((group) => {
             const checked = multiSelection.selectedIds.has(group.id);
             return (
-              <li key={group.id}>
+              <li key={group.id} className="border-b border-border-subtle">
                 <button
                   type="button"
                   aria-pressed={multiSelection.enabled ? checked : undefined}
                   onClick={() => onOpen(group)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-md border bg-white px-3.5 py-3 text-left",
-                    checked
-                      ? "border-2 border-primary bg-success-soft"
-                      : "border-border",
+                    "flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left active:bg-panel",
+                    checked && "bg-map-selected-soft",
                   )}
                 >
                   {multiSelection.enabled ? (
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "flex size-[22px] shrink-0 items-center justify-center rounded border-2",
+                        "flex size-5.5 shrink-0 items-center justify-center rounded-sm border",
                         checked
                           ? "border-primary bg-primary text-white"
                           : "border-input bg-white",
@@ -441,26 +415,21 @@ function HouseGroupList({
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-base font-bold">
-                        {group.varietyName}
-                      </span>
-                      <span className="shrink-0 text-sm font-bold tabular-nums">
-                        {group.quantity.toLocaleString("ko-KR")}
-                        <span className="text-xs font-medium text-muted-foreground">
-                          분
-                        </span>
-                      </span>
-                    </span>
-                    <span className="mt-1 flex items-center justify-between gap-2 text-xs text-foreground-subtle">
-                      <span className="truncate">
-                        {formatOrchidMeta(group) || "-"}
-                        {group.statusCategory === "NORMAL"
-                          ? ""
-                          : ` · ${group.status}`}
-                      </span>
-                      <span className="shrink-0">{placeLabel(group)}</span>
-                    </span>
+                    <PhoneRow
+                      title={group.varietyName}
+                      note={formatOrchidMeta(group)}
+                      status={
+                        group.statusCategory === "NORMAL" ? null : (
+                          <OrchidStatusBadge
+                            category={group.statusCategory}
+                            value={group.status}
+                          />
+                        )
+                      }
+                      sub={placeLabel(group)}
+                      value={group.quantity.toLocaleString("ko-KR")}
+                      unit="분"
+                    />
                   </span>
                 </button>
               </li>
@@ -474,25 +443,24 @@ function HouseGroupList({
 
 function HouseSummary({
   groups,
+  houseNumber,
   loading,
 }: {
   groups: OrchidGroup[];
+  houseNumber: number | undefined;
   loading: boolean;
 }) {
   const quantity = groups.reduce((sum, group) => sum + group.quantity, 0);
   return (
-    <footer className="flex shrink-0 items-center gap-3 rounded-md border border-border bg-white px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold tabular-nums">
-          {loading
-            ? "불러오는 중…"
-            : `${groups.length}개 · ${quantity.toLocaleString("ko-KR")}분`}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          난 묶음 추가·이동 배치·일괄 보정·삭제는 PC나 가로로 눕힌 태블릿에서 할
-          수 있습니다.
-        </p>
-      </div>
+    <footer className="shrink-0 border-t border-border px-3 pt-2.5 pb-3">
+      <p className="text-base font-semibold tabular-nums">
+        {loading
+          ? "불러오는 중…"
+          : `${houseNumber ?? ""}동 ${groups.length}개 · ${quantity.toLocaleString("ko-KR")}분`}
+      </p>
+      <p className="text-sm break-keep text-muted-foreground">
+        추가·이동·일괄 보정·삭제는 PC나 가로로 눕힌 태블릿에서 할 수 있습니다.
+      </p>
     </footer>
   );
 }
@@ -502,27 +470,27 @@ function MultiSelectionBar({ screen }: { screen: OrchidManagementScreen }) {
   const ids = groups.map((group) => group.id);
   const quantity = groups.reduce((sum, group) => sum + group.quantity, 0);
   return (
-    <footer className="shrink-0 rounded-md border border-border bg-white px-3 pt-2.5 pb-3 shadow-[0_-4px_16px_rgba(31,42,36,0.06)]">
-      <div className="mb-2 flex items-center justify-between text-sm">
-        <span className="font-bold tabular-nums">
+    <footer className="shrink-0 border-t border-border bg-white px-3 pt-2.5 pb-3">
+      <div className="mb-2 flex items-center justify-between text-base">
+        <span className="font-semibold tabular-nums">
           {groups.length}개 선택 · {quantity.toLocaleString("ko-KR")}분
         </span>
         <button
           type="button"
-          className="h-8 px-1 font-semibold text-primary-strong disabled:opacity-40"
+          className="-my-1.5 h-11 px-1 text-[0.9375rem] text-primary-strong disabled:opacity-40"
           disabled={groups.length === 0}
           onClick={screen.multiSelection.clear}
         >
           선택 해제
         </button>
       </div>
-      <p className="text-xs text-muted-foreground md:hidden">
+      <p className="text-sm text-muted-foreground md:hidden">
         작업 기록·자리 이동은 PC·태블릿에서 할 수 있습니다.
       </p>
       <div className="grid grid-cols-2 gap-2 max-md:hidden">
         <Button
           type="button"
-          className="h-12"
+          className="h-12 text-base"
           disabled={groups.length === 0}
           onClick={() => screen.openWorkRegistration(ids)}
         >
@@ -531,7 +499,7 @@ function MultiSelectionBar({ screen }: { screen: OrchidManagementScreen }) {
         <Button
           type="button"
           variant="outline"
-          className="h-12 border-primary text-primary-strong"
+          className="h-12 text-base"
           disabled={groups.length === 0}
           onClick={() => screen.openWorkRegistration(ids, "MOVEMENT")}
         >
@@ -579,62 +547,38 @@ function OrchidGroupSheet({
             {placeLabel(orchidGroup)}
             {orchidGroup.genus ? ` · ${orchidGroup.genus}` : ""}
           </DialogDescription>
-          <dl className="grid grid-cols-[1.35fr_1fr_1fr] gap-2">
-            {[
-              {
-                label: "수량",
-                value: `${orchidGroup.quantity.toLocaleString("ko-KR")}분`,
-                strong: true,
-              },
-              { label: "규격", value: orchidGroup.potSize ?? "-" },
-              {
-                label: "년생",
-                value: orchidGroup.ageYear ? `${orchidGroup.ageYear}년생` : "-",
-              },
-            ].map((metric) => (
-              <div
-                key={metric.label}
-                className={cn(
-                  "rounded-md px-3 py-2.5",
-                  metric.strong ? "bg-success-soft" : "bg-muted",
-                )}
-              >
-                <dt
-                  className={cn(
-                    "text-xs",
-                    metric.strong
-                      ? "text-primary-strong"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {metric.label}
-                </dt>
-                <dd
-                  className={cn(
-                    "text-lg font-bold whitespace-nowrap tabular-nums",
-                    metric.strong && "text-primary-strong",
-                  )}
-                >
-                  {metric.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <div className="@container -mx-4 border-b border-border [--pane-x:1rem]">
+            <DetailStats
+              items={[
+                {
+                  label: "수량",
+                  value: orchidGroup.quantity.toLocaleString("ko-KR"),
+                  unit: "분",
+                },
+                { label: "규격", value: orchidGroup.potSize ?? "-" },
+                {
+                  label: "년생",
+                  value: orchidGroup.ageYear ?? "-",
+                  unit: orchidGroup.ageYear ? "년생" : undefined,
+                },
+              ]}
+            />
+          </div>
           {orchidGroup.memo ? (
-            <p className="text-sm text-foreground-subtle">{orchidGroup.memo}</p>
+            <p className="text-[0.9375rem]">{orchidGroup.memo}</p>
           ) : null}
           <section aria-label="최근 작업">
-            <h3 className="mb-1 text-sm font-bold">최근 작업</h3>
+            <h3 className="mb-1 text-base font-semibold">최근 작업</h3>
             {orchidManagement.orchidGroupHistoryLoading ? (
               <p role="status" className="py-2 text-sm text-muted-foreground">
                 불러오는 중…
               </p>
             ) : history.length ? (
-              <ul className="divide-y divide-border border-y border-border">
+              <ul className="divide-y divide-border-subtle border-y border-border-subtle">
                 {history.map((item) => (
                   <li
                     key={`${item.sourceKind}-${item.workOperationId}`}
-                    className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                    className="flex items-center justify-between gap-3 py-2.5 text-[0.9375rem]"
                   >
                     <span className="min-w-0 truncate">
                       {item.title || item.workType}
@@ -665,7 +609,7 @@ function OrchidGroupSheet({
             <Button
               type="button"
               variant="outline"
-              className="h-12 border-primary text-base text-primary-strong"
+              className="h-12 text-base"
               onClick={() => {
                 onClose();
                 screen.openWorkRegistration([orchidGroup.id], "MOVEMENT");
@@ -674,7 +618,7 @@ function OrchidGroupSheet({
               자리 이동
             </Button>
           </div>
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-sm break-keep text-muted-foreground">
             <span className="md:hidden">
               작업 기록·자리 이동은 PC·태블릿에서 할 수 있습니다.{" "}
             </span>
