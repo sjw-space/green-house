@@ -56,7 +56,10 @@ test.beforeEach(async ({ request, context, page }) => {
   );
 });
 
-/** The options open right under (or over) their field, as wide as it, and are not cut off. */
+/** The narrowest list, so that a name and its genus fit on one line. */
+const LIST_WIDTH = 320;
+
+/** The options open right under (or over) their field, as wide as it or wider, and are not cut off. */
 async function expectMenuAtField(page: Page, input: Locator) {
   const menu = page.getByRole("listbox");
   if (!(await menu.isVisible())) await input.click();
@@ -68,7 +71,10 @@ async function expectMenuAtField(page: Page, input: Locator) {
     .boundingBox())!;
   const list = (await menu.boundingBox())!;
   expect(Math.abs(list.x - field.x)).toBeLessThan(3);
-  expect(Math.abs(list.width - field.width)).toBeLessThan(3);
+  expect(Math.abs(list.width - Math.max(field.width, LIST_WIDTH))).toBeLessThan(
+    3,
+  );
+  expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   const under = list.y - (field.y + field.height);
   const over = field.y - (list.y + list.height);
   expect(Math.max(under, over)).toBeGreaterThanOrEqual(0);
