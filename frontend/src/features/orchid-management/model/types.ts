@@ -1,6 +1,5 @@
 import type { components } from "@/shared/api/generated/openapi";
 import type {
-  BedZone,
   OrchidManagementBedOrderItem,
   OrchidManagementViewport,
   OrchidGroup,
@@ -96,14 +95,6 @@ export type MutationPayload = {
 export type OrchidGroupBatchUpdateItem = {
   orchidGroupId: number;
   update: MutationPayload;
-};
-
-export type WorkOperationCorrectionAdjustment = {
-  orchidGroupId: number;
-  beforeQuantity: number;
-  afterQuantity: number;
-  beforeStatus: string;
-  afterStatus: string;
 };
 
 export type WorkOperationCorrectionItem = NonNullable<
@@ -231,10 +222,4 @@ export type OrchidManagementMapProps = {
   initialSelectedPhysicalBedId?: number | null;
   initialSelectedBedZoneId?: number | null;
   initialSearchFilters?: OrchidManagementSearchState;
-};
-
-export type OrchidMutationContext = {
-  selectedOrchidGroup: OrchidGroup | null;
-  selectedBedZone: BedZone | null;
-  resolvedZone: BedZone | null;
 };

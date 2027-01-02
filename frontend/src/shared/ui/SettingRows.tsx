@@ -1,24 +1,18 @@
 import type { ReactNode } from "react";
-import { cn } from "@/shared/lib/cn";
 
 /** One setting page: its name and what it is for, then its rows. Phones have the name in the top line. */
 export function SettingSection({
-  aside,
   children,
-  className,
   description,
   title,
 }: {
-  /** At the right end of the title, on wide screens only. */
-  aside?: ReactNode;
   children: ReactNode;
-  className?: string;
   description?: ReactNode;
   title: string;
 }) {
   return (
-    <section className={cn("shrink-0", className)}>
-      <SettingTitle aside={aside} description={description} title={title} />
+    <section className="shrink-0">
+      <SettingTitle description={description} title={title} />
       <div className="lg:border-t lg:border-border-strong lg:px-5">
         {children}
       </div>
@@ -32,6 +26,7 @@ export function SettingTitle({
   description,
   title,
 }: {
+  /** At the right end of the title, on wide screens only. */
   aside?: ReactNode;
   description?: ReactNode;
   title: string;

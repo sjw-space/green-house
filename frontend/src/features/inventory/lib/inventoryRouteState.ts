@@ -20,8 +20,6 @@ export type SearchParamReader = {
   get(name: string): string | null;
 };
 
-export type ServerSearchParams = Record<string, string | string[] | undefined>;
-
 const INBOUND_TYPES: InboundType[] = [
   "FLASK_SEEDLING",
   "POTTED_SEEDLING",

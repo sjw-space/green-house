@@ -151,8 +151,6 @@ export function ListFilterToolbar({
                   "max-lg:bg-secondary max-lg:text-primary-strong",
               )}
               disabled={loading}
-              iconOnly
-              label="검색"
             />
           </form>
         ) : (

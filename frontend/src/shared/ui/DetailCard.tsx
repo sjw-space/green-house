@@ -380,7 +380,6 @@ export function DetailFooterMeta({ items }: { items: ReactNode[] }) {
 type DetailActionTone = "default" | "primary" | "danger";
 
 type DetailActionButtonProps = {
-  "aria-expanded"?: boolean;
   children: ReactNode;
   className?: string;
   disabled?: boolean;
@@ -390,7 +389,6 @@ type DetailActionButtonProps = {
 };
 
 export function DetailActionButton({
-  "aria-expanded": ariaExpanded,
   children,
   className: extraClassName = "",
   disabled = false,
@@ -415,7 +413,6 @@ export function DetailActionButton({
     <button
       className={className}
       type="button"
-      aria-expanded={ariaExpanded}
       disabled={disabled}
       onClick={onClick}
     >

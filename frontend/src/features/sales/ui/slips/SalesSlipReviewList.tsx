@@ -85,8 +85,6 @@ export function SalesSlipReviewList({
   actions,
   active,
   onActivate,
-  followsForm = false,
-  className,
 }: {
   form: SalesSlipForm;
   disabled: boolean;
@@ -94,20 +92,17 @@ export function SalesSlipReviewList({
   /** The target being looked at. */
   active: string | null;
   onActivate: (target: string | null) => void;
-  /** Beside the form: settling one line also brings the field of the next into view. */
-  followsForm?: boolean;
-  className?: string;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const entries = salesReviewEntries(form);
 
   // Reaching a field in the form shows its line here.
   useEffect(() => {
-    if (followsForm && active)
+    if (active)
       listRef.current
         ?.querySelector("[data-active]")
         ?.scrollIntoView({ block: "nearest" });
-  }, [active, followsForm]);
+  }, [active]);
 
   if (!entries.length) return null;
 
@@ -117,15 +112,16 @@ export function SalesSlipReviewList({
     action();
     onActivate(next?.target ?? null);
     if (!next) return;
-    if (followsForm) showField(next.target, false);
+    // Also brings the field of the next into view.
+    showField(next.target, false);
     // The pressed button goes away with its line.
     listRef.current?.children[entries.indexOf(next)]
       ?.querySelector<HTMLElement>("[data-settle]")
-      ?.focus({ preventScroll: !followsForm });
+      ?.focus();
   }
 
   return (
-    <ul ref={listRef} aria-label="확인할 항목" className={className}>
+    <ul ref={listRef} aria-label="확인할 항목">
       {entries.map((entry) => {
         const current = active != null && entry.target === active;
         const text = (

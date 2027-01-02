@@ -12,10 +12,8 @@ import { WorkExecutionDialog } from "./WorkExecutionDialog";
 
 export function WorkOperationDetailPanel({
   actions,
-  emptyMessage,
 }: {
   actions: WorkOperationActions;
-  emptyMessage: string;
 }) {
   const housesQuery = useQuery({
     ...workHousesQueryOptions(),
@@ -55,7 +53,7 @@ export function WorkOperationDetailPanel({
         ) : actions.detailLoading ? (
           <DetailEmpty>작업 상세를 불러오는 중입니다.</DetailEmpty>
         ) : (
-          <DetailEmpty>{emptyMessage}</DetailEmpty>
+          <DetailEmpty>상세를 확인할 작업을 선택하세요.</DetailEmpty>
         )}
       </div>
 

@@ -149,17 +149,6 @@ function clampCell(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-export function findFirstOrchidGroup(house: House): OrchidGroup | null {
-  for (const bed of house.physicalBeds) {
-    for (const zone of bed.bedZones) {
-      if (zone.orchidGroups[0]) {
-        return zone.orchidGroups[0];
-      }
-    }
-  }
-  return null;
-}
-
 export function findOrchidGroup(
   house: House,
   orchidGroupId: number,
@@ -196,14 +185,6 @@ export function findPhysicalBed(
   physicalBedId: number,
 ): PhysicalBed | null {
   return house.physicalBeds.find((bed) => bed.id === physicalBedId) ?? null;
-}
-
-export function findFirstBedZoneInPhysicalBed(
-  house: House,
-  physicalBedId: number,
-): BedZone | null {
-  const bed = house.physicalBeds.find((item) => item.id === physicalBedId);
-  return bed?.bedZones[0] ?? null;
 }
 
 export function findFirstAvailableSingleSlot(

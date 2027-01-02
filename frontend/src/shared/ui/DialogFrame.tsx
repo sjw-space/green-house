@@ -179,7 +179,6 @@ export function DialogWindow({
             }
           : { phoneSheet: { title } })}
         {...(context || description ? {} : { "aria-describedby": undefined })}
-        showCloseButton={false}
         onInteractOutside={
           holdOpen ? (event) => event.preventDefault() : undefined
         }
@@ -334,7 +333,6 @@ export function DialogFootBar({
         </p>
       ) : null}
       <DialogActions
-        flush
         className={cn(
           "flex shrink-0 items-center justify-end gap-1.5 border-t border-border px-4 py-2 max-lg:border-border! max-lg:px-3! max-lg:pt-2.5! lg:[&>button:last-child]:ml-1.5",
           note && "max-lg:border-t-0! max-lg:pt-2!",

@@ -118,8 +118,6 @@ export type House = {
 
 export type FarmZoomLevel = "FARM" | "HOUSE" | "PHYSICAL_BED" | "BED_ZONE";
 
-export type OrchidManagementViewMode = "REAL_DIRECTION" | "ROTATED" | "BY_BED";
-
 export type FarmStatusTargetType = NonNullable<
   ApiSchemas["FarmStatusOrchidGroupListResponse"]["targetType"]
 >;
@@ -595,20 +593,6 @@ export type SalesSlipListItem = Omit<
 >;
 
 export type SalesSlipPage = Page<SalesSlipListItem>;
-
-export type AuctionShipmentOption = {
-  id: number;
-  shipmentDate: string;
-  auctionHouseId: number;
-  auctionMarket: string;
-  lots: Array<{
-    id: number;
-    itemName: string;
-    varietyName: string;
-    shipmentGrade: string | null;
-    shippedQuantity: number;
-  }>;
-};
 
 export type AuctionLotStatus = NonNullable<
   ApiSchemas["AuctionStatusHistoryResponse"]["newStatus"]

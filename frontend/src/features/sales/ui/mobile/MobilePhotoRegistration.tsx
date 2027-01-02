@@ -71,7 +71,6 @@ export function MobilePhotoRegistration({
       }}
     >
       <DialogContent
-        showCloseButton={false}
         overlayClassName="bg-transparent"
         className="bg-white text-foreground"
         phoneScreen={

@@ -123,7 +123,6 @@ export function PhotoRegistrationList({
                 entry={entry}
                 active={activeReview}
                 onActivate={onActivateReview}
-                followsForm
               />
             ) : null}
           </div>

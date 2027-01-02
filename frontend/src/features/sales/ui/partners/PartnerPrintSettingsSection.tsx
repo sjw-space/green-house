@@ -25,14 +25,12 @@ import { Input } from "@/shared/ui/primitives/input";
 
 export function PartnerPrintSettingsSection({
   partner,
-  embedded = false,
   mode = "read",
   action,
   onSaved,
   onCancel,
 }: {
   partner: BusinessPartner | null;
-  embedded?: boolean;
   mode?: "read" | "edit";
   /** A button next to the name of the section. */
   action?: ReactNode;
@@ -73,38 +71,12 @@ export function PartnerPrintSettingsSection({
     };
   }, [partner]);
 
-  if (!partner) {
-    if (embedded) return null;
-
-    return (
-      <section className="rounded-md border border-[#d7ddd4] bg-white p-8 text-center text-sm text-muted-foreground">
-        인쇄 설정을 확인할 거래처를 선택하세요.
-      </section>
-    );
-  }
-
-  const contentClass = embedded ? "" : "p-4";
-  const rootClass = embedded
-    ? "space-y-0"
-    : "rounded-md border border-[#d7ddd4] bg-white shadow-sm";
+  if (!partner) return null;
 
   return (
-    <section className={rootClass}>
-      <div
-        className={`flex items-center justify-between gap-3 ${contentClass}`}
-      >
-        <div>
-          {embedded ? (
-            <h3 className="text-sm font-semibold max-lg:text-base">
-              인쇄 설정
-            </h3>
-          ) : (
-            <>
-              <p className="text-xs font-semibold text-[#3d6f91]">인쇄 설정</p>
-              <h3 className="mt-0.5 text-base font-bold">{partner.name}</h3>
-            </>
-          )}
-        </div>
+    <section>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold max-lg:text-base">인쇄 설정</h3>
         {action}
       </div>
 
@@ -120,11 +92,7 @@ export function PartnerPrintSettingsSection({
       )}
 
       {message ? (
-        <p
-          className={`${embedded ? "mt-3" : "mx-4 mb-4"} text-sm text-foreground-subtle`}
-        >
-          {message}
-        </p>
+        <p className="mt-3 text-sm text-foreground-subtle">{message}</p>
       ) : null}
 
       {mode === "edit" ? (

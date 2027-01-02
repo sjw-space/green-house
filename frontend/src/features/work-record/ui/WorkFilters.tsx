@@ -110,7 +110,6 @@ export function WorkFilters({
       {showPeriod ? (
         <FilterDateRange
           from={filters.from}
-          layout="row"
           to={filters.to}
           onFromChange={(from) => onChange("from", from)}
           onToChange={(to) => onChange("to", to)}
@@ -118,7 +117,6 @@ export function WorkFilters({
       ) : null}
       <FilterSelect
         label="작업 상태"
-        layout="row"
         value={filters.status}
         onChange={(status) =>
           onChange("status", status as WorkOperationStatus | "")

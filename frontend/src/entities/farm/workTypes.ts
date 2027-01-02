@@ -74,10 +74,6 @@ const TEMPLATE_CONFIG: Record<WorkTypeTemplate, WorkTypeTemplateConfig> = {
   },
 };
 
-export const WORK_TYPE_TEMPLATES = Object.keys(
-  TEMPLATE_CONFIG,
-) as WorkTypeTemplate[];
-
 const DEFAULT_FIELD_LABELS: Record<WorkRecordField, string> = {
   materialName: "자재명",
   dilutionRatio: "희석 배수",
@@ -109,21 +105,8 @@ export function isVisibleWorkRecordField(
   return getWorkTypeTemplateConfig(template).fields.includes(field);
 }
 
-export function getManualWorkTypes(workTypes: WorkType[]) {
-  return workTypes.filter(
-    (workType) =>
-      workType.active &&
-      workType.workflow === "GENERIC" &&
-      workType.registrationModes.includes("RECORD"),
-  );
-}
-
 export function getSchedulableWorkTypes(workTypes: WorkType[]) {
   return workTypes.filter(
     (workType) => workType.active && workType.registrationModes.length > 0,
   );
-}
-
-export function findWorkType(workTypes: WorkType[], workTypeId: number | null) {
-  return workTypes.find((workType) => workType.id === workTypeId) ?? null;
 }

@@ -240,7 +240,6 @@ export function FarmGroupSelectionDialog({
       >
         <DialogContent
           onEscapeKeyDown={(event) => event.stopPropagation()}
-          showCloseButton={false}
           className="flex h-[min(calc(100dvh-1rem),51rem)] w-[calc(100%-2rem)] max-w-7xl flex-col overflow-hidden rounded-sm border border-input bg-white max-lg:[&_input]:text-base max-lg:[&_select]:text-base"
           phoneScreen={{
             title,
@@ -350,10 +349,7 @@ export function FarmGroupSelectionDialog({
                 {selectedZoneCount}개 구역에서 선택
               </span>
             </p>
-            <DialogActions
-              flush
-              className="flex flex-1 items-center gap-1.5 max-lg:border-t-0! max-lg:px-3! max-lg:pt-2! lg:[&>button:first-child]:mr-auto lg:[&>button:last-child]:ml-1.5"
-            >
+            <DialogActions className="flex flex-1 items-center gap-1.5 max-lg:border-t-0! max-lg:px-3! max-lg:pt-2! lg:[&>button:first-child]:mr-auto lg:[&>button:last-child]:ml-1.5">
               <Button
                 variant="outline"
                 disabled={selectedIds.size === 0}

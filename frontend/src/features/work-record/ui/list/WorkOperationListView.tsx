@@ -168,10 +168,7 @@ export function WorkOperationListView({
             ) : null}
           </div>
 
-          <WorkOperationDetailPanel
-            actions={actions}
-            emptyMessage="상세를 확인할 작업을 선택하세요."
-          />
+          <WorkOperationDetailPanel actions={actions} />
         </TabSplit>
       </TabLayout>
     </>

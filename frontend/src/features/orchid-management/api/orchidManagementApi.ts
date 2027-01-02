@@ -26,10 +26,6 @@ export function getOrchidGroupLineage(orchidGroupId: number) {
   );
 }
 
-export function getOrchidManagementHouses(): Promise<House[]> {
-  return fetchApi<House[]>("/houses");
-}
-
 export type StockCountContext =
   import("@/shared/api/generated/openapi").components["schemas"]["OrchidStockCountContext"];
 export type StockCountRequest =
@@ -246,10 +242,6 @@ export async function searchOrchidVarieties(
     defaultPotSize: item.defaultPotSize,
     active: item.active,
   }));
-}
-
-export function getHouse(houseId: number) {
-  return fetchApi<House>(`/houses/${houseId}`);
 }
 
 export function getWorkHistory(

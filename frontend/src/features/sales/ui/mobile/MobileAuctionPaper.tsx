@@ -41,7 +41,6 @@ export function MobileAuctionPaper({
       }}
     >
       <DialogContent
-        showCloseButton={false}
         overlayClassName="bg-transparent"
         phoneScreen={{
           title: (

@@ -98,14 +98,12 @@ export function SalesFilters({
       onSearch={onSearch}
     >
       <FilterDateRange
-        layout="row"
         from={filters.from}
         to={filters.to}
         onFromChange={(value) => onChange("from", value)}
         onToChange={(value) => onChange("to", value)}
       />
       <FilterSelect
-        layout="row"
         label="판매 유형"
         value={filters.salesType}
         onChange={(value) =>
@@ -127,7 +125,6 @@ export function SalesFilters({
         onChange={(value) => onChange("partnerId", value)}
       />
       <FilterSelect
-        layout="row"
         label="출고·출하"
         value={filters.salesStatus}
         onChange={(value) => onChange("salesStatus", value)}

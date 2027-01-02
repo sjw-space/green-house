@@ -14,11 +14,10 @@ import {
   type CellRange,
 } from "@/entities/farm/model/cellRange";
 import { useFarmBedViewportCache } from "@/entities/farm/model/useFarmBedViewportCache";
-import { ChevronRight, MapPin } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { useMobileLayout } from "@/shared/lib/useMobileLayout";
-import { useInCard } from "@/shared/ui/CardFields";
 import {
   DialogTitleBar,
   phoneScreenBarClassName,
@@ -47,101 +46,78 @@ type ResolvedZone = {
 };
 
 export function FarmPlacementField({
-  className,
   buttonPlaceholder = "칸 선택",
   dialogDescription = "구역을 고른 뒤 차지할 시작 칸과 끝 칸을 지정하세요.",
   dialogTitle = "배치 칸 선택",
-  excludeOrchidGroupId = null,
   excludeOrchidGroupIds = [],
   fieldLabel = "배치 칸",
   hiddenOrchidGroupIds = [],
   hint,
   houses,
   referencePlacements = [],
-  submitLabel = "선택 완료",
   value,
   onChange,
 }: {
-  className?: string;
   buttonPlaceholder?: string;
   dialogDescription?: string;
   dialogTitle?: string;
-  excludeOrchidGroupId?: number | null;
   excludeOrchidGroupIds?: number[];
   fieldLabel?: string;
   hiddenOrchidGroupIds?: number[];
   hint?: string;
   houses: House[];
   referencePlacements?: FarmPlacementReference[];
-  submitLabel?: string;
   value: FarmPlacementSelection | null;
   onChange: (value: FarmPlacementSelection) => void;
 }) {
   const markEntered = useMarkEntered();
-  const inCard = useInCard();
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <FormField className={className} label={fieldLabel} hint={hint}>
-        {inCard ? (
-          // One button over the whole line. What looks like a button in it is only its look.
-          <button
-            data-control
-            className="group/pick flex w-full cursor-pointer items-center gap-2 text-left outline-none"
-            type="button"
-            onClick={() => setOpen(true)}
+      <FormField label={fieldLabel} hint={hint}>
+        {/* One button over the whole line. What looks like a button in it is only its look. */}
+        <button
+          data-control
+          className="group/pick flex w-full cursor-pointer items-center gap-2 text-left outline-none"
+          type="button"
+          onClick={() => setOpen(true)}
+        >
+          <span
+            className={cn("min-w-0 flex-1 truncate", !value && "text-label")}
           >
-            <span
-              className={cn("min-w-0 flex-1 truncate", !value && "text-label")}
-            >
-              {value?.label ?? (
-                <>
-                  <span className="max-lg:hidden">아직 없음</span>
-                  <span className="lg:hidden">{buttonPlaceholder}</span>
-                </>
-              )}
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                "-mr-2.25 group-hover/pick:bg-panel max-lg:hidden",
-              )}
-            >
-              {value ? "칸 바꾸기" : "칸 선택"}
-            </span>
-            <ChevronRight
-              aria-hidden="true"
-              className="size-4.5 shrink-0 text-foreground-subtle lg:hidden"
-            />
-          </button>
-        ) : (
-          <button
-            data-control
-            className="flex h-10 w-full items-center justify-between gap-2 rounded-sm border border-input bg-white px-3 text-left text-sm text-foreground transition outline-none hover:border-primary focus:border-primary focus:ring-1 focus:ring-primary"
-            type="button"
-            onClick={() => setOpen(true)}
+            {value?.label ?? (
+              <>
+                <span className="max-lg:hidden">아직 없음</span>
+                <span className="lg:hidden">{buttonPlaceholder}</span>
+              </>
+            )}
+          </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "-mr-2.25 group-hover/pick:bg-panel max-lg:hidden",
+            )}
           >
-            <span className={value ? "" : "text-muted-foreground"}>
-              {value?.label ?? buttonPlaceholder}
-            </span>
-            <MapPin className="h-4 w-4 shrink-0 text-primary" />
-          </button>
-        )}
+            {value ? "칸 바꾸기" : "칸 선택"}
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4.5 shrink-0 text-foreground-subtle lg:hidden"
+          />
+        </button>
       </FormField>
 
       {open ? (
         <FarmPlacementPickerDialog
           dialogDescription={dialogDescription}
           dialogTitle={dialogTitle}
-          excludeOrchidGroupId={excludeOrchidGroupId}
           excludeOrchidGroupIds={excludeOrchidGroupIds}
           hiddenOrchidGroupIds={hiddenOrchidGroupIds}
           houses={houses}
           initialValue={value}
           referencePlacements={referencePlacements}
-          submitLabel={submitLabel}
           onClose={() => setOpen(false)}
           onSelect={(nextValue) => {
             markEntered();
@@ -154,30 +130,24 @@ export function FarmPlacementField({
   );
 }
 
-export function FarmPlacementPickerDialog({
-  dialogDescription = "구역을 고른 뒤 차지할 시작 칸과 끝 칸을 지정하세요.",
-  dialogTitle = "배치 칸 선택",
-  excludeOrchidGroupId = null,
-  excludeOrchidGroupIds = [],
-  hiddenOrchidGroupIds = [],
+function FarmPlacementPickerDialog({
+  dialogDescription,
+  dialogTitle,
+  excludeOrchidGroupIds,
+  hiddenOrchidGroupIds,
   houses,
   initialValue,
-  referencePlacements = [],
-  submitDisabled = false,
-  submitLabel = "선택 완료",
+  referencePlacements,
   onClose,
   onSelect,
 }: {
-  dialogDescription?: string;
-  dialogTitle?: string;
-  excludeOrchidGroupId?: number | null;
-  excludeOrchidGroupIds?: number[];
-  hiddenOrchidGroupIds?: number[];
+  dialogDescription: string;
+  dialogTitle: string;
+  excludeOrchidGroupIds: number[];
+  hiddenOrchidGroupIds: number[];
   houses: House[];
   initialValue: FarmPlacementSelection | null;
-  referencePlacements?: FarmPlacementReference[];
-  submitDisabled?: boolean;
-  submitLabel?: string;
+  referencePlacements: FarmPlacementReference[];
   onClose: () => void;
   onSelect: (value: FarmPlacementSelection) => void;
 }) {
@@ -186,13 +156,7 @@ export function FarmPlacementPickerDialog({
   const mobile = useMobileLayout() === true;
   // Phones show one bed: start at the bed of the orchid group being placed.
   const sourceZoneId = mobile
-    ? findSourceZoneId(
-        zones,
-        excludeOrchidGroupId == null
-          ? excludeOrchidGroupIds
-          : [excludeOrchidGroupId, ...excludeOrchidGroupIds],
-        referencePlacements,
-      )
+    ? findSourceZoneId(zones, excludeOrchidGroupIds, referencePlacements)
     : null;
   const [initialBedZoneId] = useState(
     initialValue?.bedZoneId ?? sourceZoneId ?? fallbackZoneId,
@@ -216,12 +180,8 @@ export function FarmPlacementPickerDialog({
     ? buildCellSet(normalizedStart, normalizedEnd)
     : new Set<number>();
   const referenceOrchidGroupIds = useMemo(
-    () =>
-      new Set([
-        ...excludeOrchidGroupIds,
-        ...(excludeOrchidGroupId == null ? [] : [excludeOrchidGroupId]),
-      ]),
-    [excludeOrchidGroupId, excludeOrchidGroupIds],
+    () => new Set(excludeOrchidGroupIds),
+    [excludeOrchidGroupIds],
   );
   const occupancyExcludedOrchidGroupIds = useMemo(
     () => new Set([...referenceOrchidGroupIds, ...hiddenOrchidGroupIds]),
@@ -308,7 +268,6 @@ export function FarmPlacementPickerDialog({
       <DialogContent
         className="flex max-h-[calc(100dvh-1rem)] max-w-7xl flex-col overflow-hidden rounded-sm border border-input bg-white"
         phoneScreen={{ title: dialogTitle, className: phoneScreenBarClassName }}
-        showCloseButton={false}
       >
         {/* Phones have the title in the top line, and give the space of the sentence to the bed. */}
         <div className="shrink-0 max-lg:hidden">
@@ -363,7 +322,6 @@ export function FarmPlacementPickerDialog({
             <FarmPlacementBedCarousel
               carousel={carousel}
               overlapping={hasOverlap}
-              excludeOrchidGroupId={excludeOrchidGroupId}
               excludeOrchidGroupIds={excludeOrchidGroupIds}
               hiddenOrchidGroupIds={hiddenOrchidGroupIds}
               bedOrder={bedOrder}
@@ -405,10 +363,7 @@ export function FarmPlacementPickerDialog({
               </span>
             ) : null}
           </p>
-          <DialogActions
-            flush
-            className="flex items-center gap-1.5 max-lg:border-t-0! max-lg:px-3! max-lg:pt-2! lg:[&>button:last-child]:ml-1.5"
-          >
+          <DialogActions className="flex items-center gap-1.5 max-lg:border-t-0! max-lg:px-3! max-lg:pt-2! lg:[&>button:last-child]:ml-1.5">
             <Button
               variant="outline"
               className="max-lg:hidden"
@@ -418,10 +373,10 @@ export function FarmPlacementPickerDialog({
               취소
             </Button>
             <Button
-              disabled={!selected || !chosen || hasOverlap || submitDisabled}
+              disabled={!selected || !chosen || hasOverlap}
               type="button"
               onClick={() => {
-                if (!selected || hasOverlap || submitDisabled) return;
+                if (!selected || hasOverlap) return;
                 onSelect({
                   bedZoneId: selected.zone.id,
                   startCell: normalizedStart,
@@ -432,7 +387,7 @@ export function FarmPlacementPickerDialog({
                 });
               }}
             >
-              {submitLabel}
+              선택 완료
             </Button>
           </DialogActions>
         </div>

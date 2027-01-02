@@ -63,26 +63,17 @@ export function BlockerCards({
 
 export function ReasonField({
   label: name,
-  hint,
   required = true,
-  className,
   value,
   onChange,
 }: {
   label: string;
-  hint?: string;
   required?: boolean;
-  className?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <FormField
-      className={className}
-      label={name}
-      hint={hint}
-      required={required}
-    >
+    <FormField label={name} required={required}>
       <Input
         required={required}
         maxLength={500}

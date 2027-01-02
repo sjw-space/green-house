@@ -72,7 +72,6 @@ export function InboundFilters({
       onSearch={onSearch}
     >
       <FilterSelect
-        layout="row"
         label="입고 유형"
         value={filters.inboundType}
         onChange={(value) =>
@@ -87,7 +86,6 @@ export function InboundFilters({
         ))}
       </FilterSelect>
       <FilterSelect
-        layout="row"
         label="상태"
         value={filters.status}
         onChange={(value) =>

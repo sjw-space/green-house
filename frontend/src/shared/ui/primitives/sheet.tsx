@@ -15,12 +15,10 @@ import { DialogTitle, PhoneSheetBar, useOutsidePress } from "./dialog";
 function SheetContent({
   children,
   className,
-  overlayClassName,
   title,
   onInteractOutside,
   ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.Content>, "title"> & {
-  overlayClassName?: string;
   title: React.ReactNode;
 }) {
   const handleInteractOutside = useOutsidePress(onInteractOutside);
@@ -28,10 +26,7 @@ function SheetContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="sheet-overlay"
-        className={cn(
-          "fixed inset-0 z-[1000] bg-[#0a1810]/45",
-          overlayClassName,
-        )}
+        className="fixed inset-0 z-[1000] bg-[#0a1810]/45"
       />
       <DialogPrimitive.Content
         data-slot="sheet-content"

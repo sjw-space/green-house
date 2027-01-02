@@ -38,12 +38,10 @@ function VarietyMenu({
 
 export default function VarietySearchSelect({
   disabled = false,
-  labelHidden = false,
   selectedVariety,
   onSelect,
 }: {
   disabled?: boolean;
-  labelHidden?: boolean;
   selectedVariety: VarietyOption | null;
   onSelect: (value: VarietyOption) => void;
 }) {
@@ -72,11 +70,7 @@ export default function VarietySearchSelect({
 
   return (
     <label className="block">
-      <span
-        className={labelHidden ? "sr-only" : "mb-1 block text-meta text-label"}
-      >
-        품종
-      </span>
+      <span className="sr-only">품종</span>
       <AsyncSelect<VarietySelectOption, false>
         cacheOptions
         components={{ Menu: VarietyMenu }}

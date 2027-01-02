@@ -106,7 +106,6 @@ export function MobileNavigation({
       </header>
 
       <DialogContent
-        showCloseButton={false}
         overlayClassName="bg-[#0a1810]/50 lg:hidden"
         className="right-auto m-0 flex h-auto w-[min(18.5rem,85vw)] flex-col bg-[#003b1f] px-2.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[4px_0_24px_rgba(0,0,0,0.25)] lg:hidden"
         aria-describedby={undefined}

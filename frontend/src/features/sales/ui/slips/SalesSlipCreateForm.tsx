@@ -522,7 +522,6 @@ export function SalesSlipCreateForm({
       }}
     >
       <DialogContent
-        showCloseButton={false}
         aria-describedby={undefined}
         phoneScreen={
           editing

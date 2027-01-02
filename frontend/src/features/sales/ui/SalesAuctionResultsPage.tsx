@@ -484,7 +484,6 @@ export function SalesAuctionResultsPage() {
                   }
                 >
                   <FilterDateRange
-                    layout="row"
                     from={groupList.filters.from}
                     to={groupList.filters.to}
                     onFromChange={(value) =>

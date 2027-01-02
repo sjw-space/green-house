@@ -129,18 +129,16 @@ export function AddRowButton({ onClick }: { onClick: () => void }) {
 
 export function DeleteRowButton({
   label,
-  className,
   onClick,
 }: {
   label: string;
-  className?: string;
   onClick: () => void;
 }) {
   return (
     <Button
       type="button"
       variant="outline"
-      className={cn("size-8 px-0", className)}
+      className="size-8 px-0"
       aria-label={label}
       title="삭제"
       onClick={onClick}

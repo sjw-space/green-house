@@ -40,17 +40,6 @@ export function toBusinessPartnerForm(
   };
 }
 
-export function createEmptySalesAllocation(): SalesAllocationForm {
-  return {
-    orchidGroupId: "",
-    varietyName: "",
-    genus: "",
-    locationLabel: "",
-    availableQuantity: 0,
-    quantity: "1",
-  };
-}
-
 export function createEmptySalesItem(): SalesItemForm {
   return {
     varietyId: "",

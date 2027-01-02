@@ -350,10 +350,7 @@ export function PhotoReviewList({
 }: {
   screen: PhotoRegistrationScreen;
   entry: PhotoEntry;
-} & Pick<
-  ComponentProps<typeof SalesSlipReviewList>,
-  "active" | "onActivate" | "followsForm" | "className"
->) {
+} & Pick<ComponentProps<typeof SalesSlipReviewList>, "active" | "onActivate">) {
   const { photos } = screen;
   if (!entry.parentId || entry.save === "saved") return null;
   return (

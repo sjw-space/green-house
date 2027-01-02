@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import Select from "react-select";
 import {
-  ReviewField,
+  ReviewReason,
   ReviewSelectInput,
   type InputReview,
 } from "../common/InputReview";
@@ -90,8 +90,8 @@ export function SalesRecordedVarietySelect({
   disabled: boolean;
   onSelect: (variety: Pick<VarietyOption, "id" | "name" | "genus">) => void;
   review?: InputReview;
-  /** In a table cell: fills the cell, and this name is only read out. */
-  compactLabel?: string;
+  /** It fills its cell, so this name is only read out. */
+  compactLabel: string;
   /** To leave the genus to the title where there is no room. */
   genusClassName?: string;
   /** Registered names close to the one read from the photo. */
@@ -195,35 +195,14 @@ export function SalesRecordedVarietySelect({
         genus,
       })
     : null;
-  const hint = compactLabel ? null : slipVarietyTexts(name, genus)?.hint;
   const listError = query.isError || slipQuery.isError;
   const listLoading = query.isFetching || slipQuery.isFetching;
 
   return (
-    <ReviewField
-      id={`${id}-review`}
-      review={review}
-      inCell={compactLabel != null}
-      className={
-        compactLabel
-          ? "min-w-0"
-          : "w-1/2 min-w-0 shrink-0 space-y-1 max-sm:w-full"
-      }
-    >
+    <div className="min-w-0">
       <div data-select-field="" className="space-y-1">
-        <label
-          htmlFor={id}
-          className={
-            compactLabel
-              ? "sr-only"
-              : "block text-sm font-semibold text-[#435047]"
-          }
-        >
-          {compactLabel ?? (
-            <>
-              품종명 / 속 <span className="text-red-600">*</span>
-            </>
-          )}
+        <label htmlFor={id} className="sr-only">
+          {compactLabel}
         </label>
         <Select<Option, false>
           components={{
@@ -232,7 +211,7 @@ export function SalesRecordedVarietySelect({
             MenuList: PinnedGroupMenuList,
           }}
           inputId={id}
-          aria-describedby={`${id}-review ${id}-hint`}
+          aria-describedby={review ? `${id}-review` : undefined}
           instanceId={id}
           inputValue={keyword}
           value={selected}
@@ -248,10 +227,8 @@ export function SalesRecordedVarietySelect({
                 />
               );
             const note = slipVarietyTexts(option.name, option.genus)?.note;
-            return note && !(compactLabel && context === "value") ? (
-              <span
-                className={`flex items-baseline gap-2 ${context === "menu" ? "justify-between" : ""}`}
-              >
+            return note && context === "menu" ? (
+              <span className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 truncate">{option.label}</span>{" "}
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {note}
@@ -278,9 +255,6 @@ export function SalesRecordedVarietySelect({
               ...base,
               minHeight: 40,
               borderColor: review ? "#d97706" : "#cfd8cc",
-              // In a table the whole cell is marked.
-              backgroundColor:
-                review && !compactLabel ? "#fffbeb" : base.backgroundColor,
               borderRadius: 6,
             }),
             menu: (base) => ({ ...base, zIndex: 1300 }),
@@ -315,13 +289,6 @@ export function SalesRecordedVarietySelect({
           }}
         />
       </div>
-      <p
-        id={`${id}-hint`}
-        hidden={!hint}
-        className="text-[13px] text-muted-foreground"
-      >
-        {hint}
-      </p>
       {register.isError ? (
         <p role="alert" className="text-xs text-[#9b341e]">
           {register.error.message} 다시 골라 주세요.
@@ -343,6 +310,7 @@ export function SalesRecordedVarietySelect({
           </button>
         </p>
       ) : null}
-    </ReviewField>
+      <ReviewReason id={`${id}-review`} review={review} />
+    </div>
   );
 }

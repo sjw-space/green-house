@@ -117,7 +117,6 @@ export function PaymentAllocationPanels({
       id: "select",
       header: "선택",
       size: 45,
-      enableSorting: false,
       meta: { hideable: false },
       cell: ({ row }) => (
         <input

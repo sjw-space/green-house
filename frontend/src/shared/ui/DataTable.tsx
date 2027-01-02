@@ -11,10 +11,9 @@ import {
   type ColumnSizingState,
   type Header,
   type Row,
-  type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { scrollToMiddle } from "@/shared/lib/scrollToMiddle";
 import { PaginationControls } from "@/shared/ui/PaginationControls";
@@ -33,18 +32,8 @@ export type DataTableToolbar =
   | ReactNode
   | ((columnSettings: ReactNode) => ReactNode);
 
-/** headerToolbar는 머리글 전체를 직접 그리므로 actions와 함께 받지 않는다. */
-type DataTableHeaderProps =
-  | { actions?: ReactNode; headerToolbar?: undefined }
-  | {
-      actions?: never;
-      headerToolbar: (
-        columnSettings: ReactNode,
-        heading: ReactNode,
-      ) => ReactNode;
-    };
-
-type DataTableProps<TData> = DataTableHeaderProps & {
+type DataTableProps<TData> = {
+  actions?: ReactNode;
   columns: ColumnDef<TData, unknown>[];
   data: TData[];
   emptyAction?: ReactNode;
@@ -54,9 +43,7 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   errorMessage?: string | null;
   getRowId?: (row: TData) => string;
   isLoading?: boolean;
-  manualSorting?: boolean;
   onRowClick?: (row: TData) => void;
-  onSortingChange?: (sorting: SortingState) => void;
   pageIndex?: number;
   pageSize?: number;
   pageSizeOptions?: number[];
@@ -64,7 +51,6 @@ type DataTableProps<TData> = DataTableHeaderProps & {
   /** Brings a row selected from elsewhere (a link, a moved page) into view once it is listed. */
   scrollToSelected?: boolean;
   settingsKey: string;
-  sorting?: SortingState;
   title: ReactNode;
   /** Status tabs (`FilterTabs`) shown in place of the title; only for a `section`. */
   filterTabs?: ReactNode;
@@ -111,18 +97,14 @@ export function DataTable<TData>({
   errorMessage = null,
   filterTabs,
   getRowId,
-  headerToolbar,
   isLoading = false,
-  manualSorting = true,
   onRowClick,
-  onSortingChange,
   pageIndex,
   pageSize,
   pageSizeOptions = [10, 20, 50],
   selectedRowId,
   scrollToSelected = false,
   settingsKey,
-  sorting = [],
   title,
   toolbar,
   totalLabel,
@@ -159,7 +141,6 @@ export function DataTable<TData>({
         size: ROW_NUMBER_COLUMN_SIZE,
         minSize: 10,
         maxSize: 96,
-        enableSorting: false,
         enableResizing: true,
         cell: ({ row }) => rowNumberOffset + row.index + 1,
         meta: {
@@ -176,29 +157,18 @@ export function DataTable<TData>({
 
   const table = useReactTable({
     data,
-    enableSorting: Boolean(onSortingChange),
     columns: tableColumns,
     getCoreRowModel: getCoreRowModel(),
     getRowId,
-    manualSorting,
     columnResizeMode: "onChange",
     state: {
       columnOrder,
       columnSizing,
       columnVisibility,
-      sorting,
     },
     onColumnOrderChange: setColumnOrder,
     onColumnSizingChange: setColumnSizing,
     onColumnVisibilityChange: setColumnVisibility,
-    onSortingChange: (updater) => {
-      if (!onSortingChange) {
-        return;
-      }
-      onSortingChange(
-        typeof updater === "function" ? updater(sorting) : updater,
-      );
-    },
   });
 
   useEffect(() => {
@@ -348,58 +318,49 @@ export function DataTable<TData>({
           filterTabs && "pt-2 pb-0 max-lg:border-0 max-lg:px-0",
         )}
       >
-        {headerToolbar ? (
-          headerToolbar(columnSettings, heading)
-        ) : (
-          // Title, search and create button share a line once the list is wide enough for it.
+        {/* Title, search and create button share a line once the list is wide enough for it. */}
+        <div
+          data-list-header
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-x-3 gap-y-2",
+            // The tabs stand on the line above the table; what does not fit beside them goes above.
+            filterTabs &&
+              "flex-wrap-reverse items-start border-b border-input max-lg:px-3",
+          )}
+        >
+          {inTopBar ? (
+            <PhoneTopBar count={phoneLabel}>{actions}</PhoneTopBar>
+          ) : (
+            heading
+          )}
           <div
-            data-list-header
             className={cn(
-              "flex flex-wrap items-center justify-between gap-x-3 gap-y-2",
-              // The tabs stand on the line above the table; what does not fit beside them goes above.
-              filterTabs &&
-                "flex-wrap-reverse items-start border-b border-input max-lg:px-3",
+              "ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3 list-line:order-2",
+              inTopBar && "hidden",
+              section && "lg:gap-0",
+              filterTabs && "lg:mb-1",
+              section &&
+                actions &&
+                "lg:[&>[role=group]>:last-child]:rounded-r-none lg:[&>div:last-child]:-ml-px lg:[&>div:last-child>button]:rounded-l-none",
             )}
           >
-            {inTopBar ? (
-              <PhoneTopBar count={phoneLabel}>{actions}</PhoneTopBar>
-            ) : (
-              heading
-            )}
-            <div
-              className={cn(
-                "ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3 list-line:order-2",
-                inTopBar && "hidden",
-                section && "lg:gap-0",
-                filterTabs && "lg:mb-1",
-                section &&
-                  actions &&
-                  "lg:[&>[role=group]>:last-child]:rounded-r-none lg:[&>div:last-child]:-ml-px lg:[&>div:last-child>button]:rounded-l-none",
-              )}
-            >
-              {inTopBar ? null : actions}
-              {typeof toolbar !== "function" ? (
-                <DataTableColumnMenu
-                  table={table}
-                  pageSize={pageSizeSetting}
-                  columnsOnMobile={!mobileCard}
-                />
-              ) : null}
-            </div>
-            {toolbar ? (
-              <div className="basis-full list-line:contents">
-                {typeof toolbar === "function"
-                  ? toolbar(columnSettings)
-                  : toolbar}
-              </div>
+            {inTopBar ? null : actions}
+            {typeof toolbar !== "function" ? (
+              <DataTableColumnMenu
+                table={table}
+                pageSize={pageSizeSetting}
+                columnsOnMobile={!mobileCard}
+              />
             ) : null}
           </div>
-        )}
-        {headerToolbar && toolbar ? (
-          <div className="mt-2">
-            {typeof toolbar === "function" ? toolbar(columnSettings) : toolbar}
-          </div>
-        ) : null}
+          {toolbar ? (
+            <div className="basis-full list-line:contents">
+              {typeof toolbar === "function"
+                ? toolbar(columnSettings)
+                : toolbar}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {mobileCard ? (
@@ -507,7 +468,6 @@ export function DataTable<TData>({
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta;
-                  const sorted = header.column.getIsSorted();
                   const resizing = header.column.getIsResizing();
                   return (
                     <th
@@ -525,23 +485,15 @@ export function DataTable<TData>({
                         .join(" ")}
                     >
                       <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap">
-                        <button
+                        <span
                           className="inline-flex w-max max-w-none items-center gap-1 whitespace-nowrap"
                           data-column-content={header.column.id}
-                          type="button"
-                          disabled={!header.column.getCanSort()}
-                          onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(
                             header.column.columnDef.header,
                             header.getContext(),
                           )}
-                          {sorted === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          ) : null}
-                        </button>
+                        </span>
                       </span>
                       {header.column.getCanResize() ? (
                         <button

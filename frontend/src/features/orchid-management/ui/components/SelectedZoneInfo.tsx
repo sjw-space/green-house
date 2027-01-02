@@ -524,7 +524,6 @@ function OrchidGroupActivityView({
           data-history-total-pages={historyPage?.totalPages ?? ""}
           data-testid="history-detail"
           overlayClassName="bg-black/20"
-          showCloseButton={false}
         >
           <div className="flex shrink-0 items-center justify-between gap-3">
             <DialogTitle className="text-sm font-bold text-foreground">
@@ -548,7 +547,6 @@ function OrchidGroupActivityView({
               <ul className="mt-2 space-y-2">
                 {historyPage.content.map((item) => (
                   <ActivityItem
-                    detailed
                     item={item}
                     key={historyItemKey(item)}
                     onOpenCorrection={(workOperationId) => {
@@ -600,11 +598,9 @@ function OrchidGroupActivityView({
 }
 
 function ActivityItem({
-  detailed = false,
   item,
   onOpenCorrection,
 }: {
-  detailed?: boolean;
   item: OrchidGroupWorkHistory;
   onOpenCorrection?: (workOperationId: number) => void;
 }) {
@@ -617,10 +613,8 @@ function ActivityItem({
         <span className="truncate font-bold text-foreground">{item.title}</span>
         <span className="shrink-0 text-[#5c6a60]">{item.workDate}</span>
       </div>
-      {detailed ? (
-        <p className="mt-1 text-[#435047]">{historySourceLabel(item)}</p>
-      ) : null}
-      {detailed && item.locationSnapshot ? (
+      <p className="mt-1 text-[#435047]">{historySourceLabel(item)}</p>
+      {item.locationSnapshot ? (
         <p className="mt-1 text-muted-foreground">
           당시 {formatLocation(item.locationSnapshot)}
           {item.locationSnapshot.houseId !== item.currentLocation.houseId ||
@@ -629,10 +623,7 @@ function ActivityItem({
             : ""}
         </p>
       ) : null}
-      {detailed &&
-      item.correctable &&
-      item.workOperationId != null &&
-      onOpenCorrection ? (
+      {item.correctable && item.workOperationId != null && onOpenCorrection ? (
         <button
           className="mt-1 rounded-md border border-[#9dcaaa] bg-white px-2 py-0.5 font-semibold text-primary-strong"
           type="button"
