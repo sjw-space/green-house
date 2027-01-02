@@ -1,9 +1,11 @@
-import { useId, type ReactNode } from "react";
-import { CircleAlert, Info, Link2 } from "lucide-react";
+import { useId } from "react";
+import { ArrowRight } from "lucide-react";
 import type { AuctionLot } from "@/entities/farm/types";
+import { cn } from "@/shared/lib/cn";
+import { DialogFootBar } from "@/shared/ui/DialogFrame";
 import { Button } from "@/shared/ui/primitives/button";
-import type { MatchingLot } from "./auctionMatchingQueries";
 import { formatAmount } from "./matchingPaneStyles";
+import type { useMatchingSession } from "./useMatchingSession";
 
 type LotHistory = Pick<AuctionLot, "attempts" | "failedCount">;
 
@@ -14,10 +16,22 @@ export function compareWithWaiting(
 ) {
   if (waiting == null || count === 0) return undefined;
   if (quantity === waiting)
-    return { color: "text-green-700", label: "대기 수량과 같음" };
+    return {
+      color: "text-primary-strong",
+      label: "대기 수량과 같음",
+      text: "대기 수량과 같음",
+    };
   return quantity > waiting
-    ? { color: "text-red-700", label: "대기 수량보다 많음" }
-    : { color: "text-yellow-700", label: "대기 수량보다 적음" };
+    ? {
+        color: "text-destructive",
+        label: "대기 수량보다 많음",
+        text: `${formatAmount(quantity - waiting)}분 초과`,
+      }
+    : {
+        color: "text-warning",
+        label: "대기 수량보다 적음",
+        text: `연결하면 ${formatAmount(waiting - quantity)}분 남음`,
+      };
 }
 
 export function auctionHistorySummary(
@@ -38,131 +52,152 @@ export function auctionHistorySummary(
   return `${lastRound ? `경매 ${formatAmount(lastRound)}회차까지 진행` : "경매 이력 없음"} · 유찰 ${formatAmount(lotDetail.failedCount)}회`;
 }
 
+/** What is joined to what, on the line of the button that does it. */
 export function MatchingActionBar({
-  lot,
-  lotDetail,
-  historyUnavailable,
-  resultNumber,
-  count,
-  quantity,
-  amount,
-  pending,
-  error,
-  notice,
-  valid,
-  directPending,
-  manualAction,
-  onConfirm,
+  session,
 }: {
-  lot?: MatchingLot;
-  lotDetail?: LotHistory;
-  historyUnavailable: boolean;
-  resultNumber?: string;
-  count: number;
-  quantity: number;
-  amount: number;
-  pending: boolean;
-  error?: string;
-  notice?: string;
-  valid: boolean;
-  directPending: boolean;
-  manualAction: ReactNode;
-  onConfirm: () => void;
+  session: Pick<
+    ReturnType<typeof useMatchingSession>,
+    | "currentLot"
+    | "lotDetail"
+    | "single"
+    | "picked"
+    | "quantity"
+    | "amount"
+    | "pending"
+    | "directBusy"
+    | "valid"
+    | "error"
+    | "notice"
+    | "completed"
+    | "quantityExceeded"
+    | "confirmSelection"
+  >;
 }) {
   const confirmDescriptionId = useId();
-  const waiting = lot?.waiting;
-  const quantityComparison = compareWithWaiting(waiting, count, quantity);
-  const message = error ?? notice;
-  const MessageIcon = error ? CircleAlert : Info;
-  const busy = pending || directPending;
+  const { currentLot: lot, quantity, pending, notice } = session;
+  const count = session.picked.size;
+  const comparison = compareWithWaiting(lot?.waiting, count, quantity);
+  const exceeded =
+    session.quantityExceeded && quantity > (lot?.waiting ?? Infinity);
   const confirmDescription =
     lot && count > 0
       ? `출하 품목 #${lot.lotId}에 결과 ${count}건 · ${formatAmount(quantity)}분 연결`
       : undefined;
+  const history = auctionHistorySummary(
+    session.lotDetail.data,
+    session.lotDetail.isError,
+  );
 
   return (
-    <footer
-      aria-label="연결할 항목"
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1 rounded-lg border border-border bg-muted px-3 py-1.5 min-[721px]:grid-cols-[minmax(0,1.65fr)_auto_minmax(0,0.75fr)_clamp(14rem,31%,22rem)] min-[721px]:gap-x-4"
-    >
-      <section aria-label="연결할 출하 품목" className="min-w-0">
-        <h3 className="text-xs font-medium text-[#5c6960]">연결할 출하 품목</h3>
-        {lot ? (
-          <>
-            <p className="text-sm leading-5 font-semibold break-words">
-              출하 품목 #{lot.lotId}
-              {lot.variety && ` · ${lot.variety}`}
-              {" · 대기 "}
-              <span className={quantityComparison?.color}>
-                {formatAmount(waiting)}분
-              </span>
-            </p>
-            <p className="text-xs text-[#5c6960] tabular-nums">
-              {auctionHistorySummary(lotDetail, historyUnavailable)}
-            </p>
-          </>
-        ) : (
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            출하 품목을 선택하세요
-          </p>
-        )}
-      </section>
-      <Link2 size={18} aria-hidden="true" className="mt-4 text-[#7c8a7f]" />
-      <section aria-label="연결할 경매 결과" className="min-w-0">
-        <h3 className="text-xs font-medium text-[#5c6960]">연결할 경매 결과</h3>
-        {count > 0 ? (
-          <>
-            <p className="text-sm leading-5 font-semibold break-words tabular-nums">
-              {count === 1 && resultNumber ? resultNumber : `결과 ${count}건`} ·{" "}
-              <span className={quantityComparison?.color}>
-                {formatAmount(quantity)}분
-              </span>
-              {quantityComparison && (
-                <span className="sr-only"> ({quantityComparison.label})</span>
-              )}
-            </p>
-            <p className="text-xs text-[#5c6960] tabular-nums">
-              {formatAmount(amount)}
-            </p>
-          </>
-        ) : (
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            경매 결과를 선택하세요
-          </p>
-        )}
-      </section>
-      <div className="col-span-full flex min-h-[52px] min-w-0 flex-col gap-0.5 self-stretch min-[721px]:col-span-1">
-        {message && (
-          <p
-            role={error ? "alert" : "status"}
-            title={message}
-            className={`flex h-[22px] shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs leading-4 ${error ? "border-amber-300 bg-amber-50 text-amber-950" : "border-emerald-200 bg-emerald-50 text-emerald-950"}`}
+    <>
+      <DialogFootBar
+        saving={pending}
+        savingNote={null}
+        closeLabel="닫기"
+        error={session.error}
+        note={
+          <span
+            role="group"
+            aria-label="연결할 항목"
+            className="flex items-center gap-3 text-sm whitespace-nowrap text-foreground tabular-nums"
           >
-            <MessageIcon size={12} aria-hidden="true" className="shrink-0" />
-            <span className="min-w-0 truncate">{message}</span>
-          </p>
-        )}
-        <div className="mt-auto flex items-center justify-end gap-2 only:my-auto">
-          {manualAction}
+            <span
+              role="group"
+              aria-label="연결할 출하 품목"
+              className={cn(
+                "flex items-center gap-2",
+                lot && "min-w-44 shrink-[9999]",
+              )}
+            >
+              {lot ? (
+                <>
+                  <strong
+                    className="min-w-16 shrink truncate font-semibold"
+                    title={[lot.variety, lot.grade].filter(Boolean).join(" · ")}
+                  >
+                    #{lot.lotId}{" "}
+                    {[lot.variety, lot.grade].filter(Boolean).join(" · ")}
+                  </strong>
+                  <span className="shrink-0">
+                    대기 {formatAmount(lot.waiting)}분
+                  </span>
+                  {/* Gives way first: a name that is short of even a pixel ends in `…`. */}
+                  <span
+                    className="min-w-0 shrink-[9999] truncate text-meta text-label"
+                    title={history}
+                  >
+                    {history}
+                  </span>
+                </>
+              ) : (
+                <span className="text-label">출하 품목을 고르세요</span>
+              )}
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-label"
+            />
+            <span
+              role="group"
+              aria-label="연결할 경매 결과"
+              className="flex shrink-0 items-center gap-2"
+            >
+              {count > 0 ? (
+                <>
+                  <strong className="font-semibold">
+                    {count === 1 && session.single?.auctionNumber
+                      ? session.single.auctionNumber
+                      : `결과 ${formatAmount(count)}건`}{" "}
+                    {formatAmount(quantity)}분
+                  </strong>
+                  <span>{formatAmount(session.amount)}원</span>
+                  {comparison && (
+                    <strong className={cn("font-semibold", comparison.color)}>
+                      {comparison.text}
+                    </strong>
+                  )}
+                </>
+              ) : (
+                <span className="text-label">경매 결과를 고르세요</span>
+              )}
+            </span>
+            {notice && (
+              <span
+                role="status"
+                title={notice}
+                className={cn(
+                  "ml-auto min-w-24 truncate pr-1.5 text-meta",
+                  session.completed
+                    ? "font-semibold text-primary-strong"
+                    : "text-label",
+                )}
+              >
+                {exceeded && !session.completed
+                  ? "대기 수량보다 많아 연결할 수 없습니다."
+                  : notice}
+              </span>
+            )}
+          </span>
+        }
+        actions={
           <Button
             type="button"
-            size="sm"
-            className="h-7 px-2.5"
             aria-describedby={
               confirmDescription ? confirmDescriptionId : undefined
             }
-            disabled={busy || !valid}
-            onClick={onConfirm}
+            disabled={pending || session.directBusy || !session.valid}
+            onClick={session.confirmSelection}
           >
             {pending ? "연결 중…" : "연결 확정"}
           </Button>
-        </div>
-      </div>
+        }
+      />
       {confirmDescription && (
         <span id={confirmDescriptionId} className="sr-only">
           {confirmDescription}
         </span>
       )}
-    </footer>
+    </>
   );
 }

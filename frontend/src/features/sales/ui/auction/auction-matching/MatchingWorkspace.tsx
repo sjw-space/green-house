@@ -1,6 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import type { AuctionResultFormPayload } from "../../../api/types";
 import { cn } from "@/shared/lib/cn";
+import { useListShare } from "@/shared/lib/useListShare";
+import { SplitHandle } from "@/shared/ui/SplitHandle";
+import { clampMatchingListsShare } from "../../../lib/photoShare";
 import { AuctionResultDialog } from "../AuctionResultDialog";
 import { AuctionResultPane } from "./AuctionResultPane";
 import { MatchingActionBar } from "./MatchingActionBar";
@@ -82,6 +85,9 @@ export function MatchingWorkspace({
     setPressed({ row, date });
     setPhotoSide("sheet");
   }
+  const [savedShare, saveShare] = useListShare("auction-matching-photo");
+  const [dragShare, setDragShare] = useState<number | null>(null);
+  const share = dragShare ?? savedShare;
   const directTrigger = useRef<HTMLButtonElement>(null);
   const lines = useConnectionPositions(connections, target, picked, focus, {
     lot: {
@@ -123,110 +129,124 @@ export function MatchingWorkspace({
     <>
       <div
         className={cn(
-          "grid min-h-0 grid-rows-[minmax(0,1fr)]",
+          "relative grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)]",
           photoShown
-            ? "grid-cols-[minmax(0,1fr)_34px_minmax(0,1fr)_minmax(0,1.85fr)]"
-            : "grid-cols-[minmax(0,1fr)_68px_minmax(0,1fr)]",
+            ? share == null
+              ? "grid-cols-[minmax(0,clamp(44rem,28.5vw_+_28rem,56rem))_minmax(14rem,1fr)]"
+              : // The same least widths as `clampMatchingListsShare`, for a window narrower than it was dragged in.
+                "grid-cols-[minmax(min(46rem,100%_-_14rem),var(--lists-share))_minmax(14rem,1fr)]"
+            : "grid-cols-[minmax(0,1fr)]",
         )}
+        style={
+          {
+            "--lists-share": share == null ? undefined : `${share}%`,
+          } as CSSProperties
+        }
       >
-        <ShipmentLotPane
-          groups={session.shipmentGroups}
-          selectedId={lotId}
-          viewport={lotViewport}
-          navigation={shipmentWindow.navigation}
-          highlighted={session.highlightedLots}
-          connected={session.connectedLots}
-          boundaries={lines.boundaries.filter(({ side }) => side === "lot")}
-          onJump={jump}
-          onScroll={() => {
-            lines.onScroll();
-            shipmentWindow.onScroll();
-          }}
-          register={lines.register}
-          pending={pending || directBusy}
-          candidates={session.candidates}
-          onSelect={(id, key) => {
-            session.selectLot(id, key);
-            setPressed(undefined);
-            setPhotoSide("slip");
-          }}
-        />
-        <MatchingConnectionLayer
-          layerRef={lines.svg}
-          positions={lines.positions}
-        />
-        <AuctionResultPane
-          groups={session.auctionGroups}
-          selected={session.pickedIds}
-          focusedResultId={focus?.type === "result" ? focus.id : undefined}
-          links={links}
-          viewport={resultViewport}
-          navigation={resultWindow.navigation}
-          onFocus={(row, date, key) => {
-            setFocus({ type: "result", id: row.resultId!, key });
-            showSheet(row, date);
-          }}
-          highlighted={session.highlightedResults}
-          connected={session.connectedResults}
-          boundaries={lines.boundaries.filter(({ side }) => side === "result")}
-          onJump={jump}
-          onScroll={() => {
-            lines.onScroll();
-            resultWindow.onScroll();
-          }}
-          register={lines.register}
-          canSelect={session.canSelect}
-          onToggle={(row, date, key) => {
-            session.toggleResult(row, date, key);
-            showSheet(row, date);
-          }}
-        />
-        {photoShown && (
-          <MatchingPhotoPane
-            session={session}
-            side={photoSide}
-            onSideChange={setPhotoSide}
-            pressed={pressed}
-            initialDate={initialDate}
+        <div
+          className={cn(
+            "grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)]",
+            photoShown
+              ? "mr-2 grid-cols-[minmax(0,6fr)_clamp(2rem,3vw,2.75rem)_minmax(0,7fr)] border-r border-border"
+              : "grid-cols-[minmax(0,6fr)_5.25rem_minmax(0,7fr)]",
+          )}
+        >
+          <ShipmentLotPane
+            groups={session.shipmentGroups}
+            selectedId={lotId}
+            viewport={lotViewport}
+            navigation={shipmentWindow.navigation}
+            highlighted={session.highlightedLots}
+            connected={session.connectedLots}
+            boundaries={lines.boundaries.filter(({ side }) => side === "lot")}
+            onJump={jump}
+            onScroll={() => {
+              lines.onScroll();
+              shipmentWindow.onScroll();
+            }}
+            register={lines.register}
+            pending={pending || directBusy}
+            candidates={session.candidates}
+            onSelect={(id, key) => {
+              session.selectLot(id, key);
+              setPressed(undefined);
+              setPhotoSide("slip");
+            }}
           />
+          <MatchingConnectionLayer
+            layerRef={lines.svg}
+            positions={lines.positions}
+          />
+          <AuctionResultPane
+            groups={session.auctionGroups}
+            selected={session.pickedIds}
+            focusedResultId={focus?.type === "result" ? focus.id : undefined}
+            links={links}
+            viewport={resultViewport}
+            navigation={resultWindow.navigation}
+            onFocus={(row, date, key) => {
+              setFocus({ type: "result", id: row.resultId!, key });
+              showSheet(row, date);
+            }}
+            highlighted={session.highlightedResults}
+            connected={session.connectedResults}
+            boundaries={lines.boundaries.filter(
+              ({ side }) => side === "result",
+            )}
+            onJump={jump}
+            onScroll={() => {
+              lines.onScroll();
+              resultWindow.onScroll();
+            }}
+            register={lines.register}
+            canSelect={session.canSelect}
+            onToggle={(row, date, key) => {
+              session.toggleResult(row, date, key);
+              showSheet(row, date);
+            }}
+          />
+        </div>
+        {photoShown && (
+          <>
+            <MatchingPhotoPane
+              session={session}
+              side={photoSide}
+              onSideChange={setPhotoSide}
+              pressed={pressed}
+              initialDate={initialDate}
+            />
+            <SplitHandle
+              flush
+              label="목록과 사진 너비 조절"
+              clamp={clampMatchingListsShare}
+              share={share}
+              onResize={setDragShare}
+              onCommit={(next) => {
+                saveShare(next);
+                setDragShare(null);
+              }}
+            />
+          </>
         )}
       </div>
-      <MatchingActionBar
-        lot={session.currentLot}
-        lotDetail={session.lotDetail.data}
-        historyUnavailable={session.lotDetail.isError}
-        resultNumber={session.single?.auctionNumber}
-        count={picked.size}
-        quantity={session.quantity}
-        amount={session.amount}
-        pending={pending}
-        valid={session.valid}
-        directPending={directBusy}
-        error={session.error}
-        notice={session.notice}
-        manualAction={
-          /* TODO: 직접 입력 방식을 정리한 뒤 매칭 하단의 진입 버튼을 복구한다.
-          <button
-            ref={directTrigger}
-            type="button"
-            className={toolButton}
-            disabled={!currentLot || pending || directBusy}
-            onClick={() => {
-              resultConfirmation.reset();
-              mutation.reset();
-              setDirectId(lotId);
-              void lotDetail.refetch({ cancelRefetch: false });
-            }}
-          >
-            {directId !== null && lotDetail.isPending
-              ? "출하 품목 조회 중…"
-              : "직접 입력"}
-          </button>
-          */
-          null
-        }
-        onConfirm={session.confirmSelection}
-      />
+      <MatchingActionBar session={session} />
+      {/* TODO: 직접 입력 방식을 정리한 뒤 매칭 하단의 진입 버튼을 복구한다.
+        <button
+          ref={directTrigger}
+          type="button"
+          disabled={!currentLot || pending || directBusy}
+          onClick={() => {
+            resultConfirmation.reset();
+            mutation.reset();
+            setDirectId(lotId);
+            void lotDetail.refetch({ cancelRefetch: false });
+          }}
+        >
+          {directId !== null && lotDetail.isPending
+            ? "출하 품목 조회 중…"
+            : "직접 입력"}
+        </button>
+      */}
       {/* TODO: 분할 배분 UX를 재검토한 뒤 출하 품목 요약의 진입 버튼과 다이얼로그를 연결한다.
         <button type="button" onClick={() => setSplitOpen(true)}>
           여러 품목으로 나누기

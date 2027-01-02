@@ -296,6 +296,22 @@ test("the photo pane of the matching window stays off once turned off", async ({
   await expect(photo).toBeVisible();
   const narrow = (await results.boundingBox())!.width;
 
+  // The lists and the photo share the width as the last drag left it.
+  const handle = dialog.getByRole("separator", {
+    name: "목록과 사진 너비 조절",
+  });
+  const x = (await handle.boundingBox())!.x;
+  await page.mouse.move(x + 4, 500);
+  await page.mouse.down();
+  await page.mouse.move(x - 96, 500, { steps: 4 });
+  await page.mouse.up();
+  const dragged = (await handle.boundingBox())!.x;
+  expect(Math.abs(dragged - x + 100)).toBeLessThan(3);
+  await dialog.getByRole("button", { name: "창 닫기" }).click();
+  await open.click();
+  await expect(handle).toBeVisible();
+  expect(Math.abs((await handle.boundingBox())!.x - dragged)).toBeLessThan(2);
+
   await toggle.uncheck();
   await expect(photo).toHaveCount(0);
   expect((await results.boundingBox())!.width).toBeGreaterThan(narrow * 1.5);
@@ -335,7 +351,11 @@ test("the matching window lists another auction house and comes back", async ({
   await expect(other).toHaveAttribute("aria-pressed", "false");
   await expect(lot).toHaveCount(0);
   await expect(dialog.getByText("표시할 경매 결과가 없습니다.")).toBeVisible();
-  await expect(dialog.getByText("출하 품목을 선택하세요")).toBeVisible();
+  await expect(
+    dialog
+      .getByRole("group", { name: "연결할 출하 품목" })
+      .getByText("출하 품목을 고르세요"),
+  ).toBeVisible();
   await expect(dialog.getByText("받은 결과지 사진이 없습니다.")).toBeVisible();
 
   await house.selectOption("음성");

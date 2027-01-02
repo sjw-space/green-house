@@ -32,6 +32,7 @@ export function AuctionPaperPanel({
   empty,
   actions,
   caption,
+  zoomText = false,
   className,
 }: {
   label: string;
@@ -43,6 +44,8 @@ export function AuctionPaperPanel({
   /** Right end of the header line. */
   actions?: ReactNode;
   caption?: ReactNode;
+  /** Says "크게 보기" instead of showing a picture of it, and "크게" where it is narrow. */
+  zoomText?: boolean;
   className?: string;
 }) {
   const key = paperKey(paper);
@@ -122,7 +125,10 @@ export function AuctionPaperPanel({
               >
                 <ChevronLeft aria-hidden="true" className="size-4" />
               </PanelButton>
-              <span aria-live="polite" className="text-xs tabular-nums">
+              <span
+                aria-live="polite"
+                className="text-xs tabular-nums lg:text-meta"
+              >
                 {page}
                 {pageCount != null && ` / ${pageCount}`}쪽
               </span>
@@ -135,15 +141,30 @@ export function AuctionPaperPanel({
               </PanelButton>
             </>
           )}
-          <PanelButton
-            ref={zoomButton}
-            label="크게 보기"
-            aria-haspopup="dialog"
-            disabled={!photo}
-            onClick={() => setZoomed(true)}
-          >
-            <Expand aria-hidden="true" className="size-4" />
-          </PanelButton>
+          {zoomText ? (
+            <Button
+              ref={zoomButton}
+              variant="outline"
+              className="@max-[28rem]:px-2"
+              aria-haspopup="dialog"
+              disabled={!photo}
+              onClick={() => setZoomed(true)}
+            >
+              <span>
+                크게<span className="@max-[28rem]:sr-only"> 보기</span>
+              </span>
+            </Button>
+          ) : (
+            <PanelButton
+              ref={zoomButton}
+              label="크게 보기"
+              aria-haspopup="dialog"
+              disabled={!photo}
+              onClick={() => setZoomed(true)}
+            >
+              <Expand aria-hidden="true" className="size-4" />
+            </PanelButton>
+          )}
           {actions}
         </div>
       </div>
@@ -210,7 +231,7 @@ export function AuctionPaperPanel({
         )}
       </div>
       {caption && (
-        <p className="shrink-0 border-t border-border-subtle px-3 py-2 text-xs text-foreground-subtle tabular-nums">
+        <p className="shrink-0 border-t border-border-subtle px-3 py-2 text-xs text-foreground-subtle tabular-nums lg:text-meta">
           {caption}
         </p>
       )}

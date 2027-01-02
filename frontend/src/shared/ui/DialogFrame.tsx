@@ -46,8 +46,8 @@ export type DialogFrameLayoutProps = {
   /** Below 1024px it fills the screen, with `‹` back to the screen named here. A sheet without it. */
   phoneBack?: string;
   saving?: boolean;
-  /** Why it cannot be closed yet, when that is not a save. */
-  savingNote?: string;
+  /** Why it cannot be closed yet, when that is not a save. Null leaves `note` in its place. */
+  savingNote?: string | null;
   /** Above the buttons, so that it is seen where the save was pressed. */
   error?: ReactNode;
   /** One line beside the buttons. */
@@ -254,7 +254,7 @@ export function DialogFrameLayout({
   intro,
   tabs,
   saving = false,
-  savingNote = "저장이 끝날 때까지 닫을 수 없습니다.",
+  savingNote,
   error,
   note,
   closeLabel,
@@ -263,7 +263,6 @@ export function DialogFrameLayout({
   fill = false,
   children,
 }: DialogFrameLayoutProps) {
-  const { goBack, inner } = useDialogBack();
   useClearEnteredOnUnmount();
   return (
     <>
@@ -295,6 +294,36 @@ export function DialogFrameLayout({
         {intro ? <DialogNotice>{intro}</DialogNotice> : null}
         {children}
       </div>
+      <DialogFootBar
+        {...{ saving, savingNote, error, note, closeLabel, actions, picking }}
+      />
+    </>
+  );
+}
+
+/** The line of buttons at the bottom of a window, with an error above it. */
+export function DialogFootBar({
+  saving = false,
+  savingNote = "저장이 끝날 때까지 닫을 수 없습니다.",
+  error,
+  note,
+  closeLabel,
+  actions,
+  picking = false,
+}: Pick<
+  DialogFrameLayoutProps,
+  | "saving"
+  | "savingNote"
+  | "error"
+  | "note"
+  | "closeLabel"
+  | "actions"
+  | "picking"
+>) {
+  const { goBack, inner } = useDialogBack();
+  const line = saving ? (savingNote ?? note) : note;
+  return (
+    <>
       {error ? (
         <InlineError className="mx-4 mb-3 shrink-0 max-lg:mx-3">
           {error}
@@ -315,9 +344,9 @@ export function DialogFrameLayout({
           picking && "hidden",
         )}
       >
-        {note || saving ? (
+        {line ? (
           <p className="min-w-0 flex-1 text-meta text-label max-lg:hidden">
-            {saving ? savingNote : note}
+            {line}
           </p>
         ) : null}
         <Button
